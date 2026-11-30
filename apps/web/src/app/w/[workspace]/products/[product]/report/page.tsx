@@ -25,7 +25,7 @@ export default async function Page({ params, searchParams }: PageProps<"/w/[work
     );
   } catch (error) {
     Sentry.captureException(error, { tags: { screen: "S-FIX-011", request_id: requestId } });
-    return <FixError requestId={requestId} />;
+    return <FixError route="/w/[workspace]/products/[product]/report" requestId={requestId} />;
   }
   if (page.kind === "loaded" && page.model.ungapped > 0) {
     // #46 question 4: a withheld finding without a coverage gap cannot link to one. Seen, never silent.
@@ -35,5 +35,5 @@ export default async function Page({ params, searchParams }: PageProps<"/w/[work
       extra: { product, ungapped: page.model.ungapped },
     });
   }
-  return <FixMode workspaceId={workspace} productId={product} page={page} />;
+  return <FixMode route="/w/[workspace]/products/[product]/report" workspaceId={workspace} productId={product} page={page} />;
 }

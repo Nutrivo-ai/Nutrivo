@@ -5,7 +5,6 @@ import { useTransition } from "react";
 import { Button } from "@/components/kit";
 import { Screen } from "@/components/shell";
 
-const ROUTE = "/w/[workspace]/products/[product]/report";
 
 // S-FIX-010 Loading and S-FIX-011 Error (design: product/Nutrivo Fix Mode - Loading / - Error .dc.html), page content
 // inside the built rail. Neutral greys, never the accent and never a state colour.
@@ -29,11 +28,11 @@ export function FixLoading() {
 }
 
 /** The read failed. Nothing about the result changed; the request id is this response's own (docs/17). */
-export function FixError({ requestId }: { requestId: string }) {
+export function FixError({ route, requestId }: { route: string; requestId: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <Screen route={ROUTE}>
+    <Screen route={route}>
       <div role="alert" data-fix-state="error" className="border border-rule rounded-control p-[24px] md:p-[40px] bg-panel flex flex-col gap-[12px] max-w-[640px]">
         <h2 className="m-0 text-[20px] font-semibold">The label report didn’t load</h2>
         <p className="m-0 text-[15px] leading-[1.5] text-n700">Nothing has changed in this result. This page couldn’t reach it.</p>

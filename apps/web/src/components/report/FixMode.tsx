@@ -22,7 +22,6 @@ import type { FixPage } from "@/lib/report/fix-queries";
 import { roleAllows } from "@/lib/shell/routes";
 import { createClient } from "@/lib/supabase/client";
 
-const ROUTE = "/w/[workspace]/products/[product]/report";
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 1.5;
 // Each panel is drawn to its own scale, no taller than this at 100 %, two to a row, as the design lays the label out.
@@ -35,7 +34,18 @@ const ZOOM_BUTTON =
 // citation, Copy required term only from an accepted register entry in the panel's language (D-31), and Upload
 // revision; then what was not assessed, each linked to its gap. Pins and findings clear only through a new check of a
 // new artwork version: there is no mark-as-done. Not built before release 1.5: Assign and Send to expert.
-export function FixMode({ workspaceId, productId, page }: { workspaceId: string; productId: string; page: FixPage }) {
+export function FixMode({
+  route,
+  workspaceId,
+  productId,
+  page,
+}: {
+  /** The page passes its own route, as every workspace page does (routes.test.ts). */
+  route: string;
+  workspaceId: string;
+  productId: string;
+  page: FixPage;
+}) {
   const loaded = page.kind === "loaded" ? page : null;
   const initial = loaded?.model.initialMarket ?? null;
   const pinned = (loaded?.model.markets ?? []).find((m) => m.nodeId === initial && m.rulesetVersion);
@@ -50,7 +60,7 @@ export function FixMode({ workspaceId, productId, page }: { workspaceId: string;
     </a>
   ) : null;
   return (
-    <Screen route={ROUTE} crumb="Products · Label report" title={loaded?.product.name} aside={chip}>
+    <Screen route={route} crumb="Products · Label report" title={loaded?.product.name} aside={chip}>
       {loaded?.outsidePlan.length ? (
         <p data-outside-plan className="mt-0 mb-[14px] max-w-[948px] text-[12.5px] leading-[1.5] text-n700">
           Not shown: {loaded.outsidePlan.map((m) => m.name).join(", ")}. Your plan does not include{" "}
