@@ -238,15 +238,12 @@ test.describe("@demo @local-only the demo path", () => {
     await anon.goto(`/verify/${ref}`);
     const result = anon.getByTestId("verify-result");
     await expect(result).toHaveAttribute("data-status", "current");
-    await expect(result.getByRole("heading")).toHaveText("This report was issued by Nutrivo and has not been superseded.");
+    await expect(result.getByRole("heading")).toHaveText("This report is current");
     const facts = Object.fromEntries(
       await result.locator("dl > div").evaluateAll((rows) => rows.map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent])),
     );
-    expect(facts).toMatchObject({
-      Reference: ref,
-      "Ruleset version": EMPTY_RULESET,
-      "Items not assessed": "Yes — the report lists them by name",
-    });
+    expect(facts).toMatchObject({ Reference: ref, Ruleset: EMPTY_RULESET });
+    await expect(result.getByTestId("verify-na")).toHaveText("Lists items not assessed");
     const publicText = await anon.locator("body").innerText();
     for (const secret of ["Halden Pet Nutrition", PRODUCT, row.data.artwork_sha!]) expect(publicText).not.toContain(secret);
     await axe(anon);

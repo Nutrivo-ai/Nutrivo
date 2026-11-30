@@ -215,61 +215,112 @@ test.describe("coverage (P01)", () => {
   });
 });
 
-test.describe("landing page (P01, P02)", () => {
-  test("[P02.must.1] Plan names and prices on the landing page match docs/08-billing.md", async ({ page }) => {
+// The public home (S-WEB-001, 002; D-33; T-1116), which replaced the S-LND-001 page. Founder decisions of 30 Nov 2026
+// on issue #370: the hero is the engine's answer on the demo pack (apps/web/src/content/demo-snapshot.json, held to
+// the database by worker/tests/test_demo_snapshot_pg.py), the teaser is Free and Basic (D-03), the footer links only
+// what exists.
+test.describe("public home (S-WEB-001, P01, P02)", () => {
+  test("[P02.must.1] Plan names and prices on the home page's pricing teaser match docs/08-billing.md", async ({ page }) => {
     const table = billingTable();
     await open(page, "/");
-    for (const p of plans) {
-      const card = page.getByTestId(`landing-plan-${p.key}`);
+    for (const key of ["free", "basic"] as const) {
+      const p = plans.find((x) => x.key === key)!;
+      const card = page.getByTestId(`teaser-${key}`);
       await expect(card.getByRole("heading", { level: 3 })).toHaveText(p.name);
       const shown = (await card.getByTestId("price").innerText()).trim();
-      expect(shown).toBe(priceLabel(p.key, "month"));
+      expect(shown).toBe(priceLabel(key, "month"));
       expect(table.get(p.name)!.startsWith(shown), `${p.name}: page ${shown}, docs/08 ${table.get(p.name)}`).toBe(true);
     }
-    await page.getByRole("button", { name: /^Annual/ }).click();
-    for (const p of plans) await expect(page.getByTestId(`landing-plan-${p.key}`).getByTestId("price")).toHaveText(priceLabel(p.key, "year"));
+    // D-34 (Starter) is open: until both founders accept it, the teaser shows no Starter plan.
+    await expect(page.getByTestId("pricing").getByText("Starter")).toHaveCount(0);
   });
 
-  test("[P01.must.1] The landing page's coverage block shows only released coverage, and no invented claims", async ({ page }) => {
+  test("[P01.must.1] The public home shows only the engine's answer and released coverage: no invented numbers, no proof bar", async ({ page }) => {
+    const demo = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "apps/web/src/content/demo-snapshot.json"), "utf8")) as {
+      ruleset_version: string;
+      panels: { code: string; node_id: string; label_state: string; findings: { state: string; gap_id: string | null }[] }[];
+    };
+    const { errors, status } = await open(page, "/");
+    expect(status).toBe(200);
+    const panels = page.getByTestId("demo-panel").filter({ visible: true });
+    await expect(panels).toHaveCount(demo.panels.length);
+    const chips = { clear: "Label clear", not_assessed: "Not assessed" } as Record<string, string>;
+    for (const [i, p] of demo.panels.entries()) {
+      await expect(panels.nth(i)).toHaveAttribute("data-node", p.node_id);
+      const chip = panels.nth(i).getByTestId("demo-chip");
+      await expect(chip).toHaveAttribute("data-state", p.label_state);
+      if (chips[p.label_state]) await expect(chip).toHaveText(chips[p.label_state]);
+      // Never greener than the engine: a panel with a gap never reads Label clear (non-negotiable 3).
+      if (p.findings.some((f) => f.state === "not_assessed")) await expect(chip).not.toHaveText(/clear/i);
+    }
+    // No timing in the snapshot, so no "Checked in [n] seconds"; the caption names the demo data and the ruleset.
+    await expect(page.getByTestId("demo-caption")).toHaveText(`Demo data · ruleset ${demo.ruleset_version}`);
+    // "What Not assessed means" links the snapshot's own gap to the public coverage page.
+    const example = page.getByTestId("na-example");
+    const gap = await example.getAttribute("data-gap");
+    expect(demo.panels.flatMap((p) => p.findings.map((f) => f.gap_id))).toContain(gap);
+    await expect(example.getByRole("link")).toHaveAttribute("href", /^\/coverage\?region=EU&node=EU-[A-Z]{2}#node$/);
+    // The sample report: no placeholder ever, and no fields without SYNTHETIC_VERIFY_REF (decision 4).
+    const text = await page.locator("body").innerText();
+    for (const placeholder of ["[n]", "[reference]", "[date]", "[version]", "[price]", "[allowance]", "[QR code]", "[QR]"]) expect(text, placeholder).not.toContain(placeholder);
+    if (!process.env.SYNTHETIC_VERIFY_REF) await expect(page.getByTestId("sample-fields")).toHaveCount(0);
+    for (const claim of [...INVENTED, ...REMOVED_IN_REVIEW, "Checked in", "customers", "trusted by", "Status", "Imprint"]) expect(text, claim).not.toContain(claim);
+    expect(text, "no coverage percentage").not.toMatch(/\d\s*%/);
+    // The footer links what exists (decision 6).
+    const footer = page.getByRole("contentinfo").getByRole("navigation", { name: "Footer" });
+    await expect(footer.getByRole("link")).toHaveText(["DPA", "Sub-processors", "Privacy", "Contact"]);
+    await expect(footer.getByRole("link", { name: "Sub-processors" })).toHaveAttribute("href", "/legal/dpa#section-05");
+    expect(errors).toEqual([]);
+  });
+
+  test("[P01.must.1] The coverage gap the home page links to is a gap the released coverage names", async ({ page }) => {
     test.skip(!haveStack(), "needs the local Supabase stack: run through scripts/ci/e2e.sh (make e2e)");
     const coverage = await snapshot();
     await open(page, "/");
-    const matrix = page.getByTestId("coverage-matrix");
-    await expect(matrix.getByRole("columnheader")).toHaveText(["Rules encoded, by domain", ...coverage.regions.map((r) => r.id)]);
-    for (const region of coverage.regions) {
-      for (const d of region.domains) {
-        await expect(matrix.locator(`[data-domain="${d.domain}"] [data-region="${region.id}"]`)).toHaveAttribute("data-state", d.state);
-      }
-    }
-    const text = await page.locator("body").innerText();
-    for (const claim of [...INVENTED, ...REMOVED_IN_REVIEW, "Watch it run", "€8,000", "Minutes", "Experts", "Nobody in this category"]) expect(text, claim).not.toContain(claim);
-    expect(text, "no coverage percentage").not.toMatch(/\d\s*%/);
+    const gap = (await page.getByTestId("na-example").getAttribute("data-gap"))!;
+    const node = coverage.regions.flatMap((r) => r.nodes).find((n) => n.gaps.includes(gap));
+    expect(node, `${gap} is an open gap of the released ruleset`).toBeDefined();
+    await page.getByTestId("na-example").getByRole("link").click();
+    await expect(page.getByTestId("node-gaps")).toContainText(gap);
   });
 
-  // Compared at the design's own positions (measured in the design file at 1600 px): the introduction's text, the four
-  // states and their note, the two "never" notes, the close and the footer. Not compared: the header (its links to the
-  // removed sections are gone), the hero's right half and the sections the design reveals on scroll (blank in the
-  // baseline), the coverage matrix (the snapshot's), and the plans (Free's people, Advanced's experts, the EU-only
-  // region). The page is shorter than the design because of the omissions (plan on issue #60).
-  test("S-LND-001 / matches its design baseline at 1600 px, region by region", async ({ page }) => {
+  // Compared as drawn (S-WEB-001): the header, the introduction (its start button carries production's pre-launch
+  // wording, "Join the pilot", so it is left out) and How it works. Not compared, because the founder's decisions on
+  // #370 change them: the demo pack (the engine's Not assessed, not the file's Action and Label clear), the Not
+  // assessed example (the snapshot's own gap), the sample report (no placeholders, no QR code), the teaser (Free and
+  // Basic) and the footer (no Status, no Imprint). Radii are Cobalt's 3 px where the file draws 8 and 12 px (docs/20 §7).
+  test("S-WEB-001 / matches its design baseline at 1600 px, region by region", async ({ page }) => {
     await open(page, "/");
-    await likeDesign(page, "hero-text", "S-LND-001");
-    await likeDesign(page, "states-cards", "S-LND-001", { y: 1448, fractionY: 0.703 });
-    await likeDesign(page, "states-note", "S-LND-001", { y: 1706, fractionY: 0.953 });
-    // The baseline (the design's first frame) draws the plans about 436 px taller than the settled design file does, so
-    // everything below them sits lower: at 8794.5, 9012.5 and 9287.5 px, located from the notes' borders and the
-    // close's ink in the baseline image.
-    await likeDesign(page, "never", "S-LND-001", { y: 8794, fractionY: 0.5 });
-    // The start button's label is production's pre-launch wording ("Join the pilot", founder decision, 17 Nov 2026)
-    // where the design draws "Check a label free"; its wording may change again, so the button is not compared. Its
-    // box is fixed by its column, so the wording cannot move anything around it.
-    await likeDesign(page, "start", "S-LND-001", { y: 9012, fractionY: 0.5, ignore: ["start-cta"] });
-    await likeDesign(page, "footer", "S-LND-001", { y: 9287, fractionY: 0.5 });
+    await likeDesign(page, "site-header", "S-WEB-001", { y: 0 });
+    await likeDesign(page, "hero-text", "S-WEB-001", { ignore: ["start-cta"] });
+    await likeDesign(page, "how", "S-WEB-001");
   });
 
   test("/ passes axe and has no dead controls", async ({ page }) => {
     await open(page, "/");
     await axe(page);
+    await crawl(page, "/");
+  });
+
+  test("S-WEB-002 / on a phone: the panels are a carousel whose dots are buttons, the menu opens, axe and the crawl pass", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const { errors } = await open(page, "/");
+    const carousel = page.getByRole("region", { name: /Demo pack/ });
+    await expect(carousel).toBeVisible();
+    await expect(carousel.getByRole("group")).toHaveCount(3);
+    const dots = page.getByRole("group", { name: "Choose panel" }).getByRole("button");
+    await expect(dots).toHaveCount(3);
+    await expect(dots.first()).toHaveAttribute("aria-pressed", "true");
+    await dots.nth(2).click();
+    await expect(dots.nth(2)).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => carousel.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    const menu = page.getByRole("button", { name: /^Open menu: Pricing, Verify a report$/ });
+    await menu.click();
+    await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Verify a report" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("navigation", { name: "Menu" })).toBeHidden();
+    await axe(page);
+    expect(errors).toEqual([]);
     await crawl(page, "/");
   });
 });

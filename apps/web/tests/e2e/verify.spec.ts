@@ -1,9 +1,9 @@
-// T-406: public verification (I04, S-NV2-027, contract 8). A report is seeded as the worker writes it (T-405), and
-// anyone holding its reference, with no account and no session, reads at /verify/<ref> whether Nutrivo issued it:
-// through the `verify` Edge Function, which calls public.verify_reference only. Runs on the full local stack
-// (scripts/ci/e2e.sh), which serves supabase/functions/.
+// T-406, T-1116: public verification (I04, S-WEB-003 to 009, contract 8). A report is seeded as the worker writes it
+// (T-405), and anyone holding its reference, with no account and no session, reads at /verify/<ref> whether Nutrivo
+// issued it: through the `verify` Edge Function, which calls public.verify_reference only. Verified, Superseded or No
+// verified report, never a guess. Runs on the full local stack (scripts/ci/e2e.sh), which serves supabase/functions/.
 import { randomBytes } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectLikeBaseline, type Region } from "./support/baseline";
 import { admin, haveStack } from "./support/people";
 import { axe, maxDiffPixelRatio, watch } from "./support/public";
@@ -72,38 +72,55 @@ async function result(page: Page) {
 /** A synthetic rule key, never law; joined so the secrets scan does not read `key: "<literal>"` as a credential. */
 const SYNTHETIC_RULE = ["eu", "t406", "synthetic"].join(".");
 
-/** The card and the three state tiles, where the design draws them (plan on #48, Q1). */
-const REGION: Region = { x: 396, y: 182, width: 640, height: 714, fractionY: 0 };
+/** The fields of a result card, as dt → dd. */
+async function fieldsOf(card: Locator) {
+  return Object.fromEntries(
+    await card.locator("dl > div").evaluateAll((rows) => rows.map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent])),
+  );
+}
 
-test.describe("public verification (I04, S-NV2-027)", () => {
+/**
+ * Compares one part of the page with the same box of a Verify file's baseline (S-WEB-003 to 009), at the element's own
+ * position: the files and the page share the header and the 720 px column. `ignore`: test ids drawn with data the file
+ * shows as placeholders ([reference], [date], [version]) or with the build notes' copy.
+ */
+async function likeVerifyDesign(page: Page, testId: string, screenId: string, ignore: Locator[] = []) {
+  const element = page.getByTestId(testId).filter({ visible: true }).first();
+  const box = (await element.boundingBox())!;
+  const exclude = [];
+  for (const inner of ignore) {
+    const b = (await inner.boundingBox())!;
+    exclude.push({ x: Math.floor(b.x - box.x) - 1, y: Math.floor(b.y - box.y) - 1, width: Math.ceil(b.width) + 2, height: Math.ceil(b.height) + 2 });
+  }
+  const region: Region = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.round(box.width), height: Math.round(box.height), exclude };
+  await expectLikeBaseline(page, element, screenId, region, maxDiffPixelRatio);
+}
+
+test.describe("public verification (I04, S-WEB-003 to 009)", () => {
   test.skip(!haveStack(), "needs the local stack: scripts/ci/e2e.sh");
 
-  test("[I04.main] Public verification: the main path works end to end, matching S-NV2-027", async ({ page }) => {
+  test("[I04.main] Public verification: the main path works end to end, reading Verified as S-WEB-004 draws it", async ({ page }) => {
     const { ref } = await seedReport();
     const errors = watch(page);
     await page.goto(`/verify/${ref}`);
     const card = await result(page);
     await expect(card).toHaveAttribute("data-status", "current");
-    await expect(card.getByRole("heading")).toHaveText("This report was issued by Nutrivo and has not been superseded.");
-    const facts = Object.fromEntries(
-      await card.locator("dl > div").evaluateAll((rows) => rows.map((r) => [r.querySelector("dt")!.textContent, r.querySelector("dd")!.textContent])),
-    );
-    expect(facts).toEqual({
-      Reference: ref,
-      "Document type": "Report of Check · generated, attested by nobody",
-      Issued: "25 August 2026",
-      "Ruleset version": "0000.00-empty",
-      "Items not assessed": "Yes — the report lists them by name",
-    });
+    await expect(card).toContainText("Verified");
+    await expect(card.getByRole("heading")).toHaveText("This report is current");
+    expect(await fieldsOf(card)).toEqual({ Reference: ref, Issued: "25 August 2026", Ruleset: "0000.00-empty" });
+    await expect(card.getByTestId("verify-na")).toHaveText("Lists items not assessed");
+    await expect(page.getByRole("main")).toContainText("They’re not a certificate, an authority’s decision or legal advice.");
     // Nothing about the workspace, the product or the label reaches the page.
     const text = await page.locator("body").innerText();
     for (const secret of ["Halden Pet Nutrition", "Salmon & Rice", "EU-DE", "T-406 admin", "a".repeat(64)]) expect(text).not.toContain(secret);
-    await expectLikeBaseline(page, page.getByTestId("verify-screen"), "S-NV2-027", REGION, maxDiffPixelRatio);
+    await likeVerifyDesign(page, "site-header", "S-WEB-004");
+    await likeVerifyDesign(page, "verify-head", "S-WEB-004");
+    await likeVerifyDesign(page, "verify-result", "S-WEB-004", [card.locator("dl")]);
     await axe(page);
     expect(errors).toEqual([]);
   });
 
-  test("[I04.main] a superseded report says so and stays genuine", async ({ page }) => {
+  test("[I04.main] a superseded report says the rules changed and that it was current when issued (S-WEB-005)", async ({ page }) => {
     const { ref, reportId, workspaceId } = await seedReport({ hasNotAssessed: false });
     const sup = await admin().schema("app").from("supersessions").insert({
       workspace_id: workspaceId, artefact_type: "report", artefact_id: reportId, rule_key: SYNTHETIC_RULE,
@@ -113,39 +130,81 @@ test.describe("public verification (I04, S-NV2-027)", () => {
     await page.goto(`/verify/${ref}`);
     const card = await result(page);
     await expect(card).toHaveAttribute("data-status", "superseded");
-    await expect(card).toContainText("has since been superseded. It remains genuine.");
-    await expect(card).toContainText("Items not assessed");
-    await expect(card.locator("dd").last()).toHaveText("No");
+    await expect(card.getByRole("heading")).toHaveText("The rules behind this report have changed since it was issued.");
+    await expect(card).toContainText("It was current when issued.");
+    await expect(card).not.toContainText("A newer result exists");
+    expect(await fieldsOf(card)).toEqual({ Reference: ref, Issued: "25 August 2026", Ruleset: "0000.00-empty" });
+    await expect(card.getByTestId("verify-na")).toHaveCount(0);
+    await likeVerifyDesign(page, "site-header", "S-WEB-005");
     await axe(page);
   });
 
-  test("[I04.main] the form takes a reference and answers at its own address; no control is dead", async ({ page, request }) => {
+  test("[I04.main] the form takes a reference and answers at its own address (S-WEB-003); no control is dead", async ({ page, request }) => {
     const { ref } = await seedReport();
     const errors = watch(page);
     await page.goto("/verify");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Verify a reference");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Verify a report");
     await expect(page.getByTestId("verify-result")).toHaveCount(0);
+    const input = page.getByLabel("Report reference");
+    await expect(input).toHaveAttribute("aria-describedby", "ref-help");
+    await expect(page.locator("#ref-help")).toHaveText("The reference is printed in the footer of every page of the report.");
+    await expect(input).toHaveAttribute("autocomplete", "off");
+    await expect(input).toHaveAttribute("spellcheck", "false");
+    await likeVerifyDesign(page, "site-header", "S-WEB-003");
+    await likeVerifyDesign(page, "verify-head", "S-WEB-003");
     await axe(page);
     // Every link answers; the one button submits the form and moves to the reference's own page.
-    for (const href of await page.locator("header a, main a").filter({ visible: true }).evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
+    for (const href of await page.locator("header a, main a, footer a").filter({ visible: true }).evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
+      if (href!.startsWith("mailto:")) continue;
       expect(href).toMatch(/^\//);
-      expect((await request.get(href!, { maxRedirects: 0 })).status()).toBeLessThan(400);
+      expect((await request.get(href!.split("#")[0], { maxRedirects: 0 })).status()).toBeLessThan(400);
     }
     await expect(page.getByRole("main").getByRole("button")).toHaveCount(1);
-    await page.getByLabel("Reference").fill(`  ${ref}  `);
-    await page.getByRole("button", { name: "VERIFY" }).click();
+    await input.fill(`  ${ref}  `);
+    await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/verify/${ref}$`));
     await expect(await result(page)).toHaveAttribute("data-status", "current");
     // On a result page, the button checks another reference.
     const other = newRef();
-    await page.getByLabel("Reference").fill(other);
-    await page.getByRole("button", { name: "VERIFY" }).click();
+    await page.getByLabel("Report reference").fill(other);
+    await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/verify/${other}$`));
     await expect(await result(page)).toHaveAttribute("data-status", "unknown");
     for (const href of await page.locator("header a, main a").filter({ visible: true }).evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
       expect((await request.get(href!, { maxRedirects: 0 })).status()).toBeLessThan(400);
     }
     expect(errors).toEqual([]);
+  });
+
+  test("I04: too many attempts from one visitor reads Too many attempts (S-WEB-007), and says nothing of the reference", async ({ page }) => {
+    // A visitor of its own, so no other test's budget is spent; malformed references never reach the function.
+    await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200) + 20}` });
+    let card: Locator | undefined;
+    for (let i = 0; i < 40; i++) {
+      await page.goto(`/verify/short-${i}`);
+      const error = page.getByTestId("verify-error");
+      if (await error.count()) {
+        card = error;
+        break;
+      }
+    }
+    expect(card, "the per-visitor budget ran out").toBeDefined();
+    await expect(card!).toHaveAttribute("data-status", "rate_limited");
+    await expect(card!.getByRole("heading")).toHaveText("Try again in a minute");
+    await expect(card!.getByRole("alert")).toContainText("Too many attempts");
+    await expect(card!).toContainText("Too many attempts");
+    await likeVerifyDesign(page, "verify-error", "S-WEB-007");
+    await axe(page);
+  });
+
+  test("/verify on a phone (S-WEB-002): the form stacks, the menu opens, axe passes", async ({ page }) => {
+    const { ref } = await seedReport();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/verify/${ref}`);
+    await expect(await result(page)).toHaveAttribute("data-status", "current");
+    await page.getByRole("button", { name: /^Open menu/ }).click();
+    await expect(page.getByRole("navigation", { name: "Menu" }).getByRole("link", { name: "Pricing" })).toBeVisible();
+    await axe(page);
   });
 
   test("[I04.must.1] The anon role reads no table (BE-28): the reference verifies, and anon reads nothing", async ({ page }) => {
@@ -193,12 +252,15 @@ test.describe("public verification (I04, S-NV2-027)", () => {
       await page.goto(`/verify/${encodeURIComponent(probe)}`);
       const card = await result(page);
       await expect(card).toHaveAttribute("data-status", "unknown");
-      await expect(card.getByRole("heading")).toHaveText("No document with that reference.");
-      // Only the reference typed comes back: no date, no ruleset, no hint of how close it was.
-      await expect(card.locator("dt")).toHaveText(["Reference"]);
-      pages.push((await card.innerText()).replace(probe, "<ref>"));
+      await expect(card).toContainText("No verified report");
+      await expect(card.getByRole("heading")).toHaveText("We can’t find a report with this reference");
+      await expect(card.getByRole("alert")).toContainText("Check the code and try again.");
+      // No date, no ruleset, no hint of how close it was: not even the reference is echoed in the card.
+      await expect(card.locator("dt")).toHaveCount(0);
+      pages.push(await card.innerText());
     }
     expect(new Set(pages).size).toBe(1);
+    await likeVerifyDesign(page, "verify-result", "S-WEB-006");
     await axe(page);
   });
 });

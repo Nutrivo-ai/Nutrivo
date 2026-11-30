@@ -1,0 +1,239 @@
+{
+  "schema": 1,
+  "source": "nutrivo demo-snapshot (worker/src/nutrivo_worker/demo_snapshot.py)",
+  "pack": "Lachs & Reis Adult",
+  "ruleset_version": "0000.00-empty",
+  "panels": [
+    {
+      "code": "DE",
+      "language": "de",
+      "language_name": "German",
+      "node_id": "EU-DE",
+      "heading": "Lachs & Reis Adult",
+      "label_state": "not_assessed",
+      "open_actions": 0,
+      "findings": [
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-DE-CLAIMS_WORDING",
+          "domain": "claims_wording",
+          "description": "No rules are encoded for claims wording in Germany yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (claims_wording)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-DE-COMPOSITION",
+          "domain": "composition",
+          "description": "No rules are encoded for composition in Germany yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (composition)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-DE-LANGUAGE",
+          "domain": "language",
+          "description": "No rules are encoded for language in Germany yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (language)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-DE-MANDATORY_PARTICULARS",
+          "domain": "mandatory_particulars",
+          "description": "No rules are encoded for mandatory particulars in Germany yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (mandatory_particulars)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-DE-REGISTRATION",
+          "domain": "registration",
+          "description": "No rules are encoded for registration in Germany yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (registration)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-DE-TYPE_GEOMETRY",
+          "domain": "type_geometry",
+          "description": "No rules are encoded for type geometry in Germany yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (type_geometry)."
+        }
+      ]
+    },
+    {
+      "code": "SV",
+      "language": "sv",
+      "language_name": "Swedish",
+      "node_id": "EU-SE",
+      "heading": "Lax & ris Adult",
+      "label_state": "not_assessed",
+      "open_actions": 0,
+      "findings": [
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-SE-CLAIMS_WORDING",
+          "domain": "claims_wording",
+          "description": "No rules are encoded for claims wording in Sweden yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (claims_wording)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-SE-COMPOSITION",
+          "domain": "composition",
+          "description": "No rules are encoded for composition in Sweden yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (composition)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-SE-LANGUAGE",
+          "domain": "language",
+          "description": "No rules are encoded for language in Sweden yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (language)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-SE-MANDATORY_PARTICULARS",
+          "domain": "mandatory_particulars",
+          "description": "No rules are encoded for mandatory particulars in Sweden yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (mandatory_particulars)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-SE-REGISTRATION",
+          "domain": "registration",
+          "description": "No rules are encoded for registration in Sweden yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (registration)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-SE-TYPE_GEOMETRY",
+          "domain": "type_geometry",
+          "description": "No rules are encoded for type geometry in Sweden yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (type_geometry)."
+        }
+      ]
+    },
+    {
+      "code": "FI",
+      "language": "fi",
+      "language_name": "Finnish",
+      "node_id": "EU-FI",
+      "heading": "Lohi & riisi Adult",
+      "label_state": "not_assessed",
+      "open_actions": 0,
+      "findings": [
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-FI-CLAIMS_WORDING",
+          "domain": "claims_wording",
+          "description": "No rules are encoded for claims wording in Finland yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (claims_wording)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-FI-COMPOSITION",
+          "domain": "composition",
+          "description": "No rules are encoded for composition in Finland yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (composition)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-FI-LANGUAGE",
+          "domain": "language",
+          "description": "No rules are encoded for language in Finland yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (language)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-FI-MANDATORY_PARTICULARS",
+          "domain": "mandatory_particulars",
+          "description": "No rules are encoded for mandatory particulars in Finland yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (mandatory_particulars)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-FI-REGISTRATION",
+          "domain": "registration",
+          "description": "No rules are encoded for registration in Finland yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (registration)."
+        },
+        {
+          "state": "not_assessed",
+          "provenance": "not_assessed",
+          "rule_key": null,
+          "gap_id": "GAP-EU-FI-TYPE_GEOMETRY",
+          "domain": "type_geometry",
+          "description": "No rules are encoded for type geometry in Finland yet.",
+          "reason_code": "not_encoded",
+          "citation": null,
+          "message": "Not assessed (type_geometry)."
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// Public verification (I04, S-NV2-027, contract 8). The page asks the `verify` Edge Function, which calls
+// Public verification (I04, S-WEB-003 to 009, contract 8). The page asks the `verify` Edge Function, which calls
 // public.verify_reference and nothing else, and shows only what that answers: current, superseded or unknown, with the
 // issue date, the ruleset version and whether Not assessed items existed. Never the workspace, the product, the label
 // or the findings. The answer does not depend on the workspace's subscription or closure (BE-36).
@@ -47,17 +47,43 @@ export function parseVerification(body: unknown): Verification | null {
   return null;
 }
 
-/** The rows of the result card, in the design's order (S-NV2-027). */
+/**
+ * The fields of the result card, in the design's order (S-WEB-004, 005): reference, issue date and ruleset. Whether
+ * items were left not assessed is the card's "Lists items not assessed" chip. An unknown reference has no fields.
+ */
 export function verificationFacts(ref: string, v: Verification): { k: string; v: string }[] {
-  if (v.status === "unknown") return [{ k: "Reference", v: ref }];
+  if (v.status === "unknown") return [];
   return [
     { k: "Reference", v: ref },
-    // verify_reference reads app.reports only, so every answer it gives is about a Report of Check (plan on #48, Q3).
-    { k: "Document type", v: "Report of Check · generated, attested by nobody" },
     { k: "Issued", v: DAY.format(new Date(v.issued_at)) },
-    { k: "Ruleset version", v: v.ruleset_version },
-    { k: "Items not assessed", v: v.has_not_assessed ? "Yes — the report lists them by name" : "No" },
+    { k: "Ruleset", v: v.ruleset_version },
   ];
+}
+
+export type ResultKind = Verification["status"] | "rate_limited" | "unavailable" | "loading";
+
+/**
+ * The words of each result (S-WEB-004 to 009) with the build notes' copy (spec/screens.yaml): Superseded means a rule
+ * the report relied on changed after it was issued, so it never reads "A newer result exists"; Unavailable does not
+ * point at a status page, which 1.0 does not have (decision 6 on issue 370). Never a guess: an unknown reference reads
+ * the same whatever was typed (I04.fail.1).
+ */
+export const RESULT_COPY: Record<ResultKind, { eyebrow: string; title: string; sub?: string; role: "status" | "alert" }> = {
+  current: { eyebrow: "Verified", title: "This report is current", role: "status" },
+  superseded: {
+    eyebrow: "Superseded",
+    title: "The rules behind this report have changed since it was issued.",
+    sub: "It was current when issued.",
+    role: "status",
+  },
+  unknown: { eyebrow: "No verified report", title: "We can’t find a report with this reference", sub: "Check the code and try again.", role: "alert" },
+  rate_limited: { eyebrow: "Too many attempts", title: "Try again in a minute", role: "alert" },
+  unavailable: { eyebrow: "Service unavailable", title: "Verification is unavailable right now", sub: "Try again shortly.", role: "alert" },
+  loading: { eyebrow: "Checking", title: "Checking the reference…", role: "status" },
+};
+
+export function resultKind(outcome: VerifyOutcome): ResultKind {
+  return outcome.kind === "answer" ? outcome.verification.status : outcome.kind;
 }
 
 /**
