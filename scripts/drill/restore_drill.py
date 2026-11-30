@@ -39,7 +39,9 @@ E = os.environ.get
 
 SQL = {
     "migrations": "select count(*)::int as n, max(version)::text as latest from supabase_migrations.schema_migrations",
-    "rls_off": ("select coalesce(array_agg(c.relname order by c.relname), '{}') as tables from pg_class c "
+    # json, not a Postgres array: the API returns an array column as its text form ("{}"), which run 46390862343
+    # (#402) read as two tables named "{" and "}"
+    "rls_off": ("select coalesce(json_agg(c.relname order by c.relname), '[]'::json) as tables from pg_class c "
                 "join pg_namespace n on n.oid = c.relnamespace "
                 "where n.nspname = 'app' and c.relkind in ('r', 'p') and not c.relrowsecurity"),
     # counts only: query_to_xml runs one count(*) per table inside this single read-only statement
@@ -145,6 +147,22 @@ def error_detail(body, limit=300):
     return (text[:limit] + "…") if len(text) > limit else (text or "no body")
 
 
+def table_list(v):
+    """Table names from the rls_off answer: a JSON list, or a Postgres array's text form ("{}", "{a,b}") as a
+    fallback, so an empty answer is never read as tables."""
+    if v is None:
+        return []
+    if isinstance(v, list):
+        return [str(x) for x in v]
+    s = str(v).strip()
+    if s.startswith("["):
+        return [str(x) for x in json.loads(s)]
+    if s.startswith("{") and s.endswith("}"):
+        inner = s[1:-1].strip()
+        return [x.strip().strip('"') for x in inner.split(",")] if inner else []
+    raise DrillError(f"rls_off answered an unexpected shape: {s[:60]!r}")
+
+
 def parse_ts(v):
     return datetime.fromisoformat(str(v).replace("Z", "+00:00")).astimezone(timezone.utc) if v else None
 
@@ -209,8 +227,9 @@ def drill(prod_api, copy_api, drill_ref, prod_ref, restore_point, wait_minutes=3
         failures.append("the copy has no migrations")
     if (dm["latest"] or "") > (pm["latest"] or ""):
         failures.append(f"the copy's latest migration {dm['latest']} is newer than prod's {pm['latest']}")
-    if d["rls_off"][0]["tables"]:
-        failures.append("RLS is off on app tables in the copy: " + ", ".join(d["rls_off"][0]["tables"]))
+    rls_off = table_list(d["rls_off"][0]["tables"])
+    if rls_off:
+        failures.append("RLS is off on app tables in the copy: " + ", ".join(rls_off))
     missing = sorted(t for t in dc if t not in pc)
     if missing:
         failures.append("the copy has app tables prod does not: " + ", ".join(missing))
