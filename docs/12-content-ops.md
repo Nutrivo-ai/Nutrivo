@@ -216,6 +216,13 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   languages, 95 stored, 60 model calls, about 2 minutes.
 - **The reviewer checks** the term against the stored text in its language. The Finnish 767/2009 prints `juottorehu`
   for both milk replacer designations, so two keys carry the same Finnish string.
+- **Particulars with no term (T-214).** The stored 767/2009 (02009R0767-20181226) quotes no wording for Art. 15(b)
+  operator name and address, 15(c) establishment approval number, 15(d) batch or lot reference number or 15(e) net
+  quantity: it describes them. So `eu-core-terms.yaml` has no group for them, and none may be added from label
+  convention (a 'Lot' or 'Net weight' prefix is not in the act). Linking a key that is not prescribed wording would
+  fail a correct label, because `mandatory_particular` fails a panel that prints none of its terms. These four rules
+  stay withheld `data_missing` until a founder decides how they are detected (structured detectors, proposed on the
+  T-214 issue; D-31 allows term entries only). `worker/tests/test_engine_t214.py` holds that.
 
 ## Running the pipeline on staging
 Sessions hold only the dev identity, and staging's secrets are in the GitHub environment `staging` (docs/16), so the
