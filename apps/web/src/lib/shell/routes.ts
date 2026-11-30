@@ -34,7 +34,8 @@ export type WorkspaceRoute = {
 };
 
 export const WORKSPACE_ROUTES: WorkspaceRoute[] = [
-  { route: "/w/[workspace]", screens: ["S-NV2-001", "S-ONB-007", "S-TDY-001", "S-TDY-002", "S-TDY-003", "S-TDY-004", "S-TDY-005", "S-TDY-006", "S-TDY-007"], title: "Home", crumb: "Start", role: "viewer" },
+  // T-1108: Today (D-33) supersedes Home's page content here, so its frame leads (spec/screens.yaml, S-NV2-001's note).
+  { route: "/w/[workspace]", screens: ["S-TDY-001", "S-TDY-002", "S-TDY-003", "S-TDY-004", "S-TDY-005", "S-TDY-006", "S-TDY-007", "S-NV2-001", "S-ONB-007"], title: "Today", crumb: "Start", role: "viewer" },
   { route: "/w/[workspace]/products/[product]/check", screens: ["S-NV2-002", "S-PLN-004", "S-PLN-005"], title: "Upload & scope", crumb: "Check your label", role: "editor" },
   { route: "/w/[workspace]/products/[product]/report", screens: ["S-NV2-003", "S-FIX-001", "S-FIX-002", "S-FIX-003", "S-FIX-004", "S-FIX-005", "S-FIX-006", "S-FIX-007", "S-FIX-008", "S-FIX-009", "S-FIX-010", "S-FIX-011", "S-FIX-012", "S-FIX-013"], title: "Label report", crumb: "Check your label", role: "viewer" },
   { route: "/w/[workspace]/briefs/[product]", screens: ["S-NV2-004"], title: "Brief & formula", crumb: "New product", role: "editor" },
@@ -86,7 +87,8 @@ export type NavGroup = { label: string; items: NavItem[] };
  * go from a rail and are left out rather than drawn as dead links (question (c) on issue #24).
  */
 export const NAV: NavGroup[] = [
-  { label: "Start", items: [{ label: "Home", screen: "S-NV2-001", route: "/w/[workspace]" }] },
+  // Nutrivo 2.0's Home entry, renamed Today (founder, 27 Nov 2026: the build notes of S-TDY-001 in spec/screens.yaml).
+  { label: "Start", items: [{ label: "Today", screen: "S-TDY-001", route: "/w/[workspace]" }] },
   {
     label: "Portfolio",
     items: [
