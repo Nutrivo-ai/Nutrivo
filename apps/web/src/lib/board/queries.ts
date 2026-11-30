@@ -91,7 +91,10 @@ async function readCanCreate(supabase: Client, workspaceId: string): Promise<boo
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return false;
   const app = supabase.schema("app");
-  const person = ok("person", await app.from("people").select("id").eq("user_id", auth.user.id).maybeSingle());
+  const person = ok<{ id: string } | null>(
+    "person",
+    await app.from("people").select("id").eq("user_id", auth.user.id).is("tombstoned_at", null).maybeSingle(),
+  );
   if (!person) return false;
   const m = ok(
     "membership",
