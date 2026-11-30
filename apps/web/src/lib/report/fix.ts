@@ -414,7 +414,8 @@ export function buildFix(rows: FixRows): FixModel {
                 ? relBox(f.bbox_mm.map(Number), panel)
                 : null
             : null;
-          if (!f.citation) uncited++;
+          // A coverage withhold has no rule and, by design, no citation (engine/core.py): only a rule's finding counts.
+          if (!f.citation && f.rule_key) uncited++;
           const item: FixItem = {
             id: f.id,
             checkId: c.id,

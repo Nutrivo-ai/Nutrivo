@@ -469,4 +469,36 @@ test.describe("label report as Fix mode", () => {
     expect(unexpected).toEqual([]);
     expect(errors).toEqual([]);
   });
+
+  test("[T-1114] at 390 px (S-FIX-002): the Market select, View label as a dialog, 44 px targets, no sideways scroll", async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(context, editor, baseURL!);
+    const errors = watch(page);
+    await page.goto(`/w/${ws}/products/${productId}/report`);
+    await expect(fixReport(page)).toBeVisible();
+    const markets = await marketsOf(page);
+    expect(markets.length).toBeGreaterThan(1);
+    await chooseMarket(page, markets[1]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    // The phone's own controls, and every button and button-styled link the report shows at this width.
+    const targets = [
+      page.getByRole("combobox", { name: "Market" }),
+      page.getByRole("button", { name: "View label" }),
+      ...(await fixReport(page).getByRole("link", { name: /^(Upload revision|Download report)/ }).filter({ visible: true }).all()),
+    ];
+    for (const control of targets) {
+      expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    await page.getByRole("button", { name: "View label" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    // Pins are drawn at 24 px; each reaches 44 px through its ::before.
+    for (const pin of await dialog.locator("[data-pin]").all()) {
+      expect(await pin.evaluate((el) => parseFloat(getComputedStyle(el, "::before").width))).toBeGreaterThanOrEqual(44);
+    }
+    await axe(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(errors).toEqual([]);
+  });
 });

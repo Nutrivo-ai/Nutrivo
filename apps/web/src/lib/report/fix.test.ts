@@ -204,6 +204,10 @@ describe("Fix mode model (S-FIX-001, D07)", () => {
     const uncited = rows();
     uncited.findings = uncited.findings.map((f) => (f.id === "f-missing" ? { ...f, citation: null } : f));
     expect(buildFix(uncited).uncited).toBe(base.uncited + 1);
+    // A coverage withhold carries no rule and, by design, no citation: it is not an anomaly.
+    const coverage = finding("f-cov", "c-se-sv", "EU-SE", { state: "not_assessed", rule_key: null, citation: null, reason_code: "not_encoded" });
+    expect(buildFix(rows({ findings: [...rows().findings, coverage] })).uncited).toBe(base.uncited);
+    expect(base.uncited).toBe(0);
   });
 
   it("[D07.must.1] an older check job's results are never mixed into the latest; ?job= opens it read-only", () => {

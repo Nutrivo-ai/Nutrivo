@@ -296,7 +296,8 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   rail; it replaces S-NV2-003's content. A Market switch (buttons at 1600 px, a select at 390 px) picks a market. The
   label's panels are the checks of that market's latest check job, one `app.checks` row per printed panel, so each panel
   is its own result set (D07.must.1). Each panel is drawn to scale from its `app.text_objects`. There is no rendered
-  artwork image yet, so the drawing is the extracted text where it was printed. Pins sit at the finding's text object, or
+  artwork image yet, so the drawing is the extracted text where it was printed: S-FIX-001's note asks for the artwork
+  itself, and a founder accepted the extracted drawing for release 1.0 (30 Nov 2026, on #368). Pins sit at the finding's text object, or
   at its `bbox_mm`. Only the panels in one of the market's `ref.jurisdictions.languages` carry a state chip; the others
   read "Not a German-language panel".
 - **Checklist.** Fixes first, panel by panel. A fix with no place on the artwork heads its group as "Missing from this
@@ -337,11 +338,14 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   no-dead-controls crawl. `tests/e2e/support/fix.ts` reads result sets the same way at both widths, on the visible
   screen only (Next keeps the page navigated away from mounted but hidden). Baselines: the never-checked heading
   (S-FIX-009) and the no-permission heading (S-FIX-012), measured from their design files at 1600 px. The other S-FIX
-  frames draw the design's demo label (its findings, pins and panels), so they are compared by content, not by pixels;
+  frames draw the design's demo label (its findings, pins and panels), so they are compared by content, not by pixels,
+  under the founder's rule in §4 (30 Nov 2026, on #368); at 390 px (S-FIX-002) a test checks the Market select, View
+  label as a dialog, 44 px targets (pins are drawn at 24 px and reach 44 px through `::before`) and no sideways scroll;
   the error state (S-FIX-011) shares the heading style but has no route-level way to fail on the local stack.
 - **Seen, never silent.** Two checks of one job for the same market × panel keep the later one, and a finding with no
   stored citation shows none: neither should happen, and the page reports both to Sentry (`collapsed`, `uncited`)
-  rather than masking them. A withheld finding with no gap is reported too, except a model abstention or unavailable
+  rather than masking them. Only a finding with a `rule_key` counts as uncited: a coverage withhold carries no rule and,
+  by design, no citation (`engine/core.py`). A withheld finding with no gap is reported too, except a model abstention or unavailable
   model (`model_*` reason codes), which has no gap by nature (CLAUDE.md 6). A product whose only markets are outside the
   plan reads "No market in your plan has a check yet". With `?job=` on an older job, a market that job did not cover shows its latest result,
   editable; only the markets the job covered are read-only.

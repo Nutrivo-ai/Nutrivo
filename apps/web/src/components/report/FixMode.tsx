@@ -424,7 +424,8 @@ function PanelView({ p, sel, onSelect, compact }: { p: FixPanel; sel: string | n
                   aria-pressed={pressed}
                   onClick={() => onSelect(pin.itemId)}
                   className={cx(
-                    "absolute w-[24px] h-[24px] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-0 text-paper font-mono text-[12px] font-semibold cursor-pointer",
+                    // Drawn at 24 px as the design draws it; the ::before extends the touch target to 44 px (docs/20 at 390 px).
+                    "absolute w-[24px] h-[24px] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-0 text-paper font-mono text-[12px] font-semibold cursor-pointer before:content-[''] before:absolute before:-inset-[10px] before:rounded-[50%]",
                     pin.kind === "fix" ? "bg-action" : "bg-na",
                     pressed && "ring-2 ring-paper outline outline-2 outline-offset-2 outline-accent",
                   )}
