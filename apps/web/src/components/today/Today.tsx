@@ -110,7 +110,7 @@ function FirstTime({ today, canAdd }: { today: TodayModel; canAdd: boolean }) {
 function NothingOpen({ today }: { today: TodayModel }) {
   return (
     <section aria-labelledby="calm-h" data-region="nothing-open" className="border border-rule p-[32px] md:p-[40px] flex flex-col gap-[10px] max-w-[880px]">
-      <h2 id="calm-h" className="m-0 text-[24px] leading-[normal] font-semibold">
+      <h2 id="calm-h" className="m-0 text-[24px] leading-[normal] tracking-normal font-semibold">
         Nothing open
       </h2>
       <p className="m-0 text-[16px] leading-[1.5]">No blocked registrations, label findings, expiring documents or rule changes need you today.</p>
