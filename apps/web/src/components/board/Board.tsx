@@ -41,7 +41,7 @@ export function Board({ workspaceId, page }: { workspaceId: string; page: Loaded
   const { board, findings, canCreate } = page;
   return (
     // leading-normal: the design sets every line at the font's own line height, not the body's 1.55.
-    <div data-region="board" data-view={board.filters.view} className="flex flex-col gap-[20px] leading-normal">
+    <div data-region="board" data-view={board.filters.view} className="flex flex-col gap-[20px] leading-[normal]">
       <Intro workspaceId={workspaceId} page={page} />
       {board.productCount === 0 ? (
         <Empty workspaceId={workspaceId} canCreate={canCreate} />
@@ -104,7 +104,7 @@ function LinkButton({ href, primary, children }: { href: string; primary?: boole
 
 function Empty({ workspaceId, canCreate }: { workspaceId: string; canCreate: boolean }) {
   return (
-    <section data-region="empty" aria-labelledby="board-empty" className="border border-rule rounded-[12px] py-[40px] px-[24px] md:py-[56px] md:px-[48px] flex flex-col gap-[16px] items-start">
+    <section data-region="empty" data-pattern="empty" aria-labelledby="board-empty" className="border border-rule rounded-[12px] py-[40px] px-[24px] md:py-[56px] md:px-[48px] flex flex-col gap-[16px] items-start">
       <span className="font-mono text-[12px] text-n600 uppercase tracking-[0.08em]">No products yet</span>
       <h2 id="board-empty" className="m-0 text-[22px] md:text-[26px] font-semibold tracking-[-0.01em]">
         Add a product to see it against every market

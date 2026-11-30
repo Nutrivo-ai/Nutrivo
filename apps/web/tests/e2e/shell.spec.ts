@@ -200,9 +200,11 @@ test.describe("workspace shell", () => {
     await expect(page.locator("[data-placeholder]")).toHaveCount(0);
     await axe(page);
     await page.goto(`/w/${north}/board`);
-    // T-506: the board is built; a viewer opens it (here empty: no products yet).
+    // T-506: the board is built; a viewer opens it (here empty: no products yet). The loading screen and the streamed
+    // page share the screen id until the stream lands, so wait for the loading screen to go first.
+    await expect(page.getByText("Loading the board…")).toHaveCount(0);
     await expect(page.locator('main[data-screen="S-NV2-006"]')).toBeVisible();
-    await expect(page.getByText("No products on the board yet")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Add a product to see it against every market" })).toBeVisible();
     // Ben's own workspace and Ann's, nothing else.
     await switcher(page).click();
     await expect(entries(page)).toHaveText([new RegExp(EAST), new RegExp(NORTH)]);

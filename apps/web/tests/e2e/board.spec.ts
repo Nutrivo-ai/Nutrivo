@@ -252,11 +252,11 @@ test.describe("the board as the product matrix, and the findings across it", () 
     await page.locator('[data-region="showing"]').getByRole("link", { name: "Clear filters" }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/board$`));
     await expect(grid(page).locator('[role="row"][data-product]')).toHaveCount(2);
-    await page.getByLabel("Market").selectOption("EU-DE");
+    await page.locator('select[name="market"]').selectOption("EU-DE");
     await expect(page).toHaveURL(/market=EU-DE/);
     await expect(grid(page).locator("[role=columnheader][data-column]")).toHaveCount(1);
     // A market outside the plan is not offered.
-    await expect(page.getByLabel("Market").locator('option[value="US-TX"]')).toHaveCount(0);
+    await expect(page.locator('select[name="market"]').locator('option[value="US-TX"]')).toHaveCount(0);
 
     // A cell opens that product in that market; never queues a check.
     await cell(page, s.salmon, "EU-DE").getByRole("link").click();
@@ -377,7 +377,11 @@ test.describe("the board as the product matrix, and the findings across it", () 
     await signIn(context, viewer, baseURL!);
     await page.goto(`/w/${ws}/board`);
     await expect(grid(page)).toHaveAttribute("data-density", "comfortable");
-    const height = async () => (await row(page, s.salmon).boundingBox())!.height;
+    // The page streams into a hidden container first: measure the row once it is shown.
+    const height = async () => {
+      await expect(row(page, s.salmon)).toBeVisible();
+      return (await row(page, s.salmon).boundingBox())!.height;
+    };
     expect(await height()).toBeGreaterThanOrEqual(72);
     await page.getByRole("group", { name: "Density" }).getByRole("link", { name: "Compact" }).click();
     await expect(page).toHaveURL(/density=compact/);
