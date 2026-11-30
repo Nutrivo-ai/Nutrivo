@@ -176,6 +176,21 @@ class Tokens(unittest.TestCase):
                 return s, b
         self.assertTrue(run(PerStatement())["passed"])
 
+    def test_an_empty_rls_off_answer_is_no_tables(self):
+        """Run 46390862343 (#402): the API returned the Postgres array "{}", read as tables '{' and '}'."""
+        for empty in ("{}", [], "[]", None):
+            r = run(FakeApi(rows={(COPY, "rls_off"): [{"tables": empty}]}))
+            self.assertTrue(r["passed"], (empty, r["failures"]))
+
+    def test_rls_off_tables_are_named_in_either_form(self):
+        for answer in ('{plans,reports}', ["plans", "reports"], '["plans", "reports"]'):
+            r = run(FakeApi(rows={(COPY, "rls_off"): [{"tables": answer}]}))
+            self.assertIn("RLS is off on app tables in the copy: plans, reports", r["failures"], answer)
+
+    def test_rls_off_asks_for_json(self):
+        self.assertIn("json_agg(", rd.SQL["rls_off"])
+        self.assertNotIn("array_agg(", rd.SQL["rls_off"])
+
     def test_error_detail_is_one_short_line(self):
         self.assertEqual(rd.error_detail(json.dumps({"message": "a\n  b"}).encode()), "a b")
         self.assertEqual(rd.error_detail(b"not json"), "not json")
