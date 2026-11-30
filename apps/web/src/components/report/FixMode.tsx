@@ -87,7 +87,7 @@ type Loaded = Extract<FixPage, { kind: "loaded" }>;
 function NoAccess() {
   return (
     <section data-fix-state="no-permission" className="border border-rule rounded-control p-[24px] md:p-[40px] flex flex-col gap-[12px] max-w-[640px]">
-      <h2 className="m-0 text-[20px] font-semibold">You don’t have access to this label report</h2>
+      <h2 className="m-0 text-[20px] leading-[normal] tracking-normal font-semibold">You don’t have access to this label report</h2>
       <p className="m-0 text-[15px] leading-[1.5] text-n700">
         A workspace admin can give you access to this product. A link from another workspace, or one that is wrong, reads the
         same.
@@ -136,7 +136,7 @@ function NeverChecked({ workspaceId, productId, hasArtwork }: { workspaceId: str
       </p>
       <section className="border border-rule rounded-control p-[24px] md:p-[48px] flex flex-col gap-[14px] items-start">
         <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-n600">Not checked yet</p>
-        <h2 className="m-0 text-[22px] md:text-[26px] font-semibold">This product has no check yet</h2>
+        <h2 className="m-0 text-[22px] md:text-[26px] leading-[normal] tracking-normal font-semibold">This product has no check yet</h2>
         <p className="m-0 text-[15px] md:text-[16px] leading-[1.5] text-n700">
           {hasArtwork ? "Run a check on its current artwork, or upload a label first." : "Upload a label first, then run a check on it."}
         </p>

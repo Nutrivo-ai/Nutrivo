@@ -153,6 +153,10 @@ export type FixModel = {
   activeJobId: string | null;
   /** Withheld findings without a gap (reported to Sentry, #46 question 4). */
   ungapped: number;
+  /** Checks of one job left out because a later check of the same market × panel replaced them (reported to Sentry). */
+  collapsed: number;
+  /** Findings with no stored citation, which show none (every finding should carry one; reported to Sentry). */
+  uncited: number;
 };
 
 const LANGUAGE_NAMES = (() => {
@@ -352,6 +356,8 @@ export function buildFix(rows: FixRows): FixModel {
   };
 
   let ungapped = 0;
+  let collapsed = 0;
+  let uncited = 0;
   const markets: FixMarket[] = [...rows.markets]
     .sort((a, b) => a.node_id.localeCompare(b.node_id))
     .map((m) => {
@@ -362,6 +368,7 @@ export function buildFix(rows: FixRows): FixModel {
         if (!job || c.job_id !== job || c.node_id !== m.node_id) continue;
         const key = c.panel_id ?? c.language ?? c.id;
         const prev = byPanel.get(key);
+        if (prev) collapsed++; // the engine never writes two; should it, the page reports it rather than hiding it
         if (!prev || prev.at < c.at) byPanel.set(key, c);
       }
       const languages = m.languages ?? [];
@@ -401,6 +408,7 @@ export function buildFix(rows: FixRows): FixModel {
                 ? relBox(f.bbox_mm.map(Number), panel)
                 : null
             : null;
+          if (!f.citation) uncited++;
           const item: FixItem = {
             id: f.id,
             checkId: c.id,
@@ -533,6 +541,8 @@ export function buildFix(rows: FixRows): FixModel {
     initialMarket: ordered[0]?.nodeId ?? null,
     activeJobId: rows.activeJob?.id ?? null,
     ungapped,
+    collapsed,
+    uncited,
   };
 }
 

@@ -329,8 +329,15 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
 - **Tests:** `src/lib/report/fix.test.ts` holds the model: D07.main, D07.must.1, D07.must.2, D08.main, D08.must.2, Copy
   required term, and every heading and banner. `tests/e2e/report.spec.ts` runs a real check through the worker for
   D07.main, D07.must.1, D07.must.2, D08.main, D08.must.1 and D08.must.2, plus never checked, no access, axe and the
-  no-dead-controls crawl. `tests/e2e/support/fix.ts` reads result sets the same way at both widths. Not yet compared:
-  the S-FIX baseline regions, because no run has measured their coordinates.
+  no-dead-controls crawl. `tests/e2e/support/fix.ts` reads result sets the same way at both widths, on the visible
+  screen only (Next keeps the page navigated away from mounted but hidden). Baselines: the never-checked heading
+  (S-FIX-009) and the no-permission heading (S-FIX-012), measured from their design files at 1600 px. The other S-FIX
+  frames draw the design's demo label (its findings, pins and panels), so they are compared by content, not by pixels;
+  the error state (S-FIX-011) shares the heading style but has no route-level way to fail on the local stack.
+- **Seen, never silent.** Two checks of one job for the same market × panel keep the later one, and a finding with no
+  stored citation shows none: neither should happen, and the page reports both to Sentry (`collapsed`, `uncited`)
+  rather than masking them. With `?job=` on an older job, a market that job did not cover shows its latest result,
+  editable; only the markets the job covered are read-only.
 
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes

@@ -7,9 +7,18 @@
 // required term is tested on the model (src/lib/report/fix.test.ts).
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { expectLikeBaseline, type Region } from "./support/baseline";
 import { allResultSets, checklist, chooseMarket, fixReport, marketsOf, panelChecks } from "./support/fix";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
-import { axe, watch } from "./support/public";
+import { axe, maxDiffPixelRatio, watch } from "./support/public";
+
+// Regions of the S-FIX baselines the route draws verbatim, measured from the design files at 1600 px: the state
+// headings, whose wording and type do not depend on the product. The findings, pins and panels show the design's demo
+// label, so they are compared by their content above, not by pixels.
+const S_FIX: Record<"S-FIX-009" | "S-FIX-012", Region> = {
+  "S-FIX-009": { x: 81, y: 215, width: 300, height: 32, fractionY: 0 }, // "This product has no check yet"
+  "S-FIX-012": { x: 73, y: 178, width: 380, height: 24, fractionY: 0 }, // "You don’t have access to this label report"
+};
 
 const CHECK_MS = 90_000;
 const MARKETS = ["EU-AT", "EU-BE", "EU-DE", "EU-FR"];
@@ -403,6 +412,7 @@ test.describe("label report as Fix mode", () => {
     await expect(page.getByRole("button", { name: "Run check" })).toBeEnabled();
     await expect(page.getByRole("link", { name: "Upload a label" })).toHaveAttribute("href", `/w/${ws}/products/${unchecked.productId}/check`);
     await axe(page);
+    await expectLikeBaseline(page, page.getByRole("heading", { name: "This product has no check yet" }), "S-FIX-009", S_FIX["S-FIX-009"], maxDiffPixelRatio);
     await page.getByRole("button", { name: "Run check" }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${unchecked.productId}/checks/[0-9a-f-]{36}$`));
 
@@ -410,6 +420,7 @@ test.describe("label report as Fix mode", () => {
     await page.goto(`/w/${ws}/products/${randomUUID()}/report`);
     await expect(page.locator('[data-fix-state="no-permission"]')).toContainText("You don’t have access to this label report");
     await expect(page.getByRole("button", { name: /request access/i })).toHaveCount(0);
+    await expectLikeBaseline(page, page.getByRole("heading", { name: "You don’t have access to this label report" }), "S-FIX-012", S_FIX["S-FIX-012"], maxDiffPixelRatio);
 
     // No dead controls (docs/20 §4) in the report itself; the shell's own controls are crawled by its tests.
     const errors = watch(page);

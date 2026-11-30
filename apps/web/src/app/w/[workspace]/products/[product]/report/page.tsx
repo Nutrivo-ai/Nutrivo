@@ -35,5 +35,14 @@ export default async function Page({ params, searchParams }: PageProps<"/w/[work
       extra: { product, ungapped: page.model.ungapped },
     });
   }
+  if (page.kind === "loaded" && (page.model.collapsed > 0 || page.model.uncited > 0)) {
+    // Seen, never silent: a market × panel with two checks in one job shows the later one, and a finding with no stored
+    // citation shows none. Neither should happen; both are reported here rather than masked.
+    Sentry.captureMessage("label report: collapsed checks or findings without a citation", {
+      level: "warning",
+      tags: { screen: "S-FIX-001", request_id: requestId },
+      extra: { product, collapsed: page.model.collapsed, uncited: page.model.uncited },
+    });
+  }
   return <FixMode route="/w/[workspace]/products/[product]/report" workspaceId={workspace} productId={product} page={page} />;
 }

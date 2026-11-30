@@ -34,7 +34,7 @@ export function FixError({ route, requestId }: { route: string; requestId: strin
   return (
     <Screen route={route}>
       <div role="alert" data-fix-state="error" className="border border-rule rounded-control p-[24px] md:p-[40px] bg-panel flex flex-col gap-[12px] max-w-[640px]">
-        <h2 className="m-0 text-[20px] font-semibold">The label report didn’t load</h2>
+        <h2 className="m-0 text-[20px] leading-[normal] tracking-normal font-semibold">The label report didn’t load</h2>
         <p className="m-0 text-[15px] leading-[1.5] text-n700">Nothing has changed in this result. This page couldn’t reach it.</p>
         <div>
           <Button variant="primary" size="md" disabled={pending} onClick={() => start(() => router.refresh())}>

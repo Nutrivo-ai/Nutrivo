@@ -193,6 +193,18 @@ describe("Fix mode model (S-FIX-001, D07)", () => {
     expect(ids.sort()).toEqual(["f-additive", "f-claim", "f-missing", "f-se"]);
   });
 
+  it("[T-1114] two checks for one market × panel, or a finding with no citation, are counted for Sentry, never hidden", () => {
+    const base = buildFix(rows());
+    expect(base.collapsed).toBe(0);
+    const twin = check("c-de-de-2", "EU-DE", "p-de", "de", { at: "2026-11-27T11:00:00Z" });
+    const doubled = buildFix(rows({ checks: [...rows().checks, twin] }));
+    expect(doubled.collapsed).toBe(1);
+    expect(market(doubled, "EU-DE").panels.map((p) => p.checkId)).toContain("c-de-de-2");
+    const uncited = rows();
+    uncited.findings = uncited.findings.map((f) => (f.id === "f-missing" ? { ...f, citation: null } : f));
+    expect(buildFix(uncited).uncited).toBe(base.uncited + 1);
+  });
+
   it("[D07.must.1] an older check job's results are never mixed into the latest; ?job= opens it read-only", () => {
     const stale = check("c-de-old", "EU-DE", "p-de", "de", { job_id: OLD_JOB, label_state: "clear", at: "2026-11-01T10:00:00Z" });
     const withOld = rows({ checks: [...rows().checks, stale] });
