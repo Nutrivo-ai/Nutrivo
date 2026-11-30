@@ -47,7 +47,7 @@ describe("Check in progress: the job", () => {
     expect(view(job({ status: "running" }), { error: true })).toEqual({ kind: "running", checks: 0 });
   });
 
-  it("[D04.must.3] done carries the job's own counts, result sets per label state, and nothing else", () => {
+  it("[T-1115] done carries the job's own counts, result sets per label state, and nothing else", () => {
     const v = view(job({ status: "succeeded", progress: { outcome: "checked", checks: 4, clear: 1, action: 2, not_assessed: 1 } }));
     expect(v).toEqual({ kind: "done", checks: 4, clear: 1, action: 2, notAssessed: 1, again: false });
   });
@@ -194,13 +194,14 @@ describe("Check in progress: the steps (S-CHK-001 to 005)", () => {
 
 describe("Check in progress: the finished chips, per market from the job's own checks", () => {
   it("[D04.must.1] a market is Label clear only when every panel is clear; any action or Not assessed wins", () => {
+    const ok = { withheld_rule_keys: [], artwork_panels: { status: "extracted" } };
     const rows = toJobChecks([
-      { node_id: "EU-DE", language: "de", label_state: "action", check_findings: [{ count: 1 }] },
-      { node_id: "EU-DE", language: "en", label_state: "clear", check_findings: [{ count: 0 }] },
-      { node_id: "EU-SE", language: "sv", label_state: "clear", check_findings: [] },
-      { node_id: "EU-FI", language: "fi", label_state: "clear", check_findings: null },
-      { node_id: "EU-FI", language: "sv", label_state: "not_assessed", check_findings: [{ count: 0 }] },
-      { node_id: "EU-DK", language: "da", label_state: "something new", check_findings: null },
+      { node_id: "EU-DE", language: "de", label_state: "action", ...ok, check_findings: [{ count: 1 }] },
+      { node_id: "EU-DE", language: "en", label_state: "clear", ...ok, check_findings: [{ count: 0 }] },
+      { node_id: "EU-SE", language: "sv", label_state: "clear", ...ok, check_findings: [] },
+      { node_id: "EU-FI", language: "fi", label_state: "clear", ...ok, check_findings: null },
+      { node_id: "EU-FI", language: "sv", label_state: "not_assessed", ...ok, check_findings: [{ count: 0 }] },
+      { node_id: "EU-DK", language: "da", label_state: "something new", ...ok, check_findings: null },
     ]);
     expect(marketResults(rows)).toEqual([
       { nodeId: "EU-DE", state: "action", open: 1, actionLanguages: ["de"] },
@@ -208,6 +209,16 @@ describe("Check in progress: the finished chips, per market from the job's own c
       { nodeId: "EU-FI", state: "not_assessed", open: 0, actionLanguages: [] },
       { nodeId: "EU-SE", state: "clear", open: 0, actionLanguages: [] },
     ]);
+  });
+
+  it("[D04.must.1] a panel reads clear by Fix mode's rule: the engine's clear with nothing withheld and the panel readable", () => {
+    const row = { node_id: "EU-SE", language: "sv", label_state: "clear", check_findings: null };
+    const state = (r: Partial<{ withheld_rule_keys: string[] | null; artwork_panels: { status: string } | null }>) =>
+      marketResults(toJobChecks([{ ...row, withheld_rule_keys: [], artwork_panels: { status: "extracted" }, ...r }]))[0].state;
+    expect(state({})).toBe("clear");
+    expect(state({ withheld_rule_keys: ["eu.767.claim.x"] })).toBe("not_assessed");
+    expect(state({ artwork_panels: { status: "not_assessable" } })).toBe("not_assessed");
+    expect(state({ artwork_panels: null })).toBe("not_assessed");
   });
 
   it("[T-1115] markets read by name; a node that is not one country keeps its id", () => {

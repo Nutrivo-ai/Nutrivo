@@ -7,14 +7,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { CheckScope, MarketResult, ProgressView } from "@/lib/checks/inProgress";
 import { REPO_ROOT } from "../../../tests/visual/screens";
-import { CheckProgressView, stampFor, type RetryState } from "./CheckInProgress";
+import { CheckProgressView, stampFor } from "./CheckInProgress";
 
 const WS = "20000000-0000-4000-8111-00000000000a";
 const PR = "20000000-0000-4000-8111-00000000000b";
 const JOB = "20000000-0000-4000-8111-00000000000c";
 const SCOPE: CheckScope = { nodeIds: ["EU-DE", "EU-SE", "EU-DK", "EU-FI"], panels: 5, languages: ["de", "sv", "da", "fi", "en"] };
 
-type Opts = { slow?: boolean; took?: string | null; results?: MarketResult[] | null; moving?: boolean; retry?: RetryState; stamp?: string | null; unreadable?: boolean };
+type Opts = { slow?: boolean; took?: string | null; results?: MarketResult[] | null; moving?: boolean; stamp?: string | null; unreadable?: boolean };
 
 const render = (view: ProgressView, o: Opts = {}) =>
   renderToStaticMarkup(
@@ -33,8 +33,6 @@ const render = (view: ProgressView, o: Opts = {}) =>
       resultsUnreadable={o.unreadable}
       moving={o.moving ?? false}
       report={`/w/${WS}/products/${PR}/report`}
-      retry={o.retry}
-      onRetry={() => {}}
       onCheckAgain={() => {}}
     />,
   );
@@ -99,7 +97,7 @@ describe("Check in progress view (S-CHK)", () => {
     expect(html).toContain(`href="/w/${WS}/products/${PR}"`);
   });
 
-  it("[D04.must.4] finished (S-CHK-004): Checked in n seconds, per-market chips with glyphs, Open Fix mode", () => {
+  it("[T-1115] finished (S-CHK-004): Checked in n seconds, per-market chips with glyphs, Open Fix mode", () => {
     const html = render({ kind: "done", ...finished }, { took: "Checked in 38 seconds", results: RESULTS, moving: true });
     expect(html).toContain("Label check · Finished");
     expect(html).toContain("Checked in 38 seconds");
@@ -142,27 +140,20 @@ describe("Check in progress view (S-CHK)", () => {
     expect(html).not.toContain("data-chips");
   });
 
-  it("[D04.fail.1] failed (S-CHK-005): an alert with how far it got, the reason and the job reference, Retry and Back", () => {
-    const html = render({ kind: "failed", reason: "The ruleset this check was pinned to is not released, so nothing was assessed. Run the check again.", checks: 6 });
+  it("[D04.fail.1] failed (S-CHK-005): an alert with how far it got, the reason and the job reference and Back to product (no Retry check, issue 369)", () => {
+    const html = render({ kind: "failed", reason: "The ruleset this check was pinned to is not released, so nothing was assessed.", checks: 6 });
     expect(html).toContain('role="alert"');
     expect(html).toContain("Check failed");
     expect(html).toContain("Market and language checks stopped at 6 of 20. No results were saved from this run.");
     expect(html).toContain("not released");
     expect(html).toContain(`Error reference ${JOB}`);
-    expect(html).toContain(">Retry check<");
+    expect(html).not.toContain("Retry check");
+    expect(html).not.toContain("<button");
+    expect(html).toContain("upload a new revision or change the markets");
     expect(html).toContain(`href="/w/${WS}/products/${PR}"`);
     expect(html).toMatch(/data-step="markets" data-state="stopped"/);
     expect(html).toContain('data-segment="stopped"');
     expect(html).not.toContain("Open Fix mode");
-  });
-
-  it("[T-1115] Retry check that returns the same stopped job says why, instead of doing nothing", () => {
-    const failed = { kind: "failed" as const, reason: "r", checks: 6 };
-    expect(render(failed, { retry: { status: "same" } })).toContain("already tried");
-    expect(render(failed, { retry: { status: "refused", title: "No ruleset has been released yet", body: "Nothing was run." } })).toContain(
-      "No ruleset has been released yet",
-    );
-    expect(render(failed, { retry: { status: "busy" } })).toMatch(/<button[^>]*disabled=""[^>]*>Retry check/);
   });
 
   it("[T-1111] stalled and unreadable: said, with Check again, never an endless spinner", () => {

@@ -344,11 +344,12 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   - Queued: every step waits.
   - Running: `role=status` with "n of N market and language checks done".
   - Slow: still running past `spec/nfr.yaml` `check_completion_p95_s` (120 s), with "keeps running if you leave" and Back to product.
-  - Finished: Checked in n seconds, and per-market chips from the job's own `app.checks` rows. A market is Action needed with its open items and the panel languages; it is Not assessed when any panel is; it is Label clear only when every panel is clear. Then on to Fix mode (the label report) after 1.5 s, or straight away under reduced motion.
+  - Finished: Checked in n seconds, and per-market chips from the job's own `app.checks` rows. A market is Action needed with its open items and the panel languages; it is Not assessed when any panel is; it is Label clear only when every panel is clear. A panel counts as clear by the same rule as Fix mode (`lib/report/fix.ts`): the engine's own `label_state` clear, no `withheld_rule_keys` and its panel readable (`extracted`); anything else reads Not assessed. Then on to Fix mode (the label report) after 1.5 s, or straight away under reduced motion.
   - Withheld: says nothing is Clear and stays.
-  - Failed: `role=alert` with "stopped at n of N, no results were saved", the plain reason, the job id as the error reference, Retry check and Back to product.
+  - Failed: `role=alert` with "stopped at n of N, no results were saved", the plain reason, the job id as the error reference, what starts a new check, and Back to product. No Retry check (below).
   - Stalled and unreadable: as in T-1111.
-- **Retry check** calls `app.request_check`. A failed job's idempotency key is unchanged until the artwork, ruleset, classification, markets or formula change, and `private.enqueue` returns the existing failed job. So when the same job comes back, the screen says it was already tried and what would let it run again. Requeuing a failed check needs a database change (question on #369).
+- **No Retry check (conservative choice, PR #413, pending the founder question on #369).** The design and the build notes have Retry check request a new check through `app.request_check`. But a failed job's idempotency key is unchanged until the artwork, ruleset, classification, markets or formula change, and `private.enqueue` returns the existing failed job, so the button could not start a new check. It is left out rather than shown doing nothing. The alert says instead that a new check starts when the label or its scope changes (a new revision, or a change of markets). If the founders choose to have `request_check` requeue a failed job (as `request_envelope` does), the control comes back with that change.
+- **Panels counted** from the artwork's latest extraction run once it is no longer queued or running, whatever its outcome, as the worker does (`engine/store.py`).
 - **Motion.** The active step and its market segment pulse through `.chk-live`, which `globals.css` animates only under `prefers-reduced-motion: no-preference`.
 - **Layout.** The built rail is kept, and the design's own menu and breadcrumb are not built. The label column shows the checked artwork's version and file name: there is no rendered pack image yet. The column is hidden on a phone, where the steps take the full width (S-CHK-006). Radii are Cobalt's 3 px, not the design's 10 px.
 - **Tests:**
@@ -357,12 +358,19 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
     - queued then running counted over Realtime;
     - reduced motion;
     - slow;
-    - finished with Checked in 38 seconds, including under reduced motion;
-    - `D04.fail.1` with Retry check;
+    - finished with Checked in 38 seconds, including under reduced motion, and opened after it finished (it stays);
+    - `D04.fail.1`, with no Retry check;
     - no-permission;
     - the no-dead-controls crawl;
     - 390 px;
-    - the Label read step against the S-CHK-001 baseline.
+    - the visual comparison (docs/20 §4), regions measured from each design file at 1600 px (the phone strip for S-CHK-006), every edge on a whole pixel:
+      S-CHK-001 the "Label check · Running" eyebrow, the "Checking the label" headline and the Label read step;
+      S-CHK-002 the Queued eyebrow and headline;
+      S-CHK-003 the "Running · slow" eyebrow, the "Still checking" headline and the slow note's sentence (its link is Cobalt's, not the design's underlined blue);
+      S-CHK-004 the Finished eyebrow and the Label read step (Open Fix mode is the kit's md button, 13.5 px, not the design's 15 px one, so it is checked by content);
+      S-CHK-005 the Failed eyebrow and the "Check failed" headline (the alert's action row is not compared: the design's Retry check is left out);
+      S-CHK-006 the failed frame's "Check failed" headline at 390 px.
+      The steps' counts, chips, timestamps and headlines with a time carry the design's demo figures and are checked by content.
   - `src/components/checks/CheckInProgress.test.tsx` renders every state.
   - `src/lib/checks/inProgress.test.ts` covers the steps, segments, slow (against `spec/nfr.yaml`) and the timing.
 

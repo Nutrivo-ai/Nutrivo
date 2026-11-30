@@ -9,7 +9,7 @@
 // changes: they are never put on the queue, so the worker never takes them, and Realtime carries each change to the
 // page under the jobs read policy (read_scoped). Loading is the shared ShellLoading and a read error goes to the
 // workspace error boundary, both tested with the shell; done with verdicts, slow, failed and stalled are also rendered
-// in CheckInProgress.test.tsx. The Label read step is compared with the S-CHK-001 baseline; axe runs on every state;
+// in CheckInProgress.test.tsx. Each state's data-independent regions are compared with its S-CHK baseline (S_CHK below); axe runs on every state;
 // the crawl follows every link and finds a button only where one is expected.
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
@@ -21,11 +21,33 @@ const STEP_MS = 90_000;
 const MARKETS = ["EU-AT", "EU-DE"];
 const EMPTY = "0000.00-empty";
 
-// Regions of the S-CHK-001 baseline at 1600 px. The Label read step is drawn the same for any running check; the rest of
-// the steps carry the design's demo figures (5 panels, 4 markets) where this check has its own.
-const S_CHK_001: Record<string, Region> = {
-  labelRead: { x: 661, y: 192, width: 818, height: 60 },
-};
+// The regions of each S-CHK baseline that do not depend on data (docs/20 §4), measured in the design files themselves:
+// served and drawn as tests/visual/baselines.spec.ts draws them (1600 × 1000, RENDER_ARGS, fonts ready), so the
+// coordinates are the baselines' own. Each design edge falls on a whole pixel, so the route's element is snapped to one. A text region is
+// as wide as its text in the design; the steps, counts, chips and timestamps carry the design's demo figures and are
+// checked by content instead. S-CHK-006 is the phone strip (2270 px, one 356 px frame per state); the failed frame's
+// heading is compared at 390 px.
+const WHOLE = { fractionX: 0, fractionY: 0 };
+// The eyebrow's box is 18 px (the inherited 1.5 line height) where the design's is 15 px (21 and 18 for the slow note's
+// sentence), so its text sits 1.5 px lower:
+// placed half a pixel down, its glyphs land on the same whole pixels as the design's, 2 px further into the box.
+const EYEBROW = { fractionX: 0, fractionY: 0.5 };
+const S_CHK = {
+  "S-CHK-001": {
+    eyebrow: { x: 660, y: 74, width: 172, height: 17, ...EYEBROW },
+    headline: { x: 660, y: 99, width: 256, height: 36, ...WHOLE },
+    labelRead: { x: 661, y: 192, width: 818, height: 62, ...WHOLE },
+  },
+  "S-CHK-002": { eyebrow: { x: 660, y: 74, width: 164, height: 17, ...EYEBROW }, headline: { x: 660, y: 99, width: 111, height: 36, ...WHOLE } },
+  "S-CHK-003": {
+    eyebrow: { x: 660, y: 74, width: 229, height: 17, ...EYEBROW },
+    headline: { x: 660, y: 99, width: 184, height: 36, ...WHOLE },
+    slowNote: { x: 679, y: 204, width: 501, height: 21, ...EYEBROW },
+  },
+  "S-CHK-004": { eyebrow: { x: 660, y: 74, width: 180, height: 17, ...EYEBROW }, labelRead: { x: 661, y: 192, width: 818, height: 62, ...WHOLE } },
+  "S-CHK-005": { eyebrow: { x: 660, y: 74, width: 164, height: 17, ...EYEBROW }, headline: { x: 660, y: 99, width: 170, height: 36, ...WHOLE } },
+  "S-CHK-006": { failedHeadline: { x: 1777, y: 123, width: 141, height: 29, ...WHOLE } },
+} satisfies Record<string, Record<string, Region>>;
 
 type Seeded = { productId: string; artworkId: string };
 
@@ -103,6 +125,12 @@ async function setJob(id: string, change: JobChange) {
 const later = (iso: string, seconds: number) => new Date(Date.parse(iso) + seconds * 1000).toISOString();
 const region = (page: Page) => page.locator('[data-region="check-progress"]');
 const step = (page: Page, key: string) => page.locator(`[data-step="${key}"]`);
+// The check's own status block (role=status): the shell's loading placeholders are role=status too while they last.
+const checkStatus = (page: Page) => page.locator('[role="status"][data-check-status]');
+// The failed alert (role=alert): Next's route announcer is role=alert too.
+const failedAlert = (page: Page) => page.locator('[role="alert"][data-check-failed]');
+const eyebrow = (page: Page) => checkStatus(page).locator(":scope > span").first();
+const headline = (page: Page) => checkStatus(page).locator("h2");
 
 test.describe("S-CHK Check in progress", () => {
   test.skip(!haveStack(), "needs the local Supabase stack and the worker: run through scripts/ci/e2e.sh (make e2e)");
@@ -167,15 +195,17 @@ test.describe("S-CHK Check in progress", () => {
     const errors = watch(page);
     await page.goto(url(job.id));
     await expect(region(page)).toHaveAttribute("data-progress", "queued");
-    await expect(page.locator('[role="status"]')).toContainText("Label check · Queued");
+    await expect(checkStatus(page)).toContainText("Label check · Queued");
     await expect(page.locator('[data-step][data-state="waiting"]')).toHaveCount(4);
     await expect(page.locator("[data-stamp]")).toHaveText(/^Queued at \d\d:\d\d:\d\d · .+ elapsed$/);
+    await expectLikeBaseline(page, eyebrow(page), "S-CHK-002", S_CHK["S-CHK-002"].eyebrow, maxDiffPixelRatio);
+    await expectLikeBaseline(page, headline(page), "S-CHK-002", S_CHK["S-CHK-002"].headline, maxDiffPixelRatio);
     await axe(page);
 
     await setJob(job.id, { status: "running", progress: { checks: 1 } });
     await expect(region(page)).toHaveAttribute("data-progress", "running", { timeout: 15_000 });
-    await expect(page.locator('[role="status"]')).toContainText("Checking the label");
-    await expect(page.locator('[role="status"]')).toContainText("1 of 2 market and language checks done.");
+    await expect(checkStatus(page)).toContainText("Checking the label");
+    await expect(checkStatus(page)).toContainText("1 of 2 market and language checks done.");
     await expect(step(page, "markets")).toHaveAttribute("data-state", "active");
     await expect(page.locator('[data-market="EU-AT"]')).toContainText("Checked");
     await expect(page.locator('[data-market="EU-DE"]')).toContainText("Checking");
@@ -183,7 +213,9 @@ test.describe("S-CHK Check in progress", () => {
     // Nothing is a verdict until the job has finished.
     await expect(page.locator("[data-chips]")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open Fix mode" })).toHaveCount(0);
-    await expectLikeBaseline(page, step(page, "read"), "S-CHK-001", S_CHK_001.labelRead, maxDiffPixelRatio);
+    await expectLikeBaseline(page, step(page, "read"), "S-CHK-001", S_CHK["S-CHK-001"].labelRead, maxDiffPixelRatio);
+    await expectLikeBaseline(page, eyebrow(page), "S-CHK-001", S_CHK["S-CHK-001"].eyebrow, maxDiffPixelRatio);
+    await expectLikeBaseline(page, headline(page), "S-CHK-001", S_CHK["S-CHK-001"].headline, maxDiffPixelRatio);
     await axe(page);
 
     await setJob(job.id, { progress: { checks: 2 } });
@@ -209,11 +241,14 @@ test.describe("S-CHK Check in progress", () => {
     await signIn(context, editor, baseURL!);
     await page.goto(url(job.id));
     await expect(region(page)).toHaveAttribute("data-slow", "true");
-    await expect(page.locator('[role="status"]')).toContainText("Label check · Running · slow");
-    await expect(page.locator('[role="status"]')).toContainText("Still checking");
+    await expect(checkStatus(page)).toContainText("Label check · Running · slow");
+    await expect(checkStatus(page)).toContainText("Still checking");
     await expect(page.locator("[data-slow-note]")).toContainText("The check keeps running if you leave this page.");
     await expect(page.locator("[data-slow-note]").getByRole("link", { name: "Back to product" })).toHaveAttribute("href", `/w/${ws}/products/${seeded.productId}`);
     await expect(page.locator("[data-stamp]")).toContainText("slow after 2 minutes");
+    await expectLikeBaseline(page, eyebrow(page), "S-CHK-003", S_CHK["S-CHK-003"].eyebrow, maxDiffPixelRatio);
+    await expectLikeBaseline(page, headline(page), "S-CHK-003", S_CHK["S-CHK-003"].headline, maxDiffPixelRatio);
+    await expectLikeBaseline(page, page.locator("[data-slow-note] > span"), "S-CHK-003", S_CHK["S-CHK-003"].slowNote, maxDiffPixelRatio);
     await axe(page);
   });
 
@@ -232,6 +267,20 @@ test.describe("S-CHK Check in progress", () => {
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${seeded.productId}/report$`), { timeout: 10_000 });
   });
 
+  test("[T-1115] finished (S-CHK-004) opened after it finished: it stays, with Open Fix mode, like the baseline", async ({ page, context, baseURL }) => {
+    const job = await seedJob(ws, seeded, MARKETS, { status: "succeeded", progress: { outcome: "checked", checks: 2, clear: 1, action: 1, not_assessed: 0 }, agoSeconds: 60 });
+    await signIn(context, editor, baseURL!);
+    await page.goto(url(job.id));
+    await expect(page.locator('[data-check-terminal="done"]')).toBeVisible();
+    await expect(page.locator("[data-moving-on]")).toHaveCount(0);
+    const openFix = page.getByRole("link", { name: "Open Fix mode" });
+    await expect(openFix).toHaveAttribute("href", `/w/${ws}/products/${seeded.productId}/report`);
+    await expectLikeBaseline(page, eyebrow(page), "S-CHK-004", S_CHK["S-CHK-004"].eyebrow, maxDiffPixelRatio);
+    await expectLikeBaseline(page, step(page, "read"), "S-CHK-004", S_CHK["S-CHK-004"].labelRead, maxDiffPixelRatio);
+    await axe(page);
+    await expect(page).toHaveURL(new RegExp(`/checks/${job.id}$`));
+  });
+
   test("[T-1115] finished under reduced motion goes straight on to Fix mode", async ({ page, context, baseURL }) => {
     const job = await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 } });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -242,23 +291,25 @@ test.describe("S-CHK Check in progress", () => {
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${seeded.productId}/report$`), { timeout: 15_000 });
   });
 
-  test("[D04.fail.1] failed (S-CHK-005) for no released ruleset: an alert with how far it got, Retry check and Back to product", async ({ page, context, baseURL }) => {
+  test("[D04.fail.1] failed (S-CHK-005) for no released ruleset: an alert with how far it got and Back to product, no Retry check (issue 369)", async ({ page, context, baseURL }) => {
     const job = await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "NoReleasedRuleset: P0003", attempts: 3, progress: { checks: 1 }, agoSeconds: 60 });
     await signIn(context, editor, baseURL!);
     const errors = watch(page);
     await page.goto(url(job.id));
     await expect(region(page)).toHaveAttribute("data-progress", "failed");
-    const alert = page.getByRole("alert");
+    const alert = failedAlert(page);
     await expect(alert).toContainText("Market and language checks stopped at 1 of 2. No results were saved from this run.");
     await expect(alert).toContainText("not released");
     await expect(alert).toContainText(`Error reference ${job.id}`);
     await expect(step(page, "markets")).toHaveAttribute("data-state", "stopped");
     await expect(alert.getByRole("link", { name: "Back to product" })).toHaveAttribute("href", `/w/${ws}/products/${seeded.productId}`);
     await expect(page.getByRole("link", { name: "Open Fix mode" })).toHaveCount(0);
+    await expectLikeBaseline(page, eyebrow(page), "S-CHK-005", S_CHK["S-CHK-005"].eyebrow, maxDiffPixelRatio);
+    await expectLikeBaseline(page, headline(page), "S-CHK-005", S_CHK["S-CHK-005"].headline, maxDiffPixelRatio);
     await axe(page);
-    // Retry check asks app.request_check again: the product's current check (the one the main path ran) opens.
-    await alert.getByRole("button", { name: "Retry check" }).click();
-    await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${seeded.productId}/checks/(?!${job.id})[0-9a-f-]{36}$`));
+    // No Retry check: app.request_check would hand back this same failed job (issue 369). The alert says what starts a new one.
+    await expect(alert.getByRole("button")).toHaveCount(0);
+    await expect(alert).toContainText("upload a new revision or change the markets");
     expect(errors).toEqual([]);
   });
 
@@ -278,13 +329,13 @@ test.describe("S-CHK Check in progress", () => {
     await expect(page.getByText("This check is not one you can open")).toBeVisible();
   });
 
-  test("[T-1115] no dead controls: every link on each state resolves, and only Retry check is a button, on failed", async ({ page, context, baseURL }) => {
+  test("[T-1115] no dead controls: every link on each state resolves, and no state has a button", async ({ page, context, baseURL }) => {
     await signIn(context, editor, baseURL!);
     const errors = watch(page);
     const states: { job: string; buttons: string[] }[] = [
       { job: (await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 }, agoSeconds: 200 })).id, buttons: [] },
       { job: (await seedJob(ws, seeded, MARKETS, { status: "succeeded", progress: { outcome: "checked", checks: 2, not_assessed: 2 } })).id, buttons: [] },
-      { job: (await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "boom" })).id, buttons: ["Retry check"] },
+      { job: (await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "boom" })).id, buttons: [] },
     ];
     for (const { job, buttons } of states) {
       await page.goto(url(job));
@@ -310,7 +361,7 @@ test.describe("S-CHK Check in progress", () => {
       const running = await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 } });
       await signIn(context, editor, baseURL!);
       await page.goto(url(running.id));
-      await expect(page.locator('[role="status"]')).toContainText("Checking the label");
+      await expect(checkStatus(page)).toContainText("Checking the label");
       await expect(page.locator('[data-step]')).toHaveCount(4);
       await expect(page.locator("[data-segment]")).toHaveCount(2);
       await expect(page.getByRole("complementary", { name: "Label being checked" })).toBeHidden();
@@ -321,9 +372,11 @@ test.describe("S-CHK Check in progress", () => {
 
       const failed = await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "boom", progress: { checks: 1 } });
       await page.goto(url(failed.id));
-      const retry = page.getByRole("alert").getByRole("button", { name: "Retry check" });
-      await expect(retry).toBeVisible();
-      expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const back = failedAlert(page).getByRole("link", { name: "Back to product" });
+      await expect(back).toBeVisible();
+      await expect(headline(page)).toHaveText("Check failed");
+      await expectLikeBaseline(page, headline(page), "S-CHK-006", S_CHK["S-CHK-006"].failedHeadline, maxDiffPixelRatio);
+      expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await axe(page);
     });
   });

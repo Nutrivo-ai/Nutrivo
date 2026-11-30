@@ -87,7 +87,8 @@ async function checkedLabel(db: Db, productId: string, artworkId: string | undef
   if (!artwork) return none;
   const found = { ...none, artwork: { version: artwork.version, fileName: artwork.fileName } };
   const run = artwork.run;
-  if (!run || (run.status !== "succeeded" && run.status !== "partial")) return found;
+  // As the worker (engine/store.py): the latest run counts once it is no longer queued or running, whatever its outcome.
+  if (!run || run.status === "queued" || run.status === "running") return found;
   const panels = await readPanels(db, run.id);
   const languages = [...new Set(panels.filter((p) => p.status === "extracted" && p.language).map((p) => p.language!))];
   return { ...found, panels: panels.length, languages };

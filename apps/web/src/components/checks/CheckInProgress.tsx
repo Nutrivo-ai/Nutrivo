@@ -3,7 +3,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Button, ButtonLink, ErrorState, StateGlyph } from "@/components/kit";
+import { ButtonLink, ErrorState, StateGlyph } from "@/components/kit";
 import { Screen } from "@/components/shell";
 import { languageName } from "@/lib/artwork/describe";
 import {
@@ -28,7 +28,6 @@ import {
 } from "@/lib/checks/inProgress";
 import { useCheckJob } from "@/lib/checks/progress";
 import { readJobChecks } from "@/lib/checks/results";
-import { requestCheck } from "@/lib/checks/run";
 import type { JobRow } from "@/lib/jobs/watch";
 import { tileLabel } from "@/lib/report/model";
 import { createClient } from "@/lib/supabase/client";
@@ -53,7 +52,6 @@ export type CheckInProgressProps = {
 };
 
 type Results = { status: "loading" } | { status: "ok"; markets: MarketResult[] } | { status: "error" };
-export type RetryState = { status: "idle" } | { status: "busy" } | { status: "same" } | { status: "refused"; title: string; body: string };
 
 /**
  * S-CHK-001 to 006 (D-33): one check job (app.jobs, kind check) from queued to its terminal state as the design's four
@@ -75,7 +73,6 @@ export function CheckInProgress(props: CheckInProgressProps) {
   const moving = movesOn(openedTerminal, view);
   const finished = view.kind === "done" || view.kind === "withheld";
   const results = useJobResults(db, props.initial.id, finished);
-  const [retry, setRetry] = useState<RetryState>({ status: "idle" });
 
   useEffect(() => {
     if (!moving) return;
@@ -86,19 +83,6 @@ export function CheckInProgress(props: CheckInProgressProps) {
   useEffect(() => {
     if (view.kind === "stalled") Sentry.captureMessage("check job not terminal after the lease", { level: "warning", tags: { area: "check", job_id: props.initial.id, request_id: props.requestId ?? "none" } });
   }, [view.kind, props.initial.id, props.requestId]);
-
-  const onRetry = async () => {
-    setRetry({ status: "busy" });
-    try {
-      const result = await requestCheck(db, props.productId, props.requestId ?? undefined);
-      if (!result.ok) return setRetry({ status: "refused", title: result.refusal.title, body: result.refusal.body });
-      if (result.jobId === props.initial.id) return setRetry({ status: "same" });
-      router.push(`/w/${props.workspaceId}/products/${props.productId}/checks/${result.jobId}`);
-    } catch (error) {
-      Sentry.captureException(error, { tags: { area: "check", request_id: props.requestId ?? "none" } });
-      setRetry({ status: "refused", title: "The check was not started", body: "Nothing was run and nothing was counted. Try again." });
-    }
-  };
 
   const took = terminal && view.kind !== "failed" ? checkedIn(createdAt, updatedAt) : null;
   return (
@@ -118,8 +102,6 @@ export function CheckInProgress(props: CheckInProgressProps) {
         resultsUnreadable={results.status === "error"}
         moving={moving}
         report={report}
-        retry={retry}
-        onRetry={() => void onRetry()}
         onCheckAgain={() => setGeneration((g) => g + 1)}
       />
     </Screen>
@@ -227,8 +209,6 @@ export function CheckProgressView({
   resultsUnreadable = false,
   moving,
   report,
-  retry = { status: "idle" },
-  onRetry,
   onCheckAgain,
 }: {
   workspaceId: string;
@@ -246,8 +226,6 @@ export function CheckProgressView({
   resultsUnreadable?: boolean;
   moving: boolean;
   report: string;
-  retry?: RetryState;
-  onRetry: () => void;
   onCheckAgain: () => void;
 }) {
   const productHref = `/w/${workspaceId}/products/${productId}`;
@@ -287,7 +265,7 @@ export function CheckProgressView({
           className="flex flex-col gap-[6px] md:gap-[8px]"
         >
           <span className={`${mono} text-[11px] md:text-[12px] text-n600 uppercase tracking-[0.08em]`}>Label check · {copy.eyebrow}</span>
-          <h2 id="chk-h" className="m-0 text-[24px] md:text-[30px] leading-[1.2] font-semibold tracking-[-0.015em]">
+          <h2 id="chk-h" className="m-0 text-[24px] md:text-[30px] leading-[1.2] font-semibold tracking-normal md:tracking-[-0.015em]">
             {copy.headline}
           </h2>
           <p className="m-0 text-[15px] md:text-[16px] leading-[1.5] text-n600">{copy.sub}</p>
@@ -326,25 +304,14 @@ export function CheckProgressView({
             <span className={`${mono} text-[12px] text-n600`}>
               {view.reason} · Error reference {jobId}
             </span>
-            <div className="flex gap-[10px] flex-wrap items-center">
-              <Button variant="primary" size="md" onClick={onRetry} disabled={retry.status === "busy"} className="min-h-[44px] max-md:w-full">
-                Retry check
-              </Button>
-              <a href={productHref} className="text-[14px] font-medium py-[12px] px-[8px]">
-                Back to product
-              </a>
-            </div>
-            {retry.status === "same" ? (
-              <p data-retry="same" className="m-0 text-[13.5px] leading-[1.5] text-n700">
-                This artwork, ruleset and scope were already tried, and that check stopped. It can run again once one of them
-                changes: upload a new revision or change the markets on the product.
-              </p>
-            ) : null}
-            {retry.status === "refused" ? (
-              <p data-retry="refused" className="m-0 text-[13.5px] leading-[1.5] text-n700">
-                <strong className="font-semibold">{retry.title}.</strong> {retry.body}
-              </p>
-            ) : null}
+            {/* No Retry check: app.request_check returns this same failed job until the artwork, ruleset, classification,
+                markets or formula change, so a button here could not start a new check (issue 369, PR 413). */}
+            <p data-check-again className="m-0 text-[13.5px] leading-[1.5] text-n700">
+              A new check starts when the label or its scope changes: upload a new revision or change the markets on the product.
+            </p>
+            <a href={productHref} className="self-start min-h-[44px] inline-flex items-center text-[14px] font-medium px-[8px] -mx-[8px]">
+              Back to product
+            </a>
           </div>
         ) : null}
 
