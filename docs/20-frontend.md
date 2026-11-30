@@ -523,13 +523,18 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
     database, so the file is regenerated after every release and can never be greener than the engine.
   - The reader refuses a snapshot whose panel reads clear over a gap.
   - The snapshot holds no timing, so "Checked in [n] seconds" is left out. The caption reads "Demo data · ruleset <id>".
+  - Each Not assessed chip links to its market's open gaps on `/coverage` (`publicHref`, as the app links gaps; the web
+    rule that every Not assessed links to its gap). So the desktop label is a labelled group of panels, not one image
+    described by its alt text, which could not hold the links.
 - **What Not assessed means (decision 3)** is the snapshot's own Not assessed item: a claims one first, on an English
   panel if the pack had one. It shows its domain, the gap's description and its `gap_id`, and links to
   `/coverage?region=…&node=…#node`, the page the app links gaps to. Nothing is written by hand.
 - **Sample report (decision 4).** Reference, issue date and ruleset show only when `SYNTHETIC_VERIFY_REF` is set in the
-  web app's environment and `verify` answers current or superseded for it (`lib/public/sample-report.ts`). Otherwise
-  the section shows the explanation and Verify a report, without fields. There are no placeholders and no QR code (the
-  report has none yet).
+  web app's environment and `verify` answers that it is current (`lib/public/sample-report.ts`); a superseded report
+  would read as current under "A report anyone can verify", so it shows no fields. Otherwise the section shows the
+  explanation and Verify a report, without fields. There are no placeholders and no QR code (the report has none yet).
+  One answer serves every render on a server for 60 s, so home-page traffic makes at most one `verify` call a minute per
+  server and never spends the function's per-client or per-instance budget that /verify visitors use.
 - **Pricing teaser (decision 5):** Free and Basic from config/pricing.ts (D-03) until D-34 is accepted (T-1117).
 - **Footer (decision 6):** DPA, Sub-processors (`/legal/dpa#section-05`), Privacy, Contact. Status and Imprint are left
   out for 1.0. /verify's Unavailable state drops the file's "Status is shown on the status page."
@@ -552,6 +557,11 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   | The carousel dots' `aria-current` | `aria-pressed`, as one pressed button of a group, so the no-dead-controls crawl can press each dot |
   | The phone menu button | Opens a menu of Pricing and Verify a report, which closes on Escape |
   | The header's "Check a label free" | Production's pre-launch "Join the pilot" (`START_LABEL`) |
+  | 1280 px containers with 40 px padding (content-box) | `max-w-[1360px]` with `md:px-[40px]` (border-box): the same 1280 px of content |
+  | 220 px hero buttons with 20 px padding (content-box) | `md:flex-[0_0_260px]` (border-box) |
+  | Line height left at `normal` | `leading-[normal]` (Tailwind's `leading-normal` is 1.5) |
+  | Headings with no letter spacing (/verify's card) | `tracking-normal` over the base headings' −0.03em |
+  | A scrolling carousel | Focusable (`tabIndex=0`), so it scrolls from the keyboard (axe scrollable-region-focusable) |
 
 - **Tests.**
   - `tests/e2e/public.spec.ts`: P01.must.1 and P02.must.1 on the home page, the gap link checked against the released
@@ -560,6 +570,8 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   - `tests/e2e/verify.spec.ts`: I04.main, I04.must.1, I04.must.2 and I04.fail.1 on the new layout, Too many attempts,
     the phone view, and S-WEB-003 to 007 regions.
   - Unit tests: `src/lib/public/demo.test.ts` and `verify.test.ts`, and `worker/tests/test_demo_snapshot*.py`.
+  - The carousel ignores the scroll positions a dot's smooth scroll passes through, so the pressed dot never flickers
+    back to the slide it left.
   - S-WEB-002 is checked for behaviour, not pixels: its baseline is seven phone frames side by side. S-WEB-008 and 009
     (unavailable, loading) are covered by the copy tests only: no test makes the function fail or hang.
 

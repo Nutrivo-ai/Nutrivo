@@ -41,7 +41,13 @@ export function parseSnapshot(value: unknown): DemoSnapshot {
   return s;
 }
 
-export const DEMO = parseSnapshot(raw);
+/** The snapshot with each Not assessed panel's link to its gaps (.claude/rules/web.md: every Not assessed links to its
+ * coverage gap): the panel's market on the public coverage page, which lists that market's open gaps. */
+export function withGapLinks(s: DemoSnapshot): DemoSnapshot {
+  return { ...s, panels: s.panels.map((p) => ({ ...p, gap_href: p.label_state === "not_assessed" ? publicHref(p.node_id) : null })) };
+}
+
+export const DEMO = withGapLinks(parseSnapshot(raw));
 
 /** "Checked in n seconds", only when the snapshot timed the check; otherwise nothing (decision 2). */
 export function checkedIn(s: DemoSnapshot): string | null {

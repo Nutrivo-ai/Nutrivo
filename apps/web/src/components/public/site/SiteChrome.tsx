@@ -18,14 +18,16 @@ export const FOOTER_LINKS = [
 
 const navLink = "text-ink no-underline hover:text-accent-600 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
 
+// The design files' 1280 px containers are content-box with 40 px of padding a side, so their content is 1280 px wide
+// inside 1360 px; here (border-box) that is max-w-[1360px] with md:px-[40px]. The home page's sections do the same.
 export function SiteHeader({ current, phoneSignIn = true }: { current?: "verify"; phoneSignIn?: boolean }) {
   return (
     <header data-testid="site-header" className="relative border-b border-rule bg-paper">
-      <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-[12px] flex-wrap py-[6px] pr-[8px] pl-[16px] md:py-[16px] md:px-[40px]">
-        <Link href={PUBLIC_ROUTES.home} className={`${navLink} font-bold text-[18px] md:text-[20px] tracking-[-0.01em] leading-normal`}>
+      <div className="max-w-[1360px] mx-auto flex items-center justify-between gap-[12px] flex-wrap py-[6px] pr-[8px] pl-[16px] md:py-[16px] md:px-[40px]">
+        <Link href={PUBLIC_ROUTES.home} className={`${navLink} font-bold text-[18px] md:text-[20px] tracking-[-0.01em] leading-[normal]`}>
           Nutrivo
         </Link>
-        <nav aria-label="Main" className="hidden md:flex flex-wrap items-center gap-x-[28px] gap-y-[8px] text-[15px] leading-normal">
+        <nav aria-label="Main" className="hidden md:flex flex-wrap items-center gap-x-[28px] gap-y-[8px] text-[15px] leading-[normal]">
           <Link href={PUBLIC_ROUTES.pricing} className={navLink}>Pricing</Link>
           <Link href={VERIFY} aria-current={current === "verify" ? "page" : undefined} className={`${navLink}${current === "verify" ? " font-semibold" : ""}`}>
             Verify a report
@@ -44,9 +46,9 @@ export function SiteHeader({ current, phoneSignIn = true }: { current?: "verify"
 export function SiteFooter({ tight = false }: { tight?: boolean }) {
   return (
     <footer data-testid="site-footer" className="border-t border-rule bg-paper">
-      <div className={`max-w-[1280px] mx-auto flex flex-col md:flex-row md:flex-wrap md:justify-between md:items-center gap-[12px] md:gap-[16px] pt-[24px] px-[16px] pb-[32px] ${tight ? "md:py-[28px] md:px-[40px]" : "md:pt-[32px] md:px-[40px] md:pb-[48px]"}`}>
-        <span className="font-bold text-[15px] leading-normal">Nutrivo</span>
-        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-[12px] gap-y-[4px] md:flex md:flex-wrap md:gap-x-[24px] md:gap-y-[8px] text-[14px] leading-normal">
+      <div className={`max-w-[1360px] mx-auto flex flex-col md:flex-row md:flex-wrap md:justify-between md:items-center gap-[12px] md:gap-[16px] pt-[24px] px-[16px] pb-[32px] ${tight ? "md:py-[28px] md:px-[40px]" : "md:pt-[32px] md:px-[40px] md:pb-[48px]"}`}>
+        <span className="font-bold text-[15px] leading-[normal]">Nutrivo</span>
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-[12px] gap-y-[4px] md:flex md:flex-wrap md:gap-x-[24px] md:gap-y-[8px] text-[14px] leading-[normal]">
           {FOOTER_LINKS.map((l) => (
             <a key={l.label} href={l.href} className="text-na underline py-[8px] md:py-0 hover:text-accent-600 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2">
               {l.label}

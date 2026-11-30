@@ -4,7 +4,7 @@ vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), captureMessage: vi
 
 import raw from "@/content/demo-snapshot.json";
 import { checkedIn, chipLabel, DEMO, notAssessedExample, parseSnapshot } from "./demo";
-import { sampleFrom } from "./sample-report";
+import { resetSampleMemo, SAMPLE_TTL_MS, sampleFrom, sampleReport } from "./sample-report";
 
 describe("the public home's demo pack (S-WEB-001, D-33)", () => {
   it("[P01.must.1] shows only what the engine answered: three panels, none greener than their findings allow", () => {
@@ -50,5 +50,27 @@ describe("the public home's demo pack (S-WEB-001, D-33)", () => {
     expect(sampleFrom(ref, { kind: "answer", verification: { status: "unknown" } })).toBeNull();
     expect(sampleFrom(ref, { kind: "unavailable" })).toBeNull();
     expect(sampleFrom(ref, { kind: "rate_limited", retryAfter: 5 })).toBeNull();
+    // A superseded report is not shown as the sample: its fields would read as current.
+    expect(sampleFrom(ref, { kind: "answer", verification: { ...current, status: "superseded" } })).toBeNull();
+  });
+
+  it("home renders share one verify call a minute per server, so home traffic never spends /verify's budget", async () => {
+    resetSampleMemo();
+    const ref = "N7QK42P9MXR31ABCDEFGHJKLMQ";
+    const current = { status: "current", issued_at: "2026-11-02T10:00:00Z", ruleset_version: "0000.00-empty", has_not_assessed: true } as const;
+    let calls = 0;
+    const verify = async () => ((calls += 1), { kind: "answer" as const, verification: current });
+    let t = 1_000_000;
+    const now = () => t;
+    const first = await Promise.all([1, 2, 3].map(() => sampleReport(null, ref, { verify, now })));
+    expect(first.every((s) => s?.reference === ref)).toBe(true);
+    t += SAMPLE_TTL_MS - 1;
+    await sampleReport(null, ref, { verify, now });
+    expect(calls).toBe(1);
+    t += 1;
+    await sampleReport(null, ref, { verify, now });
+    expect(calls).toBe(2);
+    expect(await sampleReport(null, " ", { verify, now })).toBeNull();
+    expect(calls).toBe(2);
   });
 });

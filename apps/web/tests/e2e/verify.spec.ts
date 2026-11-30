@@ -84,12 +84,16 @@ async function fieldsOf(card: Locator) {
  * position: the files and the page share the header and the 720 px column. `ignore`: test ids drawn with data the file
  * shows as placeholders ([reference], [date], [version]) or with the build notes' copy.
  */
-async function likeVerifyDesign(page: Page, testId: string, screenId: string, ignore: Locator[] = []) {
+async function likeVerifyDesign(page: Page, testId: string, screenId: string, ignore: (Locator | [Locator, Locator])[] = []) {
   const element = page.getByTestId(testId).filter({ visible: true }).first();
   const box = (await element.boundingBox())!;
   const exclude = [];
   for (const inner of ignore) {
-    const b = (await inner.boundingBox())!;
+    // A pair is the span from the first element's top to the second's bottom, across the full width of both.
+    const [from, to] = Array.isArray(inner) ? [(await inner[0].boundingBox())!, (await inner[1].boundingBox())!] : [null, null];
+    const b = from && to
+      ? { x: Math.min(from.x, to.x), y: from.y, width: Math.max(from.x + from.width, to.x + to.width) - Math.min(from.x, to.x), height: to.y + to.height - from.y }
+      : (await (inner as Locator).boundingBox())!;
     exclude.push({ x: Math.floor(b.x - box.x) - 1, y: Math.floor(b.y - box.y) - 1, width: Math.ceil(b.width) + 2, height: Math.ceil(b.height) + 2 });
   }
   const region: Region = { x: Math.floor(box.x), y: Math.floor(box.y), width: Math.round(box.width), height: Math.round(box.height), exclude };
@@ -115,7 +119,9 @@ test.describe("public verification (I04, S-WEB-003 to 009)", () => {
     for (const secret of ["Halden Pet Nutrition", "Salmon & Rice", "EU-DE", "T-406 admin", "a".repeat(64)]) expect(text).not.toContain(secret);
     await likeVerifyDesign(page, "site-header", "S-WEB-004");
     await likeVerifyDesign(page, "verify-head", "S-WEB-004");
-    await likeVerifyDesign(page, "verify-result", "S-WEB-004", [card.locator("dl")]);
+    // The fields carry the report's own values where the file has placeholders, and a long reference wraps, which moves
+    // the Not assessed chip; the chip also draws the kit's Not assessed glyph. So the fields through the chip are left out.
+    await likeVerifyDesign(page, "verify-result", "S-WEB-004", [[card.locator("dl"), card.getByTestId("verify-na")]]);
     await axe(page);
     expect(errors).toEqual([]);
   });

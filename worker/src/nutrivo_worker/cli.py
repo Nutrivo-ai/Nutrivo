@@ -588,8 +588,8 @@ def main(argv: list[str] | None = None) -> int:
     demo_out = WORKER_ROOT.parent / "apps" / "web" / "src" / "content" / "demo-snapshot.json"
     demo.add_argument("--out", default=str(demo_out), help="default apps/web/src/content/demo-snapshot.json")
     from .fixtures_runner import GOLDEN_DIR
-    fixtures =sub.add_parser("fixtures", help="fixture commands").add_subparsers(dest="fixtures_command",
-                                                                                   metavar="subcommand")
+    fixtures = sub.add_parser("fixtures", help="fixture commands").add_subparsers(dest="fixtures_command",
+                                                                                    metavar="subcommand")
     fx_run = fixtures.add_parser("run", help="run the fixtures against a ruleset and compare with the ground truth")
     target = fx_run.add_mutually_exclusive_group(required=True)
     target.add_argument("--ruleset", help="a released ruleset version id, e.g. 2026.11-a (read only)")

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { StateGlyph } from "@/components/kit";
 import { chipLabel, panelLabel, type DemoPanel } from "@/lib/public/demo-labels";
@@ -18,14 +19,30 @@ const CHIP = {
 const BARS = { desktop: [92, 78, 86, 64, 88, 72], phone: [92, 78, 86, 64, 80] };
 
 function Chip({ panel, phone }: { panel: DemoPanel; phone?: boolean }) {
-  return (
-    <span
-      data-testid="demo-chip"
-      data-state={panel.label_state}
-      className={`self-start inline-flex items-center gap-[5px] py-[2px] rounded-control font-semibold leading-normal ${phone ? "px-[8px] text-[13px]" : "px-[7px] text-[12px]"} ${CHIP[panel.label_state]}`}
-    >
+  const className = `self-start inline-flex items-center gap-[5px] py-[2px] rounded-control font-semibold leading-[normal] ${phone ? "px-[8px] text-[13px]" : "px-[7px] text-[12px]"} ${CHIP[panel.label_state]}`;
+  const body = (
+    <>
       <StateGlyph state={GLYPH_STATE[panel.label_state]} size="sm" />
       {chipLabel(panel)}
+    </>
+  );
+  // A Not assessed chip links to the coverage gaps behind it (.claude/rules/web.md).
+  if (panel.label_state === "not_assessed" && panel.gap_href) {
+    return (
+      <Link
+        href={panel.gap_href}
+        data-testid="demo-chip"
+        data-state={panel.label_state}
+        aria-label={`${panelLabel(panel)}. See the coverage gaps for ${panel.node_id}`}
+        className={`${className} underline underline-offset-2 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2`}
+      >
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <span data-testid="demo-chip" data-state={panel.label_state} className={className}>
+      {body}
     </span>
   );
 }
@@ -39,9 +56,9 @@ function Face({ panel, phone }: { panel: DemoPanel; phone?: boolean }) {
       data-node={panel.node_id}
       className={`bg-paper ${border} rounded-control flex flex-col ${phone ? "p-[12px] gap-[8px] min-h-[240px]" : "p-[10px] gap-[7px] min-h-[280px]"}`}
     >
-      <span className="font-mono text-[11px] leading-normal">{panel.code} · {panel.language_name}</span>
+      <span className="font-mono text-[11px] leading-[normal]">{panel.code} · {panel.language_name}</span>
       <Chip panel={panel} phone={phone} />
-      <span lang={panel.language} className={`font-bold leading-normal ${phone ? "text-[15px]" : "text-[14px]"}`}>{panel.heading}</span>
+      <span lang={panel.language} className={`font-bold leading-[normal] ${phone ? "text-[15px]" : "text-[14px]"}`}>{panel.heading}</span>
       {(phone ? BARS.phone : BARS.desktop).map((w, i) => (
         <div key={i} aria-hidden="true" className="h-[6px] bg-rule rounded-[2px]" style={{ width: `${w}%` }} />
       ))}
@@ -49,13 +66,14 @@ function Face({ panel, phone }: { panel: DemoPanel; phone?: boolean }) {
   );
 }
 
-/** Desktop: the back label with its panels side by side, as one image described by its alt text. */
+/** Desktop: the back label with its panels side by side, as a labelled group, so each Not assessed chip's link to its
+ * coverage gaps can be reached (it was one image described by its alt text, which cannot hold links). */
 export function DemoLabel({ panels }: { panels: DemoPanel[] }) {
   return (
     <div className="bg-panel border border-rule rounded-control p-[28px]">
       <div
-        role="img"
-        aria-label={`Demo pack, back label with ${panels.length} language panels. ${panels.map(panelLabel).join(". ")}.`}
+        role="group"
+        aria-label={`Demo pack, back label with ${panels.length} language panels`}
         className="bg-paper border border-rule rounded-control p-[14px] grid gap-[10px]"
         style={{ gridTemplateColumns: `repeat(${panels.length}, minmax(0, 1fr))` }}
       >
@@ -75,7 +93,15 @@ export function DemoCarousel({ panels }: { panels: DemoPanel[] }) {
   useEffect(() => {
     reduce.current = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   }, []);
+  // While a dot's smooth scroll is under way, the slides it passes are not the current choice: the scroll events report
+  // them, so they are ignored until the track reaches the dot's slide (or the scroll has had time to end).
+  const target = useRef<number | null>(null);
+  const settle = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(settle.current), []);
   const go = (i: number) => {
+    target.current = i;
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => (target.current = null), 1_000);
     setIndex(i);
     track.current?.scrollTo({ left: i * SLIDE, behavior: reduce.current ? "auto" : "smooth" });
   };
@@ -86,11 +112,17 @@ export function DemoCarousel({ panels }: { panels: DemoPanel[] }) {
         role="region"
         aria-roledescription="carousel"
         aria-label={`Demo pack, ${panels.length} language panels`}
+        // A scrolling region takes keyboard focus, so arrow keys scroll it (axe scrollable-region-focusable).
+        tabIndex={0}
         onScroll={(e) => {
           const i = Math.round(e.currentTarget.scrollLeft / SLIDE);
+          if (target.current !== null) {
+            if (i === target.current) target.current = null;
+            return;
+          }
           if (i !== index && i >= 0 && i < panels.length) setIndex(i);
         }}
-        className="flex gap-[12px] overflow-x-auto snap-x snap-mandatory -mx-[16px] py-[4px] px-[16px] [scrollbar-width:none]"
+        className="flex gap-[12px] overflow-x-auto snap-x snap-mandatory -mx-[16px] py-[4px] px-[16px] [scrollbar-width:none] focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
       >
         {panels.map((p, i) => (
           <div

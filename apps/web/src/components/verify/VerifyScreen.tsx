@@ -108,11 +108,11 @@ export function VerifyPage({ reference, children }: { reference: string; childre
       <SiteHeader current="verify" phoneSignIn={false} />
       <main id="main" data-testid="verify-screen" className="flex-1 w-full max-w-[720px] mx-auto box-border flex flex-col gap-[16px] md:gap-[28px] py-[28px] px-[16px] md:pt-[72px] md:px-[32px] md:pb-[80px]">
         <div data-testid="verify-head" className="flex flex-col gap-[10px]">
-          <h1 className="m-0 font-semibold text-[28px] md:text-[40px] tracking-[-0.015em] md:tracking-[-0.02em] leading-normal">Verify a report</h1>
+          <h1 className="m-0 font-semibold text-[28px] md:text-[40px] tracking-[-0.015em] md:tracking-[-0.02em] leading-[normal]">Verify a report</h1>
           <p className="hidden md:block m-0 text-[17px] leading-[1.5] text-na">Check whether a Nutrivo label report is current. No account needed.</p>
         </div>
         <form action="/verify" method="get" data-testid="verify-form" className="flex flex-col gap-[6px] md:gap-[8px]">
-          <label htmlFor="ref" className="text-[15px] font-semibold leading-normal">Report reference</label>
+          <label htmlFor="ref" className="text-[15px] font-semibold leading-[normal]">Report reference</label>
           {/* Phone: input, help, button (S-WEB-002); desktop: input and button in a row, the help under them. */}
           <div className="flex flex-col gap-[6px] md:grid md:grid-cols-[minmax(0,1fr)_140px] md:gap-x-[10px] md:gap-y-[8px]">
             <input
@@ -127,7 +127,7 @@ export function VerifyPage({ reference, children }: { reference: string; childre
               maxLength={64}
               className="md:col-start-1 md:row-start-1 min-w-0 font-mono text-[17px] py-[12px] px-[12px] md:px-[14px] min-h-[48px] box-border border border-na rounded-control text-ink bg-paper focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
             />
-            <span id="ref-help" className="md:col-span-2 md:row-start-2 text-[13px] md:text-[14px] leading-normal text-na">{HELP}</span>
+            <span id="ref-help" className="md:col-span-2 md:row-start-2 text-[13px] md:text-[14px] leading-[normal] text-na">{HELP}</span>
             <button
               type="submit"
               className="md:col-start-2 md:row-start-1 text-[16px] font-semibold min-h-[48px] border-0 rounded-control bg-accent text-paper cursor-pointer mt-[4px] md:mt-0 hover:bg-accent-600 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
@@ -179,8 +179,8 @@ function ResultCard({ kind, reference, verification }: { kind: ResultKind; refer
           </span>
           {/* The file sets the role on the h2, which would stop it being a heading; it is set on the words instead. */}
           <div role={copy.role} className="flex flex-col gap-[6px]">
-            <span className="font-mono text-[11px] md:text-[12px] leading-normal text-na uppercase tracking-[0.08em]">{copy.eyebrow}</span>
-            <h2 id="res-h" className="m-0 text-[20px] md:text-[24px] leading-[1.25] font-semibold">{copy.title}</h2>
+            <span className="font-mono text-[11px] md:text-[12px] leading-[normal] text-na uppercase tracking-[0.08em]">{copy.eyebrow}</span>
+            <h2 id="res-h" className="m-0 text-[20px] md:text-[24px] leading-[1.25] font-semibold tracking-normal">{copy.title}</h2>
             {copy.sub && <p className="m-0 text-[15px] md:text-[16px] leading-[1.5] text-na">{copy.sub}</p>}
           </div>
         </div>
@@ -188,14 +188,14 @@ function ResultCard({ kind, reference, verification }: { kind: ResultKind; refer
           <dl className="m-0 flex flex-col md:grid md:grid-cols-3 gap-[4px] md:gap-[12px] border-t border-rule pt-[10px] md:pt-[16px]">
             {facts.map((f) => (
               <div key={f.k} className="flex flex-row md:flex-col gap-[6px] md:gap-[2px] items-baseline md:items-start">
-                <dt className="font-mono text-[11px] leading-normal text-na uppercase">{f.k}</dt>
-                <dd className={cx("m-0 text-[14px] md:text-[15px] leading-normal [overflow-wrap:anywhere]", f.k === "Reference" && "font-mono")}>{f.v}</dd>
+                <dt className="font-mono text-[11px] leading-[normal] text-na uppercase">{f.k}</dt>
+                <dd className={cx("m-0 text-[14px] md:text-[15px] leading-[normal] [overflow-wrap:anywhere]", f.k === "Reference" && "font-mono")}>{f.v}</dd>
               </div>
             ))}
           </dl>
         )}
         {verification && verification.status !== "unknown" && verification.has_not_assessed && (
-          <span data-testid="verify-na" data-state="not_assessed" className="self-start inline-flex items-center gap-[6px] py-[3px] px-[10px] rounded-control bg-na-bg text-na text-[13px] md:text-[14px] font-semibold leading-normal">
+          <span data-testid="verify-na" data-state="not_assessed" className="self-start inline-flex items-center gap-[6px] py-[3px] px-[10px] rounded-control bg-na-bg text-na text-[13px] md:text-[14px] font-semibold leading-[normal]">
             <StateGlyph state="not_assessed" size="sm" />
             Lists items not assessed
           </span>

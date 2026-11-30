@@ -22,6 +22,8 @@ export type DemoPanel = {
   label_state: "clear" | "action" | "not_assessed";
   open_actions: number;
   findings: DemoFinding[];
+  /** Where a Not assessed panel's chip links: its market's open gaps on the public coverage page (lib/public/demo.ts). */
+  gap_href?: string | null;
 };
 
 /** The chip the design draws on a panel: "Label clear" (D-33, never a bare "Clear"), "Action needed · n open". */

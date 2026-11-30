@@ -33,12 +33,13 @@ const STEPS = [
 ];
 
 const h2 = "m-0 font-semibold text-[24px] md:text-[32px] tracking-[-0.015em] leading-[1.2]";
-const button = "text-center font-semibold no-underline rounded-control text-paper text-[15px] md:text-[16px] py-[13px] px-[8px] md:py-[14px] md:px-[20px] md:flex-[0_0_220px] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
+// The design's 220 px buttons are content-box with 20 px of padding a side: 260 px here (border-box).
+const button = "text-center leading-[normal] font-semibold no-underline rounded-control text-paper text-[15px] md:text-[16px] py-[13px] px-[8px] md:py-[14px] md:px-[20px] md:flex-[0_0_260px] focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
 const link = "text-accent underline hover:text-accent-600 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2";
 
 function NotAssessedChip() {
   return (
-    <span data-state="not_assessed" className="inline-flex items-center gap-[6px] py-[3px] px-[10px] rounded-control bg-na-bg text-na font-semibold leading-normal text-[14px]">
+    <span data-state="not_assessed" className="inline-flex items-center gap-[6px] py-[3px] px-[10px] rounded-control bg-na-bg text-na font-semibold leading-[normal] text-[14px]">
       <StateGlyph state="not_assessed" size="sm" />
       Not assessed
     </span>
@@ -60,7 +61,7 @@ export default function HomePage() {
     <div className="font-head text-ink bg-paper">
       <SiteHeader />
       <main id="main">
-        <section aria-labelledby="hero-h" data-testid="hero" className="max-w-[1280px] mx-auto flex flex-wrap items-center gap-[18px] md:gap-[56px] pt-[32px] px-[16px] pb-[28px] md:pt-[88px] md:px-[40px] md:pb-[72px]">
+        <section aria-labelledby="hero-h" data-testid="hero" className="max-w-[1360px] mx-auto flex flex-wrap items-center gap-[18px] md:gap-[56px] pt-[32px] px-[16px] pb-[28px] md:pt-[88px] md:px-[40px] md:pb-[72px]">
           <div data-testid="hero-text" className="flex-[1_1_480px] flex flex-col gap-[18px] md:gap-[24px]">
             <h1 id="hero-h" className="m-0 font-semibold text-[31px] md:text-[52px] leading-[1.12] md:leading-[1.08] tracking-[-0.02em] md:tracking-[-0.025em]">
               Check your pet food label for every EU market, in every language. Every finding cited.
@@ -80,21 +81,21 @@ export default function HomePage() {
             <div className="md:hidden flex flex-col gap-[10px]">
               <DemoCarousel panels={DEMO.panels} />
             </div>
-            <figcaption data-testid="demo-caption" className="font-mono text-[12px] leading-normal text-na text-center md:text-left">
+            <figcaption data-testid="demo-caption" className="font-mono text-[12px] leading-[normal] text-na text-center md:text-left">
               {caption} · ruleset {DEMO.ruleset_version}
             </figcaption>
           </figure>
         </section>
 
         <section aria-labelledby="how-h" data-testid="how" className="bg-panel border-y border-rule">
-          <div className="max-w-[1280px] mx-auto flex flex-col gap-[14px] md:gap-[32px] py-[32px] px-[16px] md:py-[72px] md:px-[40px]">
+          <div className="max-w-[1360px] mx-auto flex flex-col gap-[14px] md:gap-[32px] py-[32px] px-[16px] md:py-[72px] md:px-[40px]">
             <h2 id="how-h" className={h2}>How it works</h2>
             <ol className="list-none m-0 p-0 flex flex-col gap-[10px] md:grid md:grid-cols-3 md:gap-[24px]">
               {STEPS.map((s) => (
                 <li key={s.n} className="bg-paper border border-rule rounded-control p-[16px] md:p-[28px] flex md:flex-col gap-[12px] md:gap-[10px]">
-                  <span className="font-mono text-[13px] leading-normal text-na">{s.n}</span>
+                  <span className="font-mono text-[13px] leading-[normal] text-na">{s.n}</span>
                   <div className="flex flex-col gap-[10px]">
-                    <h3 className="m-0 font-semibold text-[16px] md:text-[20px] leading-normal">{s.title}</h3>
+                    <h3 className="m-0 font-semibold text-[16px] md:text-[20px] leading-[normal]">{s.title}</h3>
                     <p className="m-0 hidden md:block text-[15px] leading-[1.5] text-na">{s.body}</p>
                   </div>
                 </li>
@@ -103,16 +104,16 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section aria-labelledby="na-h" data-testid="not-assessed" className="max-w-[1280px] mx-auto flex flex-wrap items-center gap-[12px] md:gap-[48px] py-[32px] px-[16px] md:py-[80px] md:px-[40px]">
+        <section aria-labelledby="na-h" data-testid="not-assessed" className="max-w-[1360px] mx-auto flex flex-wrap items-center gap-[12px] md:gap-[48px] py-[32px] px-[16px] md:py-[80px] md:px-[40px]">
           <div className="flex-[1_1_480px] flex flex-col gap-[12px] md:gap-[14px]">
             <h2 id="na-h" className={h2}>What “Not assessed” means</h2>
             <p className="m-0 text-[16px] md:text-[19px] leading-[1.5]">When no accepted rule covers something yet, we say Not assessed and show the gap. We never guess.</p>
           </div>
           {example && (
             <div data-testid="na-example" data-gap={example.gapId} className="flex-[1_1_480px] md:border md:border-rule md:rounded-control md:p-[24px] flex flex-col gap-[12px]">
-              <span className="hidden md:block font-mono text-[11px] leading-normal text-na uppercase tracking-[0.08em]">{example.panel}</span>
+              <span className="hidden md:block font-mono text-[11px] leading-[normal] text-na uppercase tracking-[0.08em]">{example.panel}</span>
               {example.domain && (
-                <p className="hidden md:block m-0 text-[16px] leading-normal bg-panel rounded-control py-[8px] px-[12px]">
+                <p className="hidden md:block m-0 text-[16px] leading-[normal] bg-panel rounded-control py-[8px] px-[12px]">
                   {example.domain}: {example.description}
                 </p>
               )}
@@ -127,11 +128,11 @@ export default function HomePage() {
         </section>
 
         <section aria-labelledby="ver-h" data-testid="sample" className="bg-panel border-y border-rule">
-          <div className="max-w-[1280px] mx-auto flex flex-wrap items-center gap-[14px] md:gap-[56px] py-[32px] px-[16px] md:py-[80px] md:px-[40px]">
+          <div className="max-w-[1360px] mx-auto flex flex-wrap items-center gap-[14px] md:gap-[56px] py-[32px] px-[16px] md:py-[80px] md:px-[40px]">
             <div data-testid="sample-report" className="flex-[1_1_520px] bg-paper border border-rule rounded-control p-[16px] md:p-[32px] flex flex-col gap-[14px]">
               <div className="flex flex-col gap-[4px]">
-                <span className="font-bold text-[14px] md:text-[16px] leading-normal">Nutrivo · Label report</span>
-                <span className="text-[12px] md:text-[14px] leading-normal text-na">Sample report · demo data</span>
+                <span className="font-bold text-[14px] md:text-[16px] leading-[normal]">Nutrivo · Label report</span>
+                <span className="text-[12px] md:text-[14px] leading-[normal] text-na">Sample report · demo data</span>
               </div>
               <Suspense fallback={null}>
                 <SampleFields />
@@ -148,7 +149,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section aria-labelledby="price-h" data-testid="pricing" className="max-w-[1280px] mx-auto flex flex-col gap-[12px] md:gap-[28px] py-[32px] px-[16px] md:py-[80px] md:px-[40px]">
+        <section aria-labelledby="price-h" data-testid="pricing" className="max-w-[1360px] mx-auto flex flex-col gap-[12px] md:gap-[28px] py-[32px] px-[16px] md:py-[80px] md:px-[40px]">
           <div className="flex flex-wrap justify-between items-baseline gap-[12px]">
             <h2 id="price-h" className={h2}>Pricing</h2>
             <Link href={PUBLIC_ROUTES.pricing} className={`${link} hidden md:inline text-[16px] font-semibold`}>See pricing</Link>
@@ -156,9 +157,9 @@ export default function HomePage() {
           <div className="flex flex-col gap-[12px] md:grid md:grid-cols-2 md:gap-[24px] md:max-w-[880px]">
             {tiers.map((t) => (
               <div key={t.key} data-testid={`teaser-${t.key}`} className="border border-rule rounded-control p-[18px] md:p-[28px] flex flex-col gap-[6px] md:gap-[10px]">
-                <h3 className="m-0 font-semibold text-[17px] md:text-[20px] leading-normal">{t.name}</h3>
-                <span data-testid="price" className="font-semibold text-[22px] md:text-[28px] leading-normal">{t.price}</span>
-                <span className="text-[14px] md:text-[15px] leading-normal text-na">{t.allowance}</span>
+                <h3 className="m-0 font-semibold text-[17px] md:text-[20px] leading-[normal]">{t.name}</h3>
+                <span data-testid="price" className="font-semibold text-[22px] md:text-[28px] leading-[normal]">{t.price}</span>
+                <span className="text-[14px] md:text-[15px] leading-[normal] text-na">{t.allowance}</span>
               </div>
             ))}
           </div>
