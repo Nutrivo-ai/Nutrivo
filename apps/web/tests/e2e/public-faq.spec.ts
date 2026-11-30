@@ -39,19 +39,17 @@ const FAQ: Record<string, Region> = {
   "faq-q-can-the-record-be-altered": { x: 811, y: 3760, width: 523, height: 174, fractionY: 0.766 },
   "faq-q-what-if-a-recipient-wants-to-verify-a-report": { x: 811, y: 3957, width: 523, height: 151, fractionY: 0.578 },
   "faq-contact": { x: 0, y: 4150, width: 1600, height: 265, fractionY: 0.297 },
-  "faq-footer": { x: 0, y: 4415, width: 1600, height: 60, fractionY: 0.797 },
 };
 
 // Not compared on /about: the draft banner (omitted), the hero (its heading and first paragraph are omitted), the
 // left column of "The line we will not sell past" (a sentence of regulation omitted), "How this started" and "Who
-// does this" (omitted placeholders), and the second row of "The company" (three of its four items omitted).
+// does this" (omitted placeholders), "The company" (its items are the founder's provider information of 30 Nov 2026,
+// not the design's four), and the footer on both pages (its company line now reads company.ts and links to it).
 const ABOUT: Record<string, Region> = {
   "faq-header": { x: 0, y: 0, width: 1600, height: 69 },
   "about-beliefs": { x: 0, y: 585, width: 1600, height: 637, fractionY: 0 },
   "about-never": { x: 813, y: 1258, width: 521, height: 223, fractionY: 0.125 },
-  "about-company": { x: 0, y: 2252, width: 1600, height: 135, fractionY: 0.891 },
   "about-cta": { x: 0, y: 2515, width: 1600, height: 311, fractionY: 0.578 },
-  "faq-footer": { x: 0, y: 2827, width: 1600, height: 60, fractionY: 0.156 },
 };
 
 const ROUTES = [
@@ -102,4 +100,34 @@ test("S-FAQ-001 /faq and S-FAQ-002 /about link to each other, and the topic chip
   await expect(page.getByRole("link", { name: "About us", exact: true })).toHaveAttribute("aria-current", "page");
   await page.getByRole("link", { name: "Questions", exact: true }).click();
   await expect(page).toHaveURL(/\/faq$/);
+});
+
+test("S-FAQ-002 /about#company publishes the provider information, and no public page shows a phone number", async ({ page }) => {
+  // E-Commerce Directive Art. 5 (as implemented in Sweden): the company's details, easily and permanently reachable.
+  const { status } = await open(page, "/about#company");
+  expect(status).toBe(200);
+  const company = page.locator("#company");
+  await expect(company).toBeVisible();
+  for (const [k, v] of [
+    ["Legal entity", "Sunny Ventures AB"],
+    ["Trading as", "Nutrivo.ai"],
+    ["Organisation number", "559429-7151"],
+    ["Address", "c/o Karlbergsvägen 48, 113 37 Stockholm, Sweden"],
+    ["Registered office", "Stockholm"],
+    ["Legal representative", "Alexander Baumann"],
+    ["VAT", "SE559429715101"],
+    ["Privacy and legal", "privacy@nutrivo.ai"],
+  ]) {
+    await expect(company.locator("dt", { hasText: new RegExp(`^${k}$`) }).locator("xpath=following-sibling::dd[1]")).toHaveText(v);
+  }
+  // No public page publishes a phone number (founder, 30 Nov 2026), and every public footer links here. The legal
+  // pages have no footer: their contact block states the details inline.
+  for (const url of ["/", "/pricing", "/faq", "/about", "/coverage", "/legal/terms", "/legal/dpa", "/legal/privacy"]) {
+    await open(page, url);
+    await expect(page.locator("body")).not.toContainText(/\+46|76 347/);
+  }
+  for (const url of ["/", "/pricing", "/faq", "/about", "/coverage"]) {
+    await open(page, url);
+    await expect(page.locator('footer a[href="/about#company"]').first()).toBeVisible();
+  }
 });
