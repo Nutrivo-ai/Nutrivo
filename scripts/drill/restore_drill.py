@@ -7,13 +7,24 @@ is usable and records the drill. It:
      created in the last 48 hours;
   2. waits for the copy to be healthy, then unschedules its pg_cron jobs (they only enqueue ids; nothing consumes
      the copy's queues, but they stop anyway);
-  3. compares the copy with prod using aggregates only, in read-only transactions: migrations, RLS on every `app`
+  3. compares the copy with prod using aggregates only, in read-only transactions (as Supabase's read-only role,
+     except the verify check, which runs as the API's role in a transaction it proves is read-only): migrations, RLS on every `app`
      table, row counts per `app` table, the newest audit event against the chosen restore point, and
      public.verify_reference resolving every report issued before the restore point, run inside the copy so no
      reference leaves the database, with anon still allowed to execute it (non-negotiable 9);
   4. deletes the copy when the drill passes and --delete is given.
-It prints counts and timestamps, never row data or a secret. Everything goes through the Management API with
-SUPABASE_ACCESS_TOKEN from the production environment; the copy and prod stay in Supabase's EU region.
+It prints counts and timestamps, never row data or a secret. Everything goes through the Management API, with two
+tokens from the production environment:
+  - SUPABASE_ACCESS_TOKEN, the deploy token scoped to nutrivo-prod, for the reads on prod (its project record and
+    read-only queries);
+  - SUPABASE_DRILL_ACCESS_TOKEN, made per drill and scoped to the copy's project only, for every call on the copy, the
+    delete included. A restore copy gets a new ref, so the prod-scoped token cannot reach it (#392), and the prod
+    token is never widened for the drill. It is a GitHub production environment secret that only restore-drill.yml
+    reads, never an Infisical value, so no other production job loads it; it is revoked after the drill.
+The drill token needs, on the copy only: read projects (GET /v1/projects/{ref}), run SQL
+(POST /v1/projects/{ref}/database/query, with read_only false for the cron.unschedule write and for the verify
+check, which runs in a read-only transaction; so the token needs SQL beyond read-only) and delete projects
+(DELETE /v1/projects/{ref}). The copy and prod stay in Supabase's EU region.
 """
 import argparse, json, os, sys, time, urllib.error, urllib.request
 from functools import partial
@@ -28,7 +39,9 @@ E = os.environ.get
 
 SQL = {
     "migrations": "select count(*)::int as n, max(version)::text as latest from supabase_migrations.schema_migrations",
-    "rls_off": ("select coalesce(array_agg(c.relname order by c.relname), '{}') as tables from pg_class c "
+    # json, not a Postgres array: the API returns an array column as its text form ("{}"), which run 46390862343
+    # (#402) read as two tables named "{" and "}"
+    "rls_off": ("select coalesce(json_agg(c.relname order by c.relname), '[]'::json) as tables from pg_class c "
                 "join pg_namespace n on n.oid = c.relnamespace "
                 "where n.nspname = 'app' and c.relkind in ('r', 'p') and not c.relrowsecurity"),
     # counts only: query_to_xml runs one count(*) per table inside this single read-only statement
@@ -44,11 +57,20 @@ SQL = {
                "count(*) filter (where v->>'status' not in ('current', 'superseded'))::int as unresolved, "
                "count(*) filter (where (v->>'issued_at')::timestamptz is distinct from created_at)::int as wrong_date, "
                "count(*) filter (where v->>'status' = 'superseded')::int as superseded, "
-               "has_function_privilege('anon', 'public.verify_reference(text)', 'execute') as anon_can_execute "
+               "has_function_privilege('anon', 'public.verify_reference(text)', 'execute') as anon_can_execute, "
+               "current_setting('transaction_read_only') as tx_read_only "
                "from r"),
     "reports_by_point": ("select count(*)::int as reports from app.reports where created_at <= '{point}'::timestamptz"),
     "unschedule": "select count(cron.unschedule(jobid))::int as n from cron.job",
 }
+
+# read_only=true runs a query as Supabase's read-only role, which may not EXECUTE public.verify_reference (run
+# 46379372638, #398: "permission denied for function verify_reference"). The verify check therefore runs with
+# read_only=false, as the API's own role, prefixed by this statement so that Postgres keeps its transaction read-only
+# (a write then fails with 25006). That holds only if the endpoint runs the string as one transaction block, which is
+# not documented, so the query also returns current_setting('transaction_read_only') and the drill fails unless the
+# copy reports 'on' for it. verify_reference is itself stable and only reads.
+READ_ONLY_TX = "set transaction read only; "
 
 
 class DrillError(Exception):
@@ -94,11 +116,13 @@ class Api:
             raise DrillError(f"management API returned {s} for project {ref}")
         return json.loads(b)
 
-    def query(self, ref, sql, read_only=True):
+    def query(self, ref, sql, read_only=True, name="query"):
         s, b = self.call("POST", f"{API}/projects/{ref}/database/query", {"query": sql, "read_only": read_only})
         if not 200 <= s < 300:
-            raise DrillError(f"query on {ref} returned {s}")
+            raise DrillError(f"query '{name}' on {ref} returned {s}: {error_detail(b)}")
         rows = json.loads(b)
+        if isinstance(rows, list) and rows and all(isinstance(r, list) for r in rows):
+            rows = rows[-1]      # a multi-statement query may answer one result set per statement: keep the last
         if not isinstance(rows, list):
             raise DrillError(f"query on {ref} returned an unexpected shape")
         return rows
@@ -110,15 +134,45 @@ class Api:
             raise DrillError(f"deleting {ref} returned {s}")
 
 
+def error_detail(body, limit=300):
+    """The error Supabase gave for a failed call, for the log: its message (Postgres's error for a failed query),
+    on one line and cut short. Only ever called on a non-2xx answer, which carries no rows; the request's token is
+    in a header and never in the answer."""
+    try:
+        doc = json.loads(body)
+        text = doc.get("message") or doc.get("error") or json.dumps(doc) if isinstance(doc, dict) else json.dumps(doc)
+    except (ValueError, TypeError):
+        text = (body or b"").decode("utf-8", "replace")
+    text = " ".join(str(text).split())
+    return (text[:limit] + "…") if len(text) > limit else (text or "no body")
+
+
+def table_list(v):
+    """Table names from the rls_off answer: a JSON list, or a Postgres array's text form ("{}", "{a,b}") as a
+    fallback, so an empty answer is never read as tables."""
+    if v is None:
+        return []
+    if isinstance(v, list):
+        return [str(x) for x in v]
+    s = str(v).strip()
+    if s.startswith("["):
+        return [str(x) for x in json.loads(s)]
+    if s.startswith("{") and s.endswith("}"):
+        inner = s[1:-1].strip()
+        return [x.strip().strip('"') for x in inner.split(",")] if inner else []
+    raise DrillError(f"rls_off answered an unexpected shape: {s[:60]!r}")
+
+
 def parse_ts(v):
     return datetime.fromisoformat(str(v).replace("Z", "+00:00")).astimezone(timezone.utc) if v else None
 
 
-def guard(api, drill_ref, prod_ref):
-    """The only project this script ever writes to or deletes is a fresh drill copy. Raises otherwise."""
+def guard(prod_api, copy_api, drill_ref, prod_ref):
+    """The only project this script ever writes to or deletes is a fresh drill copy. Raises otherwise. Prod is read
+    with the prod token and the copy with the drill token, so each token only ever reaches its own project."""
     if not drill_ref or drill_ref == prod_ref:
         raise DrillError("the drill ref is prod's ref: refusing")
-    prod, drill = api.project(prod_ref), api.project(drill_ref)
+    prod, drill = prod_api.project(prod_ref), copy_api.project(drill_ref)
     if drill.get("name") == prod.get("name"):
         raise DrillError("the drill project has prod's name: refusing")
     if drill.get("organization_id") != prod.get("organization_id"):
@@ -126,7 +180,7 @@ def guard(api, drill_ref, prod_ref):
     if drill.get("region") != REGION:
         raise DrillError(f"the drill project is in {drill.get('region')}, not {REGION} (D-02): refusing")
     created = parse_ts(drill.get("created_at"))
-    if created is None or api.now() - created > MAX_AGE:
+    if created is None or copy_api.now() - created > MAX_AGE:
         raise DrillError("the drill project is older than 48 hours, so it is not a fresh restore: refusing")
     return drill
 
@@ -146,18 +200,24 @@ def counts(rows):
     return {r["t"]: int(r["n"]) for r in rows}
 
 
-def drill(api, drill_ref, prod_ref, restore_point, wait_minutes=30, delete=False):
+def drill(prod_api, copy_api, drill_ref, prod_ref, restore_point, wait_minutes=30, delete=False):
+    """prod_api holds the prod-scoped token and only reads prod; copy_api holds the drill token and makes every call
+    on the copy, including the one write (cron.unschedule) and the delete."""
+    api = copy_api
     started = api.now()
-    project = guard(api, drill_ref, prod_ref)
+    project = guard(prod_api, copy_api, drill_ref, prod_ref)
     healthy_at = wait_healthy(api, drill_ref, wait_minutes)
-    unscheduled = api.query(drill_ref, SQL["unschedule"], read_only=False)[0]["n"]
+    unscheduled = api.query(drill_ref, SQL["unschedule"], read_only=False, name="unschedule")[0]["n"]
 
     # Reports up to 5 minutes before the restore point: one whose transaction was still open at that point is in prod
     # but not the copy. Formatted from a datetime, never from the raw input.
     point = (restore_point - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
-    d = {k: api.query(drill_ref, SQL[k].replace("{point}", point))
-         for k in ("migrations", "rls_off", "counts", "newest_audit", "verify")}
-    p = {k: api.query(prod_ref, SQL[k].replace("{point}", point)) for k in ("migrations", "counts", "reports_by_point")}
+    d = {k: api.query(drill_ref, SQL[k].replace("{point}", point), name=k)
+         for k in ("migrations", "rls_off", "counts", "newest_audit")}
+    d["verify"] = api.query(drill_ref, READ_ONLY_TX + SQL["verify"].replace("{point}", point), read_only=False,
+                            name="verify")
+    p = {k: prod_api.query(prod_ref, SQL[k].replace("{point}", point), name=k)
+         for k in ("migrations", "counts", "reports_by_point")}
     dm, pm = d["migrations"][0], p["migrations"][0]
     dc, pc = counts(d["counts"]), counts(p["counts"])
     newest = parse_ts(d["newest_audit"][0]["at"])
@@ -167,8 +227,9 @@ def drill(api, drill_ref, prod_ref, restore_point, wait_minutes=30, delete=False
         failures.append("the copy has no migrations")
     if (dm["latest"] or "") > (pm["latest"] or ""):
         failures.append(f"the copy's latest migration {dm['latest']} is newer than prod's {pm['latest']}")
-    if d["rls_off"][0]["tables"]:
-        failures.append("RLS is off on app tables in the copy: " + ", ".join(d["rls_off"][0]["tables"]))
+    rls_off = table_list(d["rls_off"][0]["tables"])
+    if rls_off:
+        failures.append("RLS is off on app tables in the copy: " + ", ".join(rls_off))
     missing = sorted(t for t in dc if t not in pc)
     if missing:
         failures.append("the copy has app tables prod does not: " + ", ".join(missing))
@@ -179,6 +240,9 @@ def drill(api, drill_ref, prod_ref, restore_point, wait_minutes=30, delete=False
     if newest and newest > restore_point + AUDIT_SLACK:
         failures.append(f"the copy's newest audit event ({newest.isoformat()}) is after the restore point")
     v, prod_reports = d["verify"][0], p["reports_by_point"][0]["reports"]
+    if v.get("tx_read_only") != "on":
+        failures.append("the verify check did not run in a read-only transaction on the copy "
+                        f"(transaction_read_only = {v.get('tx_read_only')!r})")
     if not v["anon_can_execute"]:
         failures.append("anon cannot execute public.verify_reference on the copy (non-negotiable 9)")
     if v["reports"] != prod_reports:
@@ -205,7 +269,7 @@ def drill(api, drill_ref, prod_ref, restore_point, wait_minutes=30, delete=False
     if failures:
         return result
     if delete:
-        guard(api, drill_ref, prod_ref)  # again, right before the only destructive call
+        guard(prod_api, copy_api, drill_ref, prod_ref)  # again, right before the only destructive call
         api.delete(drill_ref)
         result["deleted"] = True
     result["duration_seconds"] = int((api.now() - started).total_seconds())
@@ -237,13 +301,18 @@ def main(argv=None):
     ap.add_argument("--delete", action="store_true", help="delete the copy when the drill passes")
     ap.add_argument("--json")
     a = ap.parse_args(argv)
-    token, prod_ref = E("SUPABASE_ACCESS_TOKEN"), E("SUPABASE_PROJECT_REF")
-    if not token or not prod_ref:
-        print("missing SUPABASE_ACCESS_TOKEN or SUPABASE_PROJECT_REF", file=sys.stderr)
+    token, drill_token, prod_ref = E("SUPABASE_ACCESS_TOKEN"), E("SUPABASE_DRILL_ACCESS_TOKEN"), E("SUPABASE_PROJECT_REF")
+    missing = [n for n, v in (("SUPABASE_ACCESS_TOKEN", token), ("SUPABASE_DRILL_ACCESS_TOKEN", drill_token),
+                              ("SUPABASE_PROJECT_REF", prod_ref)) if not v]
+    if missing:
+        print("missing " + ", ".join(missing), file=sys.stderr)
+        return 2
+    if drill_token == token:
+        print("SUPABASE_DRILL_ACCESS_TOKEN must be its own token, not the prod deploy token", file=sys.stderr)
         return 2
     restore_point = parse_ts(a.restore_point)
     try:
-        r = drill(Api(token), a.drill_ref.strip(), prod_ref, restore_point, a.wait_minutes, a.delete)
+        r = drill(Api(token), Api(drill_token), a.drill_ref.strip(), prod_ref, restore_point, a.wait_minutes, a.delete)
     except DrillError as e:
         print(f"restore drill refused or failed: {e}", file=sys.stderr)
         return 1
