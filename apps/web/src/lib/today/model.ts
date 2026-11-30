@@ -10,7 +10,7 @@
 //   anything less is Not assessed, and Not assessed links to the market's coverage;
 // - document, registration and rule-change rows are not findings and carry no provenance tag;
 // - a finding in a market whose region the plan does not hold is not shown (J04.must.1);
-// - no briefing text and no time estimates before release 1.5 (D-33); no allowance numbers until D-34 is decided.
+// - no briefing text and no time estimates before release 1.5 (D-33); no allowance numbers until T-1117 builds the D-34 plans.
 // Founder, 26 Nov 2026 (issue 350): show only what the data holds and drop what it cannot back.
 import { PROVENANCES, type Provenance, type VerdictState } from "@/components/kit/states";
 import { cardSentence, type AlertCard } from "@/lib/alerts/model";

@@ -308,7 +308,7 @@ describe("Today (T-1108)", () => {
     expect(kinds("s2")).toEqual(["document:old"]);
   });
 
-  it("[T-1108] the free plan is tagged, with no allowance numbers (D-34 open)", () => {
+  it("[T-1108] the free plan is tagged, with no allowance numbers (until T-1117 builds the D-34 plans)", () => {
     const t = buildToday(rows({ workspace: { id: WS, name: "H", plan: "free" } }));
     expect(t.free).toBe(true);
     expect(t.links.plans).toBe(`/w/${WS}/billing/plans`);

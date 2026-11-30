@@ -444,7 +444,7 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   - The design's own menu is not built.
   - "Upload a label" goes to Add a product, because a label needs a product first. It is shown only to an editor or
     above, and "See plans" only to an admin.
-  - The free plan shows its tag and no allowance numbers (D-34 open).
+  - The free plan shows its tag and no allowance numbers (D-34 is accepted; T-1117 builds its plans and allowance).
   - The nothing-open sentence counts the markets where every product is label clear and names those not assessed yet.
 - **States.**
   - Open items (S-TDY-001, S-TDY-005 with the free-plan tag).
