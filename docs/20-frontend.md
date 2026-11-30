@@ -291,6 +291,59 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   kicker against the S-MOB-002 baseline (the other parts name the design's recipe or fill the width, spec/screens.yaml
   Q2). The shaping is in `src/lib/products/markets.test.ts`.
 
+### Built in T-1116: the 1.0 public site and /verify (`apps/web/src/app/(public)/page.tsx`, `apps/web/src/components/public/site`, `apps/web/src/components/verify/VerifyScreen.tsx`)
+Built from design/public/Nutrivo Site*.dc.html and Nutrivo Verify*.dc.html (S-WEB-001 to 009, D-33), with the build
+notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #370 (Alex Baumann; cited here as
+"decision n"). `/` replaces the S-LND-001 page; `/verify` replaces S-NV2-027's page, whose frame `/share` keeps.
+- **The hero is the engine's answer (decisions 1, 2).** `nutrivo demo-snapshot` (worker/src/nutrivo_worker/demo_snapshot.py)
+  runs `engine.core.evaluate_check` on the synthetic pack fixtures/synth/demo_pack.json. It checks the DE panel for
+  EU-DE, SV for EU-SE and FI for EU-FI, against the latest released ruleset in the database. It writes
+  apps/web/src/content/demo-snapshot.json, and the page reads that file at build time (`lib/public/demo.ts`).
+  - Until G6 (T-208), every panel is **Not assessed**, with its six gap ids.
+  - `worker/tests/test_demo_snapshot_pg.py` fails when the committed file differs from what the engine answers on the
+    database, so the file is regenerated after every release and can never be greener than the engine.
+  - The reader refuses a snapshot whose panel reads clear over a gap.
+  - The snapshot holds no timing, so "Checked in [n] seconds" is left out. The caption reads "Demo data · ruleset <id>".
+- **What Not assessed means (decision 3)** is the snapshot's own Not assessed item: a claims one first, on an English
+  panel if the pack had one. It shows its domain, the gap's description and its `gap_id`, and links to
+  `/coverage?region=…&node=…#node`, the page the app links gaps to. Nothing is written by hand.
+- **Sample report (decision 4).** Reference, issue date and ruleset show only when `SYNTHETIC_VERIFY_REF` is set in the
+  web app's environment and `verify` answers current or superseded for it (`lib/public/sample-report.ts`). Otherwise
+  the section shows the explanation and Verify a report, without fields. There are no placeholders and no QR code (the
+  report has none yet).
+- **Pricing teaser (decision 5):** Free and Basic from config/pricing.ts (D-03) until D-34 is accepted (T-1117).
+- **Footer (decision 6):** DPA, Sub-processors (`/legal/dpa#section-05`), Privacy, Contact. Status and Imprint are left
+  out for 1.0. /verify's Unavailable state drops the file's "Status is shown on the status page."
+- **/verify copy.** The build notes and the phone file set the wording:
+  - Verified: "This report is current", with the reference, issue date and ruleset, and "Lists items not assessed"
+    when the function says so.
+  - Superseded: "The rules behind this report have changed since it was issued." and "It was current when issued.",
+    never "A newer result exists".
+  - No verified report, Too many attempts, Unavailable ("Try again shortly.") and Checking.
+  - The help line is "The reference is printed in the footer of every page of the report."
+  - An unknown reference echoes nothing in the card (I04.fail.1).
+- **Departures, mapped to Cobalt (decision 7).** Colours and type are the files' own, which are Cobalt tokens
+  (`#5f6570` is `--none`, set as `text-na`). The other mappings:
+
+  | In the files | Built as |
+  |---|---|
+  | 4–16 px radii | Cobalt's 3 px `rounded-control` (2 px on the decorative grey bars) |
+  | The hero card's drop shadow | Removed: Cobalt allows shadows on modals only |
+  | The chips' own check, triangle and minus icons | The kit's state glyphs (`StateGlyph`): a state always shows Cobalt's glyph |
+  | The carousel dots' `aria-current` | `aria-pressed`, as one pressed button of a group, so the no-dead-controls crawl can press each dot |
+  | The phone menu button | Opens a menu of Pricing and Verify a report, which closes on Escape |
+  | The header's "Check a label free" | Production's pre-launch "Join the pilot" (`START_LABEL`) |
+
+- **Tests.**
+  - `tests/e2e/public.spec.ts`: P01.must.1 and P02.must.1 on the home page, the gap link checked against the released
+    coverage, S-WEB-001 regions (header, introduction, How it works), axe and the crawl at 1600 and 390 px, and the phone
+    carousel and menu.
+  - `tests/e2e/verify.spec.ts`: I04.main, I04.must.1, I04.must.2 and I04.fail.1 on the new layout, Too many attempts,
+    the phone view, and S-WEB-003 to 007 regions.
+  - Unit tests: `src/lib/public/demo.test.ts` and `verify.test.ts`, and `worker/tests/test_demo_snapshot*.py`.
+  - S-WEB-002 is checked for behaviour, not pixels: its baseline is seven phone frames side by side. S-WEB-008 and 009
+    (unavailable, loading) are covered by the copy tests only: no test makes the function fail or hang.
+
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
 (spec/nfr.yaml).
