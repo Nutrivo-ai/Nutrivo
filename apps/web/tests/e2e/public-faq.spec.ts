@@ -103,3 +103,31 @@ test("S-FAQ-001 /faq and S-FAQ-002 /about link to each other, and the topic chip
   await page.getByRole("link", { name: "Questions", exact: true }).click();
   await expect(page).toHaveURL(/\/faq$/);
 });
+
+test("S-FAQ-002 /about#company publishes the provider information, and no public page shows a phone number", async ({ page }) => {
+  // E-Commerce Directive Art. 5 (as implemented in Sweden): the company's details, easily and permanently reachable.
+  const { status } = await open(page, "/about#company");
+  expect(status).toBe(200);
+  const company = page.locator("#company");
+  await expect(company).toBeVisible();
+  for (const [k, v] of [
+    ["Legal entity", "Sunny Ventures AB"],
+    ["Organisation number", "559429-7151"],
+    ["Address", "c/o Karlbergsvägen 48, 113 37 Stockholm, Sweden"],
+    ["Registered office", "Stockholm"],
+    ["Legal representative", "Alexander Baumann"],
+    ["VAT", "SE559429715101"],
+    ["Privacy and legal", "privacy@nutrivo.ai"],
+  ]) {
+    await expect(company.locator("dt", { hasText: new RegExp(`^${k}$`) }).locator("xpath=following-sibling::dd[1]")).toHaveText(v);
+  }
+  // Every footer and legal page links to it, and none publishes a phone number (founder, 30 Nov 2026).
+  for (const url of ["/", "/pricing", "/faq", "/legal/terms", "/legal/dpa", "/legal/privacy"]) {
+    await open(page, url);
+    await expect(page.locator("body")).not.toContainText(/\+46|76 347/);
+  }
+  for (const url of ["/", "/pricing", "/faq"]) {
+    await open(page, url);
+    await expect(page.locator('footer a[href="/about#company"]').first()).toBeVisible();
+  }
+});

@@ -469,6 +469,15 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   - `src/components/today/Today.test.tsx`: a viewer is offered read actions, never Re-check or Request document.
   - `src/components/today/Today.test.tsx`: every state rendered.
 
+### Company information (founder, 30 Nov 2026)
+- The provider information an EU online service must publish (E-Commerce Directive Art. 5, as implemented in Sweden) is
+  at `/about#company`: legal entity, trading name, organisation number, address, registered office, legal representative,
+  VAT and the privacy and legal contact. Every public footer links to it; the landing page's footer, which the design
+  draws with no company line, gains one link. All of it comes from `apps/web/src/lib/public/company.ts`, which the
+  footers, the legal pages' contact block and invoices read. No phone number is published.
+- The legal pages' contact block is compared with its baseline down to its heading only, because the design still
+  draws the old details (`tests/e2e/public-legal.spec.ts`).
+
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
 (spec/nfr.yaml).
