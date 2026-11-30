@@ -110,7 +110,8 @@ test.describe("workspace shell", () => {
   test("[N02.main] Switch workspace: the main path works end to end", async ({ page, context, baseURL }) => {
     await signIn(context, ann, baseURL!);
     const { errors } = await open(page, `/w/${north}/board`);
-    await expect(page.getByRole("heading", { level: 1, name: "Board" })).toBeVisible();
+    // The board's own title (S-MTX-001, design/product/Nutrivo Board.dc.html); "Board" is its crumb and nav entry.
+    await expect(page.getByRole("heading", { level: 1, name: "Products and markets" })).toBeVisible();
     await expect(switcher(page)).toContainText(NORTH);
     await expect(page.getByRole("link", { name: "Board", exact: true })).toHaveAttribute("aria-current", "page");
 
@@ -129,7 +130,7 @@ test.describe("workspace shell", () => {
     await expect(page).toHaveURL(new RegExp(`/w/${south}/board$`));
     await expect(switcher(page)).toContainText(SOUTH);
     await expect(switcher(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("heading", { level: 1, name: "Board" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Products and markets" })).toBeVisible();
     for (const link of await page.locator('nav[aria-label="Workspace"]:visible a').all()) {
       expect(await link.getAttribute("href")).toMatch(new RegExp(`^/w/${south}(/|$)`));
     }
@@ -201,9 +202,11 @@ test.describe("workspace shell", () => {
     await expect(page.locator("[data-placeholder]")).toHaveCount(0);
     await axe(page);
     await page.goto(`/w/${north}/board`);
-    // T-506: the board is built; a viewer opens it (here empty: no products yet).
+    // T-506: the board is built; a viewer opens it (here empty: no products yet). The loading screen and the streamed
+    // page share the screen id until the stream lands, so wait for the loading screen to go first.
+    await expect(page.getByText("Loading the board…")).toHaveCount(0);
     await expect(page.locator('main[data-screen="S-NV2-006"]')).toBeVisible();
-    await expect(page.getByText("No products on the board yet")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 2, name: "Add a product to see it against every market" })).toBeVisible();
     // Ben's own workspace and Ann's, nothing else.
     await switcher(page).click();
     await expect(entries(page)).toHaveText([new RegExp(EAST), new RegExp(NORTH)]);
