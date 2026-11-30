@@ -1,14 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { exportLink, requestExport } from "@/lib/exports/actions";
 import { Button } from "@/components/kit";
 import { formatBytes, formatWhen, type ExportState } from "@/lib/exports/exports";
+import { useRefreshWhenDone } from "./useRefreshWhenDone";
 
 // O03 (T-804): the full export's card, on S-WSS-004 Data and retention and S-NV2-018 Exports (T-1112).
-
-const PREPARING_REFRESH_MS = 10_000;
 
 /** "Everything, as files": request, preparing, ready (download for seven days), expired and failed. */
 export function FullExport({ workspaceId, initial }: { workspaceId: string; initial: ExportState }) {
@@ -17,13 +16,9 @@ export function FullExport({ workspaceId, initial }: { workspaceId: string; init
   const [problem, setProblem] = useState<string | null>(null);
   const state = initial;
 
-  // While the export is prepared, re-read the job every 10 s. docs/04 describes Postgres changes on app.jobs, but app.jobs
-  // is not in the supabase_realtime publication yet, so a subscription would never fire.
-  useEffect(() => {
-    if (state.kind !== "preparing") return;
-    const timer = window.setInterval(() => router.refresh(), PREPARING_REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [state, router]);
+  // While the export is prepared, its job is followed over Realtime (app.jobs is published, docs/04) and the page is
+  // read again when it finishes; past the worker's lease the card says it is taking longer than usual.
+  const { stalled } = useRefreshWhenDone(state.kind === "preparing" ? state.jobId : null, "export.progress");
 
   function request() {
     setProblem(null);
@@ -70,6 +65,11 @@ export function FullExport({ workspaceId, initial }: { workspaceId: string; init
         {state.kind === "preparing" ? (
           <p role="status" className="mt-[10px] mb-0 font-mono text-[10px] tracking-[0.08em] uppercase text-n600">
             Preparing · requested {formatWhen(state.requestedAt)}
+          </p>
+        ) : null}
+        {state.kind === "preparing" && stalled ? (
+          <p className="mt-[6px] mb-0 text-[12.5px] leading-[1.5] text-action">
+            This is taking longer than usual. It is still queued; nothing was lost.
           </p>
         ) : null}
         {state.kind === "ready" ? (

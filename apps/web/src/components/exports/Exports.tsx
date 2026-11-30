@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Blueprint, Button, EmptyState, SectionHeading, cx } from "@/components/kit";
 import { FullExport } from "./FullExport";
+import { useRefreshWhenDone } from "./useRefreshWhenDone";
 import { useShell } from "@/components/shell";
 import { formatWhen, type ExportState } from "@/lib/exports/exports";
 import { requestReport } from "@/lib/exports/report-actions";
@@ -17,8 +18,6 @@ import { hrefFor, roleAllows } from "@/lib/shell/routes";
 // working packs (action plan, portfolio board, obligation register, design envelope, dossier pack), the "Never
 // exported" box and the Compliance Worker have no contract behind them on this screen, so they are not drawn; the
 // export rule keeps only the claims the report and the export make true (docs/20, S-NV2-018).
-
-const PREPARING_REFRESH_MS = 10_000;
 
 const RULES: { k: string; v: string }[] = [
   { k: "Stamped", v: "Every Report of Check prints its reference, ruleset version, artwork hash and issue time on its face." },
@@ -44,22 +43,14 @@ const MONO_TAG = "border border-accent-200 text-accent-700 py-[3px] px-[7px] fon
 export type ExportsView = {
   workspaceId: string;
   lines: ReportLine[];
-  /** The latest full export, read only for an admin (the export card is theirs). */
+  /** How many current checks there are; the screen lists the newest `lines.length` of them. */
+  total: number;
+  /** The latest full export, read only for an internal, unscoped admin (private.can_export): the card is theirs. */
   fullExport: ExportState | null;
 };
 
 export function Exports({ view }: { view: ExportsView }) {
   const { current } = useShell();
-  const router = useRouter();
-  const preparing = view.lines.some((l) => l.report.kind === "preparing" && !l.report.stalled);
-
-  // While a report is prepared, re-read the page every 10 s, as the full export card does. A job past the worker's
-  // lease is said to take longer than usual and is no longer re-read on its own (Check again re-reads it).
-  useEffect(() => {
-    if (!preparing) return;
-    const timer = window.setInterval(() => router.refresh(), PREPARING_REFRESH_MS);
-    return () => window.clearInterval(timer);
-  }, [preparing, router]);
 
   return (
     <div data-region="exports">
@@ -133,7 +124,8 @@ export function Exports({ view }: { view: ExportsView }) {
             ) : (
               <p className="m-0 text-[12.5px] leading-[1.5] text-n700" data-export-note>
                 Recipes, checks, findings, reports, certificates and documents, with the ruleset version on every row.
-                An admin of {current.name} requests it; it is free on every plan.
+                An internal admin of {current.name} with access to the whole workspace requests it; it is free on
+                every plan.
               </p>
             )}
           </div>
@@ -145,7 +137,15 @@ export function Exports({ view }: { view: ExportsView }) {
           <span id="ex-reports">Reports of Check</span>
         </SectionHeading>
         {view.lines.length ? (
-          <ReportTable workspaceId={view.workspaceId} lines={view.lines} canRequest={roleAllows(current.role, "editor")} />
+          <>
+            <ReportTable workspaceId={view.workspaceId} lines={view.lines} canRequest={roleAllows(current.role, "editor")} />
+            {view.total > view.lines.length ? (
+              <p className="mt-[10px] mb-0 text-[12.5px] leading-[1.5] text-n700" data-more>
+                Showing the {view.lines.length} most recent of {view.total} checks. Every product&apos;s reports are also on
+                its Export, send, share screen, from its label report.
+              </p>
+            ) : null}
+          </>
         ) : (
           <div className="mt-[14px] max-w-[640px]">
             <EmptyState
@@ -266,21 +266,7 @@ function ReportCell({ workspaceId, line, canRequest }: { workspaceId: string; li
           )}
         </div>
       ) : null}
-      {r.kind === "preparing" && !r.stalled ? (
-        <p role="status" className="m-0 font-mono text-[10px] tracking-[0.08em] uppercase text-n600">
-          Preparing the report
-        </p>
-      ) : null}
-      {r.kind === "preparing" && r.stalled ? (
-        <div className="flex flex-wrap items-center gap-x-[12px] gap-y-[6px]" data-stalled>
-          <p role="status" className="m-0 text-[12.5px] leading-[1.5] text-action">
-            This report is taking longer than usual. It is still queued; nothing was lost.
-          </p>
-          <Button variant="ghost" disabled={pending} aria-busy={pending} onClick={() => start(() => router.refresh())}>
-            Check again
-          </Button>
-        </div>
-      ) : null}
+      {r.kind === "preparing" ? <Progress jobId={r.jobId} stalledOnLoad={r.stalled} /> : null}
       {r.kind === "unavailable" ? (
         <p className="m-0 text-[12.5px] leading-[1.5] text-n700">No report to show for this check yet.</p>
       ) : null}
@@ -311,6 +297,30 @@ function ReportCell({ workspaceId, line, canRequest }: { workspaceId: string; li
           {problem}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** A report job in progress, followed over Realtime; past the worker's lease it says so rather than spin. */
+function Progress({ jobId, stalledOnLoad }: { jobId: string; stalledOnLoad: boolean }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const { stalled } = useRefreshWhenDone(jobId, "report.progress");
+  if (!stalledOnLoad && !stalled) {
+    return (
+      <p role="status" className="m-0 font-mono text-[10px] tracking-[0.08em] uppercase text-n600">
+        Preparing the report
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-[12px] gap-y-[6px]" data-stalled>
+      <p role="status" className="m-0 text-[12.5px] leading-[1.5] text-action">
+        This report is taking longer than usual. It is still queued; nothing was lost.
+      </p>
+      <Button variant="ghost" disabled={pending} aria-busy={pending} onClick={() => start(() => router.refresh())}>
+        Check again
+      </Button>
     </div>
   );
 }

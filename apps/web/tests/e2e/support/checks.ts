@@ -1,4 +1,4 @@
-// Seeding shared by the specs that need a checked product (T-404 report.spec, T-1112 exports-screen.spec): a product
+// Seeding for a spec that needs a checked product (T-1112 exports-screen.spec, after T-404 report.spec's): a product
 // with its markets and a succeeded extraction of a two-panel artwork, written as the service role (test setup only), and
 // a check run as an editor through app.request_check, which the worker evaluates.
 import { randomUUID } from "node:crypto";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   STALLED_AFTER_MS,
-  latestChecks,
+  currentChecks,
   reportKey,
   reportLines,
   reportState,
@@ -10,8 +10,9 @@ import {
   type ReportRow,
 } from "./reports";
 
-const check = (id: string, product: string, node: string, language: string | null, at: string): CheckRow => ({
+const check = (id: string, product: string, node: string, language: string | null, at: string, job = "j-now"): CheckRow => ({
   id,
+  job_id: job,
   product_id: product,
   node_id: node,
   language,
@@ -40,21 +41,27 @@ const job = (id: string, checkId: string, status: string): ReportJobRow => ({
   updated_at: QUEUED_AT,
 });
 
-describe("[T-1112] latest check of each product × market × language", () => {
-  it("keeps the newest check per key, newest first, and treats each printed language apart", () => {
-    const rows = latestChecks([
-      check("c1", "p1", "EU-DE", "de", "2026-11-01T10:00:00Z"),
-      check("c2", "p1", "EU-DE", "de", "2026-11-03T10:00:00Z"),
-      check("c3", "p1", "EU-DE", "en", "2026-11-02T10:00:00Z"),
-      check("c4", "p1", "EU-AT", "de", "2026-11-04T10:00:00Z"),
-      check("c5", "p2", "EU-DE", null, "2026-10-01T10:00:00Z"),
+describe("[T-1112] current checks: each market's last check job, as the label report reads it", () => {
+  const nodes = [
+    { product_id: "p1", node_id: "EU-DE", last_check_job_id: "j2" },
+    { product_id: "p1", node_id: "EU-AT", last_check_job_id: "j1" },
+    { product_id: "p2", node_id: "EU-DE", last_check_job_id: null },
+  ];
+
+  it("keeps every panel of the market's last job, newest first, and nothing of an older job", () => {
+    const rows = currentChecks(nodes, [
+      check("c1", "p1", "EU-DE", "de", "2026-11-01T10:00:00Z", "j1"), // older job: its panel is not current
+      check("c1fr", "p1", "EU-DE", "fr", "2026-11-01T10:00:00Z", "j1"), // a panel the newer job no longer has
+      check("c2", "p1", "EU-DE", "de", "2026-11-03T10:00:00Z", "j2"),
+      check("c3", "p1", "EU-DE", "en", "2026-11-03T10:00:00Z", "j2"),
+      check("c4", "p1", "EU-AT", "de", "2026-11-01T10:00:00Z", "j1"),
     ]);
-    expect(rows.map((r) => r.id)).toEqual(["c4", "c2", "c3", "c5"]);
+    expect(rows.map((r) => r.id)).toEqual(["c2", "c3", "c4"]);
   });
 
-  it("stops at the limit", () => {
-    const many = Array.from({ length: 5 }, (_, i) => check(`c${i}`, `p${i}`, "EU-DE", "de", `2026-11-0${i + 1}T00:00:00Z`));
-    expect(latestChecks(many, 2).map((r) => r.id)).toEqual(["c4", "c3"]);
+  it("lists nothing for a market with no check yet, nor a job's checks of another market", () => {
+    expect(currentChecks(nodes, [check("c5", "p2", "EU-DE", "de", "2026-11-01T10:00:00Z", "j3")])).toEqual([]);
+    expect(currentChecks(nodes, [check("c6", "p1", "EU-FR", "fr", "2026-11-01T10:00:00Z", "j2")])).toEqual([]);
   });
 });
 

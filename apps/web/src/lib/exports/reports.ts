@@ -1,20 +1,23 @@
-// I01 · Generate a report, on S-NV2-018 Exports (T-1112). One row per product × market × printed language, from the
-// latest check of each, with the state of its Report of Check: issued (the app.reports row that pins the check),
-// preparing or failed (the check's `report` job, key `report:<check_id>`, T-408), or none yet. Every read is under the
-// person's own session, so RLS decides which products, markets, reports and jobs appear (T-409). Older reports of a
-// product stay on its Export, send, share screen (S-NV2-026).
+// I01 · Generate a report, on S-NV2-018 Exports (T-1112). One row per product × market × printed language, from each
+// market's current check job (`app.product_nodes.last_check_job_id`, as the label report S-NV2-003 reads it, so an
+// older job's panel never reads as current; docs/04), with the state of its Report of Check: issued (the app.reports
+// row that pins the check), preparing or failed (the check's `report` job, key `report:<check_id>`, T-408), or none
+// yet. Every read is under the person's own session, so RLS decides which products, markets, reports and jobs appear
+// (T-409). Older reports of a product stay on its Export, send, share screen (S-NV2-026).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 
 type Client = SupabaseClient<Database>;
 
-/** Checks read per page load; the latest per product × market × language is kept from these. */
-export const CHECKS_READ = 500;
-/** Rows the screen lists. */
-export const ROWS_SHOWN = 100;
+/** Rows the screen lists, newest check first; the screen says how many more there are and where they are. */
+export const ROWS_SHOWN = 500;
+const PAGE = 1000;
+const BATCH = 100;
 
+export type NodeRow = { product_id: string; node_id: string; last_check_job_id: string | null };
 export type CheckRow = {
   id: string;
+  job_id: string | null;
   product_id: string;
   node_id: string;
   language: string | null;
@@ -64,18 +67,15 @@ export class ReportsReadError extends Error {
 
 export const reportKey = (checkId: string) => `report:${checkId}`;
 
-/** The latest check of each product × market × language, newest first (checks arrive newest first). */
-export function latestChecks(checks: CheckRow[], limit = ROWS_SHOWN): CheckRow[] {
-  const seen = new Set<string>();
-  const out: CheckRow[] = [];
-  for (const c of [...checks].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))) {
-    const key = `${c.product_id}|${c.node_id}|${c.language ?? ""}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(c);
-    if (out.length >= limit) break;
-  }
-  return out;
+/**
+ * The current checks: those of each market's last check job, for that market only, newest first. A market with no
+ * check yet has none. Each printed language panel of the job is its own check, so its own row.
+ */
+export function currentChecks(nodes: NodeRow[], checks: CheckRow[]): CheckRow[] {
+  const current = new Set(nodes.filter((n) => n.last_check_job_id).map((n) => `${n.last_check_job_id}|${n.product_id}|${n.node_id}`));
+  return checks
+    .filter((c) => current.has(`${c.job_id}|${c.product_id}|${c.node_id}`))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.id.localeCompare(b.id));
 }
 
 /** A check's report state: the issued report wins over its job; a job's status otherwise; none when neither exists. */
@@ -133,44 +133,86 @@ function ok<T>(what: string, r: { data: T | null; error: { message: string; code
   return r.data as T;
 }
 
-export async function readReportLines(supabase: Client, workspaceId: string): Promise<ReportLine[]> {
+export type ReportLines = { lines: ReportLine[]; total: number };
+
+function batches<T>(xs: T[], size = BATCH): T[][] {
+  return Array.from({ length: Math.ceil(xs.length / size) }, (_, i) => xs.slice(i * size, (i + 1) * size));
+}
+
+async function paged<T>(what: string, query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = ok(what, await query(from, from + PAGE - 1)) ?? [];
+    out.push(...page);
+    if (page.length < PAGE) return out;
+  }
+}
+
+async function batched<T>(what: string, ids: string[], query: (batch: string[]) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>): Promise<T[]> {
+  const pages = await Promise.all(batches(ids).map(async (b) => ok(what, await query(b)) ?? []));
+  return pages.flat();
+}
+
+export async function readReportLines(supabase: Client, workspaceId: string): Promise<ReportLines> {
   const app = supabase.schema("app");
-  const checkRows = ok(
-    "checks",
-    await app
-      .from("checks")
-      .select("id, product_id, node_id, language, ruleset_version, at")
+  const nodes = await paged<NodeRow>("markets", (from, to) =>
+    app
+      .from("product_nodes")
+      .select("product_id, node_id, last_check_job_id")
       .eq("workspace_id", workspaceId)
-      .order("at", { ascending: false })
-      .limit(CHECKS_READ),
-  ) ?? [];
-  const checks = latestChecks(checkRows);
-  if (!checks.length) return [];
+      .not("last_check_job_id", "is", null)
+      .order("product_id")
+      .order("node_id")
+      .range(from, to),
+  );
+  const jobIds = [...new Set(nodes.map((n) => n.last_check_job_id!))];
+  if (!jobIds.length) return { lines: [], total: 0 };
+  const checkRows = await batched<CheckRow>("checks", jobIds, (b) =>
+    app
+      .from("checks")
+      .select("id, job_id, product_id, node_id, language, ruleset_version, at")
+      .eq("workspace_id", workspaceId)
+      .in("job_id", b),
+  );
+  const all = currentChecks(nodes, checkRows);
+  const checks = all.slice(0, ROWS_SHOWN);
+  if (!checks.length) return { lines: [], total: 0 };
   const ids = checks.map((c) => c.id);
   const productIds = [...new Set(checks.map((c) => c.product_id))];
   const nodeIds = [...new Set(checks.map((c) => c.node_id))];
   const [reports, jobs, products, markets] = await Promise.all([
-    app
-      .from("reports")
-      .select("id, ref, check_ids, ruleset_version, artwork_sha, pdf_path, created_at")
-      .eq("workspace_id", workspaceId)
-      .overlaps("check_ids", ids),
-    app
-      .from("jobs")
-      .select("id, idempotency_key, status, created_at, updated_at")
-      .eq("workspace_id", workspaceId)
-      .eq("kind", "report")
-      .in("idempotency_key", ids.map(reportKey)),
-    app.from("products").select("id, name").eq("workspace_id", workspaceId).in("id", productIds),
-    supabase.schema("ref").from("jurisdictions").select("id, name").in("id", nodeIds),
+    batched<ReportRow>("reports", ids, (b) =>
+      app
+        .from("reports")
+        .select("id, ref, check_ids, ruleset_version, artwork_sha, pdf_path, created_at")
+        .eq("workspace_id", workspaceId)
+        .overlaps("check_ids", b),
+    ),
+    batched<ReportJobRow>("report jobs", ids.map(reportKey), (b) =>
+      app
+        .from("jobs")
+        .select("id, idempotency_key, status, created_at, updated_at")
+        .eq("workspace_id", workspaceId)
+        .eq("kind", "report")
+        .in("idempotency_key", b),
+    ),
+    batched<{ id: string; name: string }>("products", productIds, (b) =>
+      app.from("products").select("id, name").eq("workspace_id", workspaceId).in("id", b),
+    ),
+    batched<{ id: string; name: string }>("markets", nodeIds, (b) =>
+      supabase.schema("ref").from("jurisdictions").select("id, name").in("id", b),
+    ),
   ]);
-  return reportLines(
-    checks,
-    ok("reports", reports) ?? [],
-    ok("report jobs", jobs) ?? [],
-    new Map((ok("products", products) ?? []).map((p) => [p.id, p.name])),
-    new Map((ok("markets", markets) ?? []).map((j) => [j.id, j.name])),
-  );
+  return {
+    lines: reportLines(
+      checks,
+      reports,
+      jobs,
+      new Map(products.map((p) => [p.id, p.name])),
+      new Map(markets.map((j) => [j.id, j.name])),
+    ),
+    total: all.length,
+  };
 }
 
 /** The latest released ruleset, for the header's chip (as the label report and the board read it). */

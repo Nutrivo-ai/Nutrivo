@@ -3,9 +3,11 @@
 // the Report of Check from this screen (app.request_report), the worker renders it, and the PDF downloads through a link
 // Storage signs under the person's own session. The full export runs from the same screen (app.request_export), free
 // on every plan (BE-44). A viewer reads the reports but gets no Generate button and no export controls; another
-// workspace's admin reaches nothing. States visited here: loaded, empty and no-permission (a person with no seat gets
-// the workspace's NoAccess); loading is the shared ShellLoading and an error goes to the workspace error boundary, both
-// tested with the shell. axe runs on every state; the crawl follows every link and names every button.
+// workspace's admin reaches nothing, and an external admin is not offered the export (private.can_export). States
+// visited here: loaded, empty, no-permission (a person with no seat gets the workspace's NoAccess), and a report's
+// issued, none, preparing, stalled, failed and unavailable rows (the last three from report jobs the service role
+// seeds); loading is the shared ShellLoading and an error goes to the workspace error boundary, both tested with the
+// shell. axe runs on every state; the crawl follows every link and names every button.
 import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { expectLikeBaseline, type Region } from "./support/baseline";
@@ -15,10 +17,12 @@ import { axe, maxDiffPixelRatio, watch } from "./support/public";
 
 const REPORT_MS = 150_000;
 const PRODUCT = "Salmon & Rice Adult 12 kg";
+const SECOND = "Lamb & Barley Senior 4 kg";
 
 // Regions of the S-NV2-018 baseline at 1600 px that the design draws the same for any workspace: the export rule's label,
 // the Artefacts label and the Report of Check card's number and title (the cards are wider here: the design keeps the
-// Compliance Worker open beside them). The rule's headline and claims, and the header title, are reworded pending #354.
+// Compliance Worker open beside them). The rule's headline and claims, and the header title, are reworded as the
+// founder decided on #354 (28 Nov 2026).
 const S_NV2_018: Record<string, Region> = {
   ruleLabel: { x: 263, y: 111, width: 110, height: 14 },
   artefactsLabel: { x: 242, y: 386, width: 70, height: 14 },
@@ -50,20 +54,29 @@ test.describe("S-NV2-018 Exports", () => {
   test.describe.configure({ mode: "serial" });
   test.use({ viewport: { width: 1600, height: 1000 } });
 
-  let ada: Person, vic: Person, otto: Person;
-  let ws: string, other: string, productId: string;
+  let ada: Person, vic: Person, otto: Person, ext: Person;
+  let ws: string, other: string, productId: string, secondId: string;
   let firstCheck: string;
 
   test.beforeAll(async () => {
-    test.setTimeout(CHECK_MS + 60_000);
-    [ada, vic, otto] = await Promise.all(["ada", "vic", "otto"].map((l) => person(`t1112-${l}`)));
+    test.setTimeout(2 * CHECK_MS + 60_000);
+    [ada, vic, otto, ext] = await Promise.all(["ada", "vic", "otto", "ext"].map((l) => person(`t1112-${l}`)));
     ws = await workspace(ada, "Halden Pet Nutrition");
     other = await workspace(otto, "Otto's own");
-    await workspace(vic, "Vic's own"); // a person row, as people who already use Nutrivo have
-    const seat = await admin().schema("app").from("memberships").insert({ workspace_id: ws, person_id: await personId(vic), role: "viewer" });
-    if (seat.error) throw seat.error;
+    // Person rows, as people who already use Nutrivo have.
+    await Promise.all([workspace(vic, "Vic's own"), workspace(ext, "Agency's own")]);
+    const seats = await admin()
+      .schema("app")
+      .from("memberships")
+      .insert([
+        { workspace_id: ws, person_id: await personId(vic), role: "viewer", is_external: false },
+        { workspace_id: ws, person_id: await personId(ext), role: "admin", is_external: true },
+      ]);
+    if (seats.error) throw seats.error;
     productId = await seedProduct(ws, PRODUCT, ["EU-DE", "EU-FR"]);
+    secondId = await seedProduct(ws, SECOND, ["EU-AT", "EU-DE", "EU-FR"]);
     await runCheck(ada, productId);
+    await runCheck(ada, secondId);
   });
 
   test("[I01.main] Generate a report: the main path works end to end", async ({ page, context, baseURL }) => {
@@ -73,7 +86,7 @@ test.describe("S-NV2-018 Exports", () => {
     await page.goto(`/w/${ws}/exports`);
     await expect(page.getByRole("heading", { level: 1, name: "Reports of Check and the full export" })).toBeVisible();
     await expect(rows(page).first()).toBeVisible();
-    const row = rows(page).filter({ hasText: "Germany" }).first();
+    const row = rows(page).filter({ hasText: PRODUCT }).filter({ hasText: "Germany" }).first();
     firstCheck = (await row.getAttribute("data-check"))!;
     await expect(row).toHaveAttribute("data-report-state", "none");
     await expect(row).toContainText(PRODUCT);
@@ -215,7 +228,7 @@ test.describe("S-NV2-018 Exports", () => {
     await expect(page.getByRole("button", { name: /^Generate the report/ })).toHaveCount(0);
     await expect(page.locator('tr[data-report-state="none"]').first()).toContainText("An editor can generate it");
     await expect(exportCard(page)).toHaveCount(0);
-    await expect(page.locator("[data-export-note]")).toContainText("An admin of Halden Pet Nutrition requests it");
+    await expect(page.locator("[data-export-note]")).toContainText("An internal admin of Halden Pet Nutrition with access to the whole workspace requests it");
     await axe(page);
     const download = page.waitForEvent("download");
     await issued.getByRole("button", { name: /^Download the PDF/ }).click();
@@ -257,6 +270,80 @@ test.describe("S-NV2-018 Exports", () => {
     await axe(page);
   });
 
+  test("[T-1112] a report's failed, stalled and unavailable states say what is true, never an endless spinner", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    // Three of the second product's current checks get a report job as the worker would leave it: failed, queued past
+    // the worker's 15-minute lease, and succeeded with no report row (the race the screen names "unavailable"). The
+    // jobs are inserted as the service role with no queue message, so no worker picks them up.
+    const nodes = await admin().schema("app").from("product_nodes").select("node_id, last_check_job_id").eq("product_id", secondId);
+    if (nodes.error) throw nodes.error;
+    const checks = await admin()
+      .schema("app")
+      .from("checks")
+      .select("id, node_id, job_id")
+      .eq("product_id", secondId)
+      .in("job_id", nodes.data.map((n) => n.last_check_job_id!));
+    if (checks.error) throw checks.error;
+    const byNode = new Map<string, string>();
+    for (const c of checks.data) if (!byNode.has(c.node_id)) byNode.set(c.node_id, c.id);
+    const [failed, stalled, unavailable] = ["EU-AT", "EU-DE", "EU-FR"].map((n) => byNode.get(n)!);
+    const long = new Date(Date.now() - 20 * 60_000).toISOString();
+    const now = new Date().toISOString();
+    // Every row carries the same keys: a bulk insert sends null, not the default, for a key another row lacks.
+    const seed = (checkId: string, node: string, status: string, at = now) => ({
+      workspace_id: ws,
+      kind: "report",
+      idempotency_key: `report:${checkId}`,
+      product_id: secondId,
+      node_ids: [node],
+      payload: { check_id: checkId },
+      status,
+      created_at: at,
+      updated_at: at,
+      last_error: status === "failed" ? "report_failed" : null,
+    });
+    const inserted = await admin()
+      .schema("app")
+      .from("jobs")
+      .insert([seed(failed, "EU-AT", "failed"), seed(stalled, "EU-DE", "queued", long), seed(unavailable, "EU-FR", "succeeded")]);
+    if (inserted.error) throw inserted.error;
+
+    await signIn(context, ada, baseURL!);
+    const errors = watch(page);
+    await page.goto(`/w/${ws}/exports`);
+    const row = (id: string) => page.locator(`tr[data-check="${id}"]`);
+    await expect(row(failed)).toHaveAttribute("data-report-state", "failed");
+    await expect(row(failed)).toContainText("The report did not finish");
+    await expect(row(failed).getByRole("button")).toHaveCount(0); // no retry (issue 188, as PR 195 shipped)
+    await expect(row(stalled)).toHaveAttribute("data-report-state", "preparing");
+    await expect(row(stalled).locator("[data-stalled]")).toContainText("taking longer than usual");
+    await expect(row(unavailable)).toHaveAttribute("data-report-state", "unavailable");
+    await expect(row(unavailable)).toContainText("No report to show for this check yet");
+    await axe(page);
+    // Check again reads the page again; the job is still queued, so the row still says so.
+    await row(stalled).getByRole("button", { name: "Check again" }).click();
+    await expect(row(stalled).locator("[data-stalled]")).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test("[T-1112] an external admin is not offered the full export that app.request_export refuses", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await signIn(context, ext, baseURL!);
+    await page.goto(`/w/${ws}/exports`);
+    await expect(page.locator('[data-region="exports"]')).toBeVisible();
+    await expect(exportCard(page)).toHaveCount(0);
+    await expect(page.locator("[data-export-note]")).toBeVisible();
+    const refused = await ext.db.schema("app").rpc("request_export", { p_ws: ws });
+    expect(refused.error?.code).toBe("42501");
+    await axe(page);
+  });
+
   test("[T-1112] no dead controls: every link resolves and every button is one this screen tests", async ({ page, context, baseURL }) => {
     await signIn(context, ada, baseURL!);
     const errors = watch(page);
@@ -270,10 +357,10 @@ test.describe("S-NV2-018 Exports", () => {
       const response = await page.request.get(href!, { maxRedirects: 0 });
       expect(response.status(), href!).toBeLessThan(400);
     }
-    // Generate, Download the PDF, Request and Download the export: each is pressed in the tests above.
+    // Generate, Download the PDF, Check again, Request and Download the export: each is pressed in the tests above.
     const names = await region.getByRole("button").evaluateAll((buttons) => buttons.map((b) => b.textContent?.trim()));
     for (const name of names) {
-      expect(["Generate the report", "Download the PDF", "Request a full export", "Request a new export", "Download the export"]).toContain(name);
+      expect(["Generate the report", "Download the PDF", "Check again", "Request a full export", "Request a new export", "Download the export"]).toContain(name);
     }
     expect(errors).toEqual([]);
   });
