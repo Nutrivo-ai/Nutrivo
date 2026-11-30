@@ -316,7 +316,7 @@ function Progress({ jobId, stalledOnLoad }: { jobId: string; stalledOnLoad: bool
   return (
     <div className="flex flex-wrap items-center gap-x-[12px] gap-y-[6px]" data-stalled>
       <p role="status" className="m-0 text-[12.5px] leading-[1.5] text-action">
-        This report is taking longer than usual. It is still queued; nothing was lost.
+        This report is taking longer than usual. It has not finished yet; nothing was lost.
       </p>
       <Button variant="ghost" disabled={pending} aria-busy={pending} onClick={() => start(() => router.refresh())}>
         Check again

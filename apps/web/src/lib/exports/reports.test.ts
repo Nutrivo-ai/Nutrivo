@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   STALLED_AFTER_MS,
+  batched,
+  paged,
   currentChecks,
   reportKey,
   reportLines,
@@ -117,5 +119,33 @@ describe("[T-1112] report lines", () => {
       ["c1", "Harrow Adult Chicken", "Germany"],
       ["c3", "Harrow Adult Chicken", "EU-XX"],
     ]);
+  });
+});
+
+describe("[T-1112] reads are complete past PostgREST's 1,000-row cap", () => {
+  // A fake query over `rows` that, like PostgREST with max_rows, never returns more than `cap` rows per request.
+  const source = (rows: number[], cap: number) => (from: number, to: number) =>
+    Promise.resolve({ data: rows.slice(from, Math.min(to + 1, from + cap)), error: null });
+
+  it("pages until a short page, so 2,345 rows all arrive", async () => {
+    const rows = Array.from({ length: 2345 }, (_, i) => i);
+    expect(await paged("rows", source(rows, 1000))).toEqual(rows);
+  });
+
+  it("pages within every batch of ids, so one batch over the cap loses nothing", async () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `j${i}`);
+    // Each job id has 12 checks, so every batch of 100 ids holds 1,200 rows: more than one response carries.
+    const rowsOf = (batch: string[]) => batch.flatMap((id) => Array.from({ length: 12 }, (_, k) => `${id}:${k}`));
+    const got = await batched("checks", ids, (batch, from, to) =>
+      Promise.resolve({ data: rowsOf(batch).slice(from, Math.min(to + 1, from + 1000)), error: null }),
+    );
+    expect(got).toHaveLength(250 * 12);
+    expect(new Set(got).size).toBe(250 * 12);
+  });
+
+  it("raises a read error rather than return part of the rows", async () => {
+    await expect(paged("rows", () => Promise.resolve({ data: null, error: { message: "boom", code: "XX000" } }))).rejects.toThrow(
+      /could not read report exports \(rows\)/,
+    );
   });
 });

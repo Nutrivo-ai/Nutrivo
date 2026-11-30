@@ -139,17 +139,29 @@ function batches<T>(xs: T[], size = BATCH): T[][] {
   return Array.from({ length: Math.ceil(xs.length / size) }, (_, i) => xs.slice(i * size, (i + 1) * size));
 }
 
-async function paged<T>(what: string, query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>): Promise<T[]> {
+type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>;
+
+/**
+ * Every row of a query, a page at a time: PostgREST returns at most `max_rows` (1,000) per request, so a read that
+ * stops at the first response can drop rows silently. The query must have a stable order.
+ */
+export async function paged<T>(what: string, query: (from: number, to: number) => Page<T>, page = PAGE): Promise<T[]> {
   const out: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const page = ok(what, await query(from, from + PAGE - 1)) ?? [];
-    out.push(...page);
-    if (page.length < PAGE) return out;
+  for (let from = 0; ; from += page) {
+    const rows = ok(what, await query(from, from + page - 1)) ?? [];
+    out.push(...rows);
+    if (rows.length < page) return out;
   }
 }
 
-async function batched<T>(what: string, ids: string[], query: (batch: string[]) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>): Promise<T[]> {
-  const pages = await Promise.all(batches(ids).map(async (b) => ok(what, await query(b)) ?? []));
+/** `paged` over the ids in batches of 100, so neither a URL nor one response grows without bound. */
+export async function batched<T>(
+  what: string,
+  ids: string[],
+  query: (batch: string[], from: number, to: number) => Page<T>,
+  page = PAGE,
+): Promise<T[]> {
+  const pages = await Promise.all(batches(ids).map((b) => paged<T>(what, (from, to) => query(b, from, to), page)));
   return pages.flat();
 }
 
@@ -167,12 +179,14 @@ export async function readReportLines(supabase: Client, workspaceId: string): Pr
   );
   const jobIds = [...new Set(nodes.map((n) => n.last_check_job_id!))];
   if (!jobIds.length) return { lines: [], total: 0 };
-  const checkRows = await batched<CheckRow>("checks", jobIds, (b) =>
+  const checkRows = await batched<CheckRow>("checks", jobIds, (b, from, to) =>
     app
       .from("checks")
       .select("id, job_id, product_id, node_id, language, ruleset_version, at")
       .eq("workspace_id", workspaceId)
-      .in("job_id", b),
+      .in("job_id", b)
+      .order("id")
+      .range(from, to),
   );
   const all = currentChecks(nodes, checkRows);
   const checks = all.slice(0, ROWS_SHOWN);
@@ -181,26 +195,30 @@ export async function readReportLines(supabase: Client, workspaceId: string): Pr
   const productIds = [...new Set(checks.map((c) => c.product_id))];
   const nodeIds = [...new Set(checks.map((c) => c.node_id))];
   const [reports, jobs, products, markets] = await Promise.all([
-    batched<ReportRow>("reports", ids, (b) =>
+    batched<ReportRow>("reports", ids, (b, from, to) =>
       app
         .from("reports")
         .select("id, ref, check_ids, ruleset_version, artwork_sha, pdf_path, created_at")
         .eq("workspace_id", workspaceId)
-        .overlaps("check_ids", b),
+        .overlaps("check_ids", b)
+        .order("id")
+        .range(from, to),
     ),
-    batched<ReportJobRow>("report jobs", ids.map(reportKey), (b) =>
+    batched<ReportJobRow>("report jobs", ids.map(reportKey), (b, from, to) =>
       app
         .from("jobs")
         .select("id, idempotency_key, status, created_at, updated_at")
         .eq("workspace_id", workspaceId)
         .eq("kind", "report")
-        .in("idempotency_key", b),
+        .in("idempotency_key", b)
+        .order("id")
+        .range(from, to),
     ),
-    batched<{ id: string; name: string }>("products", productIds, (b) =>
-      app.from("products").select("id, name").eq("workspace_id", workspaceId).in("id", b),
+    batched<{ id: string; name: string }>("products", productIds, (b, from, to) =>
+      app.from("products").select("id, name").eq("workspace_id", workspaceId).in("id", b).order("id").range(from, to),
     ),
-    batched<{ id: string; name: string }>("markets", nodeIds, (b) =>
-      supabase.schema("ref").from("jurisdictions").select("id, name").in("id", b),
+    batched<{ id: string; name: string }>("markets", nodeIds, (b, from, to) =>
+      supabase.schema("ref").from("jurisdictions").select("id, name").in("id", b).order("id").range(from, to),
     ),
   ]);
   return {

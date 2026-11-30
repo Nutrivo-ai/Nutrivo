@@ -69,7 +69,7 @@ export function FullExport({ workspaceId, initial }: { workspaceId: string; init
         ) : null}
         {state.kind === "preparing" && stalled ? (
           <p className="mt-[6px] mb-0 text-[12.5px] leading-[1.5] text-action">
-            This is taking longer than usual. It is still queued; nothing was lost.
+            This is taking longer than usual. It has not finished yet; nothing was lost.
           </p>
         ) : null}
         {state.kind === "ready" ? (
