@@ -32,7 +32,7 @@ class FakeApi:
             (PROD, "counts"): [{"t": "audit_events", "n": 950}, {"t": "workspaces", "n": 3}, {"t": "newer", "n": 0}],
             (COPY, "newest_audit"): [{"at": (POINT - timedelta(minutes=4)).isoformat()}],
             (COPY, "verify"): [{"reports": 40, "unresolved": 0, "wrong_date": 0, "superseded": 3,
-                                 "anon_can_execute": True}],
+                                 "anon_can_execute": True, "tx_read_only": "on"}],
             (PROD, "reports_by_point"): [{"reports": 40}],
             (COPY, "unschedule"): [{"n": 5}],
         }
@@ -153,6 +153,19 @@ class Tokens(unittest.TestCase):
             if key not in ("unschedule", "verify"):
                 self.assertTrue(read_only, key)
         self.assertTrue(all(ro for _, ro in fake.queries(PROD)))
+
+    def test_verify_outside_a_read_only_transaction_fails_the_drill(self):
+        """Review B1 on #399: if the endpoint ran the statements apart, SET TRANSACTION would only warn; the copy's
+        own transaction_read_only must say 'on', or the drill fails and keeps the copy."""
+        fake = FakeApi(rows={(COPY, "verify"): [{"reports": 40, "unresolved": 0, "wrong_date": 0, "superseded": 3,
+                                                  "anon_can_execute": True, "tx_read_only": "off"}]})
+        r = run(fake)
+        self.assertFalse(r["passed"])
+        self.assertTrue(any("read-only transaction" in f for f in r["failures"]), r["failures"])
+        self.assertEqual(fake.deletes(), [])
+
+    def test_the_verify_query_reports_its_transaction_mode(self):
+        self.assertIn("current_setting('transaction_read_only')", rd.SQL["verify"])
 
     def test_one_result_set_per_statement_keeps_the_last(self):
         class PerStatement(FakeApi):
@@ -316,7 +329,8 @@ class VerifyReference(unittest.TestCase):
         self.assertNotIn("restore-drill-probe", sql)
 
     def test_skipped_with_a_reason_when_no_report_exists_yet(self):
-        none = [{"reports": 0, "unresolved": 0, "wrong_date": 0, "superseded": 0, "anon_can_execute": True}]
+        none = [{"reports": 0, "unresolved": 0, "wrong_date": 0, "superseded": 0, "anon_can_execute": True,
+                 "tx_read_only": "on"}]
         fake = FakeApi(rows={(COPY, "verify"): none, (PROD, "reports_by_point"): [{"reports": 0}]})
         r = run(fake)
         self.assertTrue(r["passed"], r["failures"])

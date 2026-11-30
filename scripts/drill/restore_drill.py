@@ -7,7 +7,8 @@ is usable and records the drill. It:
      created in the last 48 hours;
   2. waits for the copy to be healthy, then unschedules its pg_cron jobs (they only enqueue ids; nothing consumes
      the copy's queues, but they stop anyway);
-  3. compares the copy with prod using aggregates only, in read-only transactions: migrations, RLS on every `app`
+  3. compares the copy with prod using aggregates only, in read-only transactions (as Supabase's read-only role,
+     except the verify check, which runs as the API's role in a transaction it proves is read-only): migrations, RLS on every `app`
      table, row counts per `app` table, the newest audit event against the chosen restore point, and
      public.verify_reference resolving every report issued before the restore point, run inside the copy so no
      reference leaves the database, with anon still allowed to execute it (non-negotiable 9);
@@ -21,7 +22,8 @@ tokens from the production environment:
     token is never widened for the drill. It is a GitHub production environment secret that only restore-drill.yml
     reads, never an Infisical value, so no other production job loads it; it is revoked after the drill.
 The drill token needs, on the copy only: read projects (GET /v1/projects/{ref}), run SQL
-(POST /v1/projects/{ref}/database/query, read-only and the one cron.unschedule write) and delete projects
+(POST /v1/projects/{ref}/database/query, with read_only false for the cron.unschedule write and for the verify
+check, which runs in a read-only transaction; so the token needs SQL beyond read-only) and delete projects
 (DELETE /v1/projects/{ref}). The copy and prod stay in Supabase's EU region.
 """
 import argparse, json, os, sys, time, urllib.error, urllib.request
@@ -53,7 +55,8 @@ SQL = {
                "count(*) filter (where v->>'status' not in ('current', 'superseded'))::int as unresolved, "
                "count(*) filter (where (v->>'issued_at')::timestamptz is distinct from created_at)::int as wrong_date, "
                "count(*) filter (where v->>'status' = 'superseded')::int as superseded, "
-               "has_function_privilege('anon', 'public.verify_reference(text)', 'execute') as anon_can_execute "
+               "has_function_privilege('anon', 'public.verify_reference(text)', 'execute') as anon_can_execute, "
+               "current_setting('transaction_read_only') as tx_read_only "
                "from r"),
     "reports_by_point": ("select count(*)::int as reports from app.reports where created_at <= '{point}'::timestamptz"),
     "unschedule": "select count(cron.unschedule(jobid))::int as n from cron.job",
@@ -61,8 +64,10 @@ SQL = {
 
 # read_only=true runs a query as Supabase's read-only role, which may not EXECUTE public.verify_reference (run
 # 46379372638, #398: "permission denied for function verify_reference"). The verify check therefore runs with
-# read_only=false, as the API's own role, but inside a transaction Postgres itself keeps read-only: this must be the
-# first statement, so any write in the rest of the query fails with 25006 instead of happening.
+# read_only=false, as the API's own role, prefixed by this statement so that Postgres keeps its transaction read-only
+# (a write then fails with 25006). That holds only if the endpoint runs the string as one transaction block, which is
+# not documented, so the query also returns current_setting('transaction_read_only') and the drill fails unless the
+# copy reports 'on' for it. verify_reference is itself stable and only reads.
 READ_ONLY_TX = "set transaction read only; "
 
 
@@ -216,6 +221,9 @@ def drill(prod_api, copy_api, drill_ref, prod_ref, restore_point, wait_minutes=3
     if newest and newest > restore_point + AUDIT_SLACK:
         failures.append(f"the copy's newest audit event ({newest.isoformat()}) is after the restore point")
     v, prod_reports = d["verify"][0], p["reports_by_point"][0]["reports"]
+    if v.get("tx_read_only") != "on":
+        failures.append("the verify check did not run in a read-only transaction on the copy "
+                        f"(transaction_read_only = {v.get('tx_read_only')!r})")
     if not v["anon_can_execute"]:
         failures.append("anon cannot execute public.verify_reference on the copy (non-negotiable 9)")
     if v["reports"] != prod_reports:
