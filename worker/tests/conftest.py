@@ -13,14 +13,6 @@ from pgtest import SKIP_PREFIX
 ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture(autouse=True)
-def _no_ambient_langfuse_keys(monkeypatch):
-    """A developer or session environment may hold dev Langfuse keys. Tests must never send to a real project, so
-    they run as CI does: keys unset, nothing leaves the process. A test that needs keys sets them itself."""
-    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
-    monkeypatch.delenv("LANGFUSE_SECRET_KEY", raising=False)
-
-
 def current_milestone() -> int:
     try:
         return int((ROOT / ".milestone").read_text().strip())
