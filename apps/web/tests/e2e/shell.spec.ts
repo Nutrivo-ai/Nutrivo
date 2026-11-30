@@ -140,7 +140,9 @@ test.describe("workspace shell", () => {
     await switcher(page).click();
     await entries(page).filter({ hasText: NORTH }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${north}$`));
-    await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+    // T-1108: the workspace's start page is Today, titled with the workspace's name.
+    await expect(page.locator('main[data-screen="S-TDY-001"]')).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: NORTH })).toBeVisible();
 
     // Escape closes the list and gives focus back to the switcher.
     await switcher(page).click();
@@ -252,10 +254,10 @@ test.describe("workspace shell", () => {
       await expect(page.locator(`nav[aria-label="Workspace"]:visible a[href="${href}"]`)).toHaveAttribute("aria-current", "page");
       // A placeholder, a pattern state, or a built screen's own content (T-401: Add a product's form; Discontinued
       // shows its empty pattern state in a fresh workspace, as does the Board (T-506); T-505: Coverage & confidence's table;
-      // T-1110: the Settings & roles overview).
+      // T-1110: the Settings & roles overview; T-1108: Today).
       await expect(
         page
-          .locator("main [data-placeholder], main [data-pattern], main [data-add-product], main [data-region=\"coverage\"], main [data-region=\"settings-overview\"]")
+          .locator("main [data-placeholder], main [data-pattern], main [data-add-product], main [data-region=\"coverage\"], main [data-region=\"settings-overview\"], main [data-region=\"today\"]")
           .filter({ visible: true })
           .first(),
       ).toBeVisible();
