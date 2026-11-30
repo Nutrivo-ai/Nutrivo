@@ -34,7 +34,9 @@ a drill is a missed one. On the 2nd, a scheduled run of the same workflow also o
    `nutrivo-restore-drill-<date>`, with resource access on **the copy's project only** (never the organisation, never
    `nutrivo-prod`), the shortest expiry offered, and only what the drill calls:
    - read projects: `GET /v1/projects/{ref}` (the guard, and waiting for the copy to be healthy);
-   - run SQL: `POST /v1/projects/{ref}/database/query` (read-only checks, and the one `cron.unschedule` write);
+   - run SQL, not limited to read-only: `POST /v1/projects/{ref}/database/query` (the read-only checks; the one
+     `cron.unschedule` write; and the `verify` check, which runs with `read_only: false` so it may execute
+     `public.verify_reference`, inside a transaction it proves is read-only);
    - delete projects: `DELETE /v1/projects/{ref}` (the copy, after a passing drill).
    GitHub → Settings → Environments → `production` → set the secret `SUPABASE_DRILL_ACCESS_TOKEN` to it.
 4. Actions → `restore-drill` → Run workflow, with the copy's ref and the point in time. The script refuses to start
@@ -47,7 +49,10 @@ a drill is a missed one. On the 2nd, a scheduled run of the same workflow also o
      eu-central-1, created in the last 48 hours.
    - It unschedules the copy's pg_cron jobs. They start as soon as the restore completes, but they only enqueue ids,
      no worker consumes the copy, and the migrations make no `pg_net` calls.
-   - It compares the copy with prod using aggregates only, in read-only transactions: the migration count and the
+   - It compares the copy with prod using aggregates only, in read-only transactions. All but one run as Supabase's
+     read-only role; the `verify` check runs as the API's own role, because the read-only role may not execute
+     `public.verify_reference` (#398), and returns `transaction_read_only`, so the drill fails unless it was `on`.
+     The checks: the migration count and the
      latest migration, RLS on every `app` table, row counts per `app` table, the newest `app.audit_events` row against
      the point in time, and `public.verify_reference` on the copy: every report issued up to 5 minutes before the
      point in time resolves as current or superseded with its stored `issued_at`, the copy holds as many of those
