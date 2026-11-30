@@ -291,6 +291,55 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   kicker against the S-MOB-002 baseline (the other parts name the design's recipe or fill the width, spec/screens.yaml
   Q2). The shaping is in `src/lib/products/markets.test.ts`.
 
+### Built in T-1108: Today (`apps/web/src/components/today/Today.tsx`, `apps/web/src/lib/today`)
+- **S-TDY-001 to S-TDY-007 Today** at `/w/[workspace]` (D-33). It replaces Home's page content (S-NV2-001 and S-ONB-007
+  stay at the route as references). The built rail stays and its Home entry is renamed Today (founder, 27 Nov 2026).
+  The header shows "Today · <day>" over the workspace's name. Below it are the products, markets and printed panel
+  languages, then the ranked open items beside "Label state by market". Everything is read under RLS. Today writes
+  nothing: every action is a link to the screen that does it.
+- **Open items, ranked.** Each kind of item comes from one source and has one primary action:
+  1. Blocked registration: `app.product_nodes.display_state = 'blocked'`, from an expired or missing registration
+     (BE-14). Action: Open registration (S-NV2-020).
+  2. Label findings: the `action` findings of each market's latest check job, in a market the plan holds (J04.must.1).
+     Each shows its rule's citation and its real provenance. Action: Open fix (the label report, which T-1114 turns into
+     Fix mode).
+  3. Expiring documents: clean `app.supplier_documents` of a product that expired or expire within 60 days (H04's first
+     notice), unless a later clean document of the same type replaces them. Action: Request document (Suppliers, H02).
+  4. Rule changes: the alert cards the person has not read, one row per recipe. Action: Re-check (Upload & scope).
+
+  At most 50 items are listed. The heading counts every item, and the board's findings view holds the rest.
+  Registration, document and rule-change rows are not findings and carry no provenance tag.
+- **Market cards.** Every market the products target is shown, ordered by how many products are sold there. A label
+  counts as "Label clear" only when its latest check job's checks are all clear (as S-MOB-003 decides it); anything less
+  is Not assessed, which links to the market's coverage. Registration is counted per product ("1 of 2 registered ·
+  Unknown for 1", "Blocked · 1 expired"), never one word for a whole market (CLAUDE.md 8). The panel line names the
+  languages of the latest checks, or "No check yet".
+- **Departures from the design, with no data or contract behind them** (founder on issue 350: show only what the data
+  holds):
+  - The briefing slot is not drawn, and there are no time estimates (D-33, before release 1.5).
+  - "Try the sample label" and "Request access" are not built (no flow).
+  - The sample pack photo is not drawn (no real photo yet).
+  - The design's own menu is not built.
+  - "Upload a label" goes to Add a product, because a label needs a product first. It is shown only to an editor or
+    above, and "See plans" only to an admin.
+  - The free plan shows its tag and no allowance numbers (D-34 open).
+  - The nothing-open sentence counts the markets where every product is label clear and names those not assessed yet.
+- **States.**
+  - Open items (S-TDY-001, S-TDY-005 with the free-plan tag).
+  - Nothing open (S-TDY-003).
+  - First time, no product (S-TDY-004).
+  - Loading: the workspace `loading.tsx`.
+  - Error: the workspace error boundary, with the error's digest as its reference.
+  - No permission: the layout's NoAccess, without Request access (S-TDY-006).
+  - At 390 px (S-TDY-002, S-TDY-007), the same page reflows to one column.
+- **Tests:**
+  - `tests/e2e/today.spec.ts`: the ranked items with their links, the market cards, the nothing-open, first-time and
+    no-permission states, axe, the no-dead-controls crawl, 44 px targets and no horizontal scroll at 390 px, and the
+    "Nothing open" heading against the S-TDY-003 baseline.
+  - `src/lib/today/model.test.ts`: the ranking, the latest-job and plan rules, the shape error for an action without a
+    rule, document replacement, and the registration words.
+  - `src/components/today/Today.test.tsx`: every state rendered.
+
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
 (spec/nfr.yaml).
