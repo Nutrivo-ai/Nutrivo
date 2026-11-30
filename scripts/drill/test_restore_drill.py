@@ -71,6 +71,7 @@ class FakeApi:
 
 def key_of(sql):
     """The SQL template a query was made from: the one whose text before {point} it starts with, longest first."""
+    sql = sql.removeprefix(rd.READ_ONLY_TX)
     heads = sorted(((t.split("{point}")[0], k) for k, t in rd.SQL.items()), key=lambda h: -len(h[0]))
     return next(k for head, k in heads if sql.startswith(head))
 
@@ -134,6 +135,34 @@ class Tokens(unittest.TestCase):
         self.assertNotIn("\n", msg)
         self.assertEqual(fake.deletes(), [])
 
+    def test_verify_runs_as_the_api_role_in_a_read_only_transaction(self):
+        """#398: as the read-only role, verify_reference is 'permission denied'; it runs with read_only=false, but the
+        transaction is set read only first, so nothing in it can write."""
+        fake = FakeApi()
+        run(fake)
+        sent = [d for m, u, d in fake.calls if m == "POST" and f"/projects/{COPY}/" in u
+                and key_of(d["query"]) == "verify"]
+        self.assertEqual(len(sent), 1)
+        self.assertFalse(sent[0]["read_only"])
+        self.assertTrue(sent[0]["query"].startswith("set transaction read only; with r as"))
+
+    def test_every_other_copy_query_but_unschedule_stays_read_only(self):
+        fake = FakeApi()
+        run(fake)
+        for key, read_only in fake.queries(COPY):
+            if key not in ("unschedule", "verify"):
+                self.assertTrue(read_only, key)
+        self.assertTrue(all(ro for _, ro in fake.queries(PROD)))
+
+    def test_one_result_set_per_statement_keeps_the_last(self):
+        class PerStatement(FakeApi):
+            def __call__(self, method, url, token, data=None, timeout=60):
+                s, b = super().__call__(method, url, token, data, timeout)
+                if method == "POST" and data["query"].startswith(rd.READ_ONLY_TX):
+                    return s, json.dumps([[], json.loads(b)]).encode()
+                return s, b
+        self.assertTrue(run(PerStatement())["passed"])
+
     def test_error_detail_is_one_short_line(self):
         self.assertEqual(rd.error_detail(json.dumps({"message": "a\n  b"}).encode()), "a b")
         self.assertEqual(rd.error_detail(b"not json"), "not json")
@@ -180,7 +209,11 @@ class Passes(unittest.TestCase):
         run(fake)
         q = fake.queries(COPY)
         self.assertEqual(q[0], ("unschedule", False))
-        self.assertTrue(all(ro for _, ro in q[1:]))
+        # verify runs with read_only=false only so it may EXECUTE verify_reference, inside a read-only transaction (#398)
+        self.assertTrue(all(ro for k, ro in q[1:] if k != "verify"))
+        writable = [d["query"] for m, u, d in fake.calls if m == "POST" and f"/projects/{COPY}/" in u
+                    and not d["read_only"] and key_of(d["query"]) != "unschedule"]
+        self.assertTrue(writable and all(s.startswith(rd.READ_ONLY_TX) for s in writable))
 
     def test_waits_for_the_copy_to_be_healthy(self):
         fake = FakeApi(statuses=["RESTORING", "COMING_UP", "ACTIVE_HEALTHY"])
@@ -275,7 +308,8 @@ class VerifyReference(unittest.TestCase):
         fake = FakeApi()
         r = run(fake)
         self.assertEqual(r["verify_reference"], "40 reports resolve (3 superseded)")
-        sql = next(d["query"] for m, u, d in fake.calls if m == "POST" and d["query"].startswith("with r as"))
+        sql = next(d["query"].removeprefix(rd.READ_ONLY_TX) for m, u, d in fake.calls
+                   if m == "POST" and d["query"].removeprefix(rd.READ_ONLY_TX).startswith("with r as"))
         self.assertIn("public.verify_reference(r.ref)", sql)
         self.assertIn("'2026-11-16T07:55:00+00:00'::timestamptz", sql, "5 minutes before the restore point")
         self.assertNotIn("{point}", sql)

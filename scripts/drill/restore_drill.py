@@ -59,6 +59,12 @@ SQL = {
     "unschedule": "select count(cron.unschedule(jobid))::int as n from cron.job",
 }
 
+# read_only=true runs a query as Supabase's read-only role, which may not EXECUTE public.verify_reference (run
+# 46379372638, #398: "permission denied for function verify_reference"). The verify check therefore runs with
+# read_only=false, as the API's own role, but inside a transaction Postgres itself keeps read-only: this must be the
+# first statement, so any write in the rest of the query fails with 25006 instead of happening.
+READ_ONLY_TX = "set transaction read only; "
+
 
 class DrillError(Exception):
     pass
@@ -108,6 +114,8 @@ class Api:
         if not 200 <= s < 300:
             raise DrillError(f"query '{name}' on {ref} returned {s}: {error_detail(b)}")
         rows = json.loads(b)
+        if isinstance(rows, list) and rows and all(isinstance(r, list) for r in rows):
+            rows = rows[-1]      # a multi-statement query may answer one result set per statement: keep the last
         if not isinstance(rows, list):
             raise DrillError(f"query on {ref} returned an unexpected shape")
         return rows
@@ -182,7 +190,9 @@ def drill(prod_api, copy_api, drill_ref, prod_ref, restore_point, wait_minutes=3
     # but not the copy. Formatted from a datetime, never from the raw input.
     point = (restore_point - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     d = {k: api.query(drill_ref, SQL[k].replace("{point}", point), name=k)
-         for k in ("migrations", "rls_off", "counts", "newest_audit", "verify")}
+         for k in ("migrations", "rls_off", "counts", "newest_audit")}
+    d["verify"] = api.query(drill_ref, READ_ONLY_TX + SQL["verify"].replace("{point}", point), read_only=False,
+                            name="verify")
     p = {k: prod_api.query(prod_ref, SQL[k].replace("{point}", point), name=k)
          for k in ("migrations", "counts", "reports_by_point")}
     dm, pm = d["migrations"][0], p["migrations"][0]
