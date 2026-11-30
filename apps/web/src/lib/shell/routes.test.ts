@@ -48,10 +48,13 @@ describe("workspace routes (T-102)", () => {
     const nv2 = screens.filter((s) => s.design === "product/Nutrivo 2.0.dc.html");
     const design = fs.readFileSync(path.resolve(__dirname, "../../../../../design", nv2[0].design), "utf8");
     const designOrder = [...design.matchAll(/navItem\("([^"]+)", "(\w+)"/g)].map((m) => m[1]);
-    const railOrder = NAV.flatMap((g) => g.items.map((i) => i.label));
+    // T-1108: the founder renamed Home to Today (S-TDY-001's build notes, 27 Nov 2026); it keeps Home's place.
+    const renamed: Record<string, string> = { Today: "Home" };
+    const railOrder = NAV.flatMap((g) => g.items.map((i) => renamed[i.label] ?? i.label));
     expect(railOrder).toEqual(designOrder.filter((label) => railOrder.includes(label)));
     for (const item of NAV.flatMap((g) => g.items)) {
-      const screen = nv2.find((s) => s.id === item.screen)!;
+      const screen = screens.find((s) => s.id === item.screen)!;
+      expect(nv2.some((s) => s.route === item.route && s.title === (renamed[item.label] ?? item.label))).toBe(true);
       expect(screen.title).toBe(item.label);
       expect(screen.route).toBe(item.route);
       expect(screen.kind).toBe("app");

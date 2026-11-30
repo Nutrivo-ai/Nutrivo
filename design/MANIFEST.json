@@ -157,6 +157,36 @@
    "size": 32180
   },
   {
+   "path": "product/Nutrivo Check in Progress.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 13865
+  },
+  {
+   "path": "product/Nutrivo Check in Progress - Queued.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 13858
+  },
+  {
+   "path": "product/Nutrivo Check in Progress - Slow.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 13852
+  },
+  {
+   "path": "product/Nutrivo Check in Progress - Finished.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 13864
+  },
+  {
+   "path": "product/Nutrivo Check in Progress - Failed.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 13858
+  },
+  {
+   "path": "product/Nutrivo Check in Progress - Mobile.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 8964
+  },
+  {
    "path": "product/Nutrivo - Missing Surfaces.dc.html",
    "drive_id": "1tEN4yDCNvRI8x6hWddlN8TkRKnk0NW2V",
    "size": 56663
@@ -215,6 +245,206 @@
    "path": "_ds/industry-d00cd6eb-8298-4cb3-9f3a-c92bd28e9c94/readme.md",
    "drive_id": "1We2z9atovLU45l7WRN6XheqwDaGreKG6",
    "size": 8183
+  },
+  {
+   "path": "product/Nutrivo Today.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 14300
+  },
+  {
+   "path": "product/Nutrivo Today - Mobile.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 6484
+  },
+  {
+   "path": "product/Nutrivo Today - Nothing Open.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 6101
+  },
+  {
+   "path": "product/Nutrivo Today - First Time.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 4911
+  },
+  {
+   "path": "product/Nutrivo Today - Free Plan.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 14599
+  },
+  {
+   "path": "product/Nutrivo Today - States.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 4634
+  },
+  {
+   "path": "product/Nutrivo Today - Mobile States.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 9347
+  },
+  {
+   "path": "public/Nutrivo Site.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 13247
+  },
+  {
+   "path": "public/Nutrivo Site - Mobile States.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 15922
+  },
+  {
+   "path": "public/Nutrivo Verify.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 8947
+  },
+  {
+   "path": "public/Nutrivo Verify - Verified.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 8955
+  },
+  {
+   "path": "public/Nutrivo Verify - Superseded.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 8961
+  },
+  {
+   "path": "public/Nutrivo Verify - Not Found.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 8955
+  },
+  {
+   "path": "public/Nutrivo Verify - Rate Limited.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 8958
+  },
+  {
+   "path": "public/Nutrivo Verify - Unavailable.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 8964
+  },
+  {
+   "path": "public/Nutrivo Verify - Loading.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 8952
+  },
+  {
+   "path": "product/Nutrivo Board - Compact.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26756
+  },
+  {
+   "path": "product/Nutrivo Board - Empty.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26750
+  },
+  {
+   "path": "product/Nutrivo Board - Error.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26750
+  },
+  {
+   "path": "product/Nutrivo Board - Filtered.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26759
+  },
+  {
+   "path": "product/Nutrivo Board - Loading.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26756
+  },
+  {
+   "path": "product/Nutrivo Board - Mobile States.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 12362
+  },
+  {
+   "path": "product/Nutrivo Board - Never Checked.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26751
+  },
+  {
+   "path": "product/Nutrivo Board - No Permission.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26753
+  },
+  {
+   "path": "product/Nutrivo Board - Outside Plan.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26747
+  },
+  {
+   "path": "product/Nutrivo Board - Scale.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26751
+  },
+  {
+   "path": "product/Nutrivo Board.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 26744
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - All Clear.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25580
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Error.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25579
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Extraction Failed.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25586
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Loading.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25585
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Mobile States.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 14548
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Model Abstained.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25586
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Never Checked.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25579
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - No Permission.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25582
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Not Assessed.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25598
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Older Ruleset.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25580
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Rechecking.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25595
+  },
+  {
+   "path": "product/Nutrivo Fix Mode - Superseded.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25595
+  },
+  {
+   "path": "product/Nutrivo Fix Mode.dc.html",
+   "artifact": "https://claude.ai/artifact/ToKmnp78mwU6P1UFgpVHM4",
+   "size": 25574
   }
  ]
 }

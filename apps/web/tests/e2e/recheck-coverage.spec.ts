@@ -11,6 +11,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { REPO_ROOT } from "../visual/screens";
 import { expectLikeBaseline, type Region } from "./support/baseline";
+import { allResultSets } from "./support/fix";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
 import { axe, maxDiffPixelRatio, watch } from "./support/public";
 
@@ -147,12 +148,18 @@ async function allowanceOf(ws: string) {
 const short = (sha: string) => `${sha.slice(0, 4)}…${sha.slice(-4)}`;
 const bar = (page: Page) => page.locator("[data-run-check]");
 
-/** Runs the check from the bar and waits for the job to finish on screen. */
+/** Runs the check from the bar, follows it on Check in progress (S-NV2-024, T-1111) and waits for it to finish. */
 async function runFromBar(page: Page) {
   await expect(bar(page).getByRole("button", { name: "Run the check" })).toBeEnabled();
   await bar(page).getByRole("button", { name: "Run the check" }).click();
-  await expect(bar(page).locator("[data-check-done]")).toBeVisible({ timeout: STEP_MS });
-  await expect(bar(page).getByRole("link", { name: "Open the report" })).toBeVisible();
+  await expect(page).toHaveURL(/\/checks\/[0-9a-f-]{36}$/);
+  await expect(page.locator("[data-check-terminal]")).toBeVisible({ timeout: STEP_MS });
+  await expect(page.getByRole("link", { name: "Open the report" })).toBeVisible();
+}
+
+/** Back to Upload & scope from Check in progress. */
+async function backToScope(page: Page, ws: string, product: string) {
+  await page.goto(`/w/${ws}/products/${product}/check`);
 }
 
 // Design baselines at 1600 px, where this task has the data (#55). S-NV2-002: the bar's button. The button's left edge
@@ -199,6 +206,7 @@ test.describe("re-check a revision, and coverage per product", () => {
 
     // The first check, of version 1.
     await runFromBar(page);
+    await backToScope(page, ws, productId);
     first = await checksOf(productId);
     expect(first.checks).toHaveLength(MARKETS.length);
     const [v1] = await versionsOf(productId);
@@ -217,15 +225,18 @@ test.describe("re-check a revision, and coverage per product", () => {
     await page.reload();
     await expect(bar(page).getByRole("heading", { level: 2 })).toHaveText("1 product × 2 jurisdiction nodes × 3 languages, answered in one pass");
     await runFromBar(page);
-    await bar(page).getByRole("link", { name: "Open the report" }).click();
+    await page.getByRole("link", { name: "Open the report" }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${productId}/report$`));
 
     // The report reads the revision's check: one set per market × printed panel, pinned to the new artwork.
     const [, v2] = await versionsOf(productId);
     expect(v2.version).toBe(2);
     await expect(page.locator("[data-pinned]")).toContainText(`artwork ${short(v2.file_sha256)}`);
-    await expect(page.getByRole("group", { name: "Language" }).getByRole("button")).toHaveCount(MARKETS.length * 3);
-    await expect(page.locator('[data-region="markets"] [data-node]').filter({ hasText: "Clear" })).toHaveCount(0);
+    // Fix mode (T-1114): each market shows the revision's three printed panels, each its own check; none is clear.
+    const sets = await allResultSets(page);
+    expect(sets).toHaveLength(MARKETS.length * 3);
+    await expect(page.locator('[data-panel-state="clear"]')).toHaveCount(0);
+    await expect(page.locator("[data-banner]")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 
@@ -390,7 +401,7 @@ test.describe("re-check a revision, and coverage per product", () => {
     await runFromBar(page);
     expect(errors).toEqual([]);
 
-    // The job names only EU-DE, and the editor reads it under RLS (the T-409 jobs policy): that is how the bar finished.
+    // The job names only EU-DE, and the editor reads it under RLS (the T-409 jobs policy): that is how Check in progress finished.
     const jobs = await service.from("jobs").select("id, node_ids, payload").eq("kind", "check").eq("product_id", product);
     if (jobs.error) throw jobs.error;
     expect(jobs.data.map((j) => j.node_ids)).toEqual([["EU-DE"]]);
