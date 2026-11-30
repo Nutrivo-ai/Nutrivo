@@ -61,6 +61,11 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   inside the task that owns its workflows.
 - **Visual check.** Each screen's Playwright visual test compares the route, rendered with demo data, against its
   baseline (`maxDiffPixelRatio` from spec/nfr.yaml, 2%). The PR shows the diff image.
+  - **What is compared (founder, 30 Nov 2026).** Where a design frame draws its own demo data (names, counts, a demo
+    label), the pixel comparison covers the regions that do not depend on data: state headings, legends, tags, chips
+    and toolbars, each measured from the design file at its spec viewport and placed at the design's sub-pixel
+    position (`fractionX`, `fractionY` in `tests/e2e/support/baseline.ts`). Everything that depends on data is checked
+    by content. Each screen's entry below names its compared regions.
 - **Interaction.** A no-dead-controls test clicks every button and link on each screen in the demo workspace. It
   expects a navigation, a dialog, a request or a visible state change, and no console error, failed request or
   unhandled rejection.
@@ -349,6 +354,74 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   model (`model_*` reason codes), which has no gap by nature (CLAUDE.md 6). A product whose only markets are outside the
   plan reads "No market in your plan has a check yet". With `?job=` on an older job, a market that job did not cover shows its latest result,
   editable; only the markets the job covered are read-only.
+
+### Built in T-1108: Today (`apps/web/src/components/today/Today.tsx`, `apps/web/src/lib/today`)
+- **S-TDY-001 to S-TDY-007 Today** at `/w/[workspace]` (D-33). It replaces Home's page content (S-NV2-001 and S-ONB-007
+  stay at the route as references). The built rail stays and its Home entry is renamed Today (founder, 27 Nov 2026).
+  The header shows "Today · <day>" over the workspace's name. Below it are the products, markets and printed panel
+  languages, then the ranked open items beside "Label state by market". Everything is read under RLS. Today writes
+  nothing: every action is a link to the screen that does it.
+- **Open items, ranked.** Each kind of item comes from one source and has one primary action:
+  1. Blocked registration: `app.product_nodes.display_state = 'blocked'`, from an expired or missing registration
+     (BE-14). Action: Open registration (S-NV2-020).
+  2. Label findings: the `action` findings of each market's latest check job, in a market the plan holds (J04.must.1).
+     Each shows its rule's citation and its real provenance. Action: Open fix (the label report, which T-1114 turns into
+     Fix mode).
+  3. Expiring documents: clean `app.supplier_documents` of a product that expired or expire within 60 days (H04's first
+     notice), unless a later clean document of the same type and supplier replaces them, as H04's reminders decide it
+     (`app.queue_expiry_reminders`). Action: Request document (Suppliers, H02);
+     a viewer, who cannot request one, gets Open suppliers.
+  4. Rule changes: the alert cards the person has not read, one row per recipe. Action: Re-check (Upload & scope, an
+     editor's screen); a viewer gets Open alert (the alerts inbox).
+
+  An `action` finding with no `rule_key`, or with `not_assessed` or unknown provenance, is never shown as a verdict
+  (CLAUDE.md 6). The database allows one (an `authored_definition` with a `gap_id`), so it is withheld: left out of the
+  list and reported to Sentry by the page with its id, never a page error (docs/18).
+
+  At most 50 items are listed. The heading counts every item, and a line names where the rest are: open findings on the
+  board's findings view, documents in Suppliers, rule changes in Alerts. Open findings that a market in the plan counts
+  but that are not rows here (withheld, or past the 5,000-finding read cap) are counted in the heading and named in a
+  line that links to the board, so the page never reads "Nothing open" beside a market that reads Action needed.
+  Registration, document and rule-change rows are not findings and carry no provenance tag.
+- **Market cards.** Every market the products target is shown, ordered by how many products are sold there. A label
+  counts as "Label clear" only when its latest check job's checks are all clear (as S-MOB-003 decides it); anything less
+  is Not assessed, which links to the market's coverage. Registration is counted per product ("1 of 2 registered ·
+  Unknown for 1", "Blocked · 1 expired"), never one word for a whole market (CLAUDE.md 8). The panel line names the
+  languages of the latest checks, or "No check yet", and a market with no check yet reads "Not assessed · no check
+  yet" rather than pointing to a coverage gap. A market outside the plan (J04.must.1) reads "Not in your plan" with no
+  label counts, as on the board and the report; its registration still shows (founder, 30 Nov 2026).
+- **Departures from the design, with no data or contract behind them** (founder on issue 350: show only what the data
+  holds):
+  - The briefing slot is not drawn, and there are no time estimates (D-33, before release 1.5).
+  - "Try the sample label" and "Request access" are not built (no flow).
+  - The sample pack photo is not drawn (no real photo yet).
+  - The design's own menu is not built.
+  - "Upload a label" goes to Add a product, because a label needs a product first. It is shown only to an editor or
+    above, and "See plans" only to an admin.
+  - The free plan shows its tag and no allowance numbers (D-34 open).
+  - The nothing-open sentence counts the markets where every product is label clear and names those not assessed yet.
+- **States.**
+  - Open items (S-TDY-001, S-TDY-005 with the free-plan tag).
+  - Nothing open (S-TDY-003).
+  - First time, no product (S-TDY-004).
+  - Loading: the workspace `loading.tsx`.
+  - Error: the workspace error boundary, with the error's digest as its reference. S-TDY-006 asks for the response's
+    request id; the boundary is the shell's (T-102), so this is an open deviation of the shell, not built here.
+  - No permission: the layout's NoAccess, without Request access (S-TDY-006).
+  - At 390 px (S-TDY-002, S-TDY-007), the same page reflows to one column.
+- **Tests:**
+  - `tests/e2e/today.spec.ts`: the ranked items with their links, the market cards, the nothing-open, first-time and
+    no-permission states, axe, the no-dead-controls crawl, 44 px targets and no horizontal scroll at 390 px, and the
+    "Nothing open" heading against the S-TDY-003 baseline.
+    Baselines are also compared for "Label state by market" (S-TDY-001), the first-time heading (S-TDY-004), the Free
+    plan tag (S-TDY-005, with its own test) and the phone's "Nothing open" (S-TDY-007), each at the design's sub-pixel
+    position (`fractionX`, `fractionY`: the built rail is not the design's menu, so columns start at other fractions).
+    S-TDY-002's phone shows only demo counts and names, and S-TDY-006 is the shell's loading, error and NoAccess, so
+    neither has a region of its own.
+  - `src/lib/today/model.test.ts`: the ranking, the latest-job and plan rules, withholding an action without a rule
+    (including an `authored_definition` with none), document replacement, and the registration words.
+  - `src/components/today/Today.test.tsx`: a viewer is offered read actions, never Re-check or Request document.
+  - `src/components/today/Today.test.tsx`: every state rendered.
 
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
