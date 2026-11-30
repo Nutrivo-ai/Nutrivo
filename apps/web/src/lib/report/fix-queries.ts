@@ -50,7 +50,7 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
   if (!product) return { kind: "not-found" };
 
   const [nodes, current, plan, active, artwork] = await Promise.all([
-    app.from("product_nodes").select("node_id, last_check_job_id").eq("product_id", productId),
+    app.from("product_nodes").select("node_id, last_check_job_id, registration_state").eq("product_id", productId),
     ref.from("ruleset_versions").select("id").not("released_at", "is", null).order("released_at", { ascending: false }).limit(1),
     readPlan(supabase, workspaceId),
     app
@@ -69,12 +69,13 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
   const outside = allMarkets.filter((m) => !inPlan(plan, m.node_id)).map((m) => m.node_id);
   const currentRuleset = ok("ruleset", current)?.[0]?.id ?? null;
   const activeRow = ok("jobs", active)?.[0];
-  const activePayload = (activeRow?.payload ?? {}) as { artwork_version_id?: unknown };
+  const activePayload = (activeRow?.payload ?? {}) as { artwork_version_id?: unknown; node_ids?: unknown };
   const activeJob: ActiveJobRow | null = activeRow
     ? {
         id: activeRow.id,
         status: activeRow.status,
         artwork_version_id: typeof activePayload.artwork_version_id === "string" ? activePayload.artwork_version_id : null,
+        node_ids: Array.isArray(activePayload.node_ids) ? activePayload.node_ids.filter((n): n is string => typeof n === "string") : null,
       }
     : null;
   const nodeIds = marketRows.map((m) => m.node_id);
@@ -157,6 +158,7 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
       name: placeOf.get(m.node_id)?.name ?? m.node_id,
       languages: placeOf.get(m.node_id)?.languages ?? [],
       last_check_job_id: m.last_check_job_id,
+      registration_state: m.registration_state,
     })),
     checks,
     findings: findings.map((f) => ({

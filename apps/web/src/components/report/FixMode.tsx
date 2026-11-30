@@ -48,7 +48,12 @@ export function FixMode({
 }) {
   const loaded = page.kind === "loaded" ? page : null;
   const initial = loaded?.model.initialMarket ?? null;
-  const pinned = (loaded?.model.markets ?? []).find((m) => m.nodeId === initial && m.rulesetVersion);
+  const checked = (loaded?.model.markets ?? []).filter((m) => m.rulesetVersion);
+  // Markets re-checked on their own (#274) can be pinned to different rulesets: the chip then names none, and each
+  // market's pin line says its own.
+  const oneRuleset = new Set(checked.map((m) => m.rulesetVersion)).size === 1;
+  const pinned = oneRuleset ? (checked.find((m) => m.nodeId === initial) ?? checked[0]) : null;
+  const mixed = checked.length > 0 && !oneRuleset;
   // T-505 (D09, #55 q2): the chip opens this product's coverage, at the ruleset its markets were checked against.
   const chip = pinned ? (
     <a
@@ -57,6 +62,14 @@ export function FixMode({
       className="border border-rule py-[5px] px-[9px] font-mono text-[10.5px] tracking-[0.06em] text-n600 whitespace-nowrap no-underline hover:border-accent hover:text-accent-700 kit-transition"
     >
       RULESET {pinned.rulesetVersion} · {pinned.rulesetCurrent ? "current" : "superseded"}
+    </a>
+  ) : mixed ? (
+    <a
+      href={`/w/${workspaceId}/library/coverage?product=${productId}`}
+      title="Coverage for this product's markets"
+      className="border border-rule py-[5px] px-[9px] font-mono text-[10.5px] tracking-[0.06em] text-n600 whitespace-nowrap no-underline hover:border-accent hover:text-accent-700 kit-transition"
+    >
+      RULESET · PER MARKET
     </a>
   ) : null;
   return (
@@ -70,7 +83,7 @@ export function FixMode({
       {!loaded ? (
         <NoAccess />
       ) : !loaded.checked || loaded.model.markets.length === 0 ? (
-        <NeverChecked workspaceId={workspaceId} productId={productId} hasArtwork={loaded.hasArtwork} />
+        <NeverChecked workspaceId={workspaceId} productId={productId} hasArtwork={loaded.hasArtwork} outsideOnly={loaded.model.markets.length === 0 && loaded.outsidePlan.length > 0} />
       ) : (
         <Fix workspaceId={workspaceId} productId={productId} page={loaded} />
       )}
@@ -125,7 +138,7 @@ function useRecheck(workspaceId: string, productId: string) {
   return { run, busy, refusal };
 }
 
-function NeverChecked({ workspaceId, productId, hasArtwork }: { workspaceId: string; productId: string; hasArtwork: boolean }) {
+function NeverChecked({ workspaceId, productId, hasArtwork, outsideOnly }: { workspaceId: string; productId: string; hasArtwork: boolean; outsideOnly?: boolean }) {
   const canEdit = useCanEdit();
   const recheck = useRecheck(workspaceId, productId);
   const upload = `/w/${workspaceId}/products/${productId}/check`;
@@ -136,7 +149,10 @@ function NeverChecked({ workspaceId, productId, hasArtwork }: { workspaceId: str
       </p>
       <section className="border border-rule rounded-control p-[24px] md:p-[48px] flex flex-col gap-[14px] items-start">
         <p className="m-0 font-mono text-[12px] uppercase tracking-[0.08em] text-n600">Not checked yet</p>
-        <h2 className="m-0 text-[22px] md:text-[26px] leading-[normal] tracking-normal font-semibold">This product has no check yet</h2>
+        <h2 className="m-0 text-[22px] md:text-[26px] leading-[normal] tracking-normal font-semibold">
+          {/* A product checked only in markets outside the plan has checks, none of which can be opened here. */}
+          {outsideOnly ? "No market in your plan has a check yet" : "This product has no check yet"}
+        </h2>
         <p className="m-0 text-[15px] md:text-[16px] leading-[1.5] text-n700">
           {hasArtwork ? "Run a check on its current artwork, or upload a label first." : "Upload a label first, then run a check on it."}
         </p>
@@ -180,9 +196,15 @@ function Fix({ workspaceId, productId, page }: { workspaceId: string; productId:
   return (
     <div data-region="report" data-node={market.nodeId} data-fix-state={readOnly ? "superseded" : market.state} className="max-w-[1500px]">
       <div className="flex flex-wrap items-center gap-[12px_24px] justify-between">
-        <p data-pinned className="m-0 font-mono text-[12px] text-n600">
-          {pinLine(market)}
-        </p>
+        <div className="flex flex-col gap-[2px]">
+          <p data-pinned className="m-0 font-mono text-[12px] text-n600">
+            {pinLine(market)}
+          </p>
+          {/* Registration is separate from the label and never folds into its state (D-33 rule 1, CLAUDE.md 8). */}
+          <p data-registration className="m-0 font-mono text-[12px] text-n600">
+            Registration: {market.registration}
+          </p>
+        </div>
         <div role="group" aria-label="Market" data-region="markets" className="hidden md:flex border border-rule rounded-control overflow-hidden">
           {markets.map((m, i) => (
             <button

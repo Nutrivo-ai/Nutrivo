@@ -9,6 +9,7 @@
 //   no wording is ever composed here, and a finding without one shows its rule and citation instead (CLAUDE.md 7);
 // - pins clear only through a new check of a new artwork version: nothing here marks a finding done.
 import type { Provenance } from "@/components/kit/states";
+import { registrationWords } from "@/lib/registration/model";
 import { findingOf, nodeCode, type CheckRow, type FindingRow, type GapRow, type PanelRow, type TextObjectRow } from "./model";
 
 export type FixFindingRow = FindingRow & {
@@ -24,13 +25,16 @@ export type FixMarketRow = {
   /** Official labelling languages (ref.jurisdictions.languages, ISO 639-1). */
   languages: string[];
   last_check_job_id: string | null;
+  /** Optional so a caller that does not read it gets Unknown, never Registered (CLAUDE.md 8). */
+  registration_state?: string | null;
 };
 
 export type RuleRow = { rule_key: string; shape: string };
 export type RuleVersionRow = { rule_key: string; version: number; params: unknown };
 export type MemberRow = { ruleset_version: string; rule_key: string; version: number };
 export type TermRow = { term_key: string; language: string; term: string; ruleset_version: string | null; status?: string };
-export type ActiveJobRow = { id: string; status: string; artwork_version_id: string | null };
+/** A queued or running check job; `node_ids` are the markets it checks (a market-scoped re-check holds some, #274). */
+export type ActiveJobRow = { id: string; status: string; artwork_version_id: string | null; node_ids?: string[] | null };
 
 export type FixRows = {
   workspaceId: string;
@@ -139,6 +143,8 @@ export type FixMarket = {
   checkedAt: string | null;
   /** A newer check of this product and market exists: read-only. */
   superseded: boolean;
+  /** Registration in words, separate from the label (D-33 rule 1, CLAUDE.md 8): Unknown when nothing is recorded. */
+  registration: string;
 };
 
 export type FixBanner =
@@ -438,7 +444,8 @@ export function buildFix(rows: FixRows): FixModel {
             list.push(item);
             fixesByCheck.set(c.id, list);
           } else {
-            if (item.gapId === null) ungapped++;
+            // A model abstention or an unavailable model is an expected withhold with no gap (CLAUDE.md 6): not reported.
+            if (item.gapId === null && !(item.reasonCode ?? "").startsWith("model_")) ungapped++;
             withheld.push(item);
           }
         }
@@ -532,6 +539,7 @@ export function buildFix(rows: FixRows): FixModel {
         artworkVersionId: first?.artwork_version_id ?? null,
         checkedAt: first ? checks.map((c) => c.at).sort()[checks.length - 1] : null,
         superseded: !!job && !!m.last_check_job_id && job !== m.last_check_job_id,
+        registration: registrationWords(m.registration_state),
       };
     });
 
@@ -552,7 +560,8 @@ export function bannerFor(
   ctx: { workspaceId: string; productId: string; activeJob: ActiveJobRow | null; currentRuleset: string | null },
 ): FixBanner | null {
   const base = `/w/${ctx.workspaceId}/products/${ctx.productId}`;
-  if (ctx.activeJob && !m.superseded) {
+  const checking = !ctx.activeJob?.node_ids?.length || ctx.activeJob.node_ids.includes(m.nodeId);
+  if (ctx.activeJob && !m.superseded && checking) {
     const revision = !!ctx.activeJob.artwork_version_id && ctx.activeJob.artwork_version_id !== m.artworkVersionId;
     return {
       kind: "rechecking",

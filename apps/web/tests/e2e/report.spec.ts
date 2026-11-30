@@ -426,6 +426,8 @@ test.describe("label report as Fix mode", () => {
     const errors = watch(page);
     await page.goto(`/w/${ws}/products/${productId}/report`);
     await expect(fixReport(page)).toBeVisible();
+    // D-33 rule 1, CLAUDE.md 8: registration is shown apart from the label, Unknown when nothing is recorded.
+    await expect(fixReport(page).locator("[data-registration]")).toHaveText(/^Registration: \S/);
     const hrefs = await page.locator("main a").filter({ visible: true }).evaluateAll((links) => links.map((a) => a.getAttribute("href")));
     expect(hrefs.length).toBeGreaterThan(0);
     for (const href of new Set(hrefs)) {

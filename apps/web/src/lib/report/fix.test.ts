@@ -1,3 +1,4 @@
+import { registrationWords } from "@/lib/registration/model";
 import { describe, expect, it } from "vitest";
 import { bannerFor, buildFix, languageName, modelDetail, pinLine, requiredTerm, type FixFindingRow, type FixRows } from "./fix";
 import type { CheckRow } from "./model";
@@ -229,7 +230,25 @@ describe("Fix mode model (S-FIX-001, D07)", () => {
       expect(item.gapHref).toBe(`/w/${WS}/library/coverage/${item.gapId!.includes("EU-SE") ? "EU-SE" : "EU-DE"}#${item.gapId}`);
     }
     expect(all.find((i) => i.id === "f-nogap")).toMatchObject({ gapId: null, gapHref: null, reasonCode: "model_unavailable" });
-    expect(model.ungapped).toBe(1);
+    // A model withhold has no gap by nature (CLAUDE.md 6): expected, so not reported as an anomaly.
+    expect(model.ungapped).toBe(0);
+    const odd = finding("f-odd", "c-se-sv", "EU-SE", { gap_id: null, reason_code: "not_encoded" });
+    expect(buildFix(rows({ findings: [...rows().findings, odd] })).ungapped).toBe(1);
+  });
+
+  it("[D-33] [T-1114] each market carries its registration apart from the label, Unknown when none is recorded", () => {
+    const withReg = rows();
+    withReg.markets = withReg.markets.map((m) => (m.node_id === "EU-DE" ? { ...m, registration_state: "registered" } : m));
+    const model = buildFix(withReg);
+    expect(market(model, "EU-DE").registration).toBe(registrationWords("registered"));
+    expect(market(model, "EU-SE").registration).toBe(registrationWords("unknown"));
+  });
+
+  it("[T-1114] a market-scoped re-check shows its banner only in the markets it checks (#274)", () => {
+    const model = buildFix(rows());
+    const ctx = { workspaceId: WS, productId: PRODUCT, currentRuleset: null, activeJob: { id: "j-run", status: "running", artwork_version_id: null, node_ids: ["EU-DE"] } };
+    expect(bannerFor(market(model, "EU-DE"), ctx)?.kind).toBe("rechecking");
+    expect(bannerFor(market(model, "EU-SE"), ctx)?.kind).not.toBe("rechecking");
   });
 
   it("[D07] a market reads label clear only from the engine's state with nothing open and nothing withheld", () => {

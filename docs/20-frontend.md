@@ -317,10 +317,15 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   running." on the same artwork) with View check in progress (S-FIX-008). `?job=<check job id>` opens an older result
   read-only: "A newer result exists." with Open it, and no Upload revision (S-FIX-004). A check against a ruleset other
   than the latest released one: "Re-check against …", which calls `app.request_check` and opens Check in progress (editors
-  only, S-FIX-005).
+  only, S-FIX-005). The re-checking banner shows only in the markets the running job checks (its payload's `node_ids`, a
+  market-scoped re-check #274). The header's ruleset chip names the ruleset when every checked market shares one, and
+  reads "RULESET · PER MARKET" when they differ (each pin line names its own).
+- **Registration.** Each market shows "Registration: …" under its pin line, from `app.product_nodes.registration_state`,
+  apart from the label: Unknown when nothing is recorded, so a label clear never reads as cleared for sale (D-33 rule 1,
+  CLAUDE.md 8).
 - **Not built, and why.** Retry reading (S-FIX-006): `app.retry_extraction` re-queues only a failed extract job, so it
-  cannot re-read one panel of a succeeded extraction. An unreadable panel shows "Couldn’t read this panel" and the upload
-  of a revision instead (question on #368). Assign and Send to expert are release 1.5. Mark-as-done does not exist: pins
+  cannot re-read one panel of a succeeded extraction. An unreadable panel shows "Couldn’t read this panel" and Upload
+  revision as its action, for release 1.0 (founder, 30 Nov 2026, on #368). Assign and Send to expert are release 1.5. Mark-as-done does not exist: pins
   clear only through a new check. Download report (PDF) opens Export, send, share (S-NV2-026), where the stored PDF
   downloads. The ruleset chip in the header still opens the product's coverage (D09, #55 q2).
 - **States.** Loaded; never checked (Run check for an editor when an artwork exists, and Upload a label); loading
@@ -336,7 +341,9 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   the error state (S-FIX-011) shares the heading style but has no route-level way to fail on the local stack.
 - **Seen, never silent.** Two checks of one job for the same market × panel keep the later one, and a finding with no
   stored citation shows none: neither should happen, and the page reports both to Sentry (`collapsed`, `uncited`)
-  rather than masking them. With `?job=` on an older job, a market that job did not cover shows its latest result,
+  rather than masking them. A withheld finding with no gap is reported too, except a model abstention or unavailable
+  model (`model_*` reason codes), which has no gap by nature (CLAUDE.md 6). A product whose only markets are outside the
+  plan reads "No market in your plan has a check yet". With `?job=` on an older job, a market that job did not cover shows its latest result,
   editable; only the markets the job covered are read-only.
 
 ## 6 · Performance
