@@ -33,7 +33,7 @@ export type RuleRow = { rule_key: string; shape: string };
 export type RuleVersionRow = { rule_key: string; version: number; params: unknown };
 export type MemberRow = { ruleset_version: string; rule_key: string; version: number };
 export type TermRow = { term_key: string; language: string; term: string; ruleset_version: string | null; status?: string };
-/** A queued or running check job; `node_ids` are the markets it checks (a market-scoped re-check holds some, #274). */
+/** A queued or running check job; `node_ids` are the markets it checks (a market-scoped re-check holds some, issue 274). */
 export type ActiveJobRow = { id: string; status: string; artwork_version_id: string | null; node_ids?: string[] | null };
 
 export type FixRows = {

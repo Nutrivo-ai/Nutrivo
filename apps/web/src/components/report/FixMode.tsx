@@ -49,7 +49,7 @@ export function FixMode({
   const loaded = page.kind === "loaded" ? page : null;
   const initial = loaded?.model.initialMarket ?? null;
   const checked = (loaded?.model.markets ?? []).filter((m) => m.rulesetVersion);
-  // Markets re-checked on their own (#274) can be pinned to different rulesets: the chip then names none, and each
+  // Markets re-checked on their own (issue 274) can be pinned to different rulesets: the chip then names none, and each
   // market's pin line says its own.
   const oneRuleset = new Set(checked.map((m) => m.rulesetVersion)).size === 1;
   const pinned = oneRuleset ? (checked.find((m) => m.nodeId === initial) ?? checked[0]) : null;
