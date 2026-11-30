@@ -116,6 +116,8 @@ while the questions on #45 are open; each is the conservative option.
     requested for, and when the formula has changed since, its additive rules are withheld `data_missing`. Each check:
     - `authorised_for_species` fails on an expired register row. It passes only when a register species string equals
       one of `species_wordings[species]`; the register's strings are unsplit, so a miss proves nothing.
+      `species_wordings` is extracted from the stored register's own strings and accepted by a person (T-212,
+      docs/12): a string left out of it leaves its additives withheld, never Clear.
     - `within_max_content` compares the line's amount with `max_content` in the same unit.
     - `declaration_required` has no per-language declaration source yet.
     - Anything else, including a `max_content` never imported (docs/12), is withheld `data_missing`.

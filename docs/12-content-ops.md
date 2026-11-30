@@ -167,9 +167,21 @@ target × source. It never writes a rule.
   not verbatim, and always for `threshold` and `prescribed_wording`. Nothing here sets `accepted`, writes
   `decided_by`, or touches `ref.rules`, `ref.rule_versions` or a ruleset. Acceptance is a person's click (K03, T-204).
   Until the second key has run, the candidate has `agree` null. The accept RPC must refuse such a candidate.
+- **Additive rules (T-212).** An `additive_condition` target is extracted from its act's named units like any other,
+  with its own prompts (`additive_extraction_primary.v1`, `additive_extraction_secondary.v1`) and a second data block:
+  the distinct species strings of the `ref.feed_additives` rows written from the newest stored register pull (rows
+  only an older pull wrote are left out). `check` and the article come from the act; `species_wordings.dog` and
+  `.cat` are register strings, and each must equal one of that snapshot's strings exactly, unsplit, or the
+  extraction is withheld `not_in_register`. `additives` is never extracted (absent: every additive of the formula),
+  nor is `max_content`, which the register does not serve: `within_max_content` stays withheld `data_missing`
+  (docs/05). The candidate pins the pull as `first_value.register` (source_id, sha256) and always goes to
+  `needs_review`. With no register imported the target is withheld `register_not_imported` and no model is called;
+  a second key resumed after a newer import is withheld `register_changed`, so both keys always read one pull.
+  The candidate's source is the act's stored EUR-Lex text, so `app.accept_candidate` takes it as it takes any other.
+  `EU.1831.ADDITIVE_AUTHORISED` names no unit of Reg. 1831/2003 yet, so it is skipped `no_units_named` until a person
+  names one in content/candidates/eu-core.yaml (asked on the T-212 issue).
 - **Not extracted yet.** `claim_judgement` targets are skipped (`needs_claims_harness`; the harness itself is in place,
-  docs/07, but no task yet extracts claim_judgement params), and so are
-  `additive_condition` targets (`needs_additive_register`, T-202). Fixtures for the reviewer are drafted after
+  docs/07, but no task yet extracts claim_judgement params). Fixtures for the reviewer are drafted after
   acceptance by `nutrivo fixtures draft` (docs/05 §Proposed and confirmed).
 - **Idempotent.** There is one candidate per (source_id, rule key), under an advisory lock.
   - A candidate with both values gives `unchanged`, with no model call.

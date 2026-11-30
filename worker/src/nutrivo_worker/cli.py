@@ -283,7 +283,7 @@ def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
     import sentry_sdk
 
     from .content import extract, targets
-    from .content.store import PgCandidateStore, PgSourceReader
+    from .content.store import PgCandidateStore, PgRegisterReader, PgSourceReader
     from .db import connect
     from .logs import log_context
     from .sources import fetch
@@ -304,7 +304,8 @@ def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
         store = None if args.dry_run else PgCandidateStore(conn)
         with log_context(request_id=str(uuid.uuid4())), \
                 sentry_sdk.start_transaction(op="content", name="content:extract"):
-            results = extract.run(chosen, reader, store, models.configure(settings), languages=languages)
+            results = extract.run(chosen, reader, store, models.configure(settings), languages=languages,
+                                  register=PgRegisterReader(conn))
     finally:
         conn.close()
     for r in results:
