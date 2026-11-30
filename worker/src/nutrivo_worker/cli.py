@@ -583,10 +583,10 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--evals", default=str(WORKER_ROOT / "evals" / "claims"), help="the evaluation sets")
     ev.add_argument("--prompt-version", default="v1", help="claim_judgement prompt version (default v1)")
     ev.add_argument("--out", help="also write the JSON report to this file")
-    from .demo_snapshot import OUT as DEMO_OUT
     demo = sub.add_parser("demo-snapshot", help="the public site's hero: the engine's answer on the demo pack (T-1116)")
     demo.add_argument("--ruleset", help="a released ruleset version (default: the latest released)")
-    demo.add_argument("--out", default=str(DEMO_OUT), help="default apps/web/src/content/demo-snapshot.json")
+    demo_out = WORKER_ROOT.parent / "apps" / "web" / "src" / "content" / "demo-snapshot.json"
+    demo.add_argument("--out", default=str(demo_out), help="default apps/web/src/content/demo-snapshot.json")
     from .fixtures_runner import GOLDEN_DIR
     fixtures =sub.add_parser("fixtures", help="fixture commands").add_subparsers(dest="fixtures_command",
                                                                                    metavar="subcommand")
