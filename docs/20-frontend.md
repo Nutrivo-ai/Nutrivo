@@ -208,14 +208,17 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
 - **Departures**: Fix mode (T-1114) is not built yet, so Label clear and Action needed cells open the product × market
   verdict rather than Fix mode. The design's column header "Not assessed · coverage gap" (a market with nothing
   encoded) is not drawn: no contract says when a whole market is unencoded, so every column in the plan shows its
-  count and each Not assessed cell links to the market's coverage page. The toolbar is a labelled group rather than
+  count and each Not assessed cell links to the market's coverage page, because the board reads no gap id per cell. A
+  founder accepted both for release 1.0 (30 Nov 2026, on #367). With a market filter on, the state filter keeps the
+  products whose cell in that market has the state, not those with the state in any market. The toolbar is a labelled group rather than
   `role=toolbar`, because its controls are links and a select reached by Tab, not by arrows. The Open findings view
   (F04) is a link in the toolbar, which the design does not draw; the board's species and Stale filters, stat tiles and
   "Checked against" column are gone with the old frame.
 - **Tests**: `src/lib/board/model.test.ts` (the shaping), `src/components/board/Board.test.tsx` (every state rendered,
   including Label clear beside Unknown and the error reference, which the local stack cannot reach), and
   `tests/e2e/board.spec.ts`: F01.main (with the legend's Label clear chip against the S-MTX-001 baseline, its
-  coordinates measured in the design file itself), F01.must.1 (no region column; the row's product page reads
+  coordinates measured in the design file itself), the empty state's heading against S-MTX-008 (the regions compared
+  follow §4: the matrix frames draw the design's demo products and counts, so they are checked by content), F01.must.1 (no region column; the row's product page reads
   `app.rollup_state` as the viewer), F04.main, keyboard, compact, phone, empty, 50 × 30 sticky headers, paging, axe
   and the no-dead-controls crawl.
 

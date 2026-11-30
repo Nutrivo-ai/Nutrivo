@@ -106,7 +106,7 @@ function Empty({ workspaceId, canCreate }: { workspaceId: string; canCreate: boo
   return (
     <section data-region="empty" data-pattern="empty" aria-labelledby="board-empty" className="border border-rule rounded-[12px] py-[40px] px-[24px] md:py-[56px] md:px-[48px] flex flex-col gap-[16px] items-start">
       <span className="font-mono text-[12px] text-n600 uppercase tracking-[0.08em]">No products yet</span>
-      <h2 id="board-empty" className="m-0 text-[22px] md:text-[26px] font-semibold tracking-[-0.01em]">
+      <h2 id="board-empty" className="m-0 text-[22px] md:text-[26px] leading-[normal] font-semibold tracking-[-0.01em]">
         Add a product to see it against every market
       </h2>
       <p className="m-0 text-[16px] leading-[1.5] text-n600 max-w-[560px]">

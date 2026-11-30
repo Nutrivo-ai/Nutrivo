@@ -96,23 +96,23 @@ async function readCanCreate(supabase: Client, workspaceId: string): Promise<boo
     await app.from("people").select("id").eq("user_id", auth.user.id).is("tombstoned_at", null).maybeSingle(),
   );
   if (!person) return false;
-  const m = ok(
+  // Every open membership, as private.can_create_product reads them with `exists`: one row more never errors the board.
+  const memberships = (ok(
     "membership",
     await app
       .from("memberships")
       .select("role, is_external, scope_family_ids, scope_node_ids, access_ends_at")
       .eq("workspace_id", workspaceId)
       .eq("person_id", person.id)
-      .is("ended_at", null)
-      .maybeSingle(),
-  ) as MembershipRow | null;
-  return (
-    !!m &&
-    ["admin", "portfolio_manager", "editor"].includes(m.role) &&
-    !m.is_external &&
-    m.scope_family_ids === null &&
-    m.scope_node_ids === null &&
-    (m.access_ends_at === null || new Date(m.access_ends_at) > new Date())
+      .is("ended_at", null),
+  ) ?? []) as MembershipRow[];
+  return memberships.some(
+    (m) =>
+      ["admin", "portfolio_manager", "editor"].includes(m.role) &&
+      !m.is_external &&
+      m.scope_family_ids === null &&
+      m.scope_node_ids === null &&
+      (m.access_ends_at === null || new Date(m.access_ends_at) > new Date()),
   );
 }
 

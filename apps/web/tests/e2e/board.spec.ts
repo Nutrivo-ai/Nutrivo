@@ -141,11 +141,11 @@ const views = (page: Page) => page.getByRole("navigation", { name: "Board views"
  * as tests/visual/baselines.spec.ts drew the baseline (1600 × 1000, fonts ready), so the coordinates are the
  * baseline's own and the pixels compared are the baseline's.
  */
-async function designRegion(browser: Browser, selector: string): Promise<Region> {
+async function designRegion(browser: Browser, selector: string, design = "product/Nutrivo Board.dc.html"): Promise<Region> {
   const server = await serveDesign();
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   try {
-    await page.goto(`${server.url}/${encodeURI("product/Nutrivo Board.dc.html")}`, { waitUntil: "networkidle" });
+    await page.goto(`${server.url}/${encodeURI(design)}`, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     await page.mouse.move(0, 0);
     await page.waitForTimeout(400);
@@ -408,7 +408,7 @@ test.describe("the board as the product matrix, and the findings across it", () 
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${s.salmon}/nodes/EU-DE$`));
   });
 
-  test("[S-MTX-008] an empty workspace shows how to put a product on the board, to someone who may", async ({ page, context, baseURL }) => {
+  test("[S-MTX-008] an empty workspace shows how to put a product on the board, to someone who may", async ({ page, context, baseURL, browser }) => {
     await signIn(context, owner, baseURL!);
     const empty = await workspace(owner, "Empty Board Test");
     await page.goto(`/w/${empty}/board`);
@@ -417,6 +417,9 @@ test.describe("the board as the product matrix, and the findings across it", () 
     await expect(region.getByRole("link", { name: "Add a product" })).toHaveAttribute("href", `/w/${empty}/products/new`);
     await expect(region.getByRole("link", { name: "Upload a label" })).toHaveAttribute("href", `/w/${empty}/products/new#start-from-label`);
     await axe(page);
+    // S-MTX-008 against its baseline: the empty state's heading, which the design draws verbatim.
+    const heading = await designRegion(browser, "h2", "product/Nutrivo Board - Empty.dc.html");
+    await expectLikeBaseline(page, region.getByRole("heading", { level: 2 }), "S-MTX-008", { ...heading, width: Math.min(heading.width, 420) }, maxDiffPixelRatio);
   });
 
   test("[S-MTX-007] 50 products by 30 markets: the header row and the product column stay in view", async ({ page, context, baseURL }) => {
