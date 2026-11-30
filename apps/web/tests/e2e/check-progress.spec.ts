@@ -1,15 +1,16 @@
-// T-1111 · S-NV2-024 Check in progress at /w/[workspace]/products/[product]/checks/[check] (D04), on the full local
-// stack. [check] is the app.jobs id of the product's check job (issue 353, option b): Run the check on Upload & scope goes
-// here, and the page follows the job over Realtime from queued, through running with its elapsed time, to done,
-// withheld or failed, then on to the report. There are no rule counts, stages or running tallies (no such data).
+// T-1115 · Check in progress (S-CHK-001 to 006, D-33; first built as S-NV2-024 in T-1111) at
+// /w/[workspace]/products/[product]/checks/[check] (D01, D04), on the full local stack. [check] is the app.jobs id of the
+// product's check job (issue 353, option b). The page follows the job over Realtime as the design's four steps, from
+// the job's live `progress.checks` (the worker heartbeats it after every market × panel), to "Checked in n seconds"
+// from the job's own created_at and updated_at, then on to Fix mode (the label report).
 //
 // The main path runs the real check through the worker; the local stack releases only 0000.00-empty, so it ends
 // withheld (every result Not assessed, never Clear). The other states use check job rows the service role writes and
 // changes: they are never put on the queue, so the worker never takes them, and Realtime carries each change to the
 // page under the jobs read policy (read_scoped). Loading is the shared ShellLoading and a read error goes to the
-// workspace error boundary, both tested with the shell; done-with-verdicts, failed, stalled and unreadable are also
-// rendered in CheckInProgress.test.tsx. The neutral note and the page title are compared with the baseline; axe runs
-// on every state; the crawl follows every link and finds a button only where one is expected.
+// workspace error boundary, both tested with the shell; done with verdicts, slow, failed and stalled are also rendered
+// in CheckInProgress.test.tsx. The Label read step is compared with the S-CHK-001 baseline; axe runs on every state;
+// the crawl follows every link and finds a button only where one is expected.
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { expectLikeBaseline, type Region } from "./support/baseline";
@@ -20,11 +21,10 @@ const STEP_MS = 90_000;
 const MARKETS = ["EU-AT", "EU-DE"];
 const EMPTY = "0000.00-empty";
 
-// Regions of the S-NV2-024 baseline at 1600 px. The note "In progress is neutral" is drawn the same for any check; the
-// design's other parts (rule counts, stages, running tallies) have no data under today's contract (issue 353, option b).
-const S_NV2_024: Record<string, Region> = {
-  title: { x: 242, y: 29, width: 190, height: 25, fractionY: 0.5 },
-  neutral: { x: 870, y: 367, width: 320, height: 115, fractionY: 0.625 },
+// Regions of the S-CHK-001 baseline at 1600 px. The Label read step is drawn the same for any running check; the rest of
+// the steps carry the design's demo figures (5 panels, 4 markets) where this check has its own.
+const S_CHK_001: Record<string, Region> = {
+  labelRead: { x: 661, y: 192, width: 818, height: 60 },
 };
 
 type Seeded = { productId: string; artworkId: string };
@@ -67,15 +67,18 @@ async function seedProduct(ws: string, name: string, markets: string[]): Promise
   return { productId, artworkId: av.data.id as string };
 }
 
+type JobChange = { status?: string; progress?: Record<string, string | number>; last_error?: string; attempts?: number; updated_at?: string };
+
 /** A check job row as app.request_check writes it, never queued: the service role moves it through its states. */
-async function seedJob(ws: string, s: Seeded, nodes: string[], row: { status?: string; progress?: Record<string, string | number>; last_error?: string; attempts?: number; agoSeconds?: number } = {}) {
+async function seedJob(ws: string, s: Seeded, nodes: string[], row: JobChange & { agoSeconds?: number } = {}) {
+  const created = new Date(Date.now() - (row.agoSeconds ?? 0) * 1000);
   const { data, error } = await admin()
     .schema("app")
     .from("jobs")
     .insert({
       workspace_id: ws,
       kind: "check",
-      idempotency_key: `e2e-t1111:${randomUUID()}`,
+      idempotency_key: `e2e-t1115:${randomUUID()}`,
       product_id: s.productId,
       node_ids: nodes,
       payload: { product_id: s.productId, artwork_version_id: s.artworkId, ruleset_version: EMPTY, node_ids: nodes },
@@ -83,22 +86,25 @@ async function seedJob(ws: string, s: Seeded, nodes: string[], row: { status?: s
       progress: row.progress ?? {},
       last_error: row.last_error ?? null,
       attempts: row.attempts ?? 0,
-      created_at: new Date(Date.now() - (row.agoSeconds ?? 0) * 1000).toISOString(),
+      created_at: created.toISOString(),
+      updated_at: row.updated_at ?? created.toISOString(),
     })
-    .select("id")
+    .select("id, created_at")
     .single();
   if (error) throw error;
-  return data.id as string;
+  return { id: data.id as string, createdAt: data.created_at as string };
 }
 
-async function setJob(id: string, change: { status: string; progress?: Record<string, string | number>; last_error?: string }) {
+async function setJob(id: string, change: JobChange) {
   const { error } = await admin().schema("app").from("jobs").update(change).eq("id", id);
   if (error) throw error;
 }
 
+const later = (iso: string, seconds: number) => new Date(Date.parse(iso) + seconds * 1000).toISOString();
 const region = (page: Page) => page.locator('[data-region="check-progress"]');
+const step = (page: Page, key: string) => page.locator(`[data-step="${key}"]`);
 
-test.describe("S-NV2-024 Check in progress", () => {
+test.describe("S-CHK Check in progress", () => {
   test.skip(!haveStack(), "needs the local Supabase stack and the worker: run through scripts/ci/e2e.sh (make e2e)");
   test.describe.configure({ mode: "serial" });
   test.use({ viewport: { width: 1600, height: 1000 } });
@@ -108,7 +114,7 @@ test.describe("S-NV2-024 Check in progress", () => {
   const url = (job: string) => `/w/${ws}/products/${seeded.productId}/checks/${job}`;
 
   test.beforeAll(async () => {
-    [editor, scoped] = await Promise.all([person("t1111-editor"), person("t1111-scoped")]);
+    [editor, scoped] = await Promise.all([person("t1115-editor"), person("t1115-scoped")]);
     ws = await workspace(editor, "Halden Check Progress");
     await workspace(scoped, "Scoped editor's own"); // makes the scoped editor's app.people row
     const service = admin().schema("app");
@@ -119,7 +125,7 @@ test.describe("S-NV2-024 Check in progress", () => {
     seeded = await seedProduct(ws, "Salmon & Rice Adult 12 kg", MARKETS);
   });
 
-  test("[D04.main] Run a check: the main path works end to end, from Run the check to the report", async ({ page, context, baseURL }) => {
+  test("[D04.main] Run a check: the main path works end to end, from Run the check through the steps to Fix mode", async ({ page, context, baseURL }) => {
     test.setTimeout(STEP_MS + 60_000);
     await signIn(context, editor, baseURL!);
     const errors = watch(page);
@@ -133,91 +139,154 @@ test.describe("S-NV2-024 Check in progress", () => {
     expect({ kind: job.data.kind, product_id: job.data.product_id, node_ids: job.data.node_ids }).toEqual({ kind: "check", product_id: seeded.productId, node_ids: MARKETS });
     // The request id Run the check sent travels with the job, where this page reads it for its Sentry events (docs/17).
     expect((job.data.payload as { request_id?: unknown }).request_id).toEqual(expect.any(String));
-    await expect(page.getByRole("heading", { level: 2, name: "Salmon & Rice Adult 12 kg · 2 nodes · 1 language" })).toBeVisible();
     // The worker finishes it; on the empty ruleset every result is withheld (D04.must.1), and the page says so.
     await expect(region(page)).toHaveAttribute("data-progress", "withheld", { timeout: STEP_MS });
-    await expect(page.locator("[data-check-terminal]")).toContainText("Nothing is Clear.");
-    await expect(page.locator('[data-results] [data-count="clear"]')).toContainText("0");
-    await expect(page.locator('[data-results] [data-count="clear"]')).toContainText("Label clear", { ignoreCase: true });
+    const status = page.locator("[data-check-terminal]");
+    await expect(status).toContainText("Nothing is Clear.");
+    await expect(status.getByRole("heading", { level: 2 })).toHaveText(/^Checked in \d+ (second|minute)/);
+    // Two markets × one printed panel: the job's total, all four steps done.
+    await expect(step(page, "markets")).toContainText("2 of 2");
+    await expect(step(page, "panels")).toContainText("1 panel · 1 language");
+    await expect(step(page, "panels")).toContainText("German");
+    for (const key of ["read", "panels", "markets", "result"]) await expect(step(page, key)).toHaveAttribute("data-state", "done");
+    await expect(step(page, "result")).toContainText(/Checked in \d+/);
+    // The chips are per market from the job's own checks: both Not assessed, none Label clear.
+    await expect(page.locator('[data-chip="not_assessed"]')).toContainText("Not assessed · Austria, Germany");
+    await expect(page.locator('[data-chip="not_assessed"] [data-glyph="not_assessed"]')).toHaveCount(1);
+    await expect(page.locator('[data-chip="clear"]')).toHaveCount(0);
     await expect(page.locator("[data-ruleset]")).toContainText(`RULESET ${EMPTY}`);
     await axe(page);
-    await page.getByRole("link", { name: "Open the report" }).click();
+    await page.getByRole("link", { name: "Open Fix mode" }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${seeded.productId}/report$`));
     expect(errors).toEqual([]);
   });
 
-  test("[T-1111] queued, then running over Realtime, with the elapsed time and no invented counts, like the baseline", async ({ page, context, baseURL }) => {
+  test("[T-1115] queued, then running over Realtime: each market × panel counted as it completes, like the S-CHK-001 baseline", async ({ page, context, baseURL }) => {
     const job = await seedJob(ws, seeded, MARKETS, { agoSeconds: 41 });
     await signIn(context, editor, baseURL!);
     const errors = watch(page);
-    await page.goto(url(job));
+    await page.goto(url(job.id));
     await expect(region(page)).toHaveAttribute("data-progress", "queued");
-    await expect(page.locator("[data-check-running]")).toContainText(/Queued · \d+ seconds elapsed/i);
+    await expect(page.locator('[role="status"]')).toContainText("Label check · Queued");
+    await expect(page.locator('[data-step][data-state="waiting"]')).toHaveCount(4);
+    await expect(page.locator("[data-stamp]")).toHaveText(/^Queued at \d\d:\d\d:\d\d · .+ elapsed$/);
     await axe(page);
 
-    await setJob(job, { status: "running" });
+    await setJob(job.id, { status: "running", progress: { checks: 1 } });
     await expect(region(page)).toHaveAttribute("data-progress", "running", { timeout: 15_000 });
-    await expect(page.locator("[data-check-running] p").first()).toHaveText(/^Running · \d+ seconds elapsed$/);
-    await expect(page.locator("header").first()).toContainText("Check your label · running", { ignoreCase: true });
-    await expect(region(page)).not.toContainText(/rules applied|Stage by stage|so far/i);
-    await expect(page.locator("[data-results]")).toHaveCount(0);
-    await expectLikeBaseline(page, page.getByRole("heading", { level: 1, name: "Check in progress" }), "S-NV2-024", S_NV2_024.title, maxDiffPixelRatio);
-    await expectLikeBaseline(page, page.locator("[data-neutral-note]"), "S-NV2-024", S_NV2_024.neutral, maxDiffPixelRatio);
+    await expect(page.locator('[role="status"]')).toContainText("Checking the label");
+    await expect(page.locator('[role="status"]')).toContainText("1 of 2 market and language checks done.");
+    await expect(step(page, "markets")).toHaveAttribute("data-state", "active");
+    await expect(page.locator('[data-market="EU-AT"]')).toContainText("Checked");
+    await expect(page.locator('[data-market="EU-DE"]')).toContainText("Checking");
+    await expect(page.locator("[data-stamp]")).toHaveText(/^Requested \d\d:\d\d:\d\d · .+ elapsed$/);
+    // Nothing is a verdict until the job has finished.
+    await expect(page.locator("[data-chips]")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Open Fix mode" })).toHaveCount(0);
+    await expectLikeBaseline(page, step(page, "read"), "S-CHK-001", S_CHK_001.labelRead, maxDiffPixelRatio);
     await axe(page);
+
+    await setJob(job.id, { progress: { checks: 2 } });
+    await expect(step(page, "markets")).toContainText("2 of 2", { timeout: 15_000 });
+    await expect(page.locator('[data-market="EU-DE"]')).toContainText("Checked");
     expect(errors).toEqual([]);
   });
 
-  test("[T-1111] done, watched over Realtime: the job's counts with their glyphs, then on to the report", async ({ page, context, baseURL }) => {
-    const job = await seedJob(ws, seeded, MARKETS, { status: "running" });
+  test("[T-1115] reduced motion: the running step holds still, and it pulses otherwise", async ({ page, context, baseURL }) => {
+    const job = await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 } });
     await signIn(context, editor, baseURL!);
-    await page.goto(url(job));
+    await page.goto(url(job.id));
+    const live = page.locator('[data-step-glyph="active"]');
+    await expect(live).toHaveCount(1);
+    await expect.poll(() => live.evaluate((el) => getComputedStyle(el).animationName)).toBe("chk-pulse");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(() => live.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+    await expect.poll(() => page.locator('[data-segment="active"]').evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  });
+
+  test("[T-1115] slow (S-CHK-003): past the p95 completion time it says so, and the check runs on if the person leaves", async ({ page, context, baseURL }) => {
+    const job = await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 }, agoSeconds: 200 });
+    await signIn(context, editor, baseURL!);
+    await page.goto(url(job.id));
+    await expect(region(page)).toHaveAttribute("data-slow", "true");
+    await expect(page.locator('[role="status"]')).toContainText("Label check · Running · slow");
+    await expect(page.locator('[role="status"]')).toContainText("Still checking");
+    await expect(page.locator("[data-slow-note]")).toContainText("The check keeps running if you leave this page.");
+    await expect(page.locator("[data-slow-note]").getByRole("link", { name: "Back to product" })).toHaveAttribute("href", `/w/${ws}/products/${seeded.productId}`);
+    await expect(page.locator("[data-stamp]")).toContainText("slow after 2 minutes");
+    await axe(page);
+  });
+
+  test("[T-1115] finished (S-CHK-004), watched over Realtime: Checked in n seconds from the job's own timestamps, then on to Fix mode", async ({ page, context, baseURL }) => {
+    const job = await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 } });
+    await signIn(context, editor, baseURL!);
+    await page.goto(url(job.id));
     await expect(region(page)).toHaveAttribute("data-progress", "running");
-    await setJob(job, { status: "succeeded", progress: { outcome: "checked", checks: 2, clear: 1, action: 1, not_assessed: 0 } });
+    await setJob(job.id, { status: "succeeded", progress: { outcome: "checked", checks: 2, clear: 1, action: 1, not_assessed: 0 }, updated_at: later(job.createdAt, 38) });
     await expect(page.locator('[data-check-terminal="done"]')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('[data-results] [data-count="action"]')).toContainText("1");
-    await expect(page.locator('[data-results] [data-count="action"] [data-glyph="action"]')).toHaveCount(1);
-    await expect(page.locator('[data-results] [data-glyph="blocked"]')).toHaveCount(0);
+    await expect(page.locator('[data-check-terminal="done"]').getByRole("heading", { level: 2 })).toHaveText("Checked in 38 seconds");
+    await expect(step(page, "result")).toContainText("Checked in 38 seconds");
+    await expect(page.locator("[data-stamp]")).toHaveText(/^Requested \d\d:\d\d:\d\d · finished \d\d:\d\d:\d\d$/);
+    await expect(page.locator("[data-moving-on]")).toHaveText("Opening Fix mode…");
     await axe(page);
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${seeded.productId}/report$`), { timeout: 10_000 });
   });
 
-  test("[D04.fail.1] failed for no released ruleset: said plainly, with the way back, and it stays", async ({ page, context, baseURL }) => {
-    const job = await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "NoReleasedRuleset: P0003", attempts: 3 });
+  test("[T-1115] finished under reduced motion goes straight on to Fix mode", async ({ page, context, baseURL }) => {
+    const job = await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 } });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(context, editor, baseURL!);
-    await page.goto(url(job));
+    await page.goto(url(job.id));
+    await expect(region(page)).toHaveAttribute("data-progress", "running");
+    await setJob(job.id, { status: "succeeded", progress: { outcome: "checked", checks: 2, clear: 1, action: 1, not_assessed: 0 }, updated_at: later(job.createdAt, 5) });
+    await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${seeded.productId}/report$`), { timeout: 15_000 });
+  });
+
+  test("[D04.fail.1] failed (S-CHK-005) for no released ruleset: an alert with how far it got, Retry check and Back to product", async ({ page, context, baseURL }) => {
+    const job = await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "NoReleasedRuleset: P0003", attempts: 3, progress: { checks: 1 }, agoSeconds: 60 });
+    await signIn(context, editor, baseURL!);
+    const errors = watch(page);
+    await page.goto(url(job.id));
     await expect(region(page)).toHaveAttribute("data-progress", "failed");
-    await expect(region(page)).toContainText("The check did not finish");
-    await expect(region(page)).toContainText("not released");
-    await expect(page.getByRole("link", { name: "Back to upload & scope" })).toHaveAttribute("href", `/w/${ws}/products/${seeded.productId}/check`);
-    await expect(page.getByRole("link", { name: "Open the report" })).toHaveCount(0);
+    const alert = page.getByRole("alert");
+    await expect(alert).toContainText("Market and language checks stopped at 1 of 2. No results were saved from this run.");
+    await expect(alert).toContainText("not released");
+    await expect(alert).toContainText(`Error reference ${job.id}`);
+    await expect(step(page, "markets")).toHaveAttribute("data-state", "stopped");
+    await expect(alert.getByRole("link", { name: "Back to product" })).toHaveAttribute("href", `/w/${ws}/products/${seeded.productId}`);
+    await expect(page.getByRole("link", { name: "Open Fix mode" })).toHaveCount(0);
     await axe(page);
+    // Retry check asks app.request_check again: the product's current check (the one the main path ran) opens.
+    await alert.getByRole("button", { name: "Retry check" }).click();
+    await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${seeded.productId}/checks/(?!${job.id})[0-9a-f-]{36}$`));
+    expect(errors).toEqual([]);
   });
 
   test("[T-1111] no-permission: a job about a market outside the person's scope, or of another product, shows nothing", async ({ page, context, baseURL }) => {
     const austria = await seedJob(ws, seeded, ["EU-AT"], { status: "running" });
     await signIn(context, scoped, baseURL!);
-    await page.goto(url(austria));
+    await page.goto(url(austria.id));
     await expect(page.getByText("This check is not one you can open")).toBeVisible();
     await expect(region(page)).toHaveCount(0);
     await expect(page.getByText("Salmon & Rice Adult 12 kg")).toHaveCount(0);
     await axe(page);
     // A job id under another product, and something that is not an id, read the same.
     const other = await seedProduct(ws, "Kitten Salmon 400 g", MARKETS);
-    await page.goto(`/w/${ws}/products/${other.productId}/checks/${austria}`);
+    await page.goto(`/w/${ws}/products/${other.productId}/checks/${austria.id}`);
     await expect(page.getByText("This check is not one you can open")).toBeVisible();
     await page.goto(`/w/${ws}/products/${seeded.productId}/checks/not-a-job`);
     await expect(page.getByText("This check is not one you can open")).toBeVisible();
   });
 
-  test("[T-1111] no dead controls: every link on each state resolves, and only Check again is a button", async ({ page, context, baseURL }) => {
+  test("[T-1115] no dead controls: every link on each state resolves, and only Retry check is a button, on failed", async ({ page, context, baseURL }) => {
     await signIn(context, editor, baseURL!);
     const errors = watch(page);
-    const states = [
-      await seedJob(ws, seeded, MARKETS, { status: "running" }),
-      await seedJob(ws, seeded, MARKETS, { status: "succeeded", progress: { outcome: "checked", checks: 2, not_assessed: 2 } }),
-      await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "boom" }),
+    const states: { job: string; buttons: string[] }[] = [
+      { job: (await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 }, agoSeconds: 200 })).id, buttons: [] },
+      { job: (await seedJob(ws, seeded, MARKETS, { status: "succeeded", progress: { outcome: "checked", checks: 2, not_assessed: 2 } })).id, buttons: [] },
+      { job: (await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "boom" })).id, buttons: ["Retry check"] },
     ];
-    for (const job of states) {
+    for (const { job, buttons } of states) {
       await page.goto(url(job));
       await expect(region(page)).toBeVisible();
       const hrefs = await region(page)
@@ -229,8 +298,33 @@ test.describe("S-NV2-024 Check in progress", () => {
         const response = await page.request.get(href!, { maxRedirects: 0 });
         expect(response.status(), href!).toBeLessThan(400);
       }
-      await expect(region(page).locator("button")).toHaveCount(0);
+      await expect(region(page).locator("button")).toHaveText(buttons);
     }
     expect(errors).toEqual([]);
+  });
+
+  test.describe("on a phone (S-CHK-006)", () => {
+    test.use({ viewport: { width: 390, height: 844 } });
+
+    test("[T-1115] 390 px: the status, the steps with their segments, and the one action, without the label column", async ({ page, context, baseURL }) => {
+      const running = await seedJob(ws, seeded, MARKETS, { status: "running", progress: { checks: 1 } });
+      await signIn(context, editor, baseURL!);
+      await page.goto(url(running.id));
+      await expect(page.locator('[role="status"]')).toContainText("Checking the label");
+      await expect(page.locator('[data-step]')).toHaveCount(4);
+      await expect(page.locator("[data-segment]")).toHaveCount(2);
+      await expect(page.getByRole("complementary", { name: "Label being checked" })).toBeHidden();
+      await expect(page.locator("[data-markets]")).toBeHidden();
+      const width = await page.evaluate(() => document.documentElement.scrollWidth);
+      expect(width, "nothing scrolls sideways").toBeLessThanOrEqual(390);
+      await axe(page);
+
+      const failed = await seedJob(ws, seeded, MARKETS, { status: "failed", last_error: "boom", progress: { checks: 1 } });
+      await page.goto(url(failed.id));
+      const retry = page.getByRole("alert").getByRole("button", { name: "Retry check" });
+      await expect(retry).toBeVisible();
+      expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await axe(page);
+    });
   });
 });

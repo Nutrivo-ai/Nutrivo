@@ -236,7 +236,46 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
 - **Tests** (`tests/e2e/settings-overview.spec.ts`): every state, axe, the no-dead-controls crawl, and both section
   headings against the S-NV2-017 baseline; the wording in `src/lib/settings/overview.test.ts`.
 
+### Built in T-1115: Check in progress as S-CHK-001 to 006 (D-33; same files, plus `apps/web/src/lib/checks/results.ts`)
+- **The design's four steps**, from what the job and the extraction already hold:
+  - Label read.
+  - Panels and languages found: the checked run's panels, and the languages of its extracted panels by name.
+  - Markets and languages checked: the job's live `progress.checks`, which the worker heartbeats after every market × panel, against markets × the run's panels, which is the total the worker iterates. It is drawn as one segment per market in the worker's (sorted) order, with Checked, Checking, Waiting or Stopped.
+  - Result.
+  Each step is done, active, waiting or stopped, with the design's marks. Naming the market-and-panel pair being checked still needs a per-check event, so the screen shows counts only, as the build notes say.
+- **Time from the job's own timestamps (D-33).**
+  - "Checked in n seconds" is `updated_at − created_at`; the worker sets `updated_at` when it ends the job. It heads the finished state and the Result step.
+  - The stamp line reads "Queued at" or "Requested … · n elapsed" while the job runs, and "· finished" or "· failed" once it ends.
+  - The job has no started-at timestamp, so the stamp says Requested where the design says Started.
+  - `JOB_COLUMNS` now carries `created_at` and `updated_at`.
+- **States.**
+  - Queued: every step waits.
+  - Running: `role=status` with "n of N market and language checks done".
+  - Slow: still running past `spec/nfr.yaml` `check_completion_p95_s` (120 s), with "keeps running if you leave" and Back to product.
+  - Finished: Checked in n seconds, and per-market chips from the job's own `app.checks` rows. A market is Action needed with its open items and the panel languages; it is Not assessed when any panel is; it is Label clear only when every panel is clear. Then on to Fix mode (the label report) after 1.5 s, or straight away under reduced motion.
+  - Withheld: says nothing is Clear and stays.
+  - Failed: `role=alert` with "stopped at n of N, no results were saved", the plain reason, the job id as the error reference, Retry check and Back to product.
+  - Stalled and unreadable: as in T-1111.
+- **Retry check** calls `app.request_check`. A failed job's idempotency key is unchanged until the artwork, ruleset, classification, markets or formula change, and `private.enqueue` returns the existing failed job. So when the same job comes back, the screen says it was already tried and what would let it run again. Requeuing a failed check needs a database change (question on #369).
+- **Motion.** The active step and its market segment pulse through `.chk-live`, which `globals.css` animates only under `prefers-reduced-motion: no-preference`.
+- **Layout.** The built rail is kept, and the design's own menu and breadcrumb are not built. The label column shows the checked artwork's version and file name: there is no rendered pack image yet. The column is hidden on a phone, where the steps take the full width (S-CHK-006). Radii are Cobalt's 3 px, not the design's 10 px.
+- **Tests:**
+  - `tests/e2e/check-progress.spec.ts`:
+    - `D04.main` through the steps to Fix mode, with the per-market chips;
+    - queued then running counted over Realtime;
+    - reduced motion;
+    - slow;
+    - finished with Checked in 38 seconds, including under reduced motion;
+    - `D04.fail.1` with Retry check;
+    - no-permission;
+    - the no-dead-controls crawl;
+    - 390 px;
+    - the Label read step against the S-CHK-001 baseline.
+  - `src/components/checks/CheckInProgress.test.tsx` renders every state.
+  - `src/lib/checks/inProgress.test.ts` covers the steps, segments, slow (against `spec/nfr.yaml`) and the timing.
+
 ### Built in T-1111: Check in progress (`apps/web/src/components/checks/CheckInProgress.tsx`, `apps/web/src/lib/checks/inProgress.ts`)
+Superseded on screen by T-1115 above; the routing, the reads under RLS, Realtime and the stalled and unreadable states stay as written here.
 - **S-NV2-024 Check in progress** at `/w/[workspace]/products/[product]/checks/[check]`, where `[check]` is the
   `app.jobs` id of the product's `check` job (founder decision on #353, option b, 26 Nov 2026). Run the check on
   S-NV2-002 calls `app.request_check` and goes here; the bar no longer follows the job itself. The job is read under
