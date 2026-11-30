@@ -56,6 +56,32 @@ const open = rows({
 });
 
 describe("Today view (S-TDY-001 to S-TDY-005)", () => {
+  it("[T-1108] a viewer is never offered an editor's action: Re-check and Request document become read actions", () => {
+    const base = buildToday(open);
+    const rule = {
+      ...base.items[0],
+      kind: "rule" as const,
+      key: "rule:d1:p1",
+      action: { label: "Re-check", href: `/w/${WS}/products/${P1}/check`, needs: "editor" as const, read: { label: "Open alert", href: `/w/${WS}/alerts` } },
+    };
+    const doc = {
+      ...base.items[0],
+      kind: "document" as const,
+      key: "document:d1",
+      action: { label: "Request document", href: `/w/${WS}/library/suppliers`, needs: "editor" as const, read: { label: "Open suppliers", href: `/w/${WS}/library/suppliers` } },
+    };
+    const today = { ...base, items: [doc, rule] };
+    const viewer = renderToStaticMarkup(<TodayView today={today} role="viewer" />);
+    expect(viewer).not.toContain(`/products/${P1}/check`);
+    expect(viewer).not.toContain("Re-check");
+    expect(viewer).not.toContain("Request document");
+    expect(viewer).toContain(`href="/w/${WS}/alerts"`);
+    expect(viewer).toContain("Open suppliers");
+    const editor = renderToStaticMarkup(<TodayView today={today} role="editor" />);
+    expect(editor).toContain(`href="/w/${WS}/products/${P1}/check"`);
+    expect(editor).toContain("Request document");
+  });
+
   it("[T-1108] open items: ranked, each with one primary link; findings carry their real provenance, other rows none", () => {
     const html = renderToStaticMarkup(<TodayView today={buildToday(open)} role="editor" />);
     expect(html).toContain('data-today="open"');

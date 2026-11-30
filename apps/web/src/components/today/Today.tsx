@@ -33,7 +33,7 @@ export function TodayView({ today, role }: { today: TodayModel; role: Role }) {
         <div className="flex flex-wrap items-center gap-[8px]">
           {today.free ? (
             <>
-              <span data-plan="free" className="font-mono text-[10.5px] tracking-[0.08em] uppercase border border-rule bg-panel py-[3px] px-[8px]">
+              <span data-plan="free" className="font-mono text-[11px] leading-[normal] tracking-[0.08em] uppercase border border-rule rounded-[4px] bg-panel py-[3px] px-[8px]">
                 Free plan
               </span>
               {canPlans ? (
@@ -59,7 +59,7 @@ export function TodayView({ today, role }: { today: TodayModel; role: Role }) {
       ) : null}
       {state === "open" ? (
         <div className="flex flex-wrap gap-[32px] items-start">
-          <OpenItems today={today} />
+          <OpenItems today={today} role={role} />
           <div className="flex-[1_1_300px] min-w-0">
             <Markets markets={today.markets} />
           </div>
@@ -109,8 +109,8 @@ function FirstTime({ today, canAdd }: { today: TodayModel; canAdd: boolean }) {
 
 function NothingOpen({ today }: { today: TodayModel }) {
   return (
-    <section aria-labelledby="calm-h" data-region="nothing-open" className="border border-rule p-[32px] md:p-[40px] flex flex-col gap-[10px] max-w-[880px]">
-      <h2 id="calm-h" className="m-0 text-[24px] leading-[normal] tracking-normal font-semibold">
+    <section aria-labelledby="calm-h" data-region="nothing-open" className="border border-rule rounded-[10px] md:rounded-[12px] p-[20px] md:p-[40px] flex flex-col gap-[10px] max-w-[880px]">
+      <h2 id="calm-h" className="m-0 text-[18px] md:text-[24px] leading-[normal] tracking-normal font-semibold">
         Nothing open
       </h2>
       <p className="m-0 text-[16px] leading-[1.5]">No blocked registrations, label findings, expiring documents or rule changes need you today.</p>
@@ -121,13 +121,13 @@ function NothingOpen({ today }: { today: TodayModel }) {
 
 const CHIP = "inline-flex items-center gap-[6px] py-[4px] px-[10px] text-[13px]";
 
-function OpenItems({ today }: { today: TodayModel }) {
+function OpenItems({ today, role }: { today: TodayModel; role: Role }) {
   const all = Object.values(today.counts).reduce((s, n) => s + n, 0);
   const { blocked, finding, document, rule } = today.counts;
   return (
     <section aria-labelledby="open-h" data-region="open-items" className="flex-[999_1_720px] min-w-0 flex flex-col gap-[14px]">
       <div className="flex flex-wrap items-baseline justify-between gap-[12px]">
-        <h2 id="open-h" className="m-0 text-[20px] font-semibold">
+        <h2 id="open-h" className="m-0 text-[20px] leading-[normal] tracking-normal font-semibold">
           {plural(all, "open item")}
         </h2>
         <span className={MONO}>Ranked: blocked registration → label findings → expiring documents → rule changes</span>
@@ -158,7 +158,7 @@ function OpenItems({ today }: { today: TodayModel }) {
       </div>
       <ol className="m-0 p-0 list-none border border-rule">
         {today.items.map((item, i) => (
-          <Item key={item.key} item={item} first={i === 0} />
+          <Item key={item.key} item={item} first={i === 0} role={role} />
         ))}
       </ol>
       {all > today.items.length ? (
@@ -181,8 +181,10 @@ const KIND_TAG: Record<ItemKind, { label: string; state: VerdictState | null }> 
   rule: { label: "Rule change", state: null },
 };
 
-function Item({ item, first }: { item: TodayItem; first: boolean }) {
+function Item({ item, first, role }: { item: TodayItem; first: boolean; role: Role }) {
   const tag = KIND_TAG[item.kind];
+  // An action the role cannot take would open a no-access screen: offer the item's read action instead.
+  const action = item.action.needs && !roleAllows(role, item.action.needs) && item.action.read ? item.action.read : item.action;
   return (
     <li data-item={item.kind} className={cx("flex flex-wrap items-center gap-x-[20px] gap-y-[12px] py-[18px] px-[20px] bg-paper", !first && "border-t border-rule")}>
       <div className="flex-[0_0_140px]">
@@ -215,8 +217,8 @@ function Item({ item, first }: { item: TodayItem; first: boolean }) {
         </span>
       </div>
       <div className="flex-[0_0_170px] flex justify-end">
-        <ButtonLink href={item.action.href} variant="primary" size="md" className="min-h-[44px] inline-flex items-center whitespace-nowrap">
-          {item.action.label}
+        <ButtonLink href={action.href} variant="primary" size="md" className="min-h-[44px] inline-flex items-center whitespace-nowrap">
+          {action.label}
           <span className="sr-only">: {item.title}, {item.product}</span>
         </ButtonLink>
       </div>
@@ -228,7 +230,7 @@ function Markets({ markets, grid }: { markets: MarketCard[]; grid?: boolean }) {
   if (!markets.length) return null;
   return (
     <section aria-labelledby="mk-h" data-region="markets" className="flex flex-col gap-[12px]">
-      <h2 id="mk-h" className="m-0 text-[16px] font-semibold">
+      <h2 id="mk-h" className="m-0 text-[16px] leading-[normal] tracking-normal font-semibold">
         Label state by market
       </h2>
       <div className={grid ? "grid gap-[12px] grid-cols-[repeat(auto-fill,minmax(220px,1fr))]" : "flex flex-col gap-[12px]"}>

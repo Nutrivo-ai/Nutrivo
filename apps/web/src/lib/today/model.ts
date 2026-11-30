@@ -88,7 +88,8 @@ export type TodayItem = {
   productKind: string;
   /** "DE · German panel", "FI", "SE DK FI DE". */
   market: string;
-  action: { label: string; href: string };
+  /** The item's one primary action. `needs` names the least role that can take it; below it, `read` is offered instead. */
+  action: { label: string; href: string; needs?: "editor"; read?: { label: string; href: string } };
 };
 
 export type MarketCard = {
@@ -124,18 +125,13 @@ export type TodayModel = {
   /** For the nothing-open state (S-TDY-003): what the markets say, in a sentence. */
   calm: string;
   links: { addProduct: string; plans: string; board: string };
+  /** Action findings left out because they carry no rule (CLAUDE.md 6): the page reports their ids, never shows them. */
+  withheld: string[];
 };
 
 /** At most this many items are listed; the heading counts all of them, and the board holds the rest. */
 export const ITEMS_SHOWN = 50;
 export const RANK: Record<ItemKind, number> = { blocked: 0, finding: 1, document: 2, rule: 3 };
-
-export class TodayShapeError extends Error {
-  constructor(message: string) {
-    super(`today: ${message}`);
-    this.name = "TodayShapeError";
-  }
-}
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -244,6 +240,7 @@ export function buildToday(rows: TodayRows): TodayModel {
   };
 
   const items: TodayItem[] = [];
+  const withheld: string[] = [];
 
   // 1. Blocked registrations (BE-14: display_state, as the database derives it).
   for (const n of nodes) {
@@ -274,9 +271,11 @@ export function buildToday(rows: TodayRows): TodayModel {
     const n = nodeOf.get(`${f.product_id}|${f.node_id}`);
     if (!p || !n || !n.last_check_job_id || f.checks?.job_id !== n.last_check_job_id) continue;
     if (!inPlan(rows.plan, f.node_id)) continue;
-    // A verdict without a rule is never shown as one (CLAUDE.md 6).
+    // A verdict without a rule is never shown as one (CLAUDE.md 6). The database allows an authored_definition action
+    // with a gap_id and no rule_key, so such a row is withheld (left out, and reported by the page), not a page error.
     if (!f.rule_key || !isProvenance(f.provenance) || f.provenance === "not_assessed") {
-      throw new TodayShapeError(`finding ${f.id} is an action without a rule_key and provenance`);
+      withheld.push(f.id);
+      continue;
     }
     const language = f.language ?? f.checks?.language ?? null;
     items.push({
@@ -318,7 +317,12 @@ export function buildToday(rows: TodayRows): TodayModel {
       product: p.name,
       productKind: productKind(p),
       market: markets.join(" ") || "No market",
-      action: { label: "Request document", href: `${base}/library/suppliers` },
+      action: {
+        label: "Request document",
+        href: `${base}/library/suppliers`,
+        needs: "editor",
+        read: { label: "Open suppliers", href: `${base}/library/suppliers` },
+      },
     });
   }
 
@@ -339,7 +343,8 @@ export function buildToday(rows: TodayRows): TodayModel {
         product: p.name,
         productKind: productKind(p),
         market: markets.join(" ") || "No market",
-        action: { label: "Re-check", href: `${base}/products/${p.id}/check` },
+        // Re-check opens Upload & scope, an editor's screen (routes.ts); a viewer reads the alert instead.
+        action: { label: "Re-check", href: `${base}/products/${p.id}/check`, needs: "editor", read: { label: "Open alert", href: `${base}/alerts` } },
       });
     }
   }
@@ -408,5 +413,6 @@ export function buildToday(rows: TodayRows): TodayModel {
     markets,
     calm,
     links: { addProduct: `${base}/products/new`, plans: `${base}/billing/plans`, board: `${base}/board?view=findings` },
+    withheld,
   };
 }

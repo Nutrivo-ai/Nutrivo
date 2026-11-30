@@ -304,8 +304,14 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
      Each shows its rule's citation and its real provenance. Action: Open fix (the label report, which T-1114 turns into
      Fix mode).
   3. Expiring documents: clean `app.supplier_documents` of a product that expired or expire within 60 days (H04's first
-     notice), unless a later clean document of the same type replaces them. Action: Request document (Suppliers, H02).
-  4. Rule changes: the alert cards the person has not read, one row per recipe. Action: Re-check (Upload & scope).
+     notice), unless a later clean document of the same type replaces them. Action: Request document (Suppliers, H02);
+     a viewer, who cannot request one, gets Open suppliers.
+  4. Rule changes: the alert cards the person has not read, one row per recipe. Action: Re-check (Upload & scope, an
+     editor's screen); a viewer gets Open alert (the alerts inbox).
+
+  An `action` finding with no `rule_key`, or with `not_assessed` or unknown provenance, is never shown as a verdict
+  (CLAUDE.md 6). The database allows one (an `authored_definition` with a `gap_id`), so it is withheld: left out of the
+  list and reported to Sentry by the page with its id, never a page error (docs/18).
 
   At most 50 items are listed. The heading counts every item, and the board's findings view holds the rest.
   Registration, document and rule-change rows are not findings and carry no provenance tag.
@@ -336,8 +342,14 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   - `tests/e2e/today.spec.ts`: the ranked items with their links, the market cards, the nothing-open, first-time and
     no-permission states, axe, the no-dead-controls crawl, 44 px targets and no horizontal scroll at 390 px, and the
     "Nothing open" heading against the S-TDY-003 baseline.
-  - `src/lib/today/model.test.ts`: the ranking, the latest-job and plan rules, the shape error for an action without a
-    rule, document replacement, and the registration words.
+    Baselines are also compared for "Label state by market" (S-TDY-001), the first-time heading (S-TDY-004), the Free
+    plan tag (S-TDY-005, with its own test) and the phone's "Nothing open" (S-TDY-007), each at the design's sub-pixel
+    position (`fractionX`, `fractionY`: the built rail is not the design's menu, so columns start at other fractions).
+    S-TDY-002's phone shows only demo counts and names, and S-TDY-006 is the shell's loading, error and NoAccess, so
+    neither has a region of its own.
+  - `src/lib/today/model.test.ts`: the ranking, the latest-job and plan rules, withholding an action without a rule
+    (including an `authored_definition` with none), document replacement, and the registration words.
+  - `src/components/today/Today.test.tsx`: a viewer is offered read actions, never Re-check or Request document.
   - `src/components/today/Today.test.tsx`: every state rendered.
 
 ## 6 · Performance

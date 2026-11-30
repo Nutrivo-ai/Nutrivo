@@ -17,6 +17,10 @@ export default async function Page({ params }: PageProps<"/w/[workspace]">) {
   const page = await Sentry.startSpan({ name: "today.read", op: "db.read" }, () => readToday(supabase, workspace));
   if (page.kind === "not-found") return null; // the workspace layout has already shown NoAccess
   const { today } = page;
+  // Withhold rather than guess (docs/18): an action finding with no rule is left out of Today, and seen here.
+  if (today.withheld.length) {
+    Sentry.captureMessage("today: action findings without a rule withheld", { level: "warning", extra: { workspace, findings: today.withheld } });
+  }
   return (
     <Screen route="/w/[workspace]" crumb={`Today · ${today.day}`} title={today.name}>
       <Today today={today} />

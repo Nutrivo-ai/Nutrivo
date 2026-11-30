@@ -12,9 +12,10 @@ import { REPO_ROOT } from "../../visual/screens";
  * Where the element sits in the baseline image. `fractionY` is the sub-pixel part of its top edge in the design (the
  * design's card follows a header and an introduction of fractional height): text rasterises differently at a
  * different fraction, so the route's element is nudged to the same fraction before it is captured. That changes the
- * comparison's raster grid, never the layout under test.
+ * comparison's raster grid, never the layout under test. `fractionX` does the same for the left edge, for an element whose
+ * column starts at a fraction in the route but not in the design (the built rail is not the design's menu).
  */
-export type Region = { x: number; y: number; width: number; height: number; fractionY?: number; exclude?: Rect[] };
+export type Region = { x: number; y: number; width: number; height: number; fractionY?: number; fractionX?: number; exclude?: Rect[] };
 
 /**
  * A rectangle inside the region (region coordinates) left out of the comparison: only for a part of the design that a
@@ -25,15 +26,23 @@ export type Rect = { x: number; y: number; width: number; height: number };
 export async function expectLikeBaseline(page: Page, element: Locator, screenId: string, region: Region, maxDiffPixelRatio: number) {
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);
-  const box = await element.evaluate((el, fraction) => {
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    if (fraction !== undefined) {
-      (el as HTMLElement).style.position = "relative";
-      (el as HTMLElement).style.top = `${Math.floor(top) + fraction - top}px`;
-    }
-    const r = el.getBoundingClientRect();
-    return { x: Math.floor(r.left + window.scrollX), y: Math.floor(r.top + window.scrollY) };
-  }, region.fractionY);
+  const box = await element.evaluate(
+    (el, [fraction, fractionX]) => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      const left = el.getBoundingClientRect().left + window.scrollX;
+      if (fraction !== undefined) {
+        (el as HTMLElement).style.position = "relative";
+        (el as HTMLElement).style.top = `${Math.floor(top) + fraction - top}px`;
+      }
+      if (fractionX !== undefined) {
+        (el as HTMLElement).style.position = "relative";
+        (el as HTMLElement).style.left = `${Math.floor(left) + fractionX - left}px`;
+      }
+      const r = el.getBoundingClientRect();
+      return { x: Math.floor(r.left + window.scrollX), y: Math.floor(r.top + window.scrollY) };
+    },
+    [region.fractionY, region.fractionX] as const,
+  );
   const clip = { x: box.x, y: box.y, width: region.width, height: region.height };
   const actual = (await page.screenshot({ clip, fullPage: true, animations: "disabled", caret: "hide" })).toString("base64");
   const baseline = fs.readFileSync(path.join(REPO_ROOT, "apps/web/tests/visual/baselines", `${screenId}.png`)).toString("base64");

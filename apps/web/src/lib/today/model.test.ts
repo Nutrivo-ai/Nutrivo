@@ -7,7 +7,6 @@ import {
   dayLabel,
   languageName,
   registrationLine,
-  TodayShapeError,
   type TodayCheckRow,
   type TodayFindingRow,
   type TodayNodeRow,
@@ -182,14 +181,19 @@ describe("Today (T-1108)", () => {
     expect(t.productCount).toBe(1);
   });
 
-  it("[T-1108] an action finding without a rule is a shape error, never shown as a verdict (CLAUDE.md 6)", () => {
-    const input = rows({
-      nodes: [node(P1, "EU-DE", { label_state: "action", last_check_job_id: JOB1 })],
-      findings: [finding({ id: "f1", rule_key: null })],
-    });
-    expect(() => buildToday(input)).toThrow(TodayShapeError);
-    const na = rows({ nodes: input.nodes, findings: [finding({ id: "f2", provenance: "not_assessed" })] });
-    expect(() => buildToday(na)).toThrow(TodayShapeError);
+  it("[T-1108] an action finding without a rule is withheld, never shown as a verdict, and the page still renders (CLAUDE.md 6)", () => {
+    const nodes = [node(P1, "EU-DE", { label_state: "action", last_check_job_id: JOB1 })];
+    const ok = finding({ id: "ok" });
+    for (const bad of [
+      finding({ id: "f1", rule_key: null }),
+      finding({ id: "f2", provenance: "not_assessed" }),
+      // The database allows this one: an authored definition with a gap_id and no rule_key.
+      finding({ id: "f3", provenance: "authored_definition", rule_key: null }),
+    ]) {
+      const t = buildToday(rows({ nodes, findings: [bad, ok] }));
+      expect(t.withheld).toEqual([bad.id]);
+      expect(t.items.map((i) => i.key)).toEqual(["finding:ok"]);
+    }
   });
 
   it("[T-1108] a document replaced by a later one of the same type, or not clean, is not an item", () => {

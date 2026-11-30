@@ -36,6 +36,16 @@ const items = (page: Page) => today(page).locator("li[data-item]");
 const S_TDY_003: Record<string, Region> = {
   heading: { x: 321, y: 241, width: 160, height: 28, fractionY: 0 },
 };
+// The same kind of region in the other states: text the design draws verbatim, measured from the design files at their
+// spec viewports (S-TDY-007 is one 2740 px strip of six phones; its own coordinates). S-TDY-002's phone shows only demo
+// counts and names, and S-TDY-006 is the shell's loading, error and NoAccess (spec/screens.yaml notes), so neither has a
+// region of its own here; S-TDY-007 covers the phone.
+const REGION: Record<"S-TDY-001" | "S-TDY-004" | "S-TDY-005" | "S-TDY-007", Region> = {
+  "S-TDY-001": { x: 1251, y: 236, width: 170, height: 20, fractionY: 0.796875, fractionX: 0.78125 }, // "Label state by market"
+  "S-TDY-004": { x: 329, y: 212, width: 360, height: 34, fractionY: 0 }, // "Upload a label to see what needs you"
+  "S-TDY-005": { x: 1247, y: 91, width: 85, height: 22, fractionY: 0.796875, fractionX: 0.546875 }, // the Free plan tag
+  "S-TDY-007": { x: 78, y: 207, width: 130, height: 22, fractionY: 0 }, // "Nothing open", at 390 px
+};
 
 test.describe("S-TDY-001 Today", () => {
   test.skip(!haveStack(), "needs the local Supabase stack: run through scripts/ci/e2e.sh (make e2e)");
@@ -100,7 +110,9 @@ test.describe("S-TDY-001 Today", () => {
     const doc = items(page).nth(1);
     await expect(doc).toContainText("Supplier document expiring");
     await expect(doc).toContainText("Specification from Nordic Marine Proteins expires on");
-    await expect(doc.getByRole("link", { name: /^Request document/ })).toHaveAttribute("href", `/w/${ws}/library/suppliers`);
+    // A viewer cannot request a document, so the row offers the suppliers library to read instead.
+    await expect(doc.getByRole("link", { name: /^Open suppliers/ })).toHaveAttribute("href", `/w/${ws}/library/suppliers`);
+    await expect(doc.getByRole("link", { name: /^Request document/ })).toHaveCount(0);
     // Registration and document rows are not findings: no provenance tag.
     await expect(today(page).locator("[data-provenance]")).toHaveCount(0);
 
@@ -116,6 +128,7 @@ test.describe("S-TDY-001 Today", () => {
     await expect(today(page).getByRole("link", { name: "Upload a label" })).toHaveCount(0);
     await expect(today(page)).not.toContainText("Briefing");
     await axe(page);
+    await expectLikeBaseline(page, today(page).getByRole("heading", { level: 2, name: "Label state by market" }), "S-TDY-001", REGION["S-TDY-001"], maxDiffPixelRatio);
     expect(errors).toEqual([]);
 
     await blocked.getByRole("link", { name: /^Open registration/ }).click();
@@ -163,6 +176,7 @@ test.describe("S-TDY-001 Today", () => {
     await expect(today(page).getByRole("heading", { level: 2, name: "Upload a label to see what needs you" })).toBeVisible();
     await expect(today(page)).not.toContainText("sample label");
     await axe(page);
+    await expectLikeBaseline(page, today(page).getByRole("heading", { level: 2, name: "Upload a label to see what needs you" }), "S-TDY-004", REGION["S-TDY-004"], maxDiffPixelRatio);
     await today(page).getByRole("link", { name: "Upload a label" }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${fresh}/products/new$`));
     expect(errors).toEqual([]);
@@ -175,6 +189,21 @@ test.describe("S-TDY-001 Today", () => {
     await expect(page.getByText("Salmon & Rice Adult 12 kg")).toHaveCount(0);
     await expect(page.locator('[data-region="today"]')).toHaveCount(0);
     await axe(page);
+  });
+
+  test("[T-1108] free plan (S-TDY-005): a Free plan tag and See plans for an admin, no allowance numbers", async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await signIn(context, editor, baseURL!);
+    const errors = watch(page);
+    await page.goto(`/w/${ws}`);
+    const lede = today(page).locator('[data-region="lede"]');
+    await expect(lede.locator('[data-plan="free"]')).toHaveText("Free plan");
+    await expect(lede.getByRole("link", { name: "See plans" })).toHaveAttribute("href", `/w/${ws}/billing/plans`);
+    // No allowance numbers until D-34 is decided.
+    await expect(lede).not.toContainText(/\d+ (of|\/) \d+|checks? left|remaining/i);
+    await axe(page);
+    await expectLikeBaseline(page, lede.locator('[data-plan="free"]'), "S-TDY-005", REGION["S-TDY-005"], maxDiffPixelRatio);
+    expect(errors).toEqual([]);
   });
 
   test.describe("at 390 px (S-TDY-002, S-TDY-007)", () => {
@@ -191,6 +220,16 @@ test.describe("S-TDY-001 Today", () => {
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
       await axe(page);
+      expect(errors).toEqual([]);
+    });
+
+    test("[T-1108] nothing open on a phone (S-TDY-007), like the design", async ({ page, context, baseURL }) => {
+      await signIn(context, editor, baseURL!);
+      const errors = watch(page);
+      await page.goto(`/w/${calm}`);
+      await expect(today(page)).toHaveAttribute("data-today", "nothing-open");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await expectLikeBaseline(page, today(page).getByRole("heading", { level: 2, name: "Nothing open" }), "S-TDY-007", REGION["S-TDY-007"], maxDiffPixelRatio);
       expect(errors).toEqual([]);
     });
   });
