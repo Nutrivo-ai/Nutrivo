@@ -286,6 +286,47 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   (the workspace error boundary); no-permission below admin, with nothing read.
 - **Tests** (`tests/e2e/settings-overview.spec.ts`): every state, axe, the no-dead-controls crawl, and both section
   headings against the S-NV2-017 baseline; the wording in `src/lib/settings/overview.test.ts`.
+- **S-NV2-018 Exports** at `/w/[workspace]/exports` (T-1112, I01 and O03), role viewer, in the Nutrivo 2.0 shell
+  under the design's crumb "Exports" and ruleset chip (the latest released ruleset), titled "Reports of Check and the
+  full export" (the design's "Two artefacts, and the packs your team works from" names packs that are not built). Only
+  what a contract backs is drawn (D-33). Every departure below is as built and confirmed by the founder decision on
+  #354 (Alex Baumann, 28 Nov 2026: https://github.com/Nutrivo-ai/Nutrivo/issues/354, "the conservative default is
+  confirmed as built, all seven points"):
+  - "The export rule" keeps four claims the report and the export make true: Stamped (reference, ruleset version,
+    artwork hash and issue time on the report's face), Bounded (section 05 Not assessed always present), Traceable
+    (the insert-only `app.reports` row against product and market), Free to take (the full export on every plan,
+    BE-44). The design's "term register version" and "who generated it" are not on the report's face, reports are not
+    contractually unmetered, and "Sent from the report" is S-NV2-026's, so those are not drawn;
+  - "Artefacts": the Report of Check card (sections as `label_report.v2` prints them) and, in the second slot, the full
+    export card, `components/exports/FullExport` (T-804, shared with S-WSS-004). Its controls show only to an internal,
+    unscoped admin, the conditions of `private.can_export` read from the person's own membership rows (as the board
+    reads `can_create_product`); anyone else, a scoped or external admin included, reads one line saying who requests
+    it;
+  - "Reports of Check": one row per product × market × printed language from each market's current check job
+    (`app.product_nodes.last_check_job_id`, as the label report S-NV2-003 reads it, so an older job's panel never
+    reads as current), newest first. Up to 500 rows; past that the screen says how many there are and that every
+    product's reports are on its Export, send, share screen. Each row shows its report state: issued (reference, issue
+    time, Download the PDF, a 5-minute link Storage signs under the person's session, so `private.can_read_object`
+    keeps it to the person's own workspace, product and market), preparing (the job followed over Realtime through
+    `lib/jobs/useJob`; the page is read again when it finishes, and a job past the worker's 15-minute lease reads
+    "taking longer than usual" with Check again), failed (said as is, no retry), unavailable (a succeeded job whose
+    report the person cannot read: "No report to show"), or none (Generate the report through `app.request_report`
+    for an editor-class role; a viewer is told an editor can generate it). No retry and no viewer request are what
+    #195 shipped and #354's decision keeps; both remain open on #188 (docs/04). The full export card follows its job
+    the same way;
+  - Not built (#354 points 1, 2, 3 and 6): the Certificate of Check card (I03, after launch), the five working packs
+    (action plan, portfolio board, obligation register and its ICS, design envelope, dossier pack), the "Never
+    exported" box, the per-plan notes (plans are open under D-34), and the Compliance Worker panel. The card text is
+    `accent-700` where the design draws `accent-800` and `accent-900`, which are not Cobalt tokens.
+- **States.** Loaded; empty (no checked label: an EmptyState linking Add a product for an editor-class role); loading
+  (`loading.tsx`); error (the workspace error boundary); no-permission (a person with no seat gets the workspace's
+  NoAccess; below an internal, unscoped admin, the export card has no controls); per report: issued, none, preparing,
+  taking longer than usual, failed and unavailable.
+- **Tests** (`tests/e2e/exports-screen.spec.ts`): I01.main, I01.must.1, O03.main and O03.must.1 on this screen, the
+  viewer, an external admin, another workspace's admin (no signed link, no row, no job), empty, the failed, stalled
+  and unavailable report states, axe on every state, the no-dead-controls crawl, and the export rule's label, the
+  Artefacts label and the Report of Check card title against the S-NV2-018 baseline; the row model in
+  `src/lib/exports/reports.test.ts`.
 
 ### Built in T-1111: Check in progress (`apps/web/src/components/checks/CheckInProgress.tsx`, `apps/web/src/lib/checks/inProgress.ts`)
 - **S-NV2-024 Check in progress** at `/w/[workspace]/products/[product]/checks/[check]`, where `[check]` is the

@@ -100,3 +100,33 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/**
+ * Whether the person may request the full export: the conditions of private.can_export (an open, internal, unscoped
+ * admin membership), read from their own rows under RLS, so a scoped or external admin is not offered a button
+ * app.request_export refuses. Presentation only: the RPC decides.
+ */
+export async function canExport(supabase: SupabaseClient<Database>, workspaceId: string): Promise<boolean> {
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return false;
+  const app = supabase.schema("app");
+  const person = await app.from("people").select("id").eq("user_id", auth.user.id).is("tombstoned_at", null).maybeSingle();
+  if (person.error) throw new ExportReadError(person.error);
+  if (!person.data) return false;
+  const rows = await app
+    .from("memberships")
+    .select("role, is_external, scope_family_ids, scope_node_ids, access_ends_at")
+    .eq("workspace_id", workspaceId)
+    .eq("person_id", person.data.id)
+    .is("ended_at", null);
+  if (rows.error) throw new ExportReadError(rows.error);
+  const now = Date.now();
+  return (rows.data ?? []).some(
+    (m) =>
+      m.role === "admin" &&
+      !m.is_external &&
+      m.scope_family_ids === null &&
+      m.scope_node_ids === null &&
+      (m.access_ends_at === null || Date.parse(m.access_ends_at) > now),
+  );
+}
