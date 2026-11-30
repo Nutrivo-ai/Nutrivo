@@ -192,8 +192,14 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   A market not sold is an inert "–" ("Not a market for this product" to screen readers); one outside the plan is a
   disabled cell, with "Not in your plan · Upgrade" (S-PLN-001) in its header. Column headers count "n of m products
   label clear" (m: the products a check reached there); rows summarise markets with open items and blocked ones.
+- **Names**: a cell link (and a phone card's market link) has no `aria-label`. Its name is its visible lines, with the
+  product and market before them, "Registration:" for the `REG` tag and where it goes after them as screen-reader
+  text, e.g. "Salmon, Sweden: Label clear. Registration: Unknown. Open the market". So the name always contains what
+  is seen (WCAG 2.5.3, axe `label-content-name-mismatch`). The header's Upgrade link is underlined, as on the card,
+  because a link inside text is never told apart by colour alone (WCAG 1.4.1, axe `link-in-text-block`); the design
+  draws it without the underline.
 - **Compact** (`?density=compact`, S-MTX-006): 40 px one-line rows, the registration as its glyph (its name in the
-  cell's label and title), row details for screen readers only. **Phone** (below `md`, S-MTX-002): one card per
+  cell's screen-reader text and title), row details for screen readers only. **Phone** (below `md`, S-MTX-002): one card per
   product, a row per market it is sold in, opening what its desktop cell opens; the density switch is not drawn.
 - **States**: empty (S-MTX-008, the two links only for people who may create products), loading (`loading.tsx`,
   S-MTX-009), error (S-MTX-010: a failed read shows "The board didn't load", Try again as a link to the same URL, and the

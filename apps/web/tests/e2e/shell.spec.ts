@@ -110,7 +110,8 @@ test.describe("workspace shell", () => {
   test("[N02.main] Switch workspace: the main path works end to end", async ({ page, context, baseURL }) => {
     await signIn(context, ann, baseURL!);
     const { errors } = await open(page, `/w/${north}/board`);
-    await expect(page.getByRole("heading", { level: 1, name: "Board" })).toBeVisible();
+    // The board's own title (S-MTX-001, design/product/Nutrivo Board.dc.html); "Board" is its crumb and nav entry.
+    await expect(page.getByRole("heading", { level: 1, name: "Products and markets" })).toBeVisible();
     await expect(switcher(page)).toContainText(NORTH);
     await expect(page.getByRole("link", { name: "Board", exact: true })).toHaveAttribute("aria-current", "page");
 
@@ -129,7 +130,7 @@ test.describe("workspace shell", () => {
     await expect(page).toHaveURL(new RegExp(`/w/${south}/board$`));
     await expect(switcher(page)).toContainText(SOUTH);
     await expect(switcher(page)).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("heading", { level: 1, name: "Board" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Products and markets" })).toBeVisible();
     for (const link of await page.locator('nav[aria-label="Workspace"]:visible a').all()) {
       expect(await link.getAttribute("href")).toMatch(new RegExp(`^/w/${south}(/|$)`));
     }

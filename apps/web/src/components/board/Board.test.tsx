@@ -57,6 +57,15 @@ function page(over: { filters?: Partial<BoardFilters>; canCreate?: boolean; empt
 }
 const render = (p = page()) => renderToStaticMarkup(<Board workspaceId={WS} page={p} />);
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+const decode = (s: string) => s.replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
+/** A link's name as its content gives it: aria-hidden parts dropped, screen-reader text kept, spacing normalised. */
+const spoken = (html: string) =>
+  decode(text(html.replace(/<(span|svg)[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/\1>/g, "")))
+    .replace(/\s+([.:,])/g, "$1")
+    .trim();
+/** What is seen: screen-reader-only text dropped. */
+const seen = (html: string) => decode(text(html.replace(/<span class="sr-only">[\s\S]*?<\/span>/g, ""))).trim();
+const cellLink = (html: string, node: string) => html.match(new RegExp(`<div role="gridcell" data-node="${node}"[\\s\\S]*?(<a [\\s\\S]*?<\\/a>)<\\/div>`))![1];
 
 describe("Board as the product matrix (S-MTX-001)", () => {
   it("[T-1113] a cell keeps its two lines: Label clear beside Unknown registration, never a bare Clear", () => {
@@ -64,9 +73,44 @@ describe("Board as the product matrix (S-MTX-001)", () => {
     const se = html.match(/<div role="gridcell" data-node="EU-SE"[\s\S]*?<\/a><\/div>/)![0];
     expect(text(se)).toContain("Label clear");
     expect(text(se)).toContain("REG ? Unknown");
-    expect(se).toContain('aria-label="Salmon &amp; Rice Adult 12 kg, Sweden: Label clear. Registration: Unknown. Open the market"');
+    expect(spoken(cellLink(html, "EU-SE"))).toBe("Salmon & Rice Adult 12 kg, Sweden: Label clear. Registration: Unknown. Open the market");
     // "Clear" appears only as "Label clear" (and in "Clear filters"), never alone.
     expect(text(html).match(/\bClear\b/g) ?? []).toEqual([]);
+  });
+
+  it("[T-1113] a cell link is named by what it shows, with no aria-label (WCAG 2.5.3, axe label-content-name-mismatch)", () => {
+    const comfortable = render();
+    const compact = render(page({ filters: { density: "compact" } }));
+    for (const html of [comfortable, compact]) {
+      const links = html.match(/<a [^>]*>/g)!.filter((a) => a.includes("data-nav") || !a.includes("data-filter"));
+      expect(links.filter((a) => a.includes("aria-label"))).toEqual([]);
+    }
+    const P = "Salmon & Rice Adult 12 kg";
+    expect(spoken(cellLink(comfortable, "EU-DE"))).toBe(`${P}, Germany: Action needed · 2 open. Registration: Registered. Open the market`);
+    expect(spoken(cellLink(comfortable, "EU-FI"))).toBe(`${P}, Finland: Label clear. Blocked · registration expired. Open the market`);
+    expect(spoken(cellLink(compact, "EU-SE"))).toBe(`${P}, Sweden: Label clear. Registration: Unknown. Open the market`);
+    expect(spoken(cellLink(compact, "EU-FI"))).toBe(`${P}, Finland: Label clear. Blocked · registration expired. Open the market`);
+    // Every visible word a person could say to a voice control is in the name, in the order shown (the REG tag and
+    // glyphs are decoration; the lines are joined by screen-reader text).
+    const words = (s: string) => s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    for (const [html, node] of [[comfortable, "EU-DE"], [comfortable, "EU-FI"], [compact, "EU-SE"], [compact, "EU-FI"]] as const) {
+      const a = cellLink(html, node);
+      const visible = words(seen(a.replace(/<(span|svg)[^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/\1>/g, "")));
+      const name = words(spoken(a));
+      expect(visible.length).toBeGreaterThan(1);
+      let at = 0;
+      for (const w of visible) {
+        at = name.indexOf(w, at) + 1;
+        expect(at, `"${w}" of "${visible.join(" ")}" in "${name.join(" ")}"`).toBeGreaterThan(0);
+      }
+    }
+    // The phone card's link: the market, its two lines and where it goes; the product is the card's heading.
+    const card = comfortable.match(/<li data-node="EU-SE"[\s\S]*?(<a [\s\S]*?<\/a>)<\/li>/)![1];
+    expect(spoken(card)).toBe("Sweden SE: Label clear. Registration: Unknown. Open the market");
+  });
+
+  it("[S-MTX-004] the Upgrade link in a header is underlined, never told apart by colour alone (WCAG 1.4.1)", () => {
+    expect(render()).toMatch(/Not in your plan · <a href="\/w\/[^"]+\/billing\/plans" class="underline">Upgrade<\/a>/);
   });
 
   it("[T-1113] Blocked replaces the registration line, naming which, and the label line stays", () => {

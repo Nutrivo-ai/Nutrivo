@@ -266,7 +266,8 @@ function ColumnHead({ column: c, workspaceId, compact }: { column: BoardColumn; 
       </div>
       {c.locked ? (
         <span className="text-[12px] text-n600">
-          Not in your plan · <a href={upgradeHref(workspaceId)}>Upgrade</a>
+          {/* Underlined, as on the phone card: a link inside text is never told apart by colour alone (WCAG 1.4.1). */}
+          Not in your plan · <a href={upgradeHref(workspaceId)} className="underline">Upgrade</a>
         </span>
       ) : (
         <span data-summary className="text-[12px] text-n600">
@@ -336,17 +337,24 @@ function Cell({ cell, r, c, tab, compact }: { cell: BoardCell; r: number; c: num
       data-blocked={cell.blocked ?? undefined}
       className="mx-gc"
     >
-      <a href={cell.href} data-nav="" data-r={r} data-c={c} tabIndex={tab} aria-label={cell.aria} className="mx-cell">
+      {/* No aria-label: the name is the visible lines with the product, market and destination as screen-reader text,
+          so it always contains what is seen (WCAG 2.5.3, axe label-content-name-mismatch). */}
+      <a href={cell.href} data-nav="" data-r={r} data-c={c} tabIndex={tab} className="mx-cell">
+        <span className="sr-only">{cell.context}: </span>
         <LabelChip label={cell.label} open={cell.open} />
         {cell.blocked ? (
           <Blocked by={cell.blocked} compact={compact} />
         ) : compact ? (
-          <span title={`Registration: ${REGISTRATION_TEXT[cell.registration]}`} aria-hidden="true" className={cx("font-mono text-[12px] w-[14px] text-center", regTone(cell))}>
-            {REGISTRATION_GLYPH[cell.registration]}
-          </span>
+          <>
+            <span title={`Registration: ${REGISTRATION_TEXT[cell.registration]}`} aria-hidden="true" className={cx("font-mono text-[12px] w-[14px] text-center", regTone(cell))}>
+              {REGISTRATION_GLYPH[cell.registration]}
+            </span>
+            <span className="sr-only">. Registration: {REGISTRATION_TEXT[cell.registration]}</span>
+          </>
         ) : (
           <RegLine cell={cell} />
         )}
+        <span className="sr-only">. {cell.next}</span>
       </a>
     </div>
   );
@@ -357,7 +365,10 @@ const regTone = (cell: Pick<MarketCell, "registration">) => (cell.registration =
 function RegLine({ cell }: { cell: MarketCell }) {
   return (
     <span className={cx("mx-reg", regTone(cell))} data-reg-line>
-      <span className="font-mono text-[10px] tracking-[0.06em] text-n600">REG</span>
+      <span className="sr-only">. Registration: </span>
+      <span aria-hidden="true" className="font-mono text-[10px] tracking-[0.06em] text-n600">
+        REG
+      </span>
       <span aria-hidden="true" className="font-mono text-[11px] w-[12px] text-center">
         {REGISTRATION_GLYPH[cell.registration]}
       </span>
@@ -417,10 +428,13 @@ function LabelChip({ label, open, size = 13 }: { label: LabelLine; open: number 
 }
 
 function Blocked({ by, compact }: { by: "expired" | "not_registered"; compact?: boolean }) {
+  const reason = by === "expired" ? "expired" : "not registered";
   return (
     <span className="mx-chip bg-blocked-bg text-blocked text-[12px]" data-blocked-chip={by}>
       <Glyph state="blocked" size={12} />
-      {compact ? "Blocked" : `Blocked · registration ${by === "expired" ? "expired" : "not registered"}`}
+      <span className="sr-only">. </span>
+      {compact ? "Blocked" : `Blocked · registration ${reason}`}
+      {compact ? <span className="sr-only"> · registration {reason}</span> : null}
     </span>
   );
 }
@@ -481,20 +495,23 @@ function Cards({ workspaceId, board }: { workspaceId: string; board: BoardModel 
                 const locked = cell.kind === "locked";
                 return (
                   <li key={cell.nodeId} data-node={cell.nodeId} className={cx("border-t border-rule", locked ? "bg-panel" : "bg-paper")}>
+                    {/* Named by what it shows (the market, its lines, and where it goes), never an aria-label (WCAG 2.5.3);
+                        the product is the card's heading. */}
                     <a
                       href={cell.kind === "market" ? cell.href : upgradeHref(workspaceId)}
-                      aria-label={cell.kind === "market" ? cell.aria : `${cell.aria}. Upgrade`}
                       className="flex items-center gap-[10px] min-h-[48px] py-[6px] px-[14px] text-ink no-underline hover:text-ink"
                     >
                       <span className="flex-[0_0_74px] flex flex-col">
                         <span className={cx("text-[13px] font-semibold", locked ? "text-n600" : "text-ink")}>{col.name}</span>
                         <span className="font-mono text-[11px] text-n600">{col.code}</span>
+                        <span className="sr-only">: </span>
                       </span>
                       <span className="flex-1 flex flex-col gap-[3px] items-start">
                         {cell.kind === "market" ? (
                           <>
                             <LabelChip label={cell.label} open={cell.open} size={12} />
                             {cell.blocked ? <Blocked by={cell.blocked} /> : <RegLine cell={cell} />}
+                            <span className="sr-only">. {cell.next}</span>
                           </>
                         ) : (
                           <span className="text-[12px] text-n600">

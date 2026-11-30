@@ -148,7 +148,12 @@ export type MarketCell = {
   registration: Registration;
   blocked: "expired" | "not_registered" | null;
   href: string;
-  /** What a screen reader hears for the cell, the design's wording. */
+  /** "Product, Market": what the cell is, said before its visible lines (the grid shows it only in the headers). */
+  context: string;
+  /** Where the link goes, said after its visible lines: "Open the market", "Open coverage gap", "Open the product". */
+  next: string;
+  /** What a screen reader hears for the cell, the design's wording. The link's name is built from its visible text
+   * plus `context` and `next` as screen-reader text, never an aria-label, so it contains what is seen (WCAG 2.5.3). */
   aria: string;
 };
 export type BoardCell =
@@ -243,6 +248,7 @@ function marketCell(workspaceId: string, product: BoardProductRow, column: Board
   const labelText = label === "action" && open ? `Action needed, ${open} open` : LABEL_TEXT[label];
   const regText = blocked ? `Blocked, ${REGISTRATION_TEXT[blocked].toLowerCase()}` : REGISTRATION_TEXT[registration];
   const next = label === "never" ? "Open the product" : label === "not_assessed" ? "Open coverage gap" : "Open the market";
+  const context = `${product.name}, ${column.name}`;
   return {
     kind: "market",
     nodeId: column.nodeId,
@@ -251,7 +257,9 @@ function marketCell(workspaceId: string, product: BoardProductRow, column: Board
     registration,
     blocked,
     href: hrefOf(workspaceId, product.id, column.nodeId, label),
-    aria: `${product.name}, ${column.name}: ${labelText}. Registration: ${regText}. ${next}`,
+    context,
+    next,
+    aria: `${context}: ${labelText}. Registration: ${regText}. ${next}`,
   };
 }
 
