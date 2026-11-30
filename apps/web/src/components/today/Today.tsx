@@ -25,7 +25,8 @@ export function Today({ today }: { today: TodayModel }) {
 export function TodayView({ today, role }: { today: TodayModel; role: Role }) {
   const canAdd = roleAllows(role, "editor");
   const canPlans = roleAllows(role, "admin");
-  const state = today.productCount === 0 ? "first-time" : today.items.length === 0 ? "nothing-open" : "open";
+  // "Nothing open" only when nothing is: a market that counts open findings not listed here keeps the page open.
+  const state = today.productCount === 0 ? "first-time" : today.items.length === 0 && today.unlisted === 0 ? "nothing-open" : "open";
   return (
     <div data-region="today" data-today={state} className="flex flex-col gap-[28px] max-w-[1400px]">
       <div data-region="lede" className="flex flex-wrap items-center justify-between gap-[16px]">
@@ -128,7 +129,7 @@ function OpenItems({ today, role }: { today: TodayModel; role: Role }) {
     <section aria-labelledby="open-h" data-region="open-items" className="flex-[999_1_720px] min-w-0 flex flex-col gap-[14px]">
       <div className="flex flex-wrap items-baseline justify-between gap-[12px]">
         <h2 id="open-h" className="m-0 text-[20px] leading-[normal] tracking-normal font-semibold">
-          {plural(all, "open item")}
+          {plural(all + today.unlisted, "open item")}
         </h2>
         <span className={MONO}>Ranked: blocked registration → label findings → expiring documents → rule changes</span>
       </div>
@@ -156,16 +157,33 @@ function OpenItems({ today, role }: { today: TodayModel; role: Role }) {
           </span>
         ) : null}
       </div>
-      <ol className="m-0 p-0 list-none border border-rule">
+      <ol className={cx("m-0 p-0 list-none border border-rule", !today.items.length && "hidden")}>
         {today.items.map((item, i) => (
           <Item key={item.key} item={item} first={i === 0} role={role} />
         ))}
       </ol>
       {all > today.items.length ? (
         <p data-region="more" className="m-0 text-[13.5px] text-n700">
-          The first {ITEMS_SHOWN} are listed.{" "}
+          The first {ITEMS_SHOWN} are listed. The rest:{" "}
           <a href={today.links.board} className="kit-transition">
-            Every open finding is on the board
+            open findings on the board
+          </a>
+          , documents in{" "}
+          <a href={today.links.suppliers} className="kit-transition">
+            Suppliers
+          </a>
+          , rule changes in{" "}
+          <a href={today.links.alerts} className="kit-transition">
+            Alerts
+          </a>
+          .
+        </p>
+      ) : null}
+      {today.unlisted > 0 ? (
+        <p data-region="unlisted" className="m-0 text-[13.5px] text-n700">
+          {today.unlisted === 1 ? "1 open finding is" : `${today.unlisted} open findings are`} not listed here.{" "}
+          <a href={today.links.board} className="kit-transition">
+            See every open finding on the board
           </a>
           .
         </p>
@@ -260,11 +278,18 @@ function Market({ market: m }: { market: MarketCard }) {
         <span className="font-mono text-[11px] text-n600">{m.panel}</span>
       </div>
       <div className="flex flex-wrap gap-[6px] text-[13px]">
+        {!m.inPlan ? (
+          <span data-label-state="not-in-plan" className="font-mono text-[11px] uppercase tracking-[0.06em] text-n600">
+            Not in your plan
+          </span>
+        ) : null}
         {m.label.clear ? <LabelChip state="clear">Label clear · {plural(m.label.clear, "product")}</LabelChip> : null}
         {m.label.action ? <LabelChip state="action">Action needed · {m.label.open ? `${m.label.open} open` : plural(m.label.action, "product")}</LabelChip> : null}
         {m.label.notAssessed ? (
           <a href={m.coverageHref} className="kit-transition underline">
-            <LabelChip state="not_assessed">Not assessed · {plural(m.label.notAssessed, "product")} · see coverage gap</LabelChip>
+            <LabelChip state="not_assessed">
+              Not assessed · {plural(m.label.notAssessed, "product")} · {m.checked ? "see coverage gap" : "no check yet"}
+            </LabelChip>
           </a>
         ) : null}
       </div>

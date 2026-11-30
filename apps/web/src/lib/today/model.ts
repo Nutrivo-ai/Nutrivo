@@ -105,6 +105,10 @@ export type MarketCard = {
   /** An expired or missing registration blocks sale of at least one product here. */
   registrationBlocked: boolean;
   products: number;
+  /** The plan holds this market's region (J04.must.1). If not, the card shows "Not in your plan" and no label counts. */
+  inPlan: boolean;
+  /** A market with no check yet has no coverage gap to point to: its Not assessed reads "No check yet". */
+  checked: boolean;
 };
 
 export type TodayModel = {
@@ -124,9 +128,14 @@ export type TodayModel = {
   markets: MarketCard[];
   /** For the nothing-open state (S-TDY-003): what the markets say, in a sentence. */
   calm: string;
-  links: { addProduct: string; plans: string; board: string };
+  links: { addProduct: string; plans: string; board: string; suppliers: string; alerts: string };
   /** Action findings left out because they carry no rule (CLAUDE.md 6): the page reports their ids, never shows them. */
   withheld: string[];
+  /**
+   * Open findings that markets in the plan count but that are not rows here (withheld, or past the read cap): Today
+   * never reads "Nothing open" while this is above zero, and points to the board instead.
+   */
+  unlisted: number;
 };
 
 /** At most this many items are listed; the heading counts all of them, and the board holds the rest. */
@@ -300,7 +309,13 @@ export function buildToday(rows: TodayRows): TodayModel {
     const expiry = expiryOf(d.valid_to, rows.today);
     if (expiry.kind !== "expired" && expiry.kind !== "expiring") continue;
     const replaced = clean.some(
-      (o) => o.id !== d.id && o.product_id === d.product_id && o.doc_type === d.doc_type && (!o.valid_to || o.valid_to > d.valid_to!),
+      // Replaced as H04's reminders decide it (docs/04, app.queue_expiry_reminders): same product, type and supplier.
+      (o) =>
+        o.id !== d.id &&
+        o.product_id === d.product_id &&
+        o.doc_type === d.doc_type &&
+        o.supplier_id === d.supplier_id &&
+        (!o.valid_to || o.valid_to > d.valid_to!),
     );
     if (replaced) continue;
     const p = products.get(d.product_id!)!;
@@ -357,7 +372,9 @@ export function buildToday(rows: TodayRows): TodayModel {
   const markets: MarketCard[] = marketIds
     .map((id) => {
       const own = nodes.filter((n) => n.node_id === id);
-      const states = own.map(labelOf);
+      const held = inPlan(rows.plan, id);
+      // J04.must.1: a market outside the plan shows no label state at all, as on the board and the report.
+      const states = held ? own.map(labelOf) : [];
       const languages = [
         ...new Set(own.flatMap((n) => (latest.get(`${n.product_id}|${n.node_id}`) ?? []).map((c) => c.language).filter((l): l is string => !!l))),
       ].sort();
@@ -376,6 +393,8 @@ export function buildToday(rows: TodayRows): TodayModel {
         registration: reg.text,
         registrationBlocked: reg.blocked,
         products: own.length,
+        inPlan: held,
+        checked: own.some((n) => !!n.last_check_job_id),
       };
     })
     .sort((a, b) => b.products - a.products || a.name.localeCompare(b.name));
@@ -390,11 +409,14 @@ export function buildToday(rows: TodayRows): TodayModel {
     .filter(Boolean)
     .join(" · ");
 
-  const allClear = markets.filter((m) => m.label.clear === m.products);
-  const unassessed = markets.filter((m) => m.label.notAssessed > 0).map((m) => m.name);
+  const planned = markets.filter((m) => m.inPlan);
+  const allClear = planned.filter((m) => m.label.clear === m.products);
+  const unassessed = planned.filter((m) => m.label.notAssessed > 0).map((m) => m.name);
+  const outside = markets.filter((m) => !m.inPlan).map((m) => m.name);
   const calm = [
-    markets.length ? `${plural(allClear.length, "market")} of ${markets.length} ${allClear.length === 1 ? "has" : "have"} every product label clear.` : "",
+    planned.length ? `${plural(allClear.length, "market")} of ${planned.length} ${allClear.length === 1 ? "has" : "have"} every product label clear.` : "",
     unassessed.length ? `${listNames(unassessed)} ${unassessed.length === 1 ? "is" : "are"} not assessed yet for at least one product.` : "",
+    outside.length ? `${listNames(outside)} ${outside.length === 1 ? "is" : "are"} not in your plan.` : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -412,7 +434,14 @@ export function buildToday(rows: TodayRows): TodayModel {
     counts,
     markets,
     calm,
-    links: { addProduct: `${base}/products/new`, plans: `${base}/billing/plans`, board: `${base}/board?view=findings` },
+    links: {
+      addProduct: `${base}/products/new`,
+      plans: `${base}/billing/plans`,
+      board: `${base}/board?view=findings`,
+      suppliers: `${base}/library/suppliers`,
+      alerts: `${base}/alerts`,
+    },
     withheld,
+    unlisted: Math.max(0, planned.reduce((sum, m) => sum + m.label.open, 0) - counts.finding),
   };
 }

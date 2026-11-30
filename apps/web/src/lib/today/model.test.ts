@@ -266,6 +266,48 @@ describe("Today (T-1108)", () => {
     expect(JSON.stringify(t)).not.toMatch(/"Clear"/);
   });
 
+  it("[J04.must.1] [T-1108] a market outside the plan reads Not in your plan, with no label counts, as on the board", () => {
+    const t = buildToday(
+      rows({
+        nodes: [
+          node(P1, "EU-DE", { label_state: "action", last_check_job_id: JOB1, open_actions: 1 }),
+          node(P1, "US-FED", { label_state: "action", last_check_job_id: JOB1, open_actions: 3 }),
+        ],
+        findings: [finding({ id: "de" }), finding({ id: "us", node_id: "US-FED", language: "en", checks: { job_id: JOB1, language: "en" } })],
+      }),
+    );
+    const us = t.markets.find((m) => m.nodeId === "US-FED")!;
+    expect(us.inPlan).toBe(false);
+    expect(us.label).toEqual({ clear: 0, action: 0, open: 0, notAssessed: 0 });
+    expect(t.markets.find((m) => m.nodeId === "EU-DE")!.label.action).toBe(1);
+    expect(t.items.map((i) => i.key)).toEqual(["finding:de"]);
+    expect(t.unlisted).toBe(0);
+  });
+
+  it("[T-1108] open findings a market counts but Today does not list keep the page open, never Nothing open", () => {
+    const t = buildToday(
+      rows({
+        nodes: [node(P1, "EU-DE", { label_state: "action", last_check_job_id: JOB1, open_actions: 2 })],
+        findings: [finding({ id: "norule", rule_key: null })],
+      }),
+    );
+    expect(t.items).toEqual([]);
+    expect(t.withheld).toEqual(["norule"]);
+    expect(t.unlisted).toBe(2);
+  });
+
+  it("[T-1108] a newer document replaces an older one only from the same supplier, as H04's reminders decide it", () => {
+    const base = { product_id: P1, doc_type: "specification", scan_status: "clean", created_at: "2026-01-01" };
+    const docs = (supplier: string | null) => [
+      { ...base, id: "old", supplier_id: "s1", valid_to: "2026-12-10" },
+      { ...base, id: "new", supplier_id: supplier, valid_to: "2027-12-10" },
+    ];
+    const kinds = (supplier: string | null) =>
+      buildToday(rows({ nodes: [node(P1, "EU-DE")], documents: docs(supplier) as TodayRows["documents"] })).items.map((i) => i.key);
+    expect(kinds("s1")).toEqual([]);
+    expect(kinds("s2")).toEqual(["document:old"]);
+  });
+
   it("[T-1108] the free plan is tagged, with no allowance numbers (D-34 open)", () => {
     const t = buildToday(rows({ workspace: { id: WS, name: "H", plan: "free" } }));
     expect(t.free).toBe(true);

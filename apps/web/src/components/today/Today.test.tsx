@@ -56,6 +56,24 @@ const open = rows({
 });
 
 describe("Today view (S-TDY-001 to S-TDY-005)", () => {
+  it("[T-1108] unlisted open findings keep the page open, and a market outside the plan reads Not in your plan", () => {
+    const base = buildToday(open);
+    const de = base.markets[0];
+    const today = {
+      ...base,
+      items: [],
+      counts: { blocked: 0, finding: 0, document: 0, rule: 0 },
+      unlisted: 2,
+      markets: [de, { ...de, nodeId: "US-FED", name: "United States", inPlan: false, label: { clear: 0, action: 0, open: 0, notAssessed: 0 } }],
+    };
+    const html = renderToStaticMarkup(<TodayView today={today} role="viewer" />);
+    expect(html).toContain('data-today="open"');
+    expect(html).not.toContain("Nothing open");
+    expect(html).toContain("2 open findings are not listed here");
+    expect(html).toContain(`href="/w/${WS}/board?view=findings"`);
+    expect(html).toContain('data-label-state="not-in-plan"');
+  });
+
   it("[T-1108] a viewer is never offered an editor's action: Re-check and Request document become read actions", () => {
     const base = buildToday(open);
     const rule = {
