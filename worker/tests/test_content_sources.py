@@ -44,7 +44,8 @@ def test_targets_resolve_to_their_first_act_and_its_units():
     assert by_key["EU.767.ADDITIVES_DECLARATION"].units == ("Art. 15", "Annex VII")
     assert by_key["EU.76-211.FIGURE_HEIGHT"].act == "31976L0211"
     assert by_key["EU.76-211.FIGURE_HEIGHT"].units == ("Annex I",)
-    assert by_key["EU.767.CLAIMS_GENERAL"].skip_reason == "needs_claims_harness"
+    assert by_key["EU.767.CLAIMS_GENERAL"].skip_reason is None
+    assert by_key["EU.767.CLAIMS_GENERAL"].units == ("Art. 11", "Art. 13")
     assert by_key["EU.1831.ADDITIVE_AUTHORISED"].skip_reason == "needs_additive_register"
     assert all(t.skip_reason is None for t in by_key.values() if t.shape in targets.EXTRACTED_SHAPES)
 

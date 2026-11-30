@@ -140,7 +140,8 @@ target × source. It never writes a rule.
   extracted only when the stored text has every unit it names: if any is missing (for example `Annex` of an act whose
   annexes are numbered), the whole target is withheld as `units_not_in_source`, with the missing units listed, and
   no model is called.
-- **First key (K01).** `extraction_primary.v3` runs on the extraction model class. v3 (incident #326) tells the
+- **First key (K01).** `extraction_primary.v4` runs on the extraction model class. v4 (T-213) adds claim_judgement
+  (below) and changes nothing else. v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list
   markers inside it kept, never stitched from separate items. It keeps v2's bands (#325): one per unit, each with
@@ -158,18 +159,26 @@ target × source. It never writes a rule.
   is also what keeps a term from being translated. The comparison operator is worded differently in every language,
   so it is not checked here: the second key compares it, and thresholds always go to a person. When the
   model abstains, the result is withheld as `not_found`.
-- **Second key (K02).** `extraction_secondary.v3` runs on the judgement model class with its own prompt and the same
+- **Second key (K02).** `extraction_secondary.v4` runs on the judgement model class with its own prompt and the same
   inputs. It never sees the first answer. `agree` is computed field by field: `found`, the article reference and
   every param, with case, whitespace and list order ignored. Excerpts are not compared. The second key's answer gets
   the same printed-text recovery as the first (quotation-mark and dash style only) before it is checked and compared. The per-field map is in
   `second_value.fields`.
 - **Decision.** A candidate stays `pending`. It becomes `needs_review` when the keys disagree, when the second key is
-  not verbatim, and always for `threshold` and `prescribed_wording`. Nothing here sets `accepted`, writes
+  not verbatim, and always for `threshold`, `prescribed_wording` and `claim_judgement`. Nothing here sets `accepted`, writes
   `decided_by`, or touches `ref.rules`, `ref.rule_versions` or a ruleset. Acceptance is a person's click (K03, T-204).
   Until the second key has run, the candidate has `agree` null. The accept RPC must refuse such a candidate.
-- **Not extracted yet.** `claim_judgement` targets are skipped (`needs_claims_harness`; the harness itself is in place,
-  docs/07, but no task yet extracts claim_judgement params), and so are
-  `additive_condition` targets (`needs_additive_register`, T-202). Fixtures for the reviewer are drafted after
+- **claim_judgement (T-213).** Both keys extract only what the act prints, from each stored language version:
+  `question`, the provision's own sentence a claim is judged against, which must lie inside the excerpt; and
+  `criteria`, each condition, prohibition and exception printed in the units the target names, one per value. A target
+  may name two articles (EU.767.CLAIMS_GENERAL: Art. 11(1) and 13(3)(a)) that no one continuous excerpt spans, so
+  each criterion is checked against the named units instead (`schemas.IN_UNITS`), still verbatim. At least one
+  criterion is required. The schema has no labelled `examples` and no `min_confidence`: the act prints neither and the
+  model never supplies them. Where they come from is open on the T-213 issue (needs-human). Until a person supplies
+  them, a version accepted from the extraction alone is refused by the harness and the evaluator
+  (`RuleSpecInvalid`), and real checks stay withheld `claim_not_evaluated` until a harness threshold record exists
+  (#209 Q1). Every claim candidate goes to `needs_review`.
+- **Not extracted yet.** `additive_condition` targets (`needs_additive_register`, T-202). Fixtures for the reviewer are drafted after
   acceptance by `nutrivo fixtures draft` (docs/05 §Proposed and confirmed).
 - **Idempotent.** There is one candidate per (source_id, rule key), under an advisory lock.
   - A candidate with both values gives `unchanged`, with no model call.
