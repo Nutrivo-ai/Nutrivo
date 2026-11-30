@@ -3,6 +3,8 @@ on:
   pull_request:
     types: [opened, synchronize, ready_for_review]
 permissions: { contents: read, pull-requests: write, issues: read, id-token: write }
+# A newer push makes a running review moot: the head-moved check below already discards its verdict, so stop paying for it.
+concurrency: { group: "claude-review-${{ github.event.pull_request.number }}", cancel-in-progress: true }
 jobs:
   review:
     # Runs started by Dependabot get no Actions secrets, so there is nothing to review with. Skipped, not red, until
@@ -21,10 +23,44 @@ jobs:
           project-id: ${{ vars.INFISICAL_PROJECT_ID }}
           domain: ${{ vars.INFISICAL_DOMAIN || 'https://app.infisical.com' }}
           env-slug: dev
+      # Cost (founder, 30 Nov 2026): a push that leaves the pull request's own changes exactly as already reviewed (a merge
+      # from main, an empty commit) carries the earlier verdict forward instead of paying for the same review again. The
+      # PR's changes are compared as the patch-id of base...head at the reviewed commit and now; any difference, a
+      # missing commit, or no earlier verdict means a full review, as before. D-23 holds: an approval is only ever
+      # given for content a Claude review approved.
+      - name: Carry an earlier verdict forward when the PR's own changes are unchanged
+        id: carry
+        if: github.event.action == 'synchronize'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          last=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | select(.body | test("Claude review of [0-9a-f]{40}")) | [.submitted_at, .state, (.body | capture("Claude review of (?<s>[0-9a-f]{40})").s)] | @tsv' \
+            | sort | tail -n 1)
+          [ -n "$last" ] || { echo "no earlier verdict: full review"; exit 0; }
+          state=$(printf '%s' "$last" | cut -f2); reviewed=$(printf '%s' "$last" | cut -f3)
+          git fetch -q origin "$BASE"
+          git cat-file -e "$reviewed^{commit}" 2>/dev/null || { echo "reviewed commit $reviewed not found: full review"; exit 0; }
+          pid() { git diff "$(git merge-base "origin/$BASE" "$1")" "$1" | git patch-id --stable | cut -d' ' -f1; }
+          if [ "$(pid "$reviewed")" != "$(pid "$HEAD_SHA")" ]; then echo "the PR's changes differ from $reviewed: full review"; exit 0; fi
+          echo "skip=true" >> "$GITHUB_OUTPUT"
+          case "$state" in
+            APPROVED)
+              gh pr review "$PR" --repo "$REPO" --approve \
+                --body "Approved: the changes are identical to the Claude review of $reviewed, carried forward to $HEAD_SHA (D-23)." ;;
+            *) echo "::notice::the changes equal $reviewed, whose verdict was $state; nothing new to review" ;;
+          esac
       - name: Note the start of this review
         id: started
+        if: steps.carry.outputs.skip != 'true'
         run: echo "at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289
+        if: steps.carry.outputs.skip != 'true'
         with:
           anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
           allowed_bots: claude          # autopilot pull requests are opened and pushed by claude[bot]
@@ -46,6 +82,7 @@ jobs:
       # review posted or edited since this run started, and approves only if the head is still the commit that was reviewed;
       # dismiss_stale_reviews_on_push in the main ruleset drops the approval on any later push. No verdict: nothing.
       - name: Approve or request changes from the verdict
+        if: steps.carry.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
