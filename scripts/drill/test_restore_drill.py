@@ -114,6 +114,32 @@ class Tokens(unittest.TestCase):
             run(fake)
         self.assertEqual(fake.deletes(), [])
 
+    def test_a_failed_query_names_its_check_and_supabases_message(self):
+        """Run 46379372638 (#398) logged only 'returned 400'; the next one must show which check and why."""
+        class BadQuery(FakeApi):
+            def __call__(self, method, url, token, data=None, timeout=60):
+                if method == "POST" and f"/projects/{COPY}/" in url and key_of(data["query"]) == "unschedule":
+                    self.calls.append((method, url, data))
+                    self.tokens.append((COPY, method, token))
+                    return 400, json.dumps({"message": "ERROR:  42501: permission denied for schema cron\nLINE 1"}).encode()
+                return super().__call__(method, url, token, data, timeout)
+        fake = BadQuery()
+        with self.assertRaises(rd.DrillError) as e:
+            run(fake)
+        msg = str(e.exception)
+        self.assertIn("'unschedule'", msg)
+        self.assertIn("returned 400", msg)
+        self.assertIn("permission denied for schema cron", msg)
+        self.assertNotIn("sbp_drill", msg)
+        self.assertNotIn("\n", msg)
+        self.assertEqual(fake.deletes(), [])
+
+    def test_error_detail_is_one_short_line(self):
+        self.assertEqual(rd.error_detail(json.dumps({"message": "a\n  b"}).encode()), "a b")
+        self.assertEqual(rd.error_detail(b"not json"), "not json")
+        self.assertEqual(rd.error_detail(b""), "no body")
+        self.assertTrue(rd.error_detail(json.dumps({"message": "x" * 500}).encode()).endswith("…"))
+
     def test_main_needs_the_drill_token(self):
         env = {"SUPABASE_ACCESS_TOKEN": "sbp_prod", "SUPABASE_PROJECT_REF": PROD}
         with mock.patch.object(rd, "E", env.get), mock.patch("sys.stderr"):

@@ -103,10 +103,10 @@ class Api:
             raise DrillError(f"management API returned {s} for project {ref}")
         return json.loads(b)
 
-    def query(self, ref, sql, read_only=True):
+    def query(self, ref, sql, read_only=True, name="query"):
         s, b = self.call("POST", f"{API}/projects/{ref}/database/query", {"query": sql, "read_only": read_only})
         if not 200 <= s < 300:
-            raise DrillError(f"query on {ref} returned {s}")
+            raise DrillError(f"query '{name}' on {ref} returned {s}: {error_detail(b)}")
         rows = json.loads(b)
         if not isinstance(rows, list):
             raise DrillError(f"query on {ref} returned an unexpected shape")
@@ -117,6 +117,19 @@ class Api:
         # 404: a retried delete whose first attempt went through (the guard saw the project just before)
         if s not in (200, 404):
             raise DrillError(f"deleting {ref} returned {s}")
+
+
+def error_detail(body, limit=300):
+    """The error Supabase gave for a failed call, for the log: its message (Postgres's error for a failed query),
+    on one line and cut short. Only ever called on a non-2xx answer, which carries no rows; the request's token is
+    in a header and never in the answer."""
+    try:
+        doc = json.loads(body)
+        text = doc.get("message") or doc.get("error") or json.dumps(doc) if isinstance(doc, dict) else json.dumps(doc)
+    except (ValueError, TypeError):
+        text = (body or b"").decode("utf-8", "replace")
+    text = " ".join(str(text).split())
+    return (text[:limit] + "…") if len(text) > limit else (text or "no body")
 
 
 def parse_ts(v):
@@ -163,14 +176,15 @@ def drill(prod_api, copy_api, drill_ref, prod_ref, restore_point, wait_minutes=3
     started = api.now()
     project = guard(prod_api, copy_api, drill_ref, prod_ref)
     healthy_at = wait_healthy(api, drill_ref, wait_minutes)
-    unscheduled = api.query(drill_ref, SQL["unschedule"], read_only=False)[0]["n"]
+    unscheduled = api.query(drill_ref, SQL["unschedule"], read_only=False, name="unschedule")[0]["n"]
 
     # Reports up to 5 minutes before the restore point: one whose transaction was still open at that point is in prod
     # but not the copy. Formatted from a datetime, never from the raw input.
     point = (restore_point - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
-    d = {k: api.query(drill_ref, SQL[k].replace("{point}", point))
+    d = {k: api.query(drill_ref, SQL[k].replace("{point}", point), name=k)
          for k in ("migrations", "rls_off", "counts", "newest_audit", "verify")}
-    p = {k: prod_api.query(prod_ref, SQL[k].replace("{point}", point)) for k in ("migrations", "counts", "reports_by_point")}
+    p = {k: prod_api.query(prod_ref, SQL[k].replace("{point}", point), name=k)
+         for k in ("migrations", "counts", "reports_by_point")}
     dm, pm = d["migrations"][0], p["migrations"][0]
     dc, pc = counts(d["counts"]), counts(p["counts"])
     newest = parse_ts(d["newest_audit"][0]["at"])
