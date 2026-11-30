@@ -65,7 +65,7 @@ jobs:
           anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
           allowed_bots: claude          # autopilot pull requests are opened and pushed by claude[bot]
           # Agent mode grants no file edits by default (tag mode adds the same flag itself).
-          claude_args: "--model claude-opus-5-5 --max-turns 200 --permission-mode acceptEdits --settings .claude/settings.json"
+          claude_args: "--model claude-sonnet-5-5 --max-turns 200 --permission-mode acceptEdits --settings .claude/settings.json"
           prompt: |
             CI failed on pull request #${{ steps.pr.outputs.number }} (attempt ${{ steps.pr.outputs.attempt }} of 3).
             The failing log tail is in /tmp/ci-failure.log. Follow CLAUDE.md and docs/15-build-protocol.md: find the
