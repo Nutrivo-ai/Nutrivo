@@ -12,7 +12,6 @@
       "Bash(git mv:*)", "Bash(git init:*)", "Bash(git remote:*)", "Bash(git checkout origin/main --:*)",
       "Bash(git show:*)", "Bash(git rev-parse:*)", "Bash(git merge origin/main:*)",
       "Bash(git branch:*)", "Bash(git ls-files:*)", "Bash(git grep:*)", "Bash(git blame:*)",
-      "Bash(npx tsc:*)", "Bash(npx vitest:*)", "Bash(npx eslint:*)",
       "Read(//tmp/ci-failure.log)"
     ],
     "deny": [
