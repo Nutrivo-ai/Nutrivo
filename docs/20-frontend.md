@@ -61,6 +61,11 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   inside the task that owns its workflows.
 - **Visual check.** Each screen's Playwright visual test compares the route, rendered with demo data, against its
   baseline (`maxDiffPixelRatio` from spec/nfr.yaml, 2%). The PR shows the diff image.
+  - **What is compared (founder, 30 Nov 2026).** Where a design frame draws its own demo data (names, counts, a demo
+    label), the pixel comparison covers the regions that do not depend on data: state headings, legends, tags, chips
+    and toolbars, each measured from the design file at its spec viewport and placed at the design's sub-pixel
+    position (`fractionX`, `fractionY` in `tests/e2e/support/baseline.ts`). Everything that depends on data is checked
+    by content. Each screen's entry below names its compared regions.
 - **Interaction.** A no-dead-controls test clicks every button and link on each screen in the demo workspace. It
   expects a navigation, a dialog, a request or a visible state change, and no console error, failed request or
   unhandled rejection.
@@ -173,8 +178,54 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
 - **Not built** (#56): the "Obligations with a date" tile, S-MOB-001 at 390 px (its data is `app.board_rollup`'s
   `product_state`), S-MIS-003's search and saved views (F02, LATER). At 300 recipes the full grid was ~4 MB of HTML;
   paged, the first page is ~0.6 MB (26 KB gzipped), about 275 ms locally against about 480 ms (issue 311).
-- **Tests** (`tests/e2e/board.spec.ts`): F01.main, F01.must.1, F04.main, the empty state, axe, the screen's links and
-  no buttons, and the legend against the S-NV2-006 baseline.
+- **Superseded by T-1113** (below): the page content is now the product matrix; the paging and the findings view stay.
+
+### Built in T-1113: the board as the product matrix (D-33; S-MTX-001 to 011)
+- **S-MTX-001** at `/w/[workspace]/board`, from `design/product/Nutrivo Board*.dc.html`, page content inside the built
+  rail (crumb "Board", title "Products and markets"): the subline (workspace · n products · m markets), Add a product
+  and Upload a label for people who may create products only, the toolbar (Market select, State chips Action needed /
+  Not assessed / Blocked, "Showing n of N products · Clear filters", Matrix / Open findings, Comfortable / Compact),
+  the grid and the legend. Every filter, the density and the view are in the URL, so they survive a reload or a shared
+  link; the market select navigates on change. Rows stay paged 50 a page (issue 311).
+- **The grid** is `role=grid`, server-rendered, with sticky headers and a sticky product column inside its own
+  scroller (`[data-region="matrix"]`, at most the viewport less the header, so the header row stays in view at 50 × 30).
+  `GridKeys` (client) adds a roving tabindex: one tab stop, arrows move to the next cell that can be opened (inert and
+  disabled cells are skipped), Home / End within the row (the product link is its first cell), Ctrl+Home / End the grid,
+  Enter follows the link. Each cell is two lines, never merged (docs/04 contract 3): the label chip and `REG` with the
+  registration's glyph and name, or the Blocked chip naming the registration. Not checked yet opens the product page;
+  Not assessed the market's coverage page (S-NV2-021); Action needed and Label clear the product × market (S-NV2-007).
+  A market not sold is an inert "–" ("Not a market for this product" to screen readers); one outside the plan is a
+  disabled cell, with "Not in your plan · Upgrade" (S-PLN-001) in its header. Column headers count "n of m products
+  label clear" (m: the products a check reached there); rows summarise markets with open items and blocked ones.
+- **Names**: a cell link (and a phone card's market link) has no `aria-label`. Its name is its visible lines, with the
+  product and market before them, "Registration:" for the `REG` tag and where it goes after them as screen-reader
+  text, e.g. "Salmon, Sweden: Label clear. Registration: Unknown. Open the market". So the name always contains what
+  is seen (WCAG 2.5.3, axe `label-content-name-mismatch`). The header's Upgrade link is underlined, as on the card,
+  because a link inside text is never told apart by colour alone (WCAG 1.4.1, axe `link-in-text-block`); the design
+  draws it without the underline.
+- **Compact** (`?density=compact`, S-MTX-006): 40 px one-line rows, the registration as its glyph (its name in the
+  cell's screen-reader text and title), row details for screen readers only. **Phone** (below `md`, S-MTX-002): one card per
+  product, a row per market it is sold in, opening what its desktop cell opens; the density switch is not drawn.
+- **States**: empty (S-MTX-008, the two links only for people who may create products), loading (`loading.tsx`,
+  S-MTX-009), error (S-MTX-010: a failed read shows "The board didn't load", Try again as a link to the same URL, and the
+  response's `x-request-id` as the reference, captured in Sentry with it), no permission (S-MTX-011, when the
+  workspace row is not readable; no Request access).
+- **Departures**: Fix mode (T-1114) is not built yet, so Label clear and Action needed cells open the product × market
+  verdict rather than Fix mode. The design's column header "Not assessed · coverage gap" (a market with nothing
+  encoded) is not drawn: no contract says when a whole market is unencoded, so every column in the plan shows its
+  count and each Not assessed cell links to the market's coverage page, because the board reads no gap id per cell. A
+  founder accepted both for release 1.0 (30 Nov 2026, on #367). With a market filter on, the state filter keeps the
+  products whose cell in that market has the state, not those with the state in any market. The toolbar is a labelled group rather than
+  `role=toolbar`, because its controls are links and a select reached by Tab, not by arrows. The Open findings view
+  (F04) is a link in the toolbar, which the design does not draw; the board's species and Stale filters, stat tiles and
+  "Checked against" column are gone with the old frame.
+- **Tests**: `src/lib/board/model.test.ts` (the shaping), `src/components/board/Board.test.tsx` (every state rendered,
+  including Label clear beside Unknown and the error reference, which the local stack cannot reach), and
+  `tests/e2e/board.spec.ts`: F01.main (with the legend's Label clear chip against the S-MTX-001 baseline, its
+  coordinates measured in the design file itself), the empty state's heading against S-MTX-008 (the regions compared
+  follow §4: the matrix frames draw the design's demo products and counts, so they are checked by content), F01.must.1 (no region column; the row's product page reads
+  `app.rollup_state` as the viewer), F04.main, keyboard, compact, phone, empty, 50 × 30 sticky headers, paging, axe
+  and the no-dead-controls crawl.
 
 ### Built in T-1104: WCAG 2.2 AA across apps/web (`tests/e2e/a11y.spec.ts`, `tests/e2e/keyboard.spec.ts`)
 - **The sweep.** Every route in `src/app/**/page.tsx` is opened signed out, as a workspace admin with a product in four
@@ -235,6 +286,78 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   (the workspace error boundary); no-permission below admin, with nothing read.
 - **Tests** (`tests/e2e/settings-overview.spec.ts`): every state, axe, the no-dead-controls crawl, and both section
   headings against the S-NV2-017 baseline; the wording in `src/lib/settings/overview.test.ts`.
+- **S-NV2-018 Exports** at `/w/[workspace]/exports` (T-1112, I01 and O03), role viewer, in the Nutrivo 2.0 shell
+  under the design's crumb "Exports" and ruleset chip (the latest released ruleset), titled "Reports of Check and the
+  full export" (the design's "Two artefacts, and the packs your team works from" names packs that are not built). Only
+  what a contract backs is drawn (D-33). Every departure below is as built and confirmed by the founder decision on
+  #354 (Alex Baumann, 28 Nov 2026: https://github.com/Nutrivo-ai/Nutrivo/issues/354, "the conservative default is
+  confirmed as built, all seven points"):
+  - "The export rule" keeps four claims the report and the export make true: Stamped (reference, ruleset version,
+    artwork hash and issue time on the report's face), Bounded (section 05 Not assessed always present), Traceable
+    (the insert-only `app.reports` row against product and market), Free to take (the full export on every plan,
+    BE-44). The design's "term register version" and "who generated it" are not on the report's face, reports are not
+    contractually unmetered, and "Sent from the report" is S-NV2-026's, so those are not drawn;
+  - "Artefacts": the Report of Check card (sections as `label_report.v2` prints them) and, in the second slot, the full
+    export card, `components/exports/FullExport` (T-804, shared with S-WSS-004). Its controls show only to an internal,
+    unscoped admin, the conditions of `private.can_export` read from the person's own membership rows (as the board
+    reads `can_create_product`); anyone else, a scoped or external admin included, reads one line saying who requests
+    it;
+  - "Reports of Check": one row per product × market × printed language from each market's current check job
+    (`app.product_nodes.last_check_job_id`, as the label report S-NV2-003 reads it, so an older job's panel never
+    reads as current), newest first. Up to 500 rows; past that the screen says how many there are and that every
+    product's reports are on its Export, send, share screen. Each row shows its report state: issued (reference, issue
+    time, Download the PDF, a 5-minute link Storage signs under the person's session, so `private.can_read_object`
+    keeps it to the person's own workspace, product and market), preparing (the job followed over Realtime through
+    `lib/jobs/useJob`; the page is read again when it finishes, and a job past the worker's 15-minute lease reads
+    "taking longer than usual" with Check again), failed (said as is, no retry), unavailable (a succeeded job whose
+    report the person cannot read: "No report to show"), or none (Generate the report through `app.request_report`
+    for an editor-class role; a viewer is told an editor can generate it). No retry and no viewer request are what
+    #195 shipped and #354's decision keeps; both remain open on #188 (docs/04). The full export card follows its job
+    the same way;
+  - Not built (#354 points 1, 2, 3 and 6): the Certificate of Check card (I03, after launch), the five working packs
+    (action plan, portfolio board, obligation register and its ICS, design envelope, dossier pack), the "Never
+    exported" box, the per-plan notes (plans are open under D-34), and the Compliance Worker panel. The card text is
+    `accent-700` where the design draws `accent-800` and `accent-900`, which are not Cobalt tokens.
+- **States.** Loaded; empty (no checked label: an EmptyState linking Add a product for an editor-class role); loading
+  (`loading.tsx`); error (the workspace error boundary); no-permission (a person with no seat gets the workspace's
+  NoAccess; below an internal, unscoped admin, the export card has no controls); per report: issued, none, preparing,
+  taking longer than usual, failed and unavailable.
+- **Tests** (`tests/e2e/exports-screen.spec.ts`): I01.main, I01.must.1, O03.main and O03.must.1 on this screen, the
+  viewer, an external admin, another workspace's admin (no signed link, no row, no job), empty, the failed, stalled
+  and unavailable report states, axe on every state, the no-dead-controls crawl, and the export rule's label, the
+  Artefacts label and the Report of Check card title against the S-NV2-018 baseline; the row model in
+  `src/lib/exports/reports.test.ts`.
+
+### Built in T-1111: Check in progress (`apps/web/src/components/checks/CheckInProgress.tsx`, `apps/web/src/lib/checks/inProgress.ts`)
+- **S-NV2-024 Check in progress** at `/w/[workspace]/products/[product]/checks/[check]`, where `[check]` is the
+  `app.jobs` id of the product's `check` job (founder decision on #353, option b, 26 Nov 2026). Run the check on
+  S-NV2-002 calls `app.request_check` and goes here; the bar no longer follows the job itself. The job is read under
+  RLS (`read_scoped`) and kept current over Realtime (`lib/jobs/watch.ts`); a job of another product or workspace, one
+  about a market outside the person's scope, and an id that is not one read the same: "This check is not one you can
+  open", with nothing about it shown.
+- **Built against today's contract.** The `check` job writes every result set in one transaction at the end and its
+  `progress` holds only `outcome`, `checks` and result sets per label state (docs/04), so the design's "1 842 of 2 610
+  rules applied", progress bar, "Stage by stage" list and "Findings so far" tallies are not built: that data does not
+  exist and nothing is made up. The card shows Queued or Running with the time elapsed since the check was requested
+  (`created_at`), the product with the markets checked and the checked artwork's printed languages, and copy that says
+  the results are written at once. The progress bar is left out rather than drawn without a fraction (Cobalt §5:
+  nothing animates). The design's note "In progress is neutral" is kept while the check is not finished; the elapsed time shows only then too (a finished job's duration is not in what the page reads). Live staged progress is a later worker task.
+- **Terminal states.** Done: the job's counts as Label clear (never a bare Clear, as the report since #355), Action needed and Not assessed tiles, each with its glyph and
+  name, and Open the report; when the page watched the job finish it moves on to the report by itself after 1.5 s. No
+  Blocked tile: blocked is a market's registration state, which a check job does not count. Withheld (finished with
+  nothing Clear or Action needed): says every result is Not assessed and nothing is Clear, naming no cause (a coverage
+  gap, an unavailable model or an unreadable panel can each withhold), and links the report, where each has its reason;
+  with no result set written it says so; it stays. Failed: the plain reason (P0003 no released ruleset) and Back to upload &
+  scope. Stalled past the lease and an unreadable first read: "taking longer than usual" / "cannot be read", with Check
+  again. The header pins the job's ruleset; the crumb follows the state. A withheld check asked again still says
+  Withheld. The job's `payload.request_id` (stamped by `private.enqueue` from Run the check's `x-request-id`) tags the
+  watcher's and the stalled state's Sentry events (docs/17).
+- **States.** Loaded (queued, running, done, withheld, failed, stalled); loading (`loading.tsx`); error (the workspace
+  error boundary for a read failure, the unreadable state for the watcher); no-permission as above.
+- **Tests** (`tests/e2e/check-progress.spec.ts`): the real check from Run the check to the report (`D04.main`), each
+  state over Realtime with job rows the service role writes and never queues, axe on every state, the no-dead-controls
+  crawl, and the page title and the neutral note against the S-NV2-024 baseline; every state rendered in
+  `src/components/checks/CheckInProgress.test.tsx`, the mapping in `src/lib/checks/inProgress.test.ts`.
 
 ### Built in T-1109: one recipe, its markets (`apps/web/src/components/mobile/Markets.tsx`, `apps/web/src/lib/products/markets.ts`)
 - **S-MOB-002 One recipe, its markets** at `/w/[workspace]/products/[product]`, the product page the board's rows link
@@ -259,6 +382,133 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   D07.must.2, every state, axe, 44 px targets, no horizontal scroll, the no-dead-controls crawl, and the Checked
   kicker against the S-MOB-002 baseline (the other parts name the design's recipe or fill the width, spec/screens.yaml
   Q2). The shaping is in `src/lib/products/markets.test.ts`.
+
+### Built in T-1114: the label report as Fix mode (`apps/web/src/components/report/FixMode.tsx`, `apps/web/src/lib/report/fix.ts`)
+- **S-FIX-001 to S-FIX-013** at `/w/[workspace]/products/[product]/report` (D-33), page content only inside the built
+  rail; it replaces S-NV2-003's content. A Market switch (buttons at 1600 px, a select at 390 px) picks a market. The
+  label's panels are the checks of that market's latest check job, one `app.checks` row per printed panel, so each panel
+  is its own result set (D07.must.1). Each panel is drawn to scale from its `app.text_objects`. There is no rendered
+  artwork image yet, so the drawing is the extracted text where it was printed: S-FIX-001's note asks for the artwork
+  itself, and a founder accepted the extracted drawing for release 1.0 (30 Nov 2026, on #368). Pins sit at the finding's text object, or
+  at its `bbox_mm`. Only the panels in one of the market's `ref.jurisdictions.languages` carry a state chip; the others
+  read "Not a German-language panel".
+- **Checklist.** Fixes first, panel by panel. A fix with no place on the artwork heads its group as "Missing from this
+  panel" and outlines the panel. Then everything Not assessed, each linked to its coverage gap, or reading "No coverage
+  gap recorded" with its reason code (#46 q4, reported to Sentry). Every item shows its rule_key, its citation and its
+  real provenance value. A model call adds its confidence and "model abstained" (S-FIX-007); an abstention is withheld,
+  so it reads Not assessed. Printed text is quoted from the panel's text object with `lang` set to the panel's language.
+  The heading counts open fixes and Not assessed items, never a score. It says "before X is label clear" only when
+  nothing is withheld, and reads "X is label clear" only when the engine's `label_state` is clear and nothing is open or
+  withheld. Otherwise it reads a grey "X: not assessed" (S-FIX-013).
+- **Copy required term (D-31).** The finding's rule version (`rule_version`, else the ruleset's member) gives its links:
+  `term_key` for prescribed_wording, `detect.term_keys` for mandatory_particular. The accepted `ref.term_entries` in the
+  panel's language are read for those keys, pinned to the check's ruleset first, else unpinned, as the engine reads them.
+  The button appears only when exactly one wording results. Otherwise the item reads "No accepted wording · see the rule
+  and citation", and Upload revision is its one primary action. Threshold and character-height rules judge printed
+  text, so they offer nothing to copy. No wording is ever composed or translated.
+- **Banners, one at a time.** A check job of the product queued or running: "Revision uploaded." (or "A check is
+  running." on the same artwork) with View check in progress (S-FIX-008). `?job=<check job id>` opens an older result
+  read-only: "A newer result exists." with Open it, and no Upload revision (S-FIX-004). A check against a ruleset other
+  than the latest released one: "Re-check against …", which calls `app.request_check` and opens Check in progress (editors
+  only, S-FIX-005). The re-checking banner shows only in the markets the running job checks (its payload's `node_ids`, a
+  market-scoped re-check #274). The header's ruleset chip names the ruleset when every checked market shares one, and
+  reads "RULESET · PER MARKET" when they differ (each pin line names its own).
+- **Registration.** Each market shows "Registration: …" under its pin line, from `app.product_nodes.registration_state`,
+  apart from the label: Unknown when nothing is recorded, so a label clear never reads as cleared for sale (D-33 rule 1,
+  CLAUDE.md 8).
+- **Not built, and why.** Retry reading (S-FIX-006): `app.retry_extraction` re-queues only a failed extract job, so it
+  cannot re-read one panel of a succeeded extraction. An unreadable panel shows "Couldn’t read this panel" and Upload
+  revision as its action, for release 1.0 (founder, 30 Nov 2026, on #368). Assign and Send to expert are release 1.5. Mark-as-done does not exist: pins
+  clear only through a new check. Download report (PDF) opens Export, send, share (S-NV2-026), where the stored PDF
+  downloads. The ruleset chip in the header still opens the product's coverage (D09, #55 q2).
+- **States.** Loaded; never checked (Run check for an editor when an artwork exists, and Upload a label); loading
+  (`report/loading.tsx`, S-FIX-010); error (S-FIX-011, with the response's own `x-request-id`); no permission (S-FIX-012:
+  RLS returns no product; a product that does not exist reads the same, with no Request access).
+- **Tests:** `src/lib/report/fix.test.ts` holds the model: D07.main, D07.must.1, D07.must.2, D08.main, D08.must.2, Copy
+  required term, and every heading and banner. `tests/e2e/report.spec.ts` runs a real check through the worker for
+  D07.main, D07.must.1, D07.must.2, D08.main, D08.must.1 and D08.must.2, plus never checked, no access, axe and the
+  no-dead-controls crawl. `tests/e2e/support/fix.ts` reads result sets the same way at both widths, on the visible
+  screen only (Next keeps the page navigated away from mounted but hidden). Baselines: the never-checked heading
+  (S-FIX-009) and the no-permission heading (S-FIX-012), measured from their design files at 1600 px. The other S-FIX
+  frames draw the design's demo label (its findings, pins and panels), so they are compared by content, not by pixels,
+  under the founder's rule in §4 (30 Nov 2026, on #368); at 390 px (S-FIX-002) a test checks the Market select, View
+  label as a dialog, 44 px targets (pins are drawn at 24 px and reach 44 px through `::before`) and no sideways scroll;
+  the error state (S-FIX-011) shares the heading style but has no route-level way to fail on the local stack.
+- **Seen, never silent.** Two checks of one job for the same market × panel keep the later one, and a finding with no
+  stored citation shows none: neither should happen, and the page reports both to Sentry (`collapsed`, `uncited`)
+  rather than masking them. Only a finding with a `rule_key` counts as uncited: a coverage withhold carries no rule and,
+  by design, no citation (`engine/core.py`). A withheld finding with no gap is reported too, except a model abstention or unavailable
+  model (`model_*` reason codes), which has no gap by nature (CLAUDE.md 6). A product whose only markets are outside the
+  plan reads "No market in your plan has a check yet". With `?job=` on an older job, a market that job did not cover shows its latest result,
+  editable; only the markets the job covered are read-only.
+
+### Built in T-1108: Today (`apps/web/src/components/today/Today.tsx`, `apps/web/src/lib/today`)
+- **S-TDY-001 to S-TDY-007 Today** at `/w/[workspace]` (D-33). It replaces Home's page content (S-NV2-001 and S-ONB-007
+  stay at the route as references). The built rail stays and its Home entry is renamed Today (founder, 27 Nov 2026).
+  The header shows "Today · <day>" over the workspace's name. Below it are the products, markets and printed panel
+  languages, then the ranked open items beside "Label state by market". Everything is read under RLS. Today writes
+  nothing: every action is a link to the screen that does it.
+- **Open items, ranked.** Each kind of item comes from one source and has one primary action:
+  1. Blocked registration: `app.product_nodes.display_state = 'blocked'`, from an expired or missing registration
+     (BE-14). Action: Open registration (S-NV2-020).
+  2. Label findings: the `action` findings of each market's latest check job, in a market the plan holds (J04.must.1).
+     Each shows its rule's citation and its real provenance. Action: Open fix (the label report, which T-1114 turns into
+     Fix mode).
+  3. Expiring documents: clean `app.supplier_documents` of a product that expired or expire within 60 days (H04's first
+     notice), unless a later clean document of the same type and supplier replaces them, as H04's reminders decide it
+     (`app.queue_expiry_reminders`). Action: Request document (Suppliers, H02);
+     a viewer, who cannot request one, gets Open suppliers.
+  4. Rule changes: the alert cards the person has not read, one row per recipe. Action: Re-check (Upload & scope, an
+     editor's screen); a viewer gets Open alert (the alerts inbox).
+
+  An `action` finding with no `rule_key`, or with `not_assessed` or unknown provenance, is never shown as a verdict
+  (CLAUDE.md 6). The database allows one (an `authored_definition` with a `gap_id`), so it is withheld: left out of the
+  list and reported to Sentry by the page with its id, never a page error (docs/18).
+
+  At most 50 items are listed. The heading counts every item, and a line names where the rest are: open findings on the
+  board's findings view, documents in Suppliers, rule changes in Alerts. Open findings that a market in the plan counts
+  but that are not rows here (withheld, or past the 5,000-finding read cap) are counted in the heading and named in a
+  line that links to the board, so the page never reads "Nothing open" beside a market that reads Action needed.
+  Registration, document and rule-change rows are not findings and carry no provenance tag.
+- **Market cards.** Every market the products target is shown, ordered by how many products are sold there. A label
+  counts as "Label clear" only when its latest check job's checks are all clear (as S-MOB-003 decides it); anything less
+  is Not assessed, which links to the market's coverage. Registration is counted per product ("1 of 2 registered ·
+  Unknown for 1", "Blocked · 1 expired"), never one word for a whole market (CLAUDE.md 8). The panel line names the
+  languages of the latest checks, or "No check yet", and a market with no check yet reads "Not assessed · no check
+  yet" rather than pointing to a coverage gap. A market outside the plan (J04.must.1) reads "Not in your plan" with no
+  label counts, as on the board and the report; its registration still shows (founder, 30 Nov 2026).
+- **Departures from the design, with no data or contract behind them** (founder on issue 350: show only what the data
+  holds):
+  - The briefing slot is not drawn, and there are no time estimates (D-33, before release 1.5).
+  - "Try the sample label" and "Request access" are not built (no flow).
+  - The sample pack photo is not drawn (no real photo yet).
+  - The design's own menu is not built.
+  - "Upload a label" goes to Add a product, because a label needs a product first. It is shown only to an editor or
+    above, and "See plans" only to an admin.
+  - The free plan shows its tag and no allowance numbers (D-34 open).
+  - The nothing-open sentence counts the markets where every product is label clear and names those not assessed yet.
+- **States.**
+  - Open items (S-TDY-001, S-TDY-005 with the free-plan tag).
+  - Nothing open (S-TDY-003).
+  - First time, no product (S-TDY-004).
+  - Loading: the workspace `loading.tsx`.
+  - Error: the workspace error boundary, with the error's digest as its reference. S-TDY-006 asks for the response's
+    request id; the boundary is the shell's (T-102), so this is an open deviation of the shell, not built here.
+  - No permission: the layout's NoAccess, without Request access (S-TDY-006).
+  - At 390 px (S-TDY-002, S-TDY-007), the same page reflows to one column.
+- **Tests:**
+  - `tests/e2e/today.spec.ts`: the ranked items with their links, the market cards, the nothing-open, first-time and
+    no-permission states, axe, the no-dead-controls crawl, 44 px targets and no horizontal scroll at 390 px, and the
+    "Nothing open" heading against the S-TDY-003 baseline.
+    Baselines are also compared for "Label state by market" (S-TDY-001), the first-time heading (S-TDY-004), the Free
+    plan tag (S-TDY-005, with its own test) and the phone's "Nothing open" (S-TDY-007), each at the design's sub-pixel
+    position (`fractionX`, `fractionY`: the built rail is not the design's menu, so columns start at other fractions).
+    S-TDY-002's phone shows only demo counts and names, and S-TDY-006 is the shell's loading, error and NoAccess, so
+    neither has a region of its own.
+  - `src/lib/today/model.test.ts`: the ranking, the latest-job and plan rules, withholding an action without a rule
+    (including an `authored_definition` with none), document replacement, and the registration words.
+  - `src/components/today/Today.test.tsx`: a viewer is offered read actions, never Re-check or Request document.
+  - `src/components/today/Today.test.tsx`: every state rendered.
 
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
