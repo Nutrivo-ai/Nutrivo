@@ -61,6 +61,16 @@ function fromJob(view: CheckJobView, checks: number, stalled: boolean): Progress
   }
 }
 
+/**
+ * The finished view, held to the chips' own rule (MarketResult, read from the job's app.checks with Fix mode's rule): a
+ * job the engine counted as done, whose every market reads Not assessed by that rule (clear only with nothing withheld
+ * and a readable panel), is withheld, so its heading agrees with its chips and it stays for the person to read.
+ */
+export function settled(view: ProgressView, markets: MarketResult[] | null): ProgressView {
+  if (view.kind !== "done" || !markets || markets.length === 0) return view;
+  return markets.every((m) => m.state === "not_assessed") ? { ...view, kind: "withheld" } : view;
+}
+
 export const isTerminal = (v: ProgressView) => v.kind === "done" || v.kind === "withheld" || v.kind === "failed";
 
 /**
@@ -164,6 +174,8 @@ export type Step = { key: StepKey; name: string; state: StepState; detail: strin
 export function steps(view: ProgressView, scope: CheckScope, took: string | null): Step[] {
   const queued = view.kind === "queued" || view.kind === "unreadable";
   const pre: StepState = queued ? "waiting" : "done";
+  // No panels read (the checked artwork has no finished extraction the page can read): not shown as done.
+  const panelsState: StepState = queued || scope.panels === 0 ? "waiting" : "done";
   const total = totalChecks(scope);
   const n = done(view, scope);
   const finished = view.kind === "done" || view.kind === "withheld";
@@ -173,8 +185,8 @@ export function steps(view: ProgressView, scope: CheckScope, took: string | null
     {
       key: "panels",
       name: "Panels and languages found",
-      state: pre,
-      detail: queued ? "" : `${plural(scope.panels, "panel")} · ${plural(scope.languages.length, "language")}`,
+      state: panelsState,
+      detail: panelsState === "waiting" ? "" : `${plural(scope.panels, "panel")} · ${plural(scope.languages.length, "language")}`,
     },
     { key: "markets", name: "Markets and languages checked", state: markets, detail: total > 0 ? `${n} of ${total}` : `${n}` },
     { key: "result", name: "Result", state: finished ? "done" : "waiting", detail: finished && took ? took : "" },

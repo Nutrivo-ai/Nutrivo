@@ -13,6 +13,7 @@ import {
   isTerminal,
   marketName,
   marketResults,
+  settled,
   movesOn,
   progressView,
   segments,
@@ -225,5 +226,34 @@ describe("Check in progress: the finished chips, per market from the job's own c
     expect(marketName("EU-DE")).toBe("Germany");
     expect(marketName("EU-SE")).toBe("Sweden");
     expect(marketName("EU")).toBe("EU");
+  });
+});
+
+describe("Check in progress: the finished view agrees with its chips", () => {
+  const counts = { checks: 4, clear: 4, action: 0, notAssessed: 0, again: false };
+  const na = (nodeId: string) => ({ nodeId, state: "not_assessed" as const, open: 0, actionLanguages: [] });
+
+  it("[D04.must.1] engine-clear panels that withheld rules read withheld, never Finished, and the screen stays", () => {
+    const view = settled({ kind: "done", ...counts }, [na("EU-DE"), na("EU-SE")]);
+    expect(view.kind).toBe("withheld");
+    expect(movesOn(false, view)).toBe(false);
+  });
+
+  it("[T-1115] a market that reads clear or needs action keeps the job done; unread results change nothing", () => {
+    const done = { kind: "done" as const, ...counts };
+    expect(settled(done, [na("EU-DE"), { nodeId: "EU-SE", state: "clear", open: 0, actionLanguages: [] }]).kind).toBe("done");
+    expect(settled(done, null).kind).toBe("done");
+    expect(settled(done, []).kind).toBe("done");
+    expect(settled({ kind: "running", checks: 1 }, [na("EU-DE")]).kind).toBe("running");
+  });
+
+  it("[T-1115] with no panels read, Panels and languages found is not shown as done", () => {
+    const none = { ...SCOPE, panels: 0, languages: [] };
+    expect(steps({ kind: "running", checks: 0 }, none, null).find((x) => x.key === "panels")).toEqual({
+      key: "panels",
+      name: "Panels and languages found",
+      state: "waiting",
+      detail: "",
+    });
   });
 });

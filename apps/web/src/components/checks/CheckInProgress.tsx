@@ -17,6 +17,7 @@ import {
   movesOn,
   progressView,
   segments,
+  settled,
   statusCopy,
   steps,
   stoppedLine,
@@ -62,17 +63,20 @@ export function CheckInProgress(props: CheckInProgressProps) {
   const router = useRouter();
   const [generation, setGeneration] = useState(0);
   const job = useCheckJob(db, props.initial.id, { generation, requestId: props.requestId ?? undefined });
-  const view = progressView({ row: job.row, initial: props.initial, stalled: job.stalled, error: job.error });
+  const raw = progressView({ row: job.row, initial: props.initial, stalled: job.stalled, error: job.error });
   const [openedTerminal] = useState(() => isTerminal(progressView({ row: null, initial: props.initial, stalled: false, error: false })));
+  const rawFinished = raw.kind === "done" || raw.kind === "withheld";
+  const results = useJobResults(db, props.initial.id, rawFinished, props.requestId);
+  // Done or withheld by the chips' own rule, once they are read (lib/checks/inProgress.ts settled).
+  const view = settled(raw, results.status === "ok" ? results.markets : null);
   const terminal = isTerminal(view);
   const now = useNow(!terminal);
   const reduced = useReducedMotion();
   const createdAt = job.row?.created_at ?? props.initial.created_at;
   const updatedAt = job.row?.updated_at ?? props.initial.updated_at;
   const report = `/w/${props.workspaceId}/products/${props.productId}/report`;
-  const moving = movesOn(openedTerminal, view);
-  const finished = view.kind === "done" || view.kind === "withheld";
-  const results = useJobResults(db, props.initial.id, finished);
+  // On to Fix mode only once the results are read and agree that there is something to fix or keep.
+  const moving = movesOn(openedTerminal, view) && results.status === "ok";
 
   useEffect(() => {
     if (!moving) return;
@@ -139,7 +143,7 @@ function useReducedMotion(): boolean {
 }
 
 /** The finished job's own app.checks rows, read once it has finished (they are written in one transaction at the end). */
-function useJobResults(db: ReturnType<typeof createClient>, jobId: string, finished: boolean): Results {
+function useJobResults(db: ReturnType<typeof createClient>, jobId: string, finished: boolean, requestId: string | null): Results {
   const [results, setResults] = useState<Results>({ status: "loading" });
   useEffect(() => {
     if (!finished) return;
@@ -147,14 +151,14 @@ function useJobResults(db: ReturnType<typeof createClient>, jobId: string, finis
     readJobChecks(db, jobId).then(
       (checks) => live && setResults({ status: "ok", markets: marketResults(checks) }),
       (error) => {
-        Sentry.captureException(error, { tags: { area: "check", job_id: jobId } });
+        Sentry.captureException(error, { tags: { area: "check", job_id: jobId, request_id: requestId ?? "none" } });
         if (live) setResults({ status: "error" });
       },
     );
     return () => {
       live = false;
     };
-  }, [db, jobId, finished]);
+  }, [db, jobId, finished, requestId]);
   return results;
 }
 
