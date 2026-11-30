@@ -257,7 +257,7 @@ function Fix({ workspaceId, productId, page }: { workspaceId: string; productId:
               </button>
             </div>
           </div>
-          <div className="border border-rule rounded-control bg-panel p-[24px] overflow-auto max-h-[780px]">
+          <div tabIndex={0} role="region" aria-label="Label artwork, scrollable" className="border border-rule rounded-control bg-panel p-[24px] overflow-auto max-h-[780px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink">
             <div style={{ zoom }}>
               <Panels market={market} sel={sel} onSelect={setSel} />
             </div>
