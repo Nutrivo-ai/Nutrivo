@@ -268,7 +268,7 @@ export default function LandingPage() {
           <span aria-hidden="true" style={sx("width: 5px; height: 5px; background: var(--accent); display: inline-block")} />
         </div>
         <p style={sx("margin: 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--n500)")}>Label compliance for pet food and animal nutrition · EU · UK · US</p>
-        {/* Not in the design: the provider information must be reachable from every page (E-Commerce Directive Art. 5;
+        {/* Not in the design: the provider information must be reachable from every public footer (E-Commerce Directive Art. 5;
             founder, 30 Nov 2026), and this footer had no company line or legal link. */}
         <Link href={COMPANY_HREF} style={sx("font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--n500)")}>
           {COMPANY_INFO.name} · Company information

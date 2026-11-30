@@ -516,8 +516,13 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   VAT and the privacy and legal contact. Every public footer links to it; the landing page's footer, which the design
   draws with no company line, gains one link. All of it comes from `apps/web/src/lib/public/company.ts`, which the
   footers, the legal pages' contact block and invoices read. No phone number is published.
-- The legal pages' contact block is compared with its baseline down to its heading only, because the design still
-  draws the old details (`tests/e2e/public-legal.spec.ts`).
+  Outgoing emails carry the same details in their footer (`worker/src/nutrivo_worker/email_templates.py` `OPERATOR`).
+  The legal pages and /verify have no footer; the legal pages' contact block states the details inline.
+- Deliberate departures from the design, which still draws the old details: these regions are no longer compared with
+  their baselines. The legal pages' contact block is compared down to its heading only
+  (`tests/e2e/public-legal.spec.ts`); /about "The company" and the footer of /faq and /about
+  (`tests/e2e/public-faq.spec.ts`); the footers of /pricing and / (`tests/e2e/public.spec.ts`, where the new link moves
+  the landing footer's middle line). The email footer departs from the Email Templates design the same way.
 
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
