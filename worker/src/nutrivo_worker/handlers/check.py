@@ -12,9 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
-import sentry_sdk
-
 from .. import models
+from .. import observability as obs
 from ..engine import evaluate_check
 from ..engine.core import CheckResult
 from ..engine.store import PgCheckStore
@@ -52,7 +51,7 @@ def run_check(job: Job, ctx: JobContext, store: PgCheckStore, model_client: Any 
     results: list[CheckResult] = []
     judgements: dict[Any, Any] = {}       # claim judgements shared by every market and panel of this job
     for n in inputs.nodes:
-        with sentry_sdk.start_span(op="check.node", name=n.node.id):
+        with obs.span("check.node", n.node.id):
             for panel in inputs.panels:
                 results.append(evaluate_check(n.node, panel, inputs.panels, n.rules, n.coverage, inputs.terms,
                                               inputs.facts, models=model_client, workspace_id=inputs.workspace_id,

@@ -13,8 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
 
-import sentry_sdk
-
+from .. import observability as obs
 from ..errors import PermanentJobError
 from . import model as m
 from .render import render
@@ -75,17 +74,17 @@ def generate(store: PgReportStore, storage: Storage, *, job_id: str, workspace_i
         if doc.get("ref") != ref or doc.get("check_ids") != [str(check["id"])]:
             raise PermanentJobError("stored report model does not match the job")
     else:
-        with sentry_sdk.start_span(op="report.model", name="label_report"):
+        with obs.span("report.model", "label_report"):
             events = store.events(check)
             doc = m.build(events, store.snapshot(check, events, requested_by), ref=ref, issued_at=issued_at,
                           workspace_id=str(check["workspace_id"]))
         storage.put(BUCKET, model_path(path), m.dumps(doc), "application/json")
-    with sentry_sdk.start_span(op="report.render", name=doc["template"]):
+    with obs.span("report.render", doc["template"]):
         pdf = render(doc)
     digest = sha256(pdf)
     stored_pdf = storage.get_if_exists(BUCKET, path)
     if stored_pdf is None:
-        with sentry_sdk.start_span(op="report.upload", name=BUCKET):
+        with obs.span("report.upload", BUCKET):
             storage.put(BUCKET, path, pdf, "application/pdf")
     elif sha256(stored_pdf) != digest:
         raise PermanentJobError("a different PDF is already stored under this reference")

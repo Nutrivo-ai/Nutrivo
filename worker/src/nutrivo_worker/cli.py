@@ -72,7 +72,6 @@ def cmd_reap(settings: Settings) -> int:
 
 def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when the re-rendered document hashes to app.reports.pdf_sha256 and its check events still match."""
-    import sentry_sdk
 
     from .db import connect
     from .logs import log_context
@@ -82,7 +81,7 @@ def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
 
     storage = StorageClient(*settings.require_storage())
     with connect(settings.require_database()) as conn, log_context(request_id=str(uuid.uuid4())), \
-            sentry_sdk.start_transaction(op="report", name="report:rerender"):
+            observability.transaction("report", "report:rerender"):
         try:
             result = rerender(PgReportStore(conn), storage, args.ref)
         except ReportNotFound:
@@ -98,7 +97,6 @@ def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
 
 def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every document is stored, unchanged or (dry run) fetched; 1 when any failed."""
-    import sentry_sdk
 
     from .logs import log_context
     from .sources import fetch
@@ -125,7 +123,7 @@ def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
         storage = StorageClient(*settings.require_storage())
         store = PgSourceStore(connect(settings.require_database()), storage)
     with log_context(request_id=str(uuid.uuid4())), \
-            sentry_sdk.start_transaction(op="content", name="sources:fetch"):
+            observability.transaction("content", "sources:fetch"):
         results = fetch.run(acts, languages, client, store, licence=licence)
     for r in results:
         print(json.dumps(r.as_dict(), ensure_ascii=False))
@@ -141,8 +139,6 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every pull is stored, unchanged or (dry run) fetched; 1 when any failed. Skipped and stale entries
     are reported, not failures: they are the register as it stands (docs/12)."""
     from contextlib import nullcontext
-
-    import sentry_sdk
 
     from .logs import log_context
     from .sources import catalogue, fetch, register
@@ -166,7 +162,7 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
         store = PgSourceStore(conn, storage)
     transaction = conn.transaction if conn is not None else nullcontext
     with log_context(request_id=str(uuid.uuid4())), \
-            sentry_sdk.start_transaction(op="content", name=f"sources:import:{args.what}"):
+            observability.transaction("content", f"sources:import:{args.what}"):
         if args.what == "additives":
             table = register.PgAdditiveTable(conn) if conn is not None else None
             outcomes = register.run(client, store, table, licence=licence, transaction=transaction)
@@ -186,8 +182,6 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_sources_watch(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every act was queried (withheld items are not failures); 1 when any act failed."""
     from datetime import UTC, datetime, timedelta
-
-    import sentry_sdk
 
     from .logs import log_context
     from .sources import fetch, watch
@@ -227,7 +221,7 @@ def cmd_sources_watch(settings: Settings, args: argparse.Namespace) -> int:
     try:
         with log_context(request_id=run_id), \
                 observability.cron_checkin(observability.SOURCE_WATCH_MONITOR), \
-                sentry_sdk.start_transaction(op="content", name="sources:watch"), \
+                observability.transaction("content", "sources:watch"), \
                 observability.content_observation(f"sources:watch:{run_id}", {"request_id": run_id}):
             report = watch.run(acts, client, models.configure(settings), run_id=run_id, since=since, today=today,
                                known_celex=known, store=store, max_items=args.max_items)
@@ -280,7 +274,6 @@ def cmd_horizon_record(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every pair is stored, updated, unchanged, extracted (dry run), skipped or withheld; 1 when any
     failed. Withheld and skipped are visible states with a reason, not failures: a person reads them in the output."""
-    import sentry_sdk
 
     from .content import extract, targets
     from .content.store import PgCandidateStore, PgSourceReader
@@ -303,7 +296,7 @@ def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
         reader = PgSourceReader(conn, StorageClient(*settings.require_storage()))
         store = None if args.dry_run else PgCandidateStore(conn)
         with log_context(request_id=str(uuid.uuid4())), \
-                sentry_sdk.start_transaction(op="content", name="content:extract"):
+                observability.transaction("content", "content:extract"):
             results = extract.run(chosen, reader, store, models.configure(settings), languages=languages)
     finally:
         conn.close()
@@ -320,7 +313,6 @@ def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_content_terms(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every term is stored, unchanged, extracted (dry run), skipped or withheld; 1 when any failed.
     Writes candidate ref.term_entries only; a person accepts each language in /admin/terms (K03)."""
-    import sentry_sdk
 
     from .content import terms
     from .content.store import PgSourceReader, PgTermStore
@@ -343,7 +335,7 @@ def cmd_content_terms(settings: Settings, args: argparse.Namespace) -> int:
         reader = PgSourceReader(conn, StorageClient(*settings.require_storage()))
         store = None if args.dry_run else PgTermStore(conn)
         with log_context(request_id=str(uuid.uuid4())), \
-                sentry_sdk.start_transaction(op="content", name="content:terms"):
+                observability.transaction("content", "content:terms"):
             results = terms.run(chosen, reader, store, models.configure(settings), languages=languages)
     finally:
         conn.close()
@@ -359,7 +351,6 @@ def cmd_content_terms(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_evals_claims(settings: Settings, args: argparse.Namespace) -> int:
     """Read only. Exit 0 when every language meets the threshold (a synthetic run: when every case ran and was
     recorded), 1 when not, 2 when the set or the rule cannot be read. stdout carries the report alone."""
-    import sentry_sdk
 
     from .evals import claims
     from .logs import log_context
@@ -389,11 +380,11 @@ def cmd_evals_claims(settings: Settings, args: argparse.Namespace) -> int:
     recorder = claims.LangfuseRecorder(observability.langfuse(), send=settings.langfuse_enabled)
     try:
         with log_context(request_id=str(uuid.uuid4())), \
-                sentry_sdk.start_transaction(op="eval", name="evals:claims") as txn:
-            txn.set_tag("rule_key", spec.rule_key)
+                observability.transaction("eval", "evals:claims") as txn:
+            txn.set_attribute("rule_key", spec.rule_key)
             report = claims.run(models.configure(settings), spec, cases, recorder,
                                 prompt_version=args.prompt_version)
-            txn.set_tag("passed", report.passed)
+            txn.set_attribute("passed", report.passed)
     except claims.EvalSetInvalid as exc:
         print(f"nutrivo: {exc}", file=sys.stderr)
         return 2
@@ -417,7 +408,6 @@ def cmd_fixtures_run(settings: Settings, args: argparse.Namespace) -> int:
     """Everything is read in one repeatable-read, read-only transaction. A draft's run is then recorded in its own
     short transaction, with the digest read in that same snapshot; a released ruleset's run writes nothing. stdout
     carries the report alone, so --format json stays machine-readable."""
-    import sentry_sdk
 
     from . import engine  # noqa: F401  registers the evaluators in fixtures_runner.EVALUATORS
     from . import fixtures_runner as fr
@@ -426,9 +416,9 @@ def cmd_fixtures_run(settings: Settings, args: argparse.Namespace) -> int:
     dsn = settings.require_database()
     target = args.draft or args.ruleset
     try:
-        with sentry_sdk.start_transaction(op="cli", name="fixtures.run") as txn:
-            txn.set_tag("ruleset_version", target)
-            txn.set_tag("draft", bool(args.draft))
+        with observability.transaction("cli", "fixtures.run") as txn:
+            txn.set_attribute("ruleset_version", target)
+            txn.set_attribute("draft", bool(args.draft))
             conn = connect(dsn)
             try:
                 conn.execute("set session characteristics as transaction isolation level repeatable read, read only")
@@ -446,7 +436,7 @@ def cmd_fixtures_run(settings: Settings, args: argparse.Namespace) -> int:
                     log.info("fixture run recorded", extra=kv(draft=args.draft, run_id=run_id, passed=report.passed))
             finally:
                 conn.close()
-            txn.set_tag("passed", report.passed)
+            txn.set_attribute("passed", report.passed)
     except fr.UnknownRuleset as exc:
         print(f"nutrivo: {exc}", file=sys.stderr)
         return 2
@@ -464,7 +454,6 @@ def cmd_fixtures_run(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_fixtures_draft(settings: Settings, args: argparse.Namespace) -> int:
     """Each version is its own transaction (lock, reads, inserts). stdout carries one JSON line per fixture and the
     summary alone; logs go to stderr."""
-    import sentry_sdk
 
     from . import fixtures_draft as fd
     from .db import connect
@@ -473,8 +462,8 @@ def cmd_fixtures_draft(settings: Settings, args: argparse.Namespace) -> int:
     conn = connect(settings.require_database())
     try:
         with log_context(request_id=str(uuid.uuid4())), \
-                sentry_sdk.start_transaction(op="content", name="fixtures:draft") as txn:
-            txn.set_tag("dry_run", bool(args.dry_run))
+                observability.transaction("content", "fixtures:draft") as txn:
+            txn.set_attribute("dry_run", bool(args.dry_run))
             results = fd.run(fd.PgDraftStore(conn), args.rule, dry_run=args.dry_run, transaction=conn.transaction)
     finally:
         conn.close()

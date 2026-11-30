@@ -15,6 +15,9 @@ Every failure is seen within minutes, every model call can be explained later, a
     `SENTRY_AUTH_TOKEN` and marks deploys.
   - Trace sample rate: 1.0 in staging, 0.2 in production.
 - **Privacy.** `send_default_pii` is off, and a `before_send` scrubber removes label text, emails and tokens.
+  The worker's sentry-sdk 3 has no `send_default_pii`: `observability.DATA_COLLECTION` sets its documented
+  equivalent (no user info, bodies, model prompts or outputs, query data or frame variables), and the same
+  scrubbing runs as `before_send_span` (span names and attributes; argv dropped) and `before_send_check_in`.
 - **Tags on every event:** release, environment, `workspace` (a hash, never the name), `job_kind`, `job_id`,
   `ruleset_version`, `request_id`.
 - **Cron monitors (check-ins).** Every scheduled job has exactly one monitor, named in `config/monitors.yaml`

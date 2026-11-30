@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -1094,7 +1094,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14" },
     { name = "pypdfium2", specifier = ">=5.14" },
     { name = "pyyaml", specifier = ">=6.0" },
-    { name = "sentry-sdk", specifier = ">=2.71" },
+    { name = "sentry-sdk", specifier = ">=3.0" },
     { name = "weasyprint", specifier = ">=70.0" },
 ]
 

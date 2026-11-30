@@ -278,7 +278,7 @@ class Models:
         mode = self.settings.models_mode
         started = time.monotonic()
         lf = obs.langfuse()
-        with sentry_sdk.start_span(op="model.call", name=purpose), \
+        with obs.span("model.call", purpose), \
                 lf.start_as_current_observation(as_type="generation", name=purpose, input=inputs,
                                                 version=prompt_version,
                                                 metadata={"prompt_version": prompt_version, "input_hash": key,
