@@ -27,11 +27,14 @@ export type JobRow = {
   progress: Record<string, unknown>;
   last_error: string | null;
   attempts: number;
+  /** The job's own timestamps: requested, and last changed (the worker sets it when the job ends). */
+  created_at?: string;
+  updated_at?: string;
 };
 
 export const TERMINAL = new Set<JobStatus>(["succeeded", "failed", "cancelled"]);
 
-export const JOB_COLUMNS = "id, status, progress, last_error, attempts";
+export const JOB_COLUMNS = "id, status, progress, last_error, attempts, created_at, updated_at";
 
 export type ChannelStatus = "SUBSCRIBED" | "CHANNEL_ERROR" | "TIMED_OUT" | "CLOSED";
 

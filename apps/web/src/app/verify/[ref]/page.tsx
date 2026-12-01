@@ -6,11 +6,11 @@ import { VerifyLoading, VerifyPage, VerifyResult } from "@/components/verify/Ver
 import { REQUEST_ID_HEADER } from "@/lib/observability/request-id";
 import { normaliseRef, verifyReference, visitorOf } from "@/lib/public/verify";
 
-// S-NV2-027 (I04): anyone holding a reference reads whether Nutrivo issued it, through the `verify` Edge Function only.
+// S-WEB-004 to 009 (I04; design/public/Nutrivo Verify - *.dc.html): anyone holding a reference reads whether Nutrivo issued it, through the `verify` Edge Function only.
 // No account, no session: the page reads nothing under a user and nothing about the workspace. Read at request time:
 // a document can become superseded at any moment.
 export const metadata: Metadata = {
-  title: "Verify a reference · Nutrivo",
+  title: "Verify a report · Nutrivo",
   // A reference is a bearer of sorts: keep it out of search indexes and out of the Referer of any link followed.
   robots: { index: false, follow: false },
   referrer: "no-referrer",

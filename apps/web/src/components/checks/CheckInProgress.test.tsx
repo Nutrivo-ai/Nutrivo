@@ -1,101 +1,226 @@
-// T-1111 · S-NV2-024: every state of the check-in-progress screen rendered, including those the local stack cannot
-// reach end to end (done with verdicts needs an encoded ruleset; failed and stalled need a broken worker).
+// T-1115 · Check in progress (S-CHK-001 to 006, D-33): every state of the screen rendered, including those the local
+// stack cannot reach end to end (done with verdicts needs an encoded ruleset; failed, slow and stalled need a broken or
+// slow worker).
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import type { ProgressView } from "@/lib/checks/inProgress";
-import { CheckProgressView, terminalLabel } from "./CheckInProgress";
+import { describe, expect, it, vi } from "vitest";
+import type { CheckScope, MarketResult, ProgressView } from "@/lib/checks/inProgress";
+import { REPO_ROOT } from "../../../tests/visual/screens";
+import { CheckProgressView, readWithRetries, RESULT_RETRIES_MS, stampFor } from "./CheckInProgress";
 
 const WS = "20000000-0000-4000-8111-00000000000a";
 const PR = "20000000-0000-4000-8111-00000000000b";
-const render = (view: ProgressView, took: string | null = "41 seconds", moving = false) =>
+const JOB = "20000000-0000-4000-8111-00000000000c";
+const SCOPE: CheckScope = { nodeIds: ["EU-DE", "EU-SE", "EU-DK", "EU-FI"], panels: 5, languages: ["de", "sv", "da", "fi", "en"] };
+
+type Opts = { slow?: boolean; took?: string | null; results?: MarketResult[] | null; moving?: boolean; stamp?: string | null; unreadable?: boolean };
+
+const render = (view: ProgressView, o: Opts = {}) =>
   renderToStaticMarkup(
     <CheckProgressView
       workspaceId={WS}
       productId={PR}
       product="Salmon & Rice Adult 12 kg"
-      markets={9}
-      languages={11}
+      artwork={{ version: 3, fileName: "salmon-rice-12kg.pdf" }}
+      scope={SCOPE}
+      jobId={JOB}
       view={view}
-      took={took}
-      moving={moving}
+      slow={o.slow ?? false}
+      took={o.took ?? null}
+      stamp={o.stamp ?? null}
+      results={o.results ?? null}
+      resultsUnreadable={o.unreadable}
+      moving={o.moving ?? false}
       report={`/w/${WS}/products/${PR}/report`}
       onCheckAgain={() => {}}
     />,
   );
 
-const counts = { checks: 4, clear: 1, action: 2, notAssessed: 1, again: false };
+const finished = { checks: 20, clear: 14, action: 1, notAssessed: 5, again: false };
+const RESULTS: MarketResult[] = [
+  { nodeId: "EU-DE", state: "action", open: 1, actionLanguages: ["de"] },
+  { nodeId: "EU-DK", state: "clear", open: 0, actionLanguages: [] },
+  { nodeId: "EU-FI", state: "not_assessed", open: 0, actionLanguages: [] },
+  { nodeId: "EU-SE", state: "clear", open: 0, actionLanguages: [] },
+];
 
-describe("Check in progress view (S-NV2-024)", () => {
-  it("[T-1111] running: elapsed time and scope, no rule counts, stages or tallies, no verdict colour", () => {
-    const html = render({ kind: "running" });
-    expect(html).toContain("Running");
+describe("Check in progress view (S-CHK)", () => {
+  it("[D04.main] running (S-CHK-001): the steps as they complete, the live count per market, a status region", () => {
+    const html = render({ kind: "running", checks: 7 }, { stamp: "Requested 10:00:00 · 41 seconds elapsed" });
+    expect(html).toContain('role="status"');
+    expect(html).toContain("Label check · Running");
+    expect(html).toContain("Checking the label");
+    expect(html).toContain("7 of 20 market and language checks done.");
+    expect(html).toMatch(/data-step="read" data-state="done"/);
+    expect(html).toMatch(/data-step="panels" data-state="done"/);
+    expect(html).toMatch(/data-step="markets" data-state="active"/);
+    expect(html).toMatch(/data-step="result" data-state="waiting"/);
+    expect(html).toContain("5 panels · 5 languages");
+    // The languages found, from the extraction's panels, by name.
+    expect(html).toContain("German · Swedish · Danish · Finnish · English");
+    expect(html.match(/data-segment="done"/g)).toHaveLength(1);
+    expect(html.match(/data-segment="active"/g)).toHaveLength(1);
+    expect(html).toContain("Germany");
     expect(html).toContain("41 seconds elapsed");
-    expect(html).toContain("Salmon &amp; Rice Adult 12 kg · 9 nodes · 11 languages");
-    expect(html).not.toMatch(/rules applied|Stage by stage|so far/i);
-    expect(html).not.toContain("data-results");
+    // Nothing in progress borrows a verdict colour, and no result is shown before there is one.
     expect(html).not.toMatch(/text-(clear|action|blocked)\b/);
-    expect(html).toContain("In progress is neutral");
+    expect(html).not.toContain("data-chips");
+    expect(html).not.toContain("Open Fix mode");
   });
 
-  it("[T-1111] queued, before the clock starts, shows no elapsed time rather than a wrong one", () => {
-    const html = render({ kind: "queued", retrying: false }, null);
-    expect(html).toContain("Queued");
-    expect(html).not.toContain("elapsed");
+  it("[T-1115] the active step pulses only through chk-live, which globals.css animates only without reduced motion", () => {
+    const html = render({ kind: "running", checks: 7 });
+    expect(html).toContain('aria-label="In progress"');
+    expect(html).toMatch(/class="[^"]*chk-live/);
+    const css = readFileSync(path.join(REPO_ROOT, "apps/web/src/app/globals.css"), "utf8");
+    const animated = css.split("\n").filter((l) => /\.chk-live\s*\{[^}]*animation/.test(l));
+    expect(animated).toHaveLength(1);
+    const before = css.slice(0, css.indexOf(animated[0]));
+    expect(before.slice(before.lastIndexOf("@media")).startsWith("@media (prefers-reduced-motion: no-preference)")).toBe(true);
   });
 
-  it("[T-1111] done: the job's counts with glyphs and names, and Open the report", () => {
-    const html = render({ kind: "done", ...counts }, "1 minute", true);
-    expect(html).toContain('data-check-terminal="done"');
-    expect(html).toContain("4 result sets");
-    for (const s of ["clear", "action", "not_assessed"]) expect(html).toContain(`data-glyph="${s}"`);
-    // A clear label says nothing about registration (CLAUDE.md 8, the report's wording since #85): never a bare Clear.
-    expect(html).toContain("Label clear");
-    expect(html).not.toMatch(/<\/span>Clear</);
+  it("[T-1115] queued (S-CHK-002): every step waits, and no count is invented", () => {
+    const html = render({ kind: "queued", retrying: false, checks: 0 });
+    expect(html).toContain("Label check · Queued");
+    expect(html).toContain("Waiting for the engine to start this check.");
+    expect(html.match(/data-state="waiting"/g)).toHaveLength(4);
+    expect(html).not.toContain("German · Swedish");
+    expect(html).not.toContain("chk-live");
+  });
+
+  it("[T-1115] slow (S-CHK-003): still checking, and leaving the page does not stop it", () => {
+    const html = render({ kind: "running", checks: 16 }, { slow: true });
+    expect(html).toContain("Label check · Running · slow");
+    expect(html).toContain("Still checking");
+    expect(html).toContain("The check keeps running if you leave this page.");
+    expect(html).toContain(`href="/w/${WS}/products/${PR}"`);
+  });
+
+  it("[T-1115] finished (S-CHK-004): Checked in n seconds, per-market chips with glyphs, Open Fix mode", () => {
+    const html = render({ kind: "done", ...finished }, { took: "Checked in 38 seconds", results: RESULTS, moving: true });
+    expect(html).toContain("Label check · Finished");
+    expect(html).toContain("Checked in 38 seconds");
+    expect(html).toContain("1 open item to fix.");
+    expect(html.match(/data-state="done"/g)).toHaveLength(4);
+    for (const s of ["action", "clear", "not_assessed"]) expect(html).toContain(`data-glyph="${s}"`);
+    expect(html).toContain("Action needed · 1 open · Germany (German)");
+    // A clear label says nothing about registration (CLAUDE.md 8): never a bare Clear.
+    expect(html).toContain("Label clear · Denmark, Sweden");
+    expect(html).toContain("Not assessed · Finland");
     expect(html).not.toContain('data-glyph="blocked"');
     expect(html).toContain(`href="/w/${WS}/products/${PR}/report"`);
-    expect(html).toContain("OPENING THE REPORT");
-    expect(html).not.toContain("1 minute"); // the clock is the running card's; a finished job's duration is not read
-    expect(html).not.toContain("In progress is neutral");
+    expect(html).toContain(">Open Fix mode<");
+    expect(html).toContain("Opening Fix mode…");
   });
 
-  it("[D04.must.1] withheld: every result Not assessed, linked to the report's reasons, and nothing reads Clear", () => {
-    const html = render({ kind: "withheld", checks: 2, clear: 0, action: 0, notAssessed: 2, again: false });
-    expect(html).toContain('data-check-terminal="withheld"');
+  it("[D04.must.1] withheld: nothing reads Clear, it stays, and Fix mode gives each reason", () => {
+    const html = render(
+      { kind: "withheld", checks: 20, clear: 0, action: 0, notAssessed: 20, again: false },
+      { took: "Checked in 4 seconds", results: RESULTS.map((r) => ({ ...r, state: "not_assessed" as const, open: 0, actionLanguages: [] })) },
+    );
     expect(html).toContain("Withheld · nothing could be assessed");
     expect(html).toContain("Nothing is Clear.");
-    expect(html).toContain(">Open the report<");
-    expect(html).not.toContain("OPENING THE REPORT");
-    // It names no cause: a result is withheld for a coverage gap, an unavailable model or an unreadable panel, and the
-    // report gives each one's reason.
+    expect(html).not.toContain("Label clear");
+    expect(html).not.toContain("Opening Fix mode");
+    expect(html).toContain(">Open Fix mode<");
+    // It names no cause: a coverage gap, an unavailable model or an unreadable panel can each withhold.
     expect(html).not.toMatch(/encoded|model|coverage gap/i);
   });
 
-  it("[D04.must.1] withheld with no result set written says so, not \"0 result sets, every one\"", () => {
-    const html = render({ kind: "withheld", checks: 0, clear: 0, action: 0, notAssessed: 0, again: false });
+  it("[D04.must.1] withheld with no result set written says so", () => {
+    const html = render({ kind: "withheld", checks: 0, clear: 0, action: 0, notAssessed: 0, again: false }, { results: [] });
     expect(html).toContain("No result set was written");
-    expect(html).not.toContain("0 result sets");
+    expect(html).toContain("0 of 20");
   });
 
-  it("[D04.fail.1] failed: what did not happen, and the way back to run it again", () => {
-    const html = render({ kind: "failed", reason: "The ruleset this check was pinned to is not released, so nothing was assessed. Run the check again." });
-    expect(html).toContain("The check did not finish");
+  it("[T-1115] finished, the results not readable: said, never a guess", () => {
+    const html = render({ kind: "done", ...finished }, { took: "Checked in 38 seconds", unreadable: true });
+    expect(html).toContain("cannot be read just now");
+    expect(html).not.toContain("data-chips");
+  });
+
+  it("[D04.fail.1] failed (S-CHK-005): an alert with how far it got, the reason and the job reference and Back to product (no Retry check, issue 369)", () => {
+    const html = render({ kind: "failed", reason: "The ruleset this check was pinned to is not released, so nothing was assessed.", checks: 6 });
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("Check failed");
+    expect(html).toContain("Market and language checks stopped at 6 of 20. No results were saved from this run.");
     expect(html).toContain("not released");
-    expect(html).toContain(`href="/w/${WS}/products/${PR}/check"`);
-    expect(html).not.toContain("Open the report");
+    expect(html).toContain(`Error reference ${JOB}`);
+    expect(html).not.toContain("Retry check");
+    expect(html).not.toContain("<button");
+    expect(html).toContain("upload a new revision or change the markets");
+    expect(html).toContain(`href="/w/${WS}/products/${PR}"`);
+    expect(html).toMatch(/data-step="markets" data-state="stopped"/);
+    expect(html).toContain('data-segment="stopped"');
+    expect(html).not.toContain("Open Fix mode");
   });
 
   it("[T-1111] stalled and unreadable: said, with Check again, never an endless spinner", () => {
-    expect(render({ kind: "stalled" })).toContain("This is taking longer than usual");
-    expect(render({ kind: "stalled" })).toContain(">Check again<");
+    expect(render({ kind: "stalled", checks: 3 })).toContain("This is taking longer than usual");
+    expect(render({ kind: "stalled", checks: 3 })).toContain(">Check again<");
     expect(render({ kind: "unreadable" })).toContain("Progress cannot be read just now");
   });
 
-  it("[D04.must.1] a withheld check asked again still says Withheld", () => {
-    expect(terminalLabel("withheld", true)).toMatch(/^Withheld · nothing could be assessed · already checked/);
-    expect(terminalLabel("withheld", false)).toBe("Withheld · nothing could be assessed");
-    expect(terminalLabel("done", true)).toBe("Already checked · this revision, ruleset and scope");
-    expect(terminalLabel("done", false)).toBe("Checked");
-    const html = render({ kind: "withheld", checks: 1, clear: 0, action: 0, notAssessed: 1, again: true });
-    expect(html).toContain("Withheld · nothing could be assessed · already checked");
+  it("[T-1115] the stamp is the job's own timestamps: requested and finished or failed", () => {
+    const created = "2026-11-26T10:00:00Z";
+    const updated = "2026-11-26T10:00:38Z";
+    const now = Date.parse(created) + 41_000;
+    expect(stampFor({ kind: "running", checks: 1 }, created, updated, now)).toMatch(/^Requested \d\d:\d\d:\d\d · 41 seconds elapsed$/);
+    expect(stampFor({ kind: "queued", retrying: false, checks: 0 }, created, updated, now)).toMatch(/^Queued at \d\d:\d\d:\d\d · 41 seconds elapsed$/);
+    expect(stampFor({ kind: "running", checks: 1 }, created, updated, Date.parse(created) + 130_000)).toMatch(/slow after 2 minutes$/);
+    expect(stampFor({ kind: "done", ...finished }, created, updated, now)).toMatch(/^Requested \d\d:\d\d:\d\d · finished \d\d:\d\d:\d\d$/);
+    expect(stampFor({ kind: "failed", reason: "r", checks: 1 }, created, updated, now)).toMatch(/· failed \d\d:\d\d:\d\d$/);
+  });
+
+  it("[D04.must.1] a finished job whose results are not read yet holds its status from screen readers", () => {
+    const html = renderToStaticMarkup(
+      <CheckProgressView workspaceId={WS} productId={PR} product="P" artwork={null} scope={SCOPE} jobId={JOB}
+        view={{ kind: "done", ...finished }} slow={false} took="Checked in 38 seconds" stamp={null} results={null}
+        settling moving={false} report="/r" onCheckAgain={() => {}} />,
+    );
+    expect(html).toMatch(/role="status"[^>]*aria-busy="true"/);
+  });
+
+  it("[T-1115] the results are read up to three times, 1 s then 3 s apart, and a read that succeeds on a retry is used", async () => {
+    vi.useFakeTimers();
+    try {
+      expect(RESULT_RETRIES_MS).toEqual([1_000, 3_000]);
+      const schedule = (fn: () => void, ms: number) => {
+        const t = setTimeout(fn, ms);
+        return () => clearTimeout(t);
+      };
+      // Fails twice, then succeeds: the third read's rows are the result.
+      let calls = 0;
+      const flaky = () => (++calls < 3 ? Promise.reject(new Error("read")) : Promise.resolve(["rows"]));
+      const ok = readWithRetries(flaky, RESULT_RETRIES_MS, () => true, schedule).result;
+      await vi.advanceTimersByTimeAsync(999);
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(calls).toBe(2);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await expect(ok).resolves.toEqual(["rows"]);
+      expect(calls).toBe(3);
+
+      // Always fails: three reads, then the last error.
+      let tries = 0;
+      const down = readWithRetries(() => (tries++, Promise.reject(new Error("down"))), RESULT_RETRIES_MS, () => true, schedule).result;
+      const caught = down.catch((e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await caught).toBe("down");
+      expect(tries).toBe(3);
+
+      // Left the page: no further read.
+      let reads = 0;
+      let live = true;
+      const gone = readWithRetries(() => (reads++, Promise.reject(new Error("x"))), RESULT_RETRIES_MS, () => live, schedule);
+      const settledGone = gone.result.catch(() => "stopped");
+      live = false;
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await settledGone).toBe("stopped");
+      expect(reads).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

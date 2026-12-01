@@ -14,6 +14,9 @@
                    re-render an issued label report from its stored model and compare it with the issued PDF (BE-26;
                    exit 0 identical, 1 not, 2 unknown reference)
   nutrivo config   the resolved settings, secrets masked
+  nutrivo demo-snapshot [--ruleset <id>] [--out file]
+                   the engine's answer on the synthetic demo pack (fixtures/synth/demo_pack.json), for the public
+                   site's hero (T-1116); read only, written to apps/web/src/content/demo-snapshot.json
   nutrivo fixtures run --ruleset <id> | --draft <id>
                    rule fixtures (and golden labels from 30) against a released ruleset, read only, or a draft, whose
                    run is recorded in ref.fixture_runs for the release gate (exit 0 passed, 1 not, 2 error; D-32)
@@ -487,6 +490,28 @@ def cmd_fixtures_draft(settings: Settings, args: argparse.Namespace) -> int:
     return 1 if counts.get("failed") else 0
 
 
+def cmd_demo_snapshot(settings: Settings, args: argparse.Namespace) -> int:
+    """The public site's hero: the engine's answer on the synthetic demo pack, read in one read-only snapshot."""
+    import sentry_sdk
+
+    from . import demo_snapshot as ds
+    from .db import connect
+
+    conn = connect(settings.require_database())
+    try:
+        with sentry_sdk.start_transaction(op="cli", name="demo.snapshot") as txn:
+            conn.execute("set session characteristics as transaction isolation level repeatable read, read only")
+            with conn.transaction():
+                snap = ds.snapshot(conn, ruleset_version=args.ruleset)
+            txn.set_tag("ruleset_version", snap["ruleset_version"])
+    finally:
+        conn.close()
+        observability.flush()
+    Path(args.out).write_text(ds.dumps(snap), encoding="utf-8")
+    log.info("demo snapshot written", extra=kv(ruleset_version=snap["ruleset_version"], out=args.out))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nutrivo", description="Nutrivo worker commands")
     sub = parser.add_subparsers(dest="command", metavar="command")
@@ -559,9 +584,13 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--evals", default=str(WORKER_ROOT / "evals" / "claims"), help="the evaluation sets")
     ev.add_argument("--prompt-version", default="v1", help="claim_judgement prompt version (default v1)")
     ev.add_argument("--out", help="also write the JSON report to this file")
+    demo = sub.add_parser("demo-snapshot", help="the public site's hero: the engine's answer on the demo pack (T-1116)")
+    demo.add_argument("--ruleset", help="a released ruleset version (default: the latest released)")
+    demo_out = WORKER_ROOT.parent / "apps" / "web" / "src" / "content" / "demo-snapshot.json"
+    demo.add_argument("--out", default=str(demo_out), help="default apps/web/src/content/demo-snapshot.json")
     from .fixtures_runner import GOLDEN_DIR
     fixtures = sub.add_parser("fixtures", help="fixture commands").add_subparsers(dest="fixtures_command",
-                                                                                   metavar="subcommand")
+                                                                                    metavar="subcommand")
     fx_run = fixtures.add_parser("run", help="run the fixtures against a ruleset and compare with the ground truth")
     target = fx_run.add_mutually_exclusive_group(required=True)
     target.add_argument("--ruleset", help="a released ruleset version id, e.g. 2026.11-a (read only)")
@@ -611,6 +640,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_report_rerender(settings, args)
         if args.command == "evals":
             return cmd_evals_claims(settings, args)
+        if args.command == "demo-snapshot":
+            return cmd_demo_snapshot(settings, args)
         return {"work": cmd_work, "reap": cmd_reap, "config": cmd_config}[args.command](settings)
     except ConfigError as exc:
         print(f"nutrivo: configuration error: {exc}", file=sys.stderr)
