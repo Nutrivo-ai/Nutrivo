@@ -72,7 +72,8 @@ def run(tmp_path, first, second, register=None, target=TARGET):
     return results, store, provider
 
 
-def test_T212_additive_condition_is_extracted_with_its_own_prompts_and_the_register_beside_the_act(tmp_path):
+def test_K01_main_T212_additive_condition_is_extracted_with_its_own_prompts_and_the_register_beside_the_act(
+        tmp_path):
     (res,) , store, provider = run(tmp_path, answer(), answer(dog=("Dogs", "Cats and dogs", "All animal species")))
     assert res.status == "stored" and res.agree is True
     # Always to a person: the species strings are a reading of the register (T-212), never pending on agreement.
@@ -93,7 +94,7 @@ def test_T212_additive_condition_is_extracted_with_its_own_prompts_and_the_regis
         assert "Unrelated test text" not in user and "Cats and dogs" in user and "reg-pull-1" in user
 
 
-def test_T212_a_species_string_not_in_the_stored_register_is_withheld_and_writes_no_candidate(tmp_path):
+def test_K01_must_1_T212_a_species_string_not_in_the_stored_register_is_withheld_and_writes_no_candidate(tmp_path):
     invented = answer(dog=("Dogs", "Canines"))       # "Canines" is no string of the snapshot
     split = answer(cat=("Cats",))                     # a piece of "Cats and dogs", never the register's own string
     for first in (invented, split):
@@ -121,7 +122,7 @@ def test_T212_without_an_imported_register_nothing_is_extracted_and_no_model_is_
     assert (res.status, res.reason) == ("withheld", "register_not_imported")
 
 
-def test_T212_the_second_key_is_compared_species_by_species(tmp_path):
+def test_K02_main_T212_the_second_key_is_compared_species_by_species(tmp_path):
     (res,), store, _ = run(tmp_path, answer(), answer(cat=("Cats and dogs",)))
     assert res.status == "stored" and res.agree is False and res.decision == "needs_review"
     assert res.disagreements == ["params.species_wordings.cat"]
@@ -174,7 +175,8 @@ def judged(params, register_species, *, species="dog", expiry=None):
     return evaluate_check(SE, PANEL, (PANEL,), [rule], COMPLETE, {}, facts)
 
 
-def test_T212_accepted_params_judge_an_additive_authorised_or_withheld_never_clear_on_a_miss(tmp_path):
+def test_D04_main_D04_must_1_T212_accepted_params_judge_an_additive_authorised_or_withheld_never_clear_on_a_miss(
+        tmp_path):
     (_,), store, _ = run(tmp_path, answer(), answer())
     params = store.rows[("src-1831-en", TARGET.key)]["first_value"]["extraction"]["params"]
     # Authorised: the register row's own string is one the person accepted for the species.
@@ -190,7 +192,8 @@ def test_T212_accepted_params_judge_an_additive_authorised_or_withheld_never_cle
     assert expired.label_state == "action" and "9z999" in expired.findings[0]["message"]
 
 
-def test_T212_a_resumed_second_key_reads_the_pull_the_first_key_read_or_is_withheld(tmp_path):
+def test_K02_must_1_T212_a_resumed_second_key_reads_the_pull_the_first_key_read_and_the_candidate_stays_in_review(
+        tmp_path):
     m, _ = models(tmp_path, {("eu.extract", TARGET.key): answer()})
     store = Store()
     units = {"Art. 3": articles.split_units(BODY)["Art. 3"]}
