@@ -33,7 +33,7 @@ class BaselineConn:
 
     def execute(self, sql: str, args: tuple = ()):
         s = " ".join(sql.split())
-        if s.startswith("select id from ref.ruleset_versions"):
+        if s.startswith("select private.latest_ruleset()"):
             return _Rows([{"id": "0000.00-empty"}])
         if "from ref.jurisdictions" in s:
             node = args[0]

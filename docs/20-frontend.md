@@ -544,6 +544,11 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   - Superseded: "The rules behind this report have changed since it was issued." and "It was current when issued.",
     never "A newer result exists".
   - No verified report, Too many attempts, Unavailable ("Try again shortly.") and Checking.
+  - Too many attempts keeps the files' "Try again in a minute" rather than the function's `Retry-After` seconds: both
+    the function's and the page's limits are one-minute windows, so the wait is at most a minute, and the card is the
+    design's (compared with S-WEB-007).
+  - "Lists items not assessed" shows when the function says the report has Not assessed items. When it says there are
+    none, the card shows nothing, as the Verified file draws it: the false case is shown by absence.
   - The help line is "The reference is printed in the footer of every page of the report."
   - An unknown reference echoes nothing in the card (I04.fail.1).
 - **Departures, mapped to Cobalt (decision 7).** Colours and type are the files' own, which are Cobalt tokens

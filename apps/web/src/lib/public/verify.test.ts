@@ -60,7 +60,7 @@ describe("public verification (I04, S-WEB-003 to 009)", () => {
     expect(parseVerification(null)).toBeNull();
   });
 
-  it("[I04.fail.1] an unknown reference shows only the reference typed, and a malformed one never leaves the server", async () => {
+  it("[I04.fail.1] an unknown reference shows no fields at all, and a malformed one never leaves the server", async () => {
     expect(verificationFacts(REF, { status: "unknown" })).toEqual([]);
     const { calls, deps: d } = deps({ throws: true });
     for (const probe of ["short", "x".repeat(65), "has space in it padding", "../../etc/passwd/aaaaaaaa"]) {

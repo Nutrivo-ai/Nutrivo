@@ -45,9 +45,9 @@ def panels_of(pack: dict[str, Any]) -> tuple[Panel, ...]:
 
 
 def latest_ruleset(conn: Any) -> str:
-    """private.latest_ruleset(): the release a new check pins."""
-    row = conn.execute("select id from ref.ruleset_versions order by released_at desc, id desc limit 1").fetchone()
-    if row is None:
+    """The release a new check pins, from private.latest_ruleset() itself, so the snapshot and real checks agree."""
+    row = conn.execute("select private.latest_ruleset() as id").fetchone()
+    if row is None or row["id"] is None:
         raise RuntimeError("no released ruleset")
     return str(row["id"])
 
