@@ -6,13 +6,13 @@ import { MobileMenu } from "./MobileMenu";
 // The header and footer of the 1.0 public site (S-WEB-001 to 009, D-33): design/public/Nutrivo Site.dc.html, the
 // Verify files and Site - Mobile States. Colours and type are Cobalt's as drawn; the files' 8 px radii are Cobalt's
 // 3 px control radius (docs/20 §7, decision 7 on issue 370). The footer links only what exists (decision 6): Status
-// and Imprint are left out for 1.0, Sub-processors is the DPA's section 05.
+// and Imprint are left out for 1.0, Sub-processors links its own page (legal 2.0, 1 Dec 2026).
 
 export const VERIFY = "/verify";
 
 export const FOOTER_LINKS = [
   { label: "DPA", href: PUBLIC_ROUTES.dpa },
-  { label: "Sub-processors", href: `${PUBLIC_ROUTES.dpa}#section-05` },
+  { label: "Sub-processors", href: PUBLIC_ROUTES["sub-processors"] },
   { label: "Privacy", href: PUBLIC_ROUTES.privacy },
   { label: "Contact", href: CONTACT },
 ] as const;

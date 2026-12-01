@@ -23,14 +23,14 @@ const RETENTION: { k: string; v: string; tag: string; tone: "clear" | "action" |
   },
   {
     k: "Artwork files you upload",
-    v: "Held while the recipe is active and for two years after it is discontinued. The extracted text, the geometry and the artwork hash are kept permanently, because that is what a report was pinned to.",
-    tag: "2 YEARS AFTER",
-    tone: "action",
+    v: "Held for the life of the workspace. The extracted text, the geometry and the artwork hash are kept permanently, because that is what a report was pinned to.",
+    tag: "KEPT",
+    tone: "n600",
   },
   {
     k: "Supplier documents and specifications",
-    v: "Held while the document is current and for six years after its expiry, which is the span most audits reach back over.",
-    tag: "6 YEARS",
+    v: "Held for the life of the workspace, so an audit can always reach back to it.",
+    tag: "KEPT",
     tone: "n600",
   },
   {

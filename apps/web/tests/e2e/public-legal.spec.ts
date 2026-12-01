@@ -48,7 +48,7 @@ for (const r of ROUTES) {
       expect(status).toBe(200);
       await expect(page).toHaveTitle(new RegExp(`^${r.title}`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(r.title);
-      await expect(page.getByTestId("legal-contact")).toContainText("Version 2.0 · 1 December 2026");
+      await expect(page.getByTestId("legal-contact")).toContainText("Version 2.1 · 1 December 2026");
       const nav = page.locator('nav[aria-label="Legal documents"] a');
       await expect(nav).toHaveText(ROUTES.map((x) => x.tab));
       const current = page.locator('nav[aria-label="Legal documents"] a[aria-current="page"]');

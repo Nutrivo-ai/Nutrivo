@@ -30,7 +30,7 @@ export const PRIVACY: LegalDoc = {
         ["Billing entity, address, VAT number, PO reference, finance email, payment records, invoices", "Billing and accounting", "Contract; legal obligation (Art. 6(1)(c))", "7 years (Swedish accounting law)"],
         ["Audit events (who did what, including sign-ins and billing-detail changes with before and after values)", "Integrity of the compliance record; security", "Legitimate interest", "Life of the workspace; cannot be altered"],
         ["Support correspondence", "Answering you", "Legitimate interest", "As long as needed to answer you"],
-        ["Product analytics events (eight events: workspace_created, report_shared, artwork_uploaded, check_requested, extraction_retried, product_created_from_artwork, classification_confirmed, registration_recorded; carrying ids such as workspace id and enums, plus a browser identifier)", "Understanding feature use", "Legitimate interest", "As set by the provider"],
+        ["Product analytics events (eight events: workspace_created, report_shared, artwork_uploaded, check_requested, extraction_retried, product_created_from_artwork, classification_confirmed, registration_recorded; carrying ids such as workspace id and enums, and your user id when you are signed in; nothing is stored on your device)", "Understanding feature use", "Legitimate interest", "As set by the provider"],
         ["Error reports (scrubbed; an opaque user id, no email, no label text)", "Fixing errors and keeping the service reliable", "Legitimate interest", "As set by the provider"],
         ["Server and worker logs (identifiers only)", "Operations and security", "Legitimate interest", "As set by the provider"],
       ],
