@@ -352,7 +352,7 @@ test.describe("upload and extract", () => {
     await page.getByRole("button", { name: "Choose a file" }).click();
     await (await chooser).setFiles({ name: "label.pdf", mimeType: "application/pdf", buffer: Buffer.from("GIF89a, renamed") });
     await expect(page.getByText("This file was not uploaded")).toBeVisible();
-    await expect(page.getByText("This is not a PDF, PNG or JPEG file.")).toBeVisible();
+    await expect(page.getByText("This is not a PDF, Illustrator, PNG, JPEG, HEIC or TIFF file.")).toBeVisible();
     await axe(page);
     expect(sent).toEqual([]);
     const listed = await admin().storage.from("artwork").list(`${ws}/${productId}`);

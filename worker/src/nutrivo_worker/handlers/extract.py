@@ -4,11 +4,12 @@ app.artwork_panels and app.text_objects, exactly to the docs/06 contract.
 - **Input.** The payload holds `artwork_version_id` only (app.register_artwork). The row gives the storage path and
   the hash the browser computed; the bytes are read from the private 'artwork' bucket with the service role and must
   hash to it.
-- **Raster uploads.** A PNG or JPEG never reaches pdfium: it has no physical scale and no text, so it is one panel,
-  not_assessable 'rasterised', with no geometry (bbox [0, 0, 0, 0], no page size). Geometry is never guessed
-  (D01.fail.1).
+- **Raster uploads.** A PNG, JPEG, HEIC/HEIF or TIFF never reaches pdfium: it has no physical scale and no text, so it
+  is one panel, not_assessable 'rasterised', with no geometry (bbox [0, 0, 0, 0], no page size). Geometry is never
+  guessed (D01.fail.1), and no photo is read at launch (D-15: no OCR geometry). A PDF-compatible Illustrator file is a
+  PDF and arrives as one (.pdf).
 - **Only its own file.** register_artwork stores the path it is sent and the service role reads past Storage RLS, so
-  only `<workspace>/<product>/<sha256>.<pdf|png|jpg>` of this artwork version is ever read; any other path fails the
+  only `<workspace>/<product>/<sha256>.<pdf|png|jpg|heic|tif>` of this artwork version is ever read; any other path fails the
   job before a fetch, with ids only.
 - **Partial results (BE-18).** Every failure the engine finds is a named panel status. Only a foreign path, a missing
   object (404) or a hash mismatch fails the job, as a PermanentJobError with ids only; any other storage answer (401,
@@ -46,6 +47,9 @@ log = get_logger(__name__)
 BUCKET = "artwork"
 PNG = b"\x89PNG\r\n\x1a\n"
 JPEG = b"\xff\xd8\xff"
+TIFF = (b"II*\x00", b"MM\x00*")
+# ISO-BMFF: a box size, then 'ftyp' and the major brand. These brands are HEIC/HEIF stills and sequences (iPhone photos).
+HEIF_BRANDS = frozenset({b"heic", b"heix", b"mif1", b"msf1", b"hevc"})
 
 
 @dataclass(frozen=True)
@@ -67,7 +71,7 @@ class ArtworkStore(Protocol):
 
 def file_kind(data: bytes) -> str:
     """What the bytes are, by their magic numbers, never by the name or the MIME type the browser sent."""
-    if data.startswith((PNG, JPEG)):
+    if data.startswith((PNG, JPEG, *TIFF)) or (data[4:8] == b"ftyp" and data[8:12] in HEIF_BRANDS):
         return "raster"
     return "pdf"     # anything else goes to the engine, which names an unopenable file 'unreadable'
 
@@ -91,7 +95,7 @@ def extract_bytes(data: bytes) -> ExtractionResult:
 
 def expected_paths(art: Artwork) -> set[str]:
     """artwork/<workspace>/<product>/<sha256>.<ext>, the only paths the web uploads to (apps/web/src/lib/artwork)."""
-    return {f"{art.workspace_id}/{art.product_id}/{art.file_sha256}.{ext}" for ext in ("pdf", "png", "jpg")}
+    return {f"{art.workspace_id}/{art.product_id}/{art.file_sha256}.{ext}" for ext in ("pdf", "png", "jpg", "heic", "tif")}
 
 
 def run_key(artwork_version_id: str, sha: str) -> str:

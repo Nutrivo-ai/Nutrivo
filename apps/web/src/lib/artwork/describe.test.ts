@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardStatus, fileLine, languageName, panelVerdict, reasonLabel, runHeadline } from "./describe";
+import { FAILURE_REMEDY, cardStatus, fileLine, languageName, panelVerdict, reasonLabel, runHeadline } from "./describe";
 import type { ArtworkSummary, PanelCheck, PanelRow, RunSummary } from "./queries";
 
 const run = (status: RunSummary["status"], failureCodes: string[] = []): RunSummary => ({
@@ -75,5 +75,12 @@ describe("a panel's state over its markets' checks (D02)", () => {
   it("names reason codes in the failure taxonomy's words, otherwise as the code", () => {
     expect(reasonLabel("outlined_text")).toBe("Outlined · no live text");
     expect(reasonLabel("not_encoded")).toBe("not encoded");
+  });
+});
+
+describe("what a person can do about a photo", () => {
+  it("says photos and flat images are not read yet, and asks for the print PDF with live text", () => {
+    expect(FAILURE_REMEDY.rasterised).toContain("Photos and flat images are not read yet at launch");
+    expect(FAILURE_REMEDY.rasterised).toContain("Upload the print PDF with live text.");
   });
 });
