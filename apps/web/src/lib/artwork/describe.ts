@@ -14,7 +14,7 @@ export const FAILURE_LABEL: Record<string, string> = {
 /** What a person can do about each failure: the design's "How to get the geometry check". */
 export const FAILURE_REMEDY: Record<string, string> = {
   outlined_text: "Ask the artwork studio for the print PDF with live text, or the packaged file with its fonts.",
-  rasterised: "Upload the print PDF with live text. A photo or flat image has no text or scale to measure.",
+  rasterised: "Photos and flat images are not read yet at launch: they have no live text or scale to measure. Upload the print PDF with live text.",
   missing_font: "Export the PDF with every font embedded (PDF/X does this), then upload it again.",
   colour_space: "Export the PDF in CMYK or RGB, then upload it again.",
   no_true_scale: "Upload the print PDF, which carries the physical page size.",
