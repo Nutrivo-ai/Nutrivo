@@ -17,6 +17,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SYNTH = ROOT / "fixtures" / "synth" / "out"
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 JPEG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+TIFF_LE = b"II*\x00\x08\x00\x00\x00" + b"\x00" * 64
+TIFF_BE = b"MM\x00*\x00\x00\x00\x08" + b"\x00" * 64
+HEIC = {brand: b"\x00\x00\x00\x18ftyp" + brand.encode() + b"\x00\x00\x00\x00mif1heic" + b"\x00" * 64
+        for brand in ("heic", "heix", "mif1", "msf1", "hevc")}
 
 
 class MemArtworks:
@@ -54,7 +58,8 @@ def test_the_extract_handler_is_registered_for_its_kind():
     assert registry.get("extract") is not None and registry.get("extract").fn is h.extract
 
 
-@pytest.mark.parametrize("data", [PNG, JPEG], ids=["png", "jpeg"])
+@pytest.mark.parametrize("data", [PNG, JPEG, TIFF_LE, TIFF_BE, *HEIC.values()],
+                         ids=["png", "jpeg", "tiff-le", "tiff-be", *(f"heif-{b}" for b in HEIC)])
 def test_D01_fail_1_a_photo_is_rasterised_with_no_geometry(data):
     store = MemArtworks(art_for(data))
     job, ctx, fake = ctx_for({"artwork_version_id": "av-1"})
@@ -70,6 +75,32 @@ def test_D01_fail_1_a_photo_is_rasterised_with_no_geometry(data):
 def test_bytes_are_typed_by_magic_numbers_not_by_name():
     assert h.file_kind(PNG) == h.file_kind(JPEG) == "raster"
     assert h.file_kind(b"%PDF-1.7") == "pdf" and h.file_kind(b"GIF89a") == "pdf"   # the engine names it unreadable
+
+
+def test_heic_and_tiff_are_typed_as_raster_by_their_bytes():
+    assert {h.file_kind(d) for d in (TIFF_LE, TIFF_BE, *HEIC.values())} == {"raster"}
+    # Another ISO-BMFF file (an MP4, an AVIF) is not a HEIF still: it goes to the engine and is named unreadable.
+    assert h.file_kind(b"\x00\x00\x00\x18ftypisom" + b"\x00" * 16) == "pdf"
+    assert h.file_kind(b"\x00\x00\x00\x18ftypavif" + b"\x00" * 16) == "pdf"
+
+
+def test_a_pdf_compatible_illustrator_file_is_extracted_as_the_pdf_it_is():
+    # A PDF-compatible .ai is a PDF with Illustrator's private data inside: the web stores it as .pdf, and the engine
+    # reads its live text like any print PDF.
+    data = (SYNTH / "small_netqty.pdf").read_bytes() + b"\n%AI9_PrivateDataBegin\n%AI9_PrivateDataEnd\n"
+    assert data.startswith(b"%PDF-") and h.file_kind(data) == "pdf"
+    store = MemArtworks(art_for(data))
+    job, ctx, _ = ctx_for({"artwork_version_id": "av-1"})
+    run = h.run_extract(job, ctx, store, lambda b, p: data)
+    assert run["panels_extracted"] > 0 and "rasterised" not in run["failure_codes"]
+
+
+def test_a_postscript_illustrator_file_that_reaches_the_worker_is_unreadable_not_guessed():
+    # The browser refuses it; if one were registered anyway, the engine names it unreadable.
+    data = b"%!PS-Adobe-3.0\n%%Creator: Adobe Illustrator(R) 24.0\n"
+    store = MemArtworks(art_for(data))
+    job, ctx, _ = ctx_for({"artwork_version_id": "av-1"})
+    assert h.run_extract(job, ctx, store, lambda b, p: data)["failure_codes"] == ["unreadable"]
 
 
 def test_a_file_that_is_not_a_pdf_or_image_is_a_named_unreadable_panel_not_a_job_error():
@@ -107,7 +138,7 @@ def test_only_the_artworks_own_content_addressed_path_is_ever_read(path):
     assert store.persisted == []
 
 
-@pytest.mark.parametrize("ext", ["pdf", "png", "jpg"])
+@pytest.mark.parametrize("ext", ["pdf", "png", "jpg", "heic", "tif"])
 def test_each_upload_extension_is_its_own_path(ext):
     store = MemArtworks(art_for(PNG, ext=ext))
     job, ctx, _ = ctx_for({"artwork_version_id": "av-1"})

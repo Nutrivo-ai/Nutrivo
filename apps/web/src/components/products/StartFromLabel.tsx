@@ -5,7 +5,7 @@ import posthog from "posthog-js";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { Button, ErrorState, LoadingState, cx } from "@/components/kit";
-import { ACCEPT_ATTR, checkFile, rejectionMessage, uploadArtwork, type UploadStage } from "@/lib/artwork/upload";
+import { ACCEPT_ATTR, checkFile, rejectionMessage, toRejection, uploadArtwork, type UploadStage } from "@/lib/artwork/upload";
 import { resolveRequestId, REQUEST_ID_HEADER } from "@/lib/observability/request-id";
 import { productRefusal, provisionalName, type Refusal } from "@/lib/products/rules";
 import { createClient } from "@/lib/supabase/client";
@@ -43,7 +43,7 @@ export function StartFromLabel({ workspaceId, familyId }: { workspaceId: string;
     const check = await checkFile(file);
     if (input.current) input.current.value = "";
     if (!check.ok) {
-      setState({ step: "rejected", message: rejectionMessage(check.reason === "too_large" ? { reason: "too_large", bytes: check.bytes } : check.reason === "unsupported_type" ? { reason: "unsupported_type", declared: check.declared } : { reason: "empty" }) });
+      setState({ step: "rejected", message: rejectionMessage(toRejection(check)) });
       return;
     }
     const requestId = resolveRequestId(null);
@@ -93,7 +93,7 @@ export function StartFromLabel({ workspaceId, familyId }: { workspaceId: string;
         <p className="m-0 font-mono text-[10px] tracking-[0.13em] uppercase text-n600">Or start from the label</p>
         <h2 id="start-from-label" className="mt-[8px] mb-[6px] font-head text-[15px] font-semibold">Drop the label file here</h2>
         <p className="m-0 text-[12.5px] leading-[1.5] text-n700">
-          A PDF, PNG or JPEG of the printed label. The product is created with the file&apos;s name, which you can change,
+          A PDF or Illustrator file of the printed label, or a PNG, JPEG, HEIC or TIFF image. The product is created with the file&apos;s name, which you can change,
           {familyId ? " in the family picked on the left," : ""} and the artwork goes straight to its check.
         </p>
         <input ref={input} type="file" accept={ACCEPT_ATTR} className="sr-only" tabIndex={-1} aria-label="Label file" onChange={(e) => {

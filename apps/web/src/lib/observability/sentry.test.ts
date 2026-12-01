@@ -99,6 +99,15 @@ describe("Sentry scrubber", () => {
     expect(sentryOptions("https://k@o1.ingest.de.sentry.io/1", "staging", "sha").tracesSampleRate).toBe(1);
     expect(sentryOptions("x", "prod", "sha").sendDefaultPii).toBe(false);
   });
+
+  it("stores nothing on the device: no replay, no extra integrations (D-39)", () => {
+    // @sentry/nextjs 11.17 keeps the previous-trace link in memory by default (linkPreviousTrace "in-memory"); only
+    // replay or linkPreviousTrace "session-storage" would write to the device, and neither is configured.
+    const opts = sentryOptions("x", "prod", "sha") as Record<string, unknown>;
+    for (const key of ["integrations", "replaysSessionSampleRate", "replaysOnErrorSampleRate"]) {
+      expect(opts).not.toHaveProperty(key);
+    }
+  });
 });
 
 describe("Sentry beforeSend and the rate limit", () => {

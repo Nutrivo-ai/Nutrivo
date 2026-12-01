@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { AnalyticsIdentity } from "@/components/analytics/AnalyticsIdentity";
 import { AccessRemoved, type EndedAccess } from "@/components/auth/AccessRemoved";
 import { NoAccess, Shell } from "@/components/shell";
 import { sessionGate } from "@/lib/auth/session";
@@ -30,6 +31,7 @@ export default async function WorkspaceLayout({ children, params }: LayoutProps<
   }
   return (
     <Shell current={context.current} memberships={context.memberships}>
+      <AnalyticsIdentity userId={context.userId} workspaceId={context.current.workspaceId} />
       {children}
     </Shell>
   );

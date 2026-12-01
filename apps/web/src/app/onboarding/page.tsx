@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { AnalyticsIdentity } from "@/components/analytics/AnalyticsIdentity";
 import { Onboarding } from "@/components/onboarding/Onboarding";
 import { CONTINUE } from "@/lib/auth/rules";
 import { sessionGate } from "@/lib/auth/session";
@@ -22,9 +23,22 @@ export default async function OnboardingPage() {
 
   const picked = await pickStep(supabase, data.user.id);
   if (picked.step === "done") redirect(CONTINUE);
-  if (picked.step === 3) return <Onboarding step={3} workspaceId={picked.workspaceId} workspaceName={picked.workspaceName} />;
+  // D-39: a signed-in person's onboarding events are tied to their login, never to a cookie.
+  if (picked.step === 3) {
+    return (
+      <>
+        <AnalyticsIdentity userId={data.user.id} workspaceId={picked.workspaceId} />
+        <Onboarding step={3} workspaceId={picked.workspaceId} workspaceName={picked.workspaceName} />
+      </>
+    );
+  }
 
   const { data: rows, error } = await supabase.schema("ref").from("jurisdictions").select("id, parent_id, node_type, languages");
   if (error) throw new ShellReadError("the regions", error);
-  return <Onboarding step={2} regions={regionCards(rows ?? [])} />;
+  return (
+    <>
+      <AnalyticsIdentity userId={data.user.id} />
+      <Onboarding step={2} regions={regionCards(rows ?? [])} />
+    </>
+  );
 }
