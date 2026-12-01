@@ -246,7 +246,7 @@ test.describe("products, families, stages and the free allowance", () => {
     await page.goto(`/w/${ws}/products/new`);
     await page.waitForLoadState("networkidle"); // hydrated: the input's change handler is attached
     await page.getByLabel("Label file", { exact: true }).setInputFiles({ name: "label.pdf", mimeType: "application/pdf", buffer: Buffer.from("GIF89a, renamed") });
-    await expect(page.getByText("This is not a PDF, PNG or JPEG file.")).toBeVisible();
+    await expect(page.getByText("This is not a PDF, Illustrator, PNG, JPEG, HEIC or TIFF file.")).toBeVisible();
     await axe(page);
     expect(sent).toEqual([]);
     expect(await count("products", ws)).toBe(products);
