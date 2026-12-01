@@ -177,7 +177,7 @@ target × source. It never writes a rule.
   person reviewing checks that each criterion belongs to the paragraphs named. At least one criterion is required.
   The schema has no labelled `examples` and no `min_confidence`: the act prints neither and the model never supplies
   them. T-213 is scoped to `question` and `criteria` (founder decision on #417, 1 Dec 2026); how a person supplies
-  `examples` and `min_confidence` is a follow-up task. Until it lands, a version accepted from the extraction alone is
+  `examples` and `min_confidence` is T-217. Until it lands, a version accepted from the extraction alone is
   refused by the harness and the evaluator
   (`RuleSpecInvalid`), and real checks stay withheld `claim_not_evaluated` until a harness threshold record exists
   (#209 Q1). Every claim candidate goes to `needs_review`.
