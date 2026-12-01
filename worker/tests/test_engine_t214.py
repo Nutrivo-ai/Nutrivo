@@ -26,7 +26,8 @@ def _panel(*texts: str) -> Panel:
 
 @pytest.mark.parametrize("key", KEYS)
 @pytest.mark.parametrize("texts", [PRINTED, ()], ids=["printed", "absent"])
-def test_t214_particular_without_a_term_is_withheld_never_clear_or_failed(key: str, texts: tuple[str, ...]) -> None:
+def test_D04_must_1_t214_particular_without_a_term_is_withheld_never_clear_or_failed(key: str, texts: tuple[str, ...]) -> None:
+    """[D04.must.1] No rule, no verdict: a particular with no accepted way to detect it is withheld (T-214)."""
     rule = Rule(key, 1, "mandatory_particular", "mandatory_particulars", "EU", "Synthetic particular",
                 {"particular": "Synthetic particular", "conditions": []}, {"all": []}, "TEST Art. 15")
     p = _panel(*texts)
