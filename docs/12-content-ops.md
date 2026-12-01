@@ -183,7 +183,8 @@ target × source. It never writes a rule.
   so the reviewer confirms `check` against the excerpt; the second key's comparison shows where the keys differ on it.
   The candidate's source is the act's stored EUR-Lex text, so `app.accept_candidate` takes it as it takes any other.
   `EU.1831.ADDITIVE_AUTHORISED` names no unit of Reg. 1831/2003 yet, so it is skipped `no_units_named` until a person
-  names one in content/candidates/eu-core.yaml (asked on the T-212 issue).
+  names one in content/candidates/eu-core.yaml. Founder decision on #416 (1 Dec 2026): T-212 ships without it; naming
+  the article (Q1) and settling Q2–Q5 (species keys, language, re-import, other checks) move to a follow-up task.
 - **Not extracted yet.** `claim_judgement` targets are skipped (`needs_claims_harness`; the harness itself is in place,
   docs/07, but no task yet extracts claim_judgement params). Fixtures for the reviewer are drafted after
   acceptance by `nutrivo fixtures draft` (docs/05 §Proposed and confirmed).
