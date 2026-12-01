@@ -29,6 +29,15 @@ function watch(page: Page) {
   return errors;
 }
 
+// A Sentry envelope: POST <ingest host>/api/<project>/envelope/. The host is the built-in DSN's when the test knows it,
+// else Sentry's own ingest domain (the EU one is o<org>.ingest.de.sentry.io).
+function sentryEnvelope(url: string) {
+  const { hostname, pathname } = new URL(url);
+  const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
+  const ingest = dsn ? hostname === new URL(dsn).hostname : hostname.endsWith(".sentry.io");
+  return ingest && /^\/api\/\d+\/envelope\/?$/.test(pathname);
+}
+
 async function open(page: Page, url: string) {
   const errors = watch(page);
   const response = await page.goto(url);
@@ -164,6 +173,8 @@ test.describe("workspace shell", () => {
 
     // Switching writes nothing: no request but reads, and the audit trail of both workspaces is unchanged. PostHog's
     // own calls (D-39: identify on the new workspace reloads its flags) are analytics, not writes, and are left out.
+    // So are Sentry's envelopes (docs/17): where a DSN is built in (staging, production) the browser SDK posts the
+    // router transition's trace, which is telemetry, not a write (nightly, issue 435).
     const service = admin();
     const audit = async () =>
       (await service.schema("app").from("audit_events").select("id", { count: "exact", head: true }).in("workspace_id", [north, south])).count;
@@ -173,7 +184,7 @@ test.describe("workspace shell", () => {
     const writes: string[] = [];
     page.on("request", (request) => {
       const analytics = Boolean(process.env.NEXT_PUBLIC_POSTHOG_HOST) && request.url().startsWith(process.env.NEXT_PUBLIC_POSTHOG_HOST!);
-      if (request.method() !== "GET" && !analytics) writes.push(`${request.method()} ${request.url()}`);
+      if (request.method() !== "GET" && !analytics && !sentryEnvelope(request.url())) writes.push(`${request.method()} ${request.url()}`);
     });
     await switcher(page).click();
     await entries(page).filter({ hasText: SOUTH }).click();
