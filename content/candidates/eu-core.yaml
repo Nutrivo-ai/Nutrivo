@@ -40,6 +40,9 @@ targets:
       tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
       accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
       (organic substances, milk replacer, milk-product content) keeps the version unaccepted (T-215 Q2).
+      Other feed is the residual case: everything not in the other three tiers. Its applicability must exclude every
+      one of them, so it cannot be accepted until all three cases can be stated; `product_class` other than mineral
+      alone would judge a milk-rich compound feed on the wrong level, a wrong verdict rather than a withheld one.
   - key: EU.767.MOISTURE_MINERAL_NO_ORGANIC
     shape: threshold
     domain: composition

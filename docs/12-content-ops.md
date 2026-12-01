@@ -143,7 +143,12 @@ target × source. It never writes a rule.
 - **First key (K01).** `extraction_primary.v4` runs on the extraction model class. v4 (T-215) adds a threshold's
   `conditions`: each qualifier printed on it, verbatim (the case it applies to and any proviso letting another level
   apply), so a text printing several thresholds for different cases gives one candidate per case, each with its own
-  case; the target's `extract` names the case. It keeps everything v3 added. v3 (incident #326) tells the
+  case; the target's `extract` names the case. A threshold whose `conditions` are printed verifies only when its
+  `value_text` and at least one condition lie in the same list item or line of the excerpt, so one tier's value
+  cannot verify with another tier's case; the reviewer still checks that the case is the tier's own. A threshold
+  candidate from before v4 (no `conditions`) is stale: the next run writes a new candidate row and reports
+  `supersedes:<old id>`; the old row is never edited, and the reviewer rejects it. A run reads a key's newest row.
+  It keeps everything v3 added. v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list
   markers inside it kept, never stitched from separate items. It keeps v2's bands (#325): one per unit, each with

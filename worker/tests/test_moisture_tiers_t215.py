@@ -75,9 +75,15 @@ def test_K01_must_1_T215_each_tier_verifies_only_with_its_case_and_the_proviso_c
         assert extract.unverified_fields("threshold", tier_answer(item), ANNEX_I) == [], item
     reworded = tier_answer(ITEMS[0], [PROVISO, "for mineral feed without organic substances"])
     assert extract.unverified_fields("threshold", reworded, ANNEX_I) == ["params.conditions"]
-    # A value from another tier is not a number printed in this tier's own value text.
+    # `value` must be a number printed in the answer's own `value_text`.
     other = {**tier_answer(ITEMS[0]), "params": {**tier_answer(ITEMS[0])["params"], "value": 14}}
     assert extract.unverified_fields("threshold", other, ANNEX_I) == ["params.value"]
+    # A tier's printed value and its case must come from one list item: one tier's value with another tier's case
+    # is withheld, even though both are printed in the excerpt (review of #423).
+    mixed = tier_answer(ITEMS[0], [PROVISO, tier(ITEMS[-1])[1]])
+    assert extract.unverified_fields("threshold", mixed, ANNEX_I) == ["params.conditions"]
+    # Only the proviso: it is in the lead-in and no tier value is, so the tier is not told and is withheld.
+    assert extract.unverified_fields("threshold", tier_answer(ITEMS[0], [PROVISO]), ANNEX_I) == ["params.conditions"]
 
 
 def test_K02_must_1_T215_tiers_go_to_a_person_and_a_missing_proviso_is_a_disagreement(tmp_path):
@@ -128,3 +134,24 @@ def test_D04_main_T215_a_known_case_picks_its_own_tier_and_another_case_is_not_a
     # Without a source for the product's moisture every tier stays withheld (docs/05 §Not stored yet).
     none = check(panel("sv", line("Testfukt 20 %")), [rule], facts={**wet, "quantities": {}})
     assert none.findings[0]["reason_code"] == "data_missing"
+
+
+def test_K02_main_T215_a_threshold_candidate_without_conditions_is_superseded_by_a_new_row(tmp_path):
+    """[K02.main] A candidate from before `conditions` (prompt v3) is stale: the run writes a new candidate with both
+    keys and names the row it supersedes; the old row is never edited and stays for a person to reject."""
+    old_first = {"extraction": {**tier_answer(ITEMS[-1]), "params": {
+        k: v for k, v in tier_answer(ITEMS[-1])["params"].items() if k != "conditions"}},
+        "verified": True, "prompt_version": "extraction_primary.v3"}
+    store = Store()
+    old_id = store.insert_first("src-en", "EU.767.MOISTURE", "Annex I", "old", old_first)
+    store.set_second(old_id, {"prompt_version": "extraction_secondary.v3"}, True, "needs_review")
+    assert extract.stale("threshold", store.find("src-en", "EU.767.MOISTURE"))
+    by_key = target_by_key()
+    m, _ = models(tmp_path, {("eu.extract", "EU.767.MOISTURE"): tier_answer(ITEMS[-1]),
+                             ("eu.judge", "EU.767.MOISTURE"): tier_answer(ITEMS[-1])})
+    (res,) = extract.run([by_key["EU.767.MOISTURE"]], Reader(), store, m)
+    assert (res.status, res.decision, res.reason) == ("stored", "needs_review", f"supersedes:{old_id}")
+    assert res.candidate_id != old_id
+    # A current candidate is not re-extracted.
+    (again,) = extract.run([by_key["EU.767.MOISTURE"]], Reader(), store, m)
+    assert again.status == "unchanged"

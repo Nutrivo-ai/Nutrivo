@@ -99,3 +99,24 @@ def extract_target(t):
     import dataclasses
 
     return dataclasses.replace(t, act=ACT)
+
+
+def test_T215_a_stale_threshold_candidate_is_superseded_by_a_new_row_on_postgres(conn, tmp_path):
+    """[K02.main] A threshold candidate without `conditions` (before v4) gets a new candidate row; find reads the
+    newest row, so a rerun leaves both rows as they are."""
+    reader, store = PgSourceReader(conn, Storage()), PgCandidateStore(conn)
+    source = conn.execute("select id from ref.sources where celex = %s and language = 'en'", (CELEX,)).fetchone()["id"]
+    old = {"extraction": {**MOISTURE_14, "params": {k: v for k, v in MOISTURE_14["params"].items()
+                                                     if k != "conditions"}}, "verified": True}
+    old_id = store.insert_first(str(source), MOISTURE.key, "Annex I", "old", old)
+    store.set_second(old_id, {"prompt_version": "extraction_secondary.v3"}, True, "needs_review")
+    m, _ = models(tmp_path, {("eu.extract", MOISTURE.key): MOISTURE_14, ("eu.judge", MOISTURE.key): MOISTURE_14})
+    (res,) = extract.run([extract_target(MOISTURE)], reader, store, m, languages=["en"])
+    assert (res.status, res.reason) == ("stored", f"supersedes:{old_id}") and res.candidate_id != old_id
+    assert store.find(str(source), MOISTURE.key).id == res.candidate_id
+    (again,) = extract.run([extract_target(MOISTURE)], reader, store, m, languages=["en"])
+    assert again.status == "unchanged"
+    rows = conn.execute("select id, decision from ref.rule_candidates where source_id = %s and proposed_rule_key = %s",
+                        (source, MOISTURE.key)).fetchall()
+    assert {str(r["id"]) for r in rows} == {old_id, res.candidate_id} and {r["decision"] for r in rows} == {
+        "needs_review"}

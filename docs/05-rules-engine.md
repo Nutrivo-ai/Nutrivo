@@ -112,6 +112,9 @@ while the questions on #45 are open; each is the conservative option.
       on confirmed facts: an unknown or unconfirmed case is withheld `data_missing`, never another tier. The
       extraction's `conditions` (the case and the proviso) are source text only. A case the predicate fields cannot
       state (organic substances, milk replacer, milk-product content) is not accepted until they can (T-215 Q2).
+      A residual tier ("other feed") is defined by excluding every other case, so it is accepted only once every
+      other tier's case can be stated; it is never written as a partial exclusion, which would judge a product on
+      another tier's level.
   - **additive_condition** reads `check`, `additives` (identification numbers; absent means every additive of the
     formula) and `species_wordings`. It judges the formula lines whose `additive_ref` it names; with none, it is not
     applicable. A product with no formula lines at all has no formula yet, which is missing data: every additive rule

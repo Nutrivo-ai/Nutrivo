@@ -23,7 +23,7 @@ import json
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, get_args
 
 import sentry_sdk
 
@@ -37,7 +37,7 @@ from .targets import REFUSED_SOURCES, Target
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v4"   # v4: threshold conditions (T-215); v2: character_height bands per unit, with inclusive ends (#325); v3: verbatim quotes and runs (#326)
+PROMPT_VERSION = "v4"   # v2: character_height bands per unit, with inclusive ends (#325); v3: verbatim quotes and runs (#326); v4: threshold conditions (T-215)
 PRIMARY, SECONDARY = "extraction_primary", "extraction_secondary"
 OPEN_DECISIONS = ("pending", "needs_review")          # the only decisions extraction ever writes
 REVIEW_SHAPES = ("threshold", "prescribed_wording")   # extracted twice and always reviewed (D-10)
@@ -205,6 +205,8 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
     for path in VERBATIM[shape]:
         if any(not articles.contains(excerpt, v) for v in _verbatim_values(params, path)):
             missing.append(f"params.{path}")
+    if shape == "threshold" and "params.conditions" not in missing and not _one_item(params, excerpt):
+        missing.append("params.conditions")
     for items_key, number, printed in NUMBERS.get(shape, ()):
         items = params.get(items_key) if items_key else [params]
         for item in items if isinstance(items, list) else []:
@@ -214,6 +216,31 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
                 if path not in missing:
                     missing.append(path)
     return missing
+
+
+_ITEM = re.compile(r"\n|—|;")
+
+
+def _one_item(params: dict[str, Any], excerpt: str) -> bool:
+    """A threshold's printed value and at least one of its conditions lie in the same list item (or line) of the
+    excerpt, so a case read from one tier cannot verify with another tier's value (T-215). No conditions: true."""
+    conditions = [c for c in params.get("conditions") or [] if isinstance(c, str) and c.strip()]
+    value_text = params.get("value_text")
+    if not conditions or not isinstance(value_text, str):
+        return True
+    items = [i for i in _ITEM.split(excerpt) if i.strip()]
+    return any(articles.contains(i, value_text) and any(articles.contains(i, c) for c in conditions) for i in items)
+
+
+def stale(shape: str, candidate: Candidate) -> bool:
+    """A candidate whose first extraction lacks a param the shape's current schema requires (e.g. a threshold from
+    before `conditions`, T-215): superseded by a new candidate row, never edited (corrections are rows)."""
+    first = (candidate.first_value or {}).get("extraction") or {}
+    params = first.get("params")
+    if not first.get("found") or not isinstance(params, dict):
+        return False
+    model = next(a for a in get_args(OUTPUT_SCHEMAS[shape].model_fields["params"].annotation) if a is not type(None))
+    return any(name not in params for name, field in model.model_fields.items() if field.is_required())
 
 
 # ── comparison (K02) ────────────────────────────────────────────────────────────────────────────────
@@ -300,6 +327,9 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
     lock = store.locked(row.id, target.key) if store else contextlib.nullcontext()
     with lock:
         existing = store.find(row.id, target.key) if store else None
+        supersedes = None
+        if existing and stale(target.shape, existing):
+            supersedes, existing = existing.id, None    # a new row; the old one stays for a person to reject
         if existing and (existing.decision not in OPEN_DECISIONS or existing.second_value is not None):
             return Result(**base, status="unchanged", candidate_id=existing.id,  # type: ignore[arg-type]
                           decision=existing.decision)
@@ -343,7 +373,8 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
             return Result(**base, status="unchanged", candidate_id=candidate_id,  # type: ignore[arg-type]
                           reason="decided_meanwhile")
         return Result(**base, status=status, candidate_id=candidate_id, agree=agree,  # type: ignore[arg-type]
-                      decision=decision, disagreements=disagreements or None)
+                      decision=decision, disagreements=disagreements or None,
+                      reason=f"supersedes:{supersedes}" if supersedes else None)
 
 
 def unit_of(first: dict[str, Any], units: dict[str, articles.Unit]) -> str:
