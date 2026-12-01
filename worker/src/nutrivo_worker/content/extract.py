@@ -16,7 +16,7 @@ For each target × stored source (one per language):
 additive_condition (T-212) is extracted the same way, with its own prompts (`additive_extraction_*`) and the stored
 EU Register of Feed Additives beside the act: `check` comes from the act's units, `species_wordings` from the species
 strings of the latest imported register pull (ref.feed_additives), each of which must be one of those strings
-exactly or the result is withheld (`not_in_register`). Without an imported register nothing is extracted
+exactly or the result is withheld (`species_not_in_register`). Without an imported register nothing is extracted
 (`register_not_imported`). The candidate pins the pull (source_id, sha256 and the strings read), a resumed second key
 reads those pinned strings, and the candidate always goes to a person.
 
@@ -396,7 +396,7 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                 if not one.verified:
                     log.warning("extraction not verbatim", extra=kv(rule_key=target.key, source_id=row.id,
                                                                      fields=",".join(one.value["unverified_fields"])))
-                    reason = ("not_in_register" if all(f in _register_paths(target.shape)
+                    reason = ("species_not_in_register" if all(f in _register_paths(target.shape)
                                                        for f in one.value["unverified_fields"])
                               else "excerpt_not_in_source")
                     return Result(**base, status="withheld", reason=reason)  # type: ignore[arg-type]

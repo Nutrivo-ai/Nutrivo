@@ -172,7 +172,7 @@ target × source. It never writes a rule.
   the distinct species strings of the `ref.feed_additives` rows written from the newest stored register pull (rows
   only an older pull wrote are left out). `check` and the article come from the act; `species_wordings.dog` and
   `.cat` are register strings, and each must equal one of that snapshot's strings exactly, unsplit, or the
-  extraction is withheld `not_in_register`. `additives` is never extracted (absent: every additive of the formula),
+  extraction is withheld `species_not_in_register`. `additives` is never extracted (absent: every additive of the formula),
   nor is `max_content`, which the register does not serve: `within_max_content` stays withheld `data_missing`
   (docs/05). The candidate pins the pull as `first_value.register` (source_id, sha256 and every species string the
   first key read) and always goes to `needs_review`. With no register imported the target is withheld
@@ -182,6 +182,11 @@ target × source. It never writes a rule.
   `check` is a choice among the evaluator's checks, not a printed value: only the excerpt is checked against the act,
   so the reviewer confirms `check` against the excerpt; the second key's comparison shows where the keys differ on it.
   The candidate's source is the act's stored EUR-Lex text, so `app.accept_candidate` takes it as it takes any other.
+  Known limitation: the snapshot is the register source with the latest `created_at` that still has rows. A re-import
+  byte-identical to an earlier pull reuses that earlier `ref.sources` row (and its older `created_at`) and moves the
+  rows it supports back to it, while rows only a later pull wrote stay on that later pull as `stale`. The snapshot is
+  then the later pull with only its stale rows: fewer strings and the wrong pull pinned, so more additives withheld,
+  never a false Clear. Choosing the pull of the last import needs that import recorded (a migration): a follow-up.
   `EU.1831.ADDITIVE_AUTHORISED` names no unit of Reg. 1831/2003 yet, so it is skipped `no_units_named` until a person
   names one in content/candidates/eu-core.yaml. Founder decision on #416 (1 Dec 2026): T-212 ships without it; naming
   the article (Q1) and settling Q2–Q5 (species keys, language, re-import, other checks) move to a follow-up task.

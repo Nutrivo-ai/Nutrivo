@@ -99,7 +99,7 @@ def test_K01_must_1_T212_a_species_string_not_in_the_stored_register_is_withheld
     split = answer(cat=("Cats",))                     # a piece of "Cats and dogs", never the register's own string
     for first in (invented, split):
         (res,), store, _ = run(tmp_path, first, answer())
-        assert (res.status, res.reason) == ("withheld", "not_in_register")
+        assert (res.status, res.reason) == ("withheld", "species_not_in_register")
         assert store.rows == {}
 
 
