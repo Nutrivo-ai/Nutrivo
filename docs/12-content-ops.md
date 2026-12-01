@@ -158,8 +158,8 @@ target × source. It never writes a rule.
   the model's `extraction`, never compared by K02), and reports
   `supersedes:<old id>`. The old row is never edited and keeps its decision; an open one stays in the queue and **the reviewer rejects it**, and tells
   it apart by its older `created_at`, its `first_value.prompt_version` and the newer row's `supersedes`.
-  `app.accept_candidate` does not yet refuse a superseded row; that guard is proposed on #419 (db and web, outside
-  T-215). A run reads a key's newest row by `created_at`.
+  `app.accept_candidate` does not yet refuse a superseded row; that guard is a db/web task decided on #419 (outside
+  T-215's lanes). A run reads a key's newest row by `created_at`.
   It keeps everything v3 added. v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list
