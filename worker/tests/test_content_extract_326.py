@@ -81,7 +81,7 @@ def test_incident_326_a_band_unit_composed_from_two_units_is_withheld_and_one_ba
 
 
 def test_incident_326_extraction_uses_prompt_v3_which_forbids_straight_quotes_and_stitched_values():
-    assert extract.PROMPT_VERSION == "v3"
+    assert extract.PROMPT_VERSION == "v4"     # v4 (T-215) adds threshold conditions and keeps every #326 rule
     for purpose in (extract.PRIMARY, extract.SECONDARY):
         system = " ".join(load_prompt(purpose, extract.PROMPT_VERSION, WORKER_ROOT / "prompts").system.split())
         assert "„ “ ” » « ‘ ’ ‚" in system

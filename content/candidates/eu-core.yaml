@@ -34,7 +34,42 @@ targets:
     shape: threshold
     domain: composition
     candidate_source: Reg. 767/2009, Art. 15(g) with Annex I point 6 (moisture content declaration)
-    extract: The moisture level above which declaration is required for compound feed
+    extract: The moisture level above which declaration is required in the case of other feed, with that case and the proviso
+    note: >-
+      One of the four tiers of Annex I point 6, one rule key each (T-215, Q1 on its issue). The extraction copies the
+      tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
+      accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
+      (organic substances, milk replacer, milk-product content) keeps the version unaccepted (T-215 Q2).
+  - key: EU.767.MOISTURE_MINERAL_NO_ORGANIC
+    shape: threshold
+    domain: composition
+    candidate_source: Reg. 767/2009, Art. 15(g) with Annex I point 6 (moisture content declaration)
+    extract: The moisture level above which declaration is required in the case of mineral feed containing no organic substances, with that case and the proviso
+    note: >-
+      One of the four tiers of Annex I point 6, one rule key each (T-215, Q1 on its issue). The extraction copies the
+      tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
+      accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
+      (organic substances, milk replacer, milk-product content) keeps the version unaccepted (T-215 Q2).
+  - key: EU.767.MOISTURE_MILK
+    shape: threshold
+    domain: composition
+    candidate_source: Reg. 767/2009, Art. 15(g) with Annex I point 6 (moisture content declaration)
+    extract: The moisture level above which declaration is required in the case of milk replacer feeds and other compound feed with the milk-product content the point names, with that case and the proviso
+    note: >-
+      One of the four tiers of Annex I point 6, one rule key each (T-215, Q1 on its issue). The extraction copies the
+      tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
+      accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
+      (organic substances, milk replacer, milk-product content) keeps the version unaccepted (T-215 Q2).
+  - key: EU.767.MOISTURE_MINERAL_ORGANIC
+    shape: threshold
+    domain: composition
+    candidate_source: Reg. 767/2009, Art. 15(g) with Annex I point 6 (moisture content declaration)
+    extract: The moisture level above which declaration is required in the case of mineral feed containing organic substances, with that case and the proviso
+    note: >-
+      One of the four tiers of Annex I point 6, one rule key each (T-215, Q1 on its issue). The extraction copies the
+      tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
+      accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
+      (organic substances, milk replacer, milk-product content) keeps the version unaccepted (T-215 Q2).
   - key: EU.767.SPECIES_AND_USE
     shape: mandatory_particular
     domain: mandatory_particulars

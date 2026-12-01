@@ -140,7 +140,10 @@ target × source. It never writes a rule.
   extracted only when the stored text has every unit it names: if any is missing (for example `Annex` of an act whose
   annexes are numbered), the whole target is withheld as `units_not_in_source`, with the missing units listed, and
   no model is called.
-- **First key (K01).** `extraction_primary.v3` runs on the extraction model class. v3 (incident #326) tells the
+- **First key (K01).** `extraction_primary.v4` runs on the extraction model class. v4 (T-215) adds a threshold's
+  `conditions`: each qualifier printed on it, verbatim (the case it applies to and any proviso letting another level
+  apply), so a text printing several thresholds for different cases gives one candidate per case, each with its own
+  case; the target's `extract` names the case. It keeps everything v3 added. v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list
   markers inside it kept, never stitched from separate items. It keeps v2's bands (#325): one per unit, each with
@@ -158,7 +161,7 @@ target × source. It never writes a rule.
   is also what keeps a term from being translated. The comparison operator is worded differently in every language,
   so it is not checked here: the second key compares it, and thresholds always go to a person. When the
   model abstains, the result is withheld as `not_found`.
-- **Second key (K02).** `extraction_secondary.v3` runs on the judgement model class with its own prompt and the same
+- **Second key (K02).** `extraction_secondary.v4` runs on the judgement model class with its own prompt and the same
   inputs. It never sees the first answer. `agree` is computed field by field: `found`, the article reference and
   every param, with case, whitespace and list order ignored. Excerpts are not compared. The second key's answer gets
   the same printed-text recovery as the first (quotation-mark and dash style only) before it is checked and compared. The per-field map is in
