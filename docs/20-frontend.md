@@ -485,7 +485,7 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   - The design's own menu is not built.
   - "Upload a label" goes to Add a product, because a label needs a product first. It is shown only to an editor or
     above, and "See plans" only to an admin.
-  - The free plan shows its tag and no allowance numbers (D-34 open).
+  - The free plan shows its tag and no allowance numbers (D-34 is accepted; T-1117 builds its plans and allowance).
   - The nothing-open sentence counts the markets where every product is label clear and names those not assessed yet.
 - **States.**
   - Open items (S-TDY-001, S-TDY-005 with the free-plan tag).
@@ -509,6 +509,20 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
     (including an `authored_definition` with none), document replacement, and the registration words.
   - `src/components/today/Today.test.tsx`: a viewer is offered read actions, never Re-check or Request document.
   - `src/components/today/Today.test.tsx`: every state rendered.
+
+### Company information (founder, 30 Nov 2026)
+- The provider information an EU online service must publish (E-Commerce Directive Art. 5, as implemented in Sweden) is
+  at `/about#company`: legal entity, trading name, organisation number, address, registered office, legal representative,
+  VAT and the privacy and legal contact. Every public footer links to it; the landing page's footer, which the design
+  draws with no company line, gains one link. All of it comes from `apps/web/src/lib/public/company.ts`, which the
+  footers, the legal pages' contact block and invoices read. No phone number is published.
+  Outgoing emails carry the same details in their footer (`worker/src/nutrivo_worker/email_templates.py` `OPERATOR`).
+  The legal pages and /verify have no footer; the legal pages' contact block states the details inline.
+- Deliberate departures from the design, which still draws the old details: these regions are no longer compared with
+  their baselines. The legal pages' contact block is compared down to its heading only
+  (`tests/e2e/public-legal.spec.ts`); /about "The company" and the footer of /faq and /about
+  (`tests/e2e/public-faq.spec.ts`); the footers of /pricing and / (`tests/e2e/public.spec.ts`, where the new link moves
+  the landing footer's middle line). The email footer departs from the Email Templates design the same way.
 
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes

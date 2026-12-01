@@ -7,6 +7,7 @@ import { treatmentNote, vatLabel, type Invoice } from "@/lib/billing/invoices";
 import { plan as planOf } from "@/lib/public/pricing";
 import { hrefFor } from "@/lib/shell/routes";
 import { BillingNoPermission, exact, longDay, period } from "./shared";
+import { COMPANY_INFO } from "@/lib/public/company";
 
 // S-PLN-003 Invoice and receipt (design: product/Nutrivo Plans and Checkout.dc.html, screen "invoice"). M03 (T-703).
 // The invoice exactly as Stripe issued it, read from the stored `invoice.paid` event: net lines, the VAT Stripe Tax
@@ -14,10 +15,10 @@ import { BillingNoPermission, exact, longDay, period } from "./shared";
 // to Plan and allowance (decision 1 on #64), which carries the design's "is live" banner; this screen is the invoice.
 
 export const SELLER = {
-  name: "Sunny Ventures AB",
-  address: "Karlbergsvägen 48, 113 37 Stockholm, Sweden",
-  companyId: "5594297151",
-  vat: "SE559429715101",
+  name: COMPANY_INFO.name,
+  address: COMPANY_INFO.address,
+  companyId: COMPANY_INFO.orgNumber,
+  vat: COMPANY_INFO.vat,
 };
 
 export type InvoiceScreenView =

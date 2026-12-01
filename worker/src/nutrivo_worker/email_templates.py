@@ -20,8 +20,10 @@ from .mail import Attachment, Email
 INK, PAPER, RULE, PANEL = "#101216", "#ffffff", "#dde0e6", "#f4f5f7"
 ACCENT, N200, N600, N800 = "#2f5eff", "#eef0f2", "#6b7178", "#26292e"
 FONT = "'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
-OPERATOR = ("Nutrivo.ai is operated by Sunny Ventures AB, Karlbergsvägen 48, 113 37 Stockholm, Sweden. "
-            "Company ID 5594297151.")
+# The company's details as the founder gave them on 30 Nov 2026 (apps/web/src/lib/public/company.ts holds the same).
+# The Email Templates design draws the older form (no c/o, "Company ID 5594297151").
+OPERATOR = ("Nutrivo.ai is operated by Sunny Ventures AB, c/o Karlbergsvägen 48, 113 37 Stockholm, Sweden. "
+            "Org. no. 559429-7151.")
 
 
 @dataclass(frozen=True)
