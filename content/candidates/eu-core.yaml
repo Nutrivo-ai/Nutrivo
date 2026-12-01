@@ -39,7 +39,7 @@ targets:
       One of the four tiers of Annex I point 6, one rule key each (T-215; decided on #419, 1 Dec 2026). The extraction copies the
       tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
       accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
-      (organic substances, milk replacer, milk-product content) keeps the version unaccepted until the db/web task for those facts lands (#419).
+      (organic substances, milk replacer, milk-product content) keeps the version unaccepted until T-220 adds those facts (#419).
       Other feed is the residual case: everything not in the other three tiers. Its applicability must exclude every
       one of them, so it cannot be accepted until all three cases can be stated; `product_class` other than mineral
       alone would judge a milk-rich compound feed on the wrong level, a wrong verdict rather than a withheld one.
@@ -52,7 +52,7 @@ targets:
       One of the four tiers of Annex I point 6, one rule key each (T-215; decided on #419, 1 Dec 2026). The extraction copies the
       tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
       accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
-      (organic substances, milk replacer, milk-product content) keeps the version unaccepted until the db/web task for those facts lands (#419).
+      (organic substances, milk replacer, milk-product content) keeps the version unaccepted until T-220 adds those facts (#419).
   - key: EU.767.MOISTURE_MILK
     shape: threshold
     domain: composition
@@ -62,7 +62,7 @@ targets:
       One of the four tiers of Annex I point 6, one rule key each (T-215; decided on #419, 1 Dec 2026). The extraction copies the
       tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
       accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
-      (organic substances, milk replacer, milk-product content) keeps the version unaccepted until the db/web task for those facts lands (#419).
+      (organic substances, milk replacer, milk-product content) keeps the version unaccepted until T-220 adds those facts (#419).
   - key: EU.767.MOISTURE_MINERAL_ORGANIC
     shape: threshold
     domain: composition
@@ -72,7 +72,7 @@ targets:
       One of the four tiers of Annex I point 6, one rule key each (T-215; decided on #419, 1 Dec 2026). The extraction copies the
       tier's case and the point's proviso (Annex V or the Catalogue may set another level) into `conditions`. The
       accepting person states the case in `applicability`; a case the predicate fields of docs/05 cannot state
-      (organic substances, milk replacer, milk-product content) keeps the version unaccepted until the db/web task for those facts lands (#419).
+      (organic substances, milk replacer, milk-product content) keeps the version unaccepted until T-220 adds those facts (#419).
   - key: EU.767.SPECIES_AND_USE
     shape: mandatory_particular
     domain: mandatory_particulars
