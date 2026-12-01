@@ -148,34 +148,53 @@ function useReducedMotion(): boolean {
   );
 }
 
-/** The finished job's own app.checks rows, read once it has finished (they are written in one transaction at the end). */
 /** The waits before the second and third read of a finished job's results. */
 export const RESULT_RETRIES_MS = [1_000, 3_000];
 
+/**
+ * A bounded retry (docs/18): `read` is tried once, then once after each wait in `waits`, while `live()` holds; the last
+ * error is thrown. `schedule` runs a callback after a delay and returns a way to cancel it (setTimeout in the app).
+ */
+export function readWithRetries<T>(
+  read: () => Promise<T>,
+  waits: number[],
+  live: () => boolean,
+  schedule: (fn: () => void, ms: number) => () => void,
+): { result: Promise<T>; cancel: () => void } {
+  let cancel = () => {};
+  const result = new Promise<T>((resolve, reject) => {
+    const attempt = (n: number) =>
+      read().then(resolve, (error) => {
+        if (!live() || n >= waits.length) return reject(error);
+        cancel = schedule(() => attempt(n + 1), waits[n]);
+      });
+    attempt(0);
+  });
+  return { result, cancel: () => cancel() };
+}
+
+/** The finished job's own app.checks rows, read once it has finished (they are written in one transaction at the end). */
 function useJobResults(db: ReturnType<typeof createClient>, jobId: string, finished: boolean, requestId: string | null): Results {
   const [results, setResults] = useState<Results>({ status: "loading" });
   useEffect(() => {
     if (!finished) return;
     let live = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // A bounded retry (docs/18): three reads, 1 s then 3 s apart, then the error is said and Fix mode has the results.
-    const read = (attempt: number) =>
-      readJobChecks(db, jobId).then(
-        (checks) => live && setResults({ status: "ok", markets: marketResults(checks) }),
-        (error) => {
-          if (!live) return;
-          if (attempt < RESULT_RETRIES_MS.length) {
-            timer = setTimeout(() => void read(attempt + 1), RESULT_RETRIES_MS[attempt]);
-            return;
-          }
-          Sentry.captureException(error, { tags: { area: "check", job_id: jobId, request_id: requestId ?? "none" } });
-          setResults({ status: "error" });
-        },
-      );
-    void read(0);
+    // Three reads, 1 s then 3 s apart; then the error is said, and Fix mode has the results.
+    const { result, cancel } = readWithRetries(() => readJobChecks(db, jobId), RESULT_RETRIES_MS, () => live, (fn, ms) => {
+      const t = setTimeout(fn, ms);
+      return () => clearTimeout(t);
+    });
+    result.then(
+      (checks) => live && setResults({ status: "ok", markets: marketResults(checks) }),
+      (error) => {
+        if (!live) return;
+        Sentry.captureException(error, { tags: { area: "check", job_id: jobId, request_id: requestId ?? "none" } });
+        setResults({ status: "error" });
+      },
+    );
     return () => {
       live = false;
-      clearTimeout(timer);
+      cancel();
     };
   }, [db, jobId, finished, requestId]);
   return results;

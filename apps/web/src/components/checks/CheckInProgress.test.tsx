@@ -4,10 +4,10 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CheckScope, MarketResult, ProgressView } from "@/lib/checks/inProgress";
 import { REPO_ROOT } from "../../../tests/visual/screens";
-import { CheckProgressView, stampFor } from "./CheckInProgress";
+import { CheckProgressView, readWithRetries, RESULT_RETRIES_MS, stampFor } from "./CheckInProgress";
 
 const WS = "20000000-0000-4000-8111-00000000000a";
 const PR = "20000000-0000-4000-8111-00000000000b";
@@ -180,5 +180,47 @@ describe("Check in progress view (S-CHK)", () => {
         settling moving={false} report="/r" onCheckAgain={() => {}} />,
     );
     expect(html).toMatch(/role="status"[^>]*aria-busy="true"/);
+  });
+
+  it("[T-1115] the results are read up to three times, 1 s then 3 s apart, and a read that succeeds on a retry is used", async () => {
+    vi.useFakeTimers();
+    try {
+      expect(RESULT_RETRIES_MS).toEqual([1_000, 3_000]);
+      const schedule = (fn: () => void, ms: number) => {
+        const t = setTimeout(fn, ms);
+        return () => clearTimeout(t);
+      };
+      // Fails twice, then succeeds: the third read's rows are the result.
+      let calls = 0;
+      const flaky = () => (++calls < 3 ? Promise.reject(new Error("read")) : Promise.resolve(["rows"]));
+      const ok = readWithRetries(flaky, RESULT_RETRIES_MS, () => true, schedule).result;
+      await vi.advanceTimersByTimeAsync(999);
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(calls).toBe(2);
+      await vi.advanceTimersByTimeAsync(3_000);
+      await expect(ok).resolves.toEqual(["rows"]);
+      expect(calls).toBe(3);
+
+      // Always fails: three reads, then the last error.
+      let tries = 0;
+      const down = readWithRetries(() => (tries++, Promise.reject(new Error("down"))), RESULT_RETRIES_MS, () => true, schedule).result;
+      const caught = down.catch((e: Error) => e.message);
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await caught).toBe("down");
+      expect(tries).toBe(3);
+
+      // Left the page: no further read.
+      let reads = 0;
+      let live = true;
+      const gone = readWithRetries(() => (reads++, Promise.reject(new Error("x"))), RESULT_RETRIES_MS, () => live, schedule);
+      const settledGone = gone.result.catch(() => "stopped");
+      live = false;
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(await settledGone).toBe("stopped");
+      expect(reads).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
