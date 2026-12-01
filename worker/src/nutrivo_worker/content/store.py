@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 
 from ..db import PgStore
 from ..sources.store import BUCKET, StorageClient
-from .extract import OPEN_DECISIONS, Candidate, SourceRow
+from .extract import OPEN_DECISIONS, Candidate, RegisterSnapshot, SourceRow
 
 
 class PgSourceReader:
@@ -40,6 +40,29 @@ class PgSourceReader:
         return self.storage.get(BUCKET, row.storage_path or "")
 
 
+class PgRegisterReader:
+    """The EU Register of Feed Additives as imported (T-202): the newest stored entries pull that ref.feed_additives
+    rows were written from, and the distinct species strings of those rows, unsplit and as served. Rows an earlier
+    pull wrote and the newest does not support (`stale`, docs/12) are left out. None when nothing was imported."""
+
+    def __init__(self, conn):  # type: ignore[no-untyped-def]
+        self.conn = conn
+
+    def snapshot(self) -> RegisterSnapshot | None:
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            src = cur.execute(
+                """select s.id, s.sha256 from ref.sources s
+                    where s.kind = 'register' and exists (select 1 from ref.feed_additives a where a.source_id = s.id)
+                    order by s.created_at desc, s.id desc limit 1""").fetchone()
+            if src is None:
+                return None
+            species = cur.execute(
+                """select distinct sp from ref.feed_additives a, unnest(a.species) as sp
+                    where a.source_id = %s and sp is not null and btrim(sp) <> '' order by sp""",
+                (src["id"],)).fetchall()
+        return RegisterSnapshot(str(src["id"]), src["sha256"], tuple(r["sp"] for r in species))
+
+
 class PgCandidateStore:
     def __init__(self, conn):  # type: ignore[no-untyped-def]
         self.conn = conn
@@ -58,7 +81,7 @@ class PgCandidateStore:
     def find(self, source_id: str, rule_key: str) -> Candidate | None:
         with self.conn.cursor(row_factory=dict_row) as cur:
             r = cur.execute("""select id, first_value, second_value, decision from ref.rule_candidates
-                                where source_id = %s and proposed_rule_key = %s order by created_at limit 1""",
+                                where source_id = %s and proposed_rule_key = %s order by created_at desc limit 1""",
                             (source_id, rule_key)).fetchone()
         return Candidate(str(r["id"]), r["first_value"], r["second_value"], r["decision"]) if r else None
 

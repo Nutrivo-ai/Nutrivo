@@ -14,7 +14,7 @@ one version of each member rule. **A rule of an existing shape needs no code. A 
 |---|---|---|
 | mandatory_particular | `particular`, `conditions` (extraction); `detect.term_keys`, `scope` (each panel in a node language, or any panel) (links) | The particular is absent from the panel |
 | prescribed_wording | `wordings`, `alternatives` (extraction, source text only); `term_key`, `alternative_term_keys`, `match` (exact, case-folded) (links) | The printed wording differs from the term register entry for that language |
-| threshold | `quantity`, `operator`, `value`, `unit`, `then` (what becomes required) | The condition holds and the consequence is missing |
+| threshold | `quantity`, `operator`, `value`, `unit`, `then` (what becomes required), `conditions` (the case and any proviso, verbatim source text, never read against a panel) | The condition holds and the consequence is missing |
 | character_height | `target`, `height_definition` (x_height, cap_height or figure_height), `bands` (quantity range to minimum mm) | Measured height below the band minimum |
 | additive_condition | `check` (authorised_for_species, within_max_content, declaration_required), register fields | The additive breaks its register conditions |
 | claim_judgement | `question`, `criteria`, labelled `examples`, `min_confidence` | The model judges the claim not permitted with confidence ≥ min_confidence |
@@ -107,6 +107,16 @@ while the questions on #45 are open; each is the conservative option.
     - The quantity is the product's `{value, unit}` under that name. A unit is never converted.
     - A condition that does not hold makes the rule not applicable.
     - When it holds, the rule passes if the consequence is printed on the panel and fails if not.
+    - **Tiers (T-215).** A text that sets one level per case (Reg. 767/2009 Annex I point 6) is one rule key per
+      tier. Each tier's case is its version's `applicability`, written by the accepting person, so it is judged only
+      on confirmed facts: an unknown or unconfirmed case is withheld `data_missing`, never another tier. The
+      extraction's `conditions` (the case and the proviso) are source text only. A case the predicate fields cannot
+      state (organic substances, milk replacer, milk-product content) is not accepted until they can: T-220 adds those facts
+      (decided on #419, 1 Dec 2026). The Annex V / Catalogue proviso is held as source text only, also decided
+      there.
+      A residual tier ("other feed") is defined by excluding every other case, so it is accepted only once every
+      other tier's case can be stated; it is never written as a partial exclusion, which would judge a product on
+      another tier's level.
   - **additive_condition** reads `check`, `additives` (identification numbers; absent means every additive of the
     formula) and `species_wordings`. It judges the formula lines whose `additive_ref` it names; with none, it is not
     applicable. A product with no formula lines at all has no formula yet, which is missing data: every additive rule
@@ -116,6 +126,8 @@ while the questions on #45 are open; each is the conservative option.
     requested for, and when the formula has changed since, its additive rules are withheld `data_missing`. Each check:
     - `authorised_for_species` fails on an expired register row. It passes only when a register species string equals
       one of `species_wordings[species]`; the register's strings are unsplit, so a miss proves nothing.
+      `species_wordings` is extracted from the stored register's own strings and accepted by a person (T-212,
+      docs/12): a string left out of it leaves its additives withheld, never Clear.
     - `within_max_content` compares the line's amount with `max_content` in the same unit.
     - `declaration_required` has no per-language declaration source yet.
     - Anything else, including a `max_content` never imported (docs/12), is withheld `data_missing`.

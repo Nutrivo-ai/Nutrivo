@@ -46,6 +46,8 @@ PURPOSES: dict[str, ModelClass] = {
     "extraction_secondary": "judgement",
     "term_extraction_primary": "extraction",
     "term_extraction_secondary": "judgement",
+    "additive_extraction_primary": "extraction",
+    "additive_extraction_secondary": "judgement",
     "triage": "triage",
     "smoke": "triage",
 }

@@ -43,7 +43,7 @@ ANNEX_I = articles.split_units(EN_767)["Annex I"].text
 POINT_6 = ANNEX_I[ANNEX_I.index("6. Provided"):ANNEX_I.index("other feed.") + len("other feed.")]
 MOISTURE_14 = answer(ref="Annex I point 6", excerpt=POINT_6, params={
     "quantity": "moisture content", "operator": "gt", "value": 14, "value_text": "14 %", "unit": "%",
-    "then": "the moisture content of the feed must be stated"})
+    "then": "the moisture content of the feed must be stated", "conditions": []})
 
 
 class Scripted(FakeProvider):
@@ -84,6 +84,7 @@ class Store:
 
     def __init__(self):
         self.rows, self.model_calls, self.locks = {}, [], []
+        self.all_rows = []      # every row ever inserted: rows holds the newest per (source, key), as find reads it
 
     @contextlib.contextmanager
     def locked(self, source_id, rule_key):
@@ -95,16 +96,17 @@ class Store:
         return Candidate(r["id"], r["first_value"], r["second_value"], r["decision"]) if r else None
 
     def insert_first(self, source_id, rule_key, article, source_ref, first_value):
-        rid = f"cand-{len(self.rows) + 1}"
+        rid = f"cand-{len(self.all_rows) + 1}"
         self.rows[(source_id, rule_key)] = {"id": rid, "source_id": source_id, "proposed_rule_key": rule_key,
                                             "article": article, "source_ref": source_ref, "first_value": first_value,
                                             "second_value": None, "agree": None, "decision": "pending"}
+        self.all_rows.append(self.rows[(source_id, rule_key)])
         return rid
 
     def set_second(self, candidate_id, second_value, agree, decision):
         if decision not in extract.OPEN_DECISIONS:
             raise ValueError(decision)
-        r = next(r for r in self.rows.values() if r["id"] == candidate_id)
+        r = next(r for r in self.all_rows if r["id"] == candidate_id)
         if r["second_value"] is not None or r["decision"] not in extract.OPEN_DECISIONS:
             return False
         r.update(second_value=second_value, agree=agree, decision=decision)
@@ -130,10 +132,10 @@ def test_K01_main_first_extraction_from_the_stored_text_writes_a_candidate_with_
     assert cand["article"] == "Art. 15" and cand["source_ref"] == "02009R0767-20181226 en Art. 15(d)"
     first = cand["first_value"]
     assert first["extraction"]["excerpt"] == "the batch or lot reference number;" and first["verified"] is True
-    assert first["source_sha256"] == SHA and first["prompt_version"] == "extraction_primary.v3"
+    assert first["source_sha256"] == SHA and first["prompt_version"] == "extraction_primary.v5"
     assert first["model_id"] == "eu.extract" and first["units"] == ["Art. 15"]
     # One app.model_calls row per call, with the prompt file that produced it.
-    assert [c["prompt_version"] for c in store.model_calls] == ["extraction_primary.v3", "extraction_secondary.v3"]
+    assert [c["prompt_version"] for c in store.model_calls] == ["extraction_primary.v5", "extraction_secondary.v5"]
     assert store.locks == [("src-en", BATCH.key)]
 
 
@@ -189,7 +191,7 @@ def test_K02_main_second_extraction_is_independent_and_agreement_is_computed_fie
     assert cand["article"] == "Annex I" and cand["agree"] is False
     fields = cand["second_value"]["fields"]
     assert fields["params.value"] is False and fields["params.operator"] is True and fields["article_ref"] is True
-    assert cand["second_value"]["prompt_version"] == "extraction_secondary.v3"
+    assert cand["second_value"]["prompt_version"] == "extraction_secondary.v5"
     # An abstaining second key disagrees on `found` and goes to a person.
     m2, _ = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer(found=False)})
     (res,) = extract.run([BATCH], Reader(), Store(), m2)
@@ -256,13 +258,13 @@ def test_a_target_with_any_named_unit_missing_is_withheld_whole_and_no_model_is_
 
 def test_every_pair_ends_in_a_visible_state(tmp_path):
     m, _ = models(tmp_path, {("eu.extract", BATCH.key): answer(found=False)})
-    claims = targets.Target("EU.767.CLAIMS_GENERAL", "claim_judgement", "claims_wording", "Reg. 767/2009, Art. 11(1)",
-                            None, ACT, ("Art. 11",))
+    additive = targets.Target("EU.1831.ADDITIVE_AUTHORISED", "additive_condition", "composition",
+                              "Reg. 1831/2003 and the EU Register of Feed Additives", None, "32003R1831", ())
     missing_unit = targets.Target("EU.767.NOPE", "mandatory_particular", "x", "Reg. 767/2009, Art. 99", None, ACT,
                                   ("Art. 99",))
-    results = extract.run([claims, BATCH, missing_unit], Reader(), Store(), m)
+    results = extract.run([additive, BATCH, missing_unit], Reader(), Store(), m)
     assert [(r.status, r.reason) for r in results] == [
-        ("skipped", "needs_claims_harness"), ("withheld", "not_found"), ("withheld", "units_not_in_source")]
+        ("skipped", "no_units_named"), ("withheld", "not_found"), ("withheld", "units_not_in_source")]
     assert extract.run([BATCH], Reader(rows=[]), Store(), m)[0].reason == "source_not_stored"
     # Dry run: both keys, compared, nothing written.
     m2, _ = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer()})
@@ -304,7 +306,7 @@ def test_K01_must_1_threshold_params_are_read_from_the_excerpt_in_the_texts_own_
     da_row = row(id="src-da", language="da", sha256=hashlib.sha256(da).hexdigest())
     probe = answer(ref="Annex I point 6", excerpt="14 %", params={
         "quantity": "moisture content", "operator": "lt", "value": 41, "value_text": "14 %", "unit": "%",
-        "then": "the moisture content of the feed must be stated"})
+        "then": "the moisture content of the feed must be stated", "conditions": []})
     m, _ = models(tmp_path, {("eu.extract", MOISTURE.key): probe, ("eu.judge", MOISTURE.key): probe})
     store = Store()
     (res,) = extract.run([MOISTURE], Reader([da_row], body=da), store, m)
@@ -370,3 +372,99 @@ def test_incident_325_a_height_band_bounded_in_g_and_cl_is_one_band_per_unit_wit
             {k: v for k, v in out["params"]["bands"][0].items() if k != "to_inclusive"}]}})
     wrong = {**out, "params": {**out["params"], "bands": [{**out["params"]["bands"][1], "quantity_unit": "ml"}]}}
     assert extract.unverified_fields("character_height", wrong, text) == ["params.bands.quantity_unit"]
+
+
+# ── T-213 · claim_judgement (EU.767.CLAIMS_GENERAL): the printed question and criteria, never examples or confidence ──
+CLAIMS = targets.Target("EU.767.CLAIMS_GENERAL", "claim_judgement", "claims_wording",
+                        "Reg. 767/2009, Art. 11(1) (no misleading labelling) and Art. 13(3)(a) (no prevention, "
+                        "treatment or cure claims, with the exceptions in that paragraph)", None, ACT,
+                        ("Art. 11", "Art. 13"))
+DA_767 = gzip.decompress((TESTS / "recordings" / "eurlex" / "7585be7f2e9f3ae1.body.gz").read_bytes())
+
+
+def _after(lines, marker, start=0):
+    """The printed text of the paragraph or point numbered `marker` ("1.", "a)"), from line `start` on: the rest of its
+    line, or the next line where the number stands alone (the English layout prints "(a)" on its own line)."""
+    num = re.compile(rf"^\(?{re.escape(marker)}\s*(.*)$")
+    for i in range(start, len(lines)):
+        if m := num.match(lines[i]):
+            return (m.group(1) or lines[i + 1]), i + 1
+    raise ValueError(marker)
+
+
+def claims_answer(body):
+    """An answer built only by slicing the stored text: Art. 11(1)'s lead-in as the question, then Art. 11(1)(a) and
+    Art. 13(3)(a) as printed. Test data cut from the recording, in its own language; nothing typed from memory."""
+    units = articles.split_units(body)
+    a11 = [ln.strip() for ln in units["Art. 11"].text.splitlines()]
+    a13 = [ln.strip() for ln in units["Art. 13"].text.splitlines()]
+    question, i = _after(a11, "1.")
+    point_a, _ = _after(a11, "a)", i)
+    _, j = _after(a13, "3.")
+    point_13_3_a, _ = _after(a13, "a)", j)
+    flat = articles.normalise(units["Art. 11"].text)
+    excerpt = flat[flat.index(question):flat.index(point_a) + len(point_a)]
+    return answer(ref="Art. 11(1)", excerpt=excerpt,
+                  params={"question": question, "criteria": [point_a, point_13_3_a]}), question, point_13_3_a
+
+
+@pytest.mark.parametrize("lang,body", [("en", EN_767), ("da", DA_767)])
+def test_T213_K01_main_claim_judgement_extracts_the_printed_question_and_criteria_from_each_named_article(
+        tmp_path, lang, body):
+    ans, question, point_13_3_a = claims_answer(body)
+    m, provider = models(tmp_path, {("eu.extract", CLAIMS.key): ans, ("eu.judge", CLAIMS.key): ans})
+    store = Store()
+    src = row(id=f"src-{lang}", language=lang, sha256=hashlib.sha256(body).hexdigest())
+    (res,) = extract.run([CLAIMS], Reader(rows=[src], body=body), store, m)
+    assert (res.status, res.agree) == ("stored", True)
+    # Both named units, and nothing else, were sent to the model.
+    assert all("[Art. 11]" in c["user"] and "[Art. 13]" in c["user"] and "[Art. 15]" not in c["user"]
+               for c in provider.calls)
+    first = store.rows[(src.id, CLAIMS.key)]["first_value"]
+    params = first["extraction"]["params"]
+    # Art. 13(3)(a) lies outside the excerpt, which cannot span two articles, yet it is printed in the units.
+    assert not articles.contains(first["extraction"]["excerpt"], point_13_3_a)
+    assert first["verified"] is True and params["question"] == question and point_13_3_a in params["criteria"]
+    assert first["units"] == ["Art. 11", "Art. 13"] and first["prompt_version"] == "extraction_primary.v5"
+
+
+def test_T213_K01_must_1_a_question_or_criterion_not_printed_in_the_stored_text_is_withheld(tmp_path):
+    ans, question, _ = claims_answer(EN_767)
+    # A criterion in the model's own words (here, one taken from another language version) is not in the text.
+    _, _, da_point = claims_answer(DA_767)
+    reworded = {**ans, "params": {"question": question, "criteria": [*ans["params"]["criteria"], da_point]}}
+    m, _ = models(tmp_path, {("eu.extract", CLAIMS.key): reworded})
+    store = Store()
+    (res,) = extract.run([CLAIMS], Reader(), store, m)
+    assert (res.status, res.reason) == ("withheld", "excerpt_not_in_source") and store.rows == {}
+    # A question from outside the excerpt, and an empty criteria list, are not verified either.
+    text = "\n".join(u.text for label, u in articles.split_units(EN_767).items() if label in CLAIMS.units)
+    outside = {**ans, "params": {"question": ans["params"]["criteria"][1], "criteria": ans["params"]["criteria"]}}
+    assert extract.unverified_fields("claim_judgement", outside, text) == ["params.question"]
+    empty = {**ans, "params": {"question": question, "criteria": []}}
+    assert extract.unverified_fields("claim_judgement", empty, text) == ["params.criteria"]
+
+
+def test_T213_K02_must_1_a_claim_candidate_always_goes_to_review_and_never_carries_examples_or_confidence(tmp_path):
+    ans, _, _ = claims_answer(EN_767)
+    m, _ = models(tmp_path, {("eu.extract", CLAIMS.key): ans, ("eu.judge", CLAIMS.key): ans})
+    store = Store()
+    (res,) = extract.run([CLAIMS], Reader(), store, m)
+    # Full agreement still goes to a person.
+    assert (res.agree, res.decision) == (True, "needs_review")
+    cand = store.rows[("src-en", CLAIMS.key)]
+    # The act prints no labelled examples and no confidence: the schema has no place for either, so the model can
+    # never supply them.
+    for value in (cand["first_value"], cand["second_value"]):
+        assert set(value["extraction"]["params"]) == {"question", "criteria"}
+    schema = extract.OUTPUT_SCHEMAS["claim_judgement"].model_json_schema()
+    assert set(schema["$defs"]["ClaimJudgement"]["properties"]) == {"question", "criteria"}
+
+
+def test_T213_an_extracted_claim_rule_without_a_persons_min_confidence_is_never_judged():
+    """Params as accepted from an extraction alone (question and criteria) are refused by the harness and the
+    evaluator: no judgement without the min_confidence a person sets (T-217, founder decision on #417)."""
+    from nutrivo_worker.evals.claims import RuleSpec, RuleSpecInvalid
+    ans, _, _ = claims_answer(EN_767)
+    with pytest.raises(RuleSpecInvalid, match="min_confidence"):
+        RuleSpec.from_params(CLAIMS.key, 1, "accepted", ans["params"])
