@@ -1,137 +1,108 @@
-import { sec, type LegalDoc } from "./types";
+import { COMPANY_INFO } from "@/lib/public/company";
+import { LEGAL_VERSION, sec, type LegalDoc } from "./types";
 
-// Verbatim from design/public/Nutrivo Legal - Terms, DPA, Privacy.dc.html (const DPA). Never edit the wording here:
-// it is a draft pending Swedish counsel (D-20). The only changes are the hosting and sub-processor entries compared
-// with docs/09-security.md and docs/02-decisions.md (plan on issue #60, question 5); each carries a comment.
+// Legal 2.0, published by the founder on 1 Dec 2026; see terms.ts. The DPA's Annex III is the sub-processor list
+// (subprocessors.ts), published at /legal/sub-processors. It has not been reviewed by counsel.
 export const DPA: LegalDoc = {
-  tab: "Data processing agreement",
-  kicker: "Data processing agreement · draft 1.0",
-  title: "Data processing agreement",
-  intro: "The agreement under Article 28 of the General Data Protection Regulation between you as controller and Sunny Ventures AB as processor. It applies whenever we process personal data on your behalf, and it forms part of the terms of service.",
+  tab: "Data Processing Agreement",
+  kicker: `GDPR Art. 28 · ${LEGAL_VERSION}`,
+  title: "Data Processing Agreement",
+  intro: "Between the customer (controller, \"you\") and Sunny Ventures AB, organisation number 559429-7151, c/o Karlbergsvägen 48, 113 37 Stockholm, Sweden, trading as \"nutrivo.ai\" and \"Nutrivo\" (processor, \"we\"). Annexes I, II and III form part of this agreement.",
   facts: [
     { k: "Controller", v: "You, the customer" },
-    { k: "Processor", v: "Sunny Ventures AB" },
-    // Design: "Ireland · European Union". docs/02-decisions.md D-02 (line 9) hosts in "Supabase eu-central-1
-    // (Frankfurt)" and says "customers are promised the EU, not one city", so Ireland is dropped.
-    { k: "Processing location", v: "European Union" },
-    { k: "Transfers outside the EEA", v: "None for hosting" },
+    { k: "Processor", v: COMPANY_INFO.name },
+    { k: "Hosting", v: "Frankfurt, Germany" },
+    { k: "Model inference", v: "AWS EU Regions" },
   ],
-  contactLine: "Data protection: privacy@nutrivo.ai · Security incidents: security@nutrivo.ai",
-  version: "VERSION 1.0 DRAFT · 5 SEPTEMBER 2026 · ANNEXES I AND II FORM PART OF THIS AGREEMENT",
+  contactLine: `Data protection: ${COMPANY_INFO.privacyEmail}`,
+  version: LEGAL_VERSION,
   sections: [
-    sec("01", "Roles and scope", null, [
-      { n: "1.1", v: "You are the controller of the personal data you submit to the service and of the personal data of the people you admit to your workspace. We are the processor of that data and process it only on your instructions." },
-      { n: "1.2", v: "We are an independent controller for a limited set of data we process for our own purposes: the identity and contact details of the people who administer and pay for a workspace, billing records we are required to keep, and the security and operational logs we need to run the service. That processing is described in the privacy policy, not here." },
-      { n: "1.3", v: "This agreement applies for as long as we process personal data on your behalf, and prevails over the terms of service on any question about the processing of personal data." },
-      { n: "1.4", v: "Your instructions are given by your use of the service and by the settings you choose in it. If we consider an instruction to be in breach of data protection law, we will tell you and may suspend the processing concerned until it is resolved." },
+    sec("01", "Roles", null, [
+      { n: "1.1", v: "For the material in your workspace (products, artwork, recipes, documents, results) and the personal data of the people you admit or contact through the service, you are controller and we are processor." },
+      { n: "1.2", v: "For the identity and contact details of workspace admins and payers, billing records and security and operational logs, we are an independent controller under our privacy policy." },
+      { n: "1.3", v: "You give instructions by using the service and by the settings you choose in it, and in writing. We process personal data only on your documented instructions, unless EU or Swedish law requires otherwise; we will tell you of such a requirement unless the law forbids it." },
+      { n: "1.4", v: "We will tell you if, in our opinion, an instruction infringes data-protection law." },
     ]),
-    sec("02", "The processing", "The details required by Article 28(3) are set out here and in Annex I. The processing is characteristically light on personal data: the service is about products and rules, and the people in it are a small number of named professionals.", [
-      { n: "2.1", v: "Subject matter: the provision of regulatory compliance checking of product labels, recipes and records, and the documents produced from it." },
-      { n: "2.2", v: "Duration: for the term of the subscription, and afterwards only for the retention periods stated in Annex I and in section 8." },
-      { n: "2.3", v: "Nature and purpose: storing, reading, analysing and reporting on the material you submit; identifying and authenticating your people; recording who did what; and producing, sharing and verifying documents at your instruction." },
-      { n: "2.4", v: "We do not carry out automated decision-making with legal effect on a person, and we do not profile. The service assesses products, not people." },
-      { n: "2.5", v: "You must not submit special category data or criminal offence data to the service. It is not designed for it and there is no purpose for which it would be needed." },
-    ], {
-      head: ["Category of person", "Categories of data", "Why it is processed"],
-      rows: [
-        ["Your people, and external consultants you admit", "Name, business email, role, scope, access dates, actions taken with timestamps, authentication data", "Access control, and the append-only record of who did what"],
-        ["Your suppliers' contacts", "Business email, company, the document requested and uploaded", "Requesting and receiving specifications by scoped link, without an account"],
-        ["Recipients of a document you send", "Business email, the fact and time of sending, whether a reference was verified", "Delivering a document you chose to send, and answering verification"],
-        ["Individuals named in your own material", "Whatever appears in artwork or documents you upload, typically a responsible operator's contact details", "Because it is on the label; we neither seek nor use it beyond the check"],
-      ],
-    }),
-    sec("03", "Security", "The measures are listed in Annex II. Three of them are load-bearing and are stated here because they are architectural rather than operational.", [
-      { n: "3.1", v: "Tenant separation is enforced in the database itself, by row-level security policies keyed to your workspace, rather than by application code. A defect in the application cannot expose one customer's data to another." },
-      { n: "3.2", v: "The event store and the certificate chain accept inserts only. Update and delete rights are revoked from every application role and rejected at the database level. Neither we nor you can alter a historical record." },
-      { n: "3.3", v: "The public verification endpoint has no read access to customer tables. It returns a document's status, issue date and ruleset version against an unguessable reference, and never its content, its findings or your identity beyond what is on the document itself." },
-      { n: "3.4", v: "Data is encrypted in transit with TLS and at rest. Access by our personnel is limited to named individuals who need it, is authenticated with a second factor, and is logged." },
-      { n: "3.5", v: "We will not materially reduce the measures in Annex II during the term. We may change how a measure is implemented, provided the level of protection is maintained." },
+    sec("02", "Details of processing", "See Annex I. We do not knowingly process special categories of personal data. We do not profile people or take automated decisions about people.", []),
+    sec("03", "Security", null, [
+      { n: "3.1", v: "We implement the measures in Annex II and will not reduce the overall level of protection during the term." },
     ]),
-    sec("04", "Our personnel", null, [
-      { n: "4.1", v: "Only personnel who need access to provide, secure or support the service are given it, and only to the extent needed." },
-      { n: "4.2", v: "Every person with access is bound by a written confidentiality obligation that survives the end of their engagement." },
-      { n: "4.3", v: "We do not access the content of your workspace to answer a support request unless you ask us to, and such access is recorded." },
+    sec("04", "Personnel", null, [
+      { n: "4.1", v: "People who process personal data for us are bound by confidentiality." },
+      { n: "4.2", v: "Our staff do not access the content of your workspace unless you ask us to." },
+      { n: "4.3", v: "One named pet-food regulatory expert under contract with us (\"Nutrivo Expert\") works inside our own systems and is bound by the same confidentiality and access rules as our staff. No sub-processor is added for this." },
     ]),
     sec("05", "Sub-processors", null, [
-      { n: "5.1", v: "You give general authorisation for us to engage the sub-processors listed below. We remain responsible to you for their performance." },
-      { n: "5.2", v: "We will give thirty days' notice before adding or replacing a sub-processor. If you reasonably object on data protection grounds you may terminate the affected part of the service without penalty, and we will refund the unused part of any prepaid term." },
-      { n: "5.3", v: "Every sub-processor is bound by obligations no less protective than those in this agreement." },
-    ], {
-      head: ["Sub-processor", "What it does", "Where it processes"],
-      // Each row compared with docs/09-security.md "Sub-processors as deployed" and docs/02-decisions.md D-02, D-16,
-      // D-17. Vercel, Render, Sentry, PostHog and Langfuse are deployed (docs/09) but the design does not draw them;
-      // abnutrivo decided on 10 Nov 2026 that the DPA lists every sub-processor as deployed (#9, D-02). Counsel
-      // reviews the whole text before signature (D-20).
+      { n: "5.1", v: "You give general authorisation to the sub-processors in Annex III." },
+      { n: "5.2", v: "We will tell you of any intended addition or replacement at least 30 days in advance. You may object on reasonable data-protection grounds. If we cannot resolve the objection, you may terminate the affected service and receive a refund of the unused prepaid fees." },
+      { n: "5.3", v: "We impose data-protection obligations on each sub-processor equivalent to this agreement and remain responsible for them." },
+    ]),
+    sec("06", "Location and transfers", null, [
+      { n: "6.1", v: "Customer data is hosted in Frankfurt, Germany (database, storage, web functions and processing worker)." },
+      { n: "6.2", v: "Model inference runs on AWS Bedrock in AWS EU Regions under the EU cross-Region inference profile; our worker refuses non-EU inference profiles. The profile may process a request in eu-central-1 (Frankfurt), eu-north-1 (Stockholm), eu-south-1 (Milan), eu-south-2 (Spain), eu-west-1 (Ireland) or eu-west-3 (Paris)." },
+      { n: "6.3", v: "Two server functions (supplier upload and the payment webhook) are not yet pinned to Frankfurt and may run in the region nearest the caller." },
+      { n: "6.4", v: "We will tell you before we move hosting out of Frankfurt." },
+    ]),
+    sec("07", "Assistance", null, [
+      { n: "7.1", v: "Data-subject requests. We help you answer requests through the service's functions and on request. Some records cannot be changed (insert-only, see Annex I). On request we remove a person's name and email; insert-only records keep a neutral reference (Former member #n)." },
+      { n: "7.2", v: "Personal-data breaches. We will notify you without undue delay after becoming aware of a breach affecting your personal data, and in any case within 48 hours, with the information Art. 33(3) GDPR requires as it becomes available." },
+      { n: "7.3", v: "We assist with data-protection impact assessments and prior consultation where required, taking into account the information available to us." },
+      { n: "7.4", v: "Audits. We make available the information needed to show compliance with Art. 28. You may audit once a year on 30 days' notice, at your cost, subject to confidentiality." },
+    ]),
+    sec("08", "Your obligations", null, [
+      { n: "8.1", v: "You are responsible for the lawfulness of the personal data you upload and of your instructions, including personal data in artwork and documents (for example a responsible operator's contact details)." },
+    ]),
+    sec("09", "Deletion and return at the end", null, [
+      { n: "9.1", v: "At the end of the service you can export your data; on written request we delete the personal data we process for you, except as in 9.2 and 9.3." },
+      { n: "9.2", v: "We keep the verification record of each report you issued (its reference, status, date, ruleset version and whether anything was not assessed, and the underlying report record), because third parties may still hold the report. We keep it on our own account." },
+      { n: "9.3", v: "We keep billing records for seven years as Swedish accounting law requires, and the insert-only event records described in Annex I." },
+      { n: "9.4", v: "Backups are continuous (point-in-time recovery) and are kept for 7 days, then overwritten." },
+    ]),
+    sec("10", "Liability and term", null, [
+      { n: "10.1", v: "Liability under this agreement is subject to the limits in the Terms of Service, section 11 (one aggregate cap of EUR 10,000; no separate data-protection cap)." },
+      { n: "10.2", v: "This agreement lasts as long as we process personal data for you." },
+    ]),
+    sec("11", "Annex I · Details of processing", null, [], {
+      head: ["Item", "Details"],
       rows: [
-        // Design: "Supabase (Supabase Inc., on Amazon Web Services infrastructure)" · "Ireland · eu-west-1".
-        // docs/09 line 59: "Supabase (AWS eu-central-1)"; D-02: "Supabase eu-central-1 (Frankfurt)". The legal entity
-        // "Supabase Inc." is in neither doc and is omitted.
-        ["Supabase (on Amazon Web Services infrastructure)", "Database, authentication, file storage, realtime updates", "eu-central-1 (Frankfurt)"],
-        // Design row "Amazon Web Services EMEA SARL" · "Underlying compute, storage and network" · "Ireland · eu-west-1"
-        // is omitted: docs/09 names no AWS compute, storage or network sub-processor (Supabase runs on AWS in
-        // eu-central-1, the worker on Render, functions on Vercel), and the docs contradict Ireland.
-        // Design: "An EU-established transactional email provider" · "European Union". docs/09 line 59 and D-16:
-        // "AWS SES (eu-central-1)".
-        ["AWS SES", "Delivering documents you send, invitations and notifications", "eu-central-1"],
-        // Design: "Stripe Payments Europe Ltd" · "Ireland, with transfers under its own safeguards". docs/09 line 60
-        // names "Stripe" with no entity and no location, so the entity and the location are omitted.
-        ["Stripe", "Card payment processing and invoicing", ""],
-        // Design: "A model provider for the assistant and for extraction" · "European Union where the provider offers
-        // EU processing". D-02 (line 9): "The DPA names "AWS Bedrock, EU Regions""; docs/09 line 59 the same.
-        ["AWS Bedrock", "Model inference on the text you submit, under a no-training commitment", "EU Regions"],
-        // docs/09: "Vercel (functions in Frankfurt)".
-        ["Vercel", "Hosting the web application and its server functions", "Frankfurt"],
-        // docs/09: "Render (Frankfurt)".
-        ["Render", "Running the background worker that reads artwork, runs checks and produces reports", "Frankfurt"],
-        // docs/09: "Sentry (EU, Frankfurt)".
-        ["Sentry", "Error and performance monitoring", "EU (Frankfurt)"],
-        // docs/09: "PostHog (EU, Frankfurt)"; D-25: only the explicit events, no automatic capture.
-        ["PostHog", "Product analytics on a fixed list of events", "EU (Frankfurt)"],
-        // docs/09 and D-17: "Langfuse (EU, Ireland)".
-        ["Langfuse", "Tracing of model calls, for quality and audit", "EU (Ireland)"],
+        ["Subject matter and purpose", "Providing the service: label checks, reports, sharing and verification, supplier document requests, access control and the record of who did what, transactional email, error monitoring, and tracing of model calls."],
+        ["Nature", "Storage, structuring, analysis of label text (including by language model), transmission by email and share link, display, export."],
+        ["Duration", "The term of the service, then as in section 9."],
+        ["Data subjects", "Your staff and consultants admitted to the workspace; invitees; supplier contacts; recipients of shared documents; people named in uploaded artwork or documents."],
+        ["Personal data", "Name, business email, role and access dates of members; invitee email; supplier name and email; share recipient email, time sent, time opened and browser user agent (no IP address is stored); personal data appearing in uploaded files (for example a responsible operator's name and address); the actor of each record. Model calls receive label content only, with no account data (names, emails); label text itself may contain personal data, such as a responsible operator's name and address."],
+        ["Special categories", "None intended."],
       ],
     }),
-    sec("06", "Transfers outside the EEA", null, [
-      // Design: "hosted in Ireland". D-02 (docs/02-decisions.md line 9): "Supabase eu-central-1 (Frankfurt)".
-      { n: "6.1", v: "Your workspace is hosted in eu-central-1 (Frankfurt) and the processing of your material takes place within the European Union. We do not transfer it outside the European Economic Area for hosting or for backup." },
-      { n: "6.2", v: "Where a sub-processor is established outside the EEA or may access data from outside it, the transfer is made under the Standard Contractual Clauses adopted by the European Commission, together with a transfer impact assessment and any supplementary measures it identifies." },
-      { n: "6.3", v: "We will tell you if we ever need to change the hosting region, with the notice period in section 5.2, and you may object on the same basis." },
-    ]),
-    sec("07", "Your rights and obligations, and ours", null, [
-      { n: "7.1", v: "We will assist you in responding to a request from a data subject. Because you control your workspace, you can find, correct and export most such data yourself; where you cannot, we will help within a reasonable time and without charge for a reasonable volume of requests." },
-      { n: "7.2", v: "Where a data subject's request would require altering an append-only record, we will tell you so and explain what can and cannot be done. A record of who ran a check is retained on the legal basis of our legitimate interest and yours in the integrity of a compliance record, and it is a small and proportionate amount of data." },
-      { n: "7.3", v: "We will notify you without undue delay, and in any event within forty-eight hours of becoming aware, of a personal data breach affecting your data, with the information you need for your own notification obligations under Articles 33 and 34." },
-      { n: "7.4", v: "We will assist you with a data protection impact assessment and with a prior consultation, to the extent the processing under this agreement is relevant to it." },
-      { n: "7.5", v: "You may audit our compliance with this agreement once in any twelve-month period, on thirty days' notice, at your own cost, and subject to confidentiality. We may satisfy an audit by providing a current third-party report or completed security questionnaire where it answers your questions." },
-    ]),
-    sec("08", "Deletion and return", null, [
-      { n: "8.1", v: "On termination you may export everything, and we will delete or return personal data at your choice, subject to the exceptions in 8.2 and 8.3." },
-      { n: "8.2", v: "We retain the minimum record needed to keep answering the public verification page for documents you shared before termination, because a third party may still hold one and its unverifiability would be a harm to them. That record is a reference, a status, a date and a ruleset version." },
-      { n: "8.3", v: "We retain billing records for the period required by Swedish accounting law, currently seven years, and we retain the append-only event record for the periods in Annex I." },
-      { n: "8.4", v: "Backups are retained on a rolling basis for thirty days and are then overwritten. A deletion request is executed against live systems immediately and takes effect in backups as they roll." },
-    ]),
-    sec("09", "Annex I · retention", "Retention is stated per kind of record rather than as one period, because the reasons differ.", [], {
-      head: ["Record", "Retained for", "Why"],
+    sec("12", "Annex I · Retention", null, [], {
+      head: ["Record", "Period"],
       rows: [
-        ["Checks, findings and results", "For the life of the workspace, and beyond it as in 8.2", "It is an append-only compliance record"],
-        ["Reports and certificates", "Permanently, as a reference and status", "A third party may hold a copy that has to verify"],
-        ["Artwork files you upload", "While the product is active, then two years", "The extracted text and identifier are kept; the file itself is not needed"],
-        ["Supplier documents", "While current, then six years after expiry", "The span most audits reach back over"],
-        ["Access and audit events", "For the life of the workspace", "The integrity of the record depends on it"],
-        ["Billing records", "Seven years", "Swedish accounting law"],
-        ["Security and operational logs", "Twelve months", "Investigating incidents"],
+        ["Checks, findings, results", "Life of the workspace, then as in 9.2"],
+        ["Reports", "Permanently, as reference and status"],
+        ["Artwork files", "Kept for the life of the workspace."],
+        ["Supplier documents", "Kept for the life of the workspace."],
+        ["Access and audit events", "Life of the workspace"],
+        ["Share access log", "Life of the workspace"],
+        ["Invitation tokens / supplier links / report download links", "7 days / 14 days by default / 300 seconds"],
+        ["Export files", "Link valid 7 days"],
+        ["Model-call records", "Kept for the life of the workspace."],
+        ["Backups", "7 days"],
       ],
     }),
-    sec("10", "Annex II · technical and organisational measures", null, [
-      { n: "10.1", v: "Access control: individual credentials, second factor available on every account and required for anybody holding signing authority, role and scope enforced per workspace, immediate revocation, optional end dates on external access." },
-      { n: "10.2", v: "Tenant separation: row-level security in the database keyed to the workspace, applied to every table holding customer data." },
-      { n: "10.3", v: "Integrity: insert-only event and certificate tables with update and delete revoked from all application roles and rejected by a database trigger; documents pinned to ruleset version and artwork identifier." },
-      { n: "10.4", v: "Encryption: TLS in transit; encryption at rest for the database, file storage and backups." },
-      { n: "10.5", v: "Segregation of environments: no customer data in development or test environments." },
-      { n: "10.6", v: "Availability: managed database with point-in-time recovery, daily backups retained thirty days, restore tested periodically." },
-      { n: "10.7", v: "Personnel: confidentiality undertakings, need-to-know access, logged administrative access, security training on joining and annually." },
-      { n: "10.8", v: "Vendor management: a written agreement and data protection terms with every sub-processor, and a review before any is added." },
-      { n: "10.9", v: "Incident response: a defined process with named responsibility, notification to you within forty-eight hours of becoming aware, and a written account of cause and remediation." },
+    sec("13", "Annex II · Technical and organisational measures", null, [
+      { n: "II.1", v: "Tenancy and access control. Row-level security on every application table; membership is derived from the signed-in identity, never from an identifier in the request; access can be narrowed by product family and market; external members and end dates are enforced. Writes go only through checked database functions; no direct insert, update or delete is granted to signed-in or anonymous users. Anonymous users can call only the verification and coverage functions. Storage files are in private buckets and readable only through the record they belong to. At least one admin must remain. Removing a member ends their access to workspace data at once; their sessions are then ended by a background job, and an access token already issued runs until it expires." },
+      { n: "II.2", v: "Authentication. Email and password (at least 12 characters), email magic link, Google or Microsoft work-account sign-in with PKCE, and TOTP two-factor authentication. Two-factor is required in the database to sign records. For staff tools two-factor is enforced in the web app. Anyone with a factor is challenged for it in the web app. A password reset ends other sessions; a revoked session stops at once." },
+      { n: "II.3", v: "Rate limits. Per-IP limits on sign-in; limits on verification (60 per minute per client), supplier upload (30 per minute) and email shares (50 per workspace per day); hourly limits on queued work." },
+      { n: "II.4", v: "Integrity and audit. Insert-only tables reject updates and deletes even for the service key and table owner. Sign-ins and password changes are audited. Every event records the actor and whether they are external." },
+      { n: "II.5", v: "Tokens and files. Invitation, document-request and share tokens are 32 random bytes; only a SHA-256 hash is stored; they expire and are never written to logs. Supplier uploads are quarantined and scanned with ClamAV inside our own worker before use; a file that cannot be scanned is never used. Download links last minutes (300 seconds for reports) and 7 days for exports." },
+      { n: "II.6", v: "Encryption. Data is encrypted in transit (TLS) and at rest by our hosting providers." },
+      { n: "II.7", v: "Secrets and logs. Secrets are kept in a secrets manager with one project per environment and identities scoped to one environment; code changes under review never see staging or production secrets; keys are rotated quarterly or on suspicion. Logs and error events carry identifiers only, never label text, names or email addresses." },
+      { n: "II.8", v: "Backups and restore. Point-in-time recovery on production; a monthly restore drill into a separate project in Frankfurt. Retention: 7 days." },
+      { n: "II.9", v: "Environments. Production is deployed only from a release tag created by the owner." },
+      { n: "II.10", v: "Vulnerability management. Database security advisors, secret scanning and dependency audits; nightly audit at high severity and above." },
+      { n: "II.11", v: "Organisational measures. Everyone with production access is bound by confidentiality." },
+      { n: "II.12", v: "Incident response. Errors and alerts are monitored; a runbook covers detection, ownership and containment (rollback, point-in-time recovery, fix forward)." },
+      { n: "II.13", v: "AI processing. Only label content is sent to models, with no account data (names, emails); label text itself may contain personal data, in delimited blocks with an instruction to ignore instructions inside it; outputs are schema-validated; models have no tools during judgement. Bedrock data retention is set to none in every Region of the EU profile; a check reads this setting. Each call is recorded (model, purpose, input hash, output, tokens)." },
     ]),
+    sec("14", "Annex III · Sub-processors", "As in the Sub-processor list (/legal/sub-processors), which forms part of this Annex.", []),
   ],
 };

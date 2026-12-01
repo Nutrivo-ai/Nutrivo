@@ -1,103 +1,83 @@
-// S-LGL-001…003: the three legal drafts (T-603), built from design/public/Nutrivo Legal - Terms, DPA, Privacy.dc.html.
-// These screens have no acceptance IDs (spec/screens.yaml), so the titles name the screen.
+// S-LGL-001…003 and the three documents Legal 2.0 adds (/legal/sub-processors, /legal/cookies, /legal/imprint, which
+// have no screen id yet: spec/screens.yaml needs an entry in a human-approved spec PR). The first three are built from
+// design/public/Nutrivo Legal - Terms, DPA, Privacy.dc.html. These screens have no acceptance IDs, so the titles name
+// the screen or the route.
 import { expect, test } from "@playwright/test";
 import { expectLikeBaseline, type Region } from "./support/baseline";
 import { INVENTED, axe, crawl, maxDiffPixelRatio, open } from "./support/public";
 
-// Regions of each baseline (1600 px wide), measured on the design file rendered per doc: the header spans the page;
-// the column is max-width 1020 px centred, so it starts at x 290 and its contents (inside its 1 px border) at x 291;
-// the banner sits 34 px further in. fractionY is the sub-pixel part of the element's top in the design.
-//
-// The four facts under each title are left out of the title block's region (height stops above them): the hosting
-// fact in each (Terms "Processing location", DPA "Processing location", Privacy "Data held in") reads "European
-// Union" instead of the design's Ireland (docs/02-decisions.md D-02). For the same reason the sections that name
-// hosting or sub-processors are not compared: DPA 05 and 06, Privacy 04.
-//
-// The contact block is compared down to its "Contact" heading only: the lines below it state the company details the
-// founder corrected on 30 Nov 2026 (c/o address, organisation number 559429-7151, no phone number, privacy@nutrivo.ai;
-// lib/public/company.ts), which the design file still draws the old way.
-const HEADER: Region = { x: 0, y: 0, width: 1600, height: 57 };
-const BANNER: Region = { x: 325, y: 79, width: 950, height: 122, fractionY: 0.594 };
-const TITLE: Region = { x: 291, y: 201, width: 1018, height: 168, fractionY: 0.703 };
-const CONTACT = (y: number): Region => ({ x: 291, y: Math.floor(y), width: 1018, height: 44, fractionY: +(y % 1).toFixed(3) });
-const SECTION = (y: number, height: number): Region => ({ x: 291, y: Math.floor(y), width: 1018, height: Math.floor(height), fractionY: +(y % 1).toFixed(3) });
+// Deliberate departures (founder, 1 Dec 2026: legal 2.0 published; docs/20-frontend.md "Legal 2.0"). The design draws
+// draft 1.0 under a "Draft for review by Swedish counsel" banner. The published 2.0 has no banner, so the title block,
+// the four facts, every section and the contact block sit at other heights and carry other words: the banner, title,
+// section and contact comparisons are dropped. What is still as drawn is the legal header (wordmark, "LEGAL", the sticky
+// frame and its rule), compared at 1600 px with the nav left out: the nav holds six tabs where the design draws three.
+const HEADER: Region = { x: 0, y: 0, width: 1600, height: 57, exclude: [{ x: 600, y: 0, width: 1000, height: 57 }] };
 
 const ROUTES = [
-  {
-    screen: "S-LGL-001",
-    url: "/legal/terms",
-    tab: "Terms and conditions",
-    title: "Terms and conditions",
-    sections: { "01": SECTION(460.75, 330.578), "02": SECTION(791.328, 476.563), "03": SECTION(1267.891, 509.094) },
-    contact: CONTACT(5332.453),
-  },
-  {
-    screen: "S-LGL-002",
-    url: "/legal/dpa",
-    tab: "Data processing agreement",
-    title: "Data processing agreement",
-    sections: { "01": SECTION(460.75, 330.578), "02": SECTION(791.328, 708.453), "03": SECTION(1499.781, 420.031), "04": SECTION(1919.813, 184.984) },
-    contact: CONTACT(4645.344),
-  },
-  {
-    screen: "S-LGL-003",
-    url: "/legal/privacy",
-    tab: "Privacy policy",
-    title: "Privacy policy",
-    sections: { "01": SECTION(460.75, 306.141), "02": SECTION(766.891, 507.125), "03": SECTION(1274.016, 286.047) },
-    contact: CONTACT(2759.047),
-  },
+  { screen: "S-LGL-001", url: "/legal/terms", tab: "Terms of Service", title: "Terms of Service" },
+  { screen: "S-LGL-002", url: "/legal/dpa", tab: "Data Processing Agreement", title: "Data Processing Agreement" },
+  { screen: "S-LGL-003", url: "/legal/privacy", tab: "Privacy Policy", title: "Privacy Policy" },
+  { screen: null, url: "/legal/sub-processors", tab: "Sub-processors", title: "Sub-processor list" },
+  { screen: null, url: "/legal/cookies", tab: "Cookies", title: "Cookie notice" },
+  { screen: null, url: "/legal/imprint", tab: "Company information", title: "Company information" },
 ] as const;
 
 for (const r of ROUTES) {
-  test.describe(`${r.screen} ${r.url}`, () => {
-    test(`${r.screen} ${r.url} matches its baseline at 1600 px: header, draft banner, title, unchanged sections, contact`, async ({ page }) => {
-      const { status } = await open(page, r.url);
-      expect(status).toBe(200);
-      await expectLikeBaseline(page, page.getByTestId("legal-header"), r.screen, HEADER, maxDiffPixelRatio);
-      await expectLikeBaseline(page, page.getByTestId("legal-draft-banner"), r.screen, BANNER, maxDiffPixelRatio);
-      await expectLikeBaseline(page, page.getByTestId("legal-title"), r.screen, TITLE, maxDiffPixelRatio);
-      for (const [n, region] of Object.entries(r.sections)) {
-        await expectLikeBaseline(page, page.getByTestId(`legal-section-${n}`), r.screen, region, maxDiffPixelRatio);
-      }
-      await expectLikeBaseline(page, page.getByTestId("legal-contact"), r.screen, r.contact, maxDiffPixelRatio);
-    });
+  const name = r.screen ? `${r.screen} ${r.url}` : r.url;
+  test.describe(name, () => {
+    if (r.screen) {
+      const screen = r.screen;
+      test(`${name} matches its baseline at 1600 px: the legal header (title, sections and contact are deliberate departures)`, async ({ page }) => {
+        const { status } = await open(page, r.url);
+        expect(status).toBe(200);
+        await expectLikeBaseline(page, page.getByTestId("legal-header"), screen, HEADER, maxDiffPixelRatio);
+      });
+    }
 
-    test(`${r.screen} ${r.url} passes axe with nothing serious or critical`, async ({ page }) => {
+    test(`${name} passes axe with nothing serious or critical`, async ({ page }) => {
       await open(page, r.url);
       await axe(page);
     });
 
-    test(`${r.screen} ${r.url} has no dead controls`, async ({ page }) => {
+    test(`${name} has no dead controls`, async ({ page }) => {
       await crawl(page, r.url);
     });
 
-    test(`${r.screen} ${r.url} is not indexed, is titled, and its tab is the current page`, async ({ page }) => {
-      await open(page, r.url);
-      await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+    test(`${name} is titled, versioned, and its tab is the current page`, async ({ page }) => {
+      const { status } = await open(page, r.url);
+      expect(status).toBe(200);
       await expect(page).toHaveTitle(new RegExp(`^${r.title}`));
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(r.title);
+      await expect(page.getByTestId("legal-contact")).toContainText("Version 2.0 · 1 December 2026");
+      const nav = page.locator('nav[aria-label="Legal documents"] a');
+      await expect(nav).toHaveText(ROUTES.map((x) => x.tab));
       const current = page.locator('nav[aria-label="Legal documents"] a[aria-current="page"]');
       await expect(current).toHaveCount(1);
       await expect(current).toHaveText(r.tab);
+      await expect(current).toHaveAttribute("href", r.url);
       await expect(page.getByRole("link", { name: "Nutrivo home" })).toHaveAttribute("href", "/");
     });
 
-    test(`${r.screen} ${r.url} shows the draft banner`, async ({ page }) => {
+    test(`${name} has no draft banner and is indexable`, async ({ page }) => {
       await open(page, r.url);
-      const banner = page.getByTestId("legal-draft-banner");
-      await expect(banner).toBeVisible();
-      await expect(banner).toContainText("Draft for review by Swedish counsel before publication");
+      await expect(page.getByTestId("legal-draft-banner")).toHaveCount(0);
+      const body = await page.locator("body").innerText();
+      for (const phrase of ["Draft for review", "draft 1.0", "[OPEN", "BUILD BEFORE LAUNCH", "counsel"]) expect(body, phrase).not.toContain(phrase);
+      const robots = page.locator('meta[name="robots"]');
+      if (await robots.count()) await expect(robots).not.toHaveAttribute("content", /noindex/);
     });
 
-    test(`${r.screen} ${r.url} names no invented figure and never Ireland as the hosting location`, async ({ page }) => {
+    test(`${name} names no invented figure and never Ireland as the hosting location`, async ({ page }) => {
       await open(page, r.url);
       const text = await page.locator("body").innerText();
       for (const phrase of INVENTED) expect(text, phrase).not.toContain(phrase);
-      // Our own hosting is Frankfurt (D-02): no hosting statement names Ireland. A sub-processor table row may name
-      // where that sub-processor processes (the DPA lists Langfuse in Ireland, D-17), except the hosting rows.
-      let outsideTables = text;
-      for (const table of await page.locator('[role="table"]').allInnerTexts()) outsideTables = outsideTables.replace(table, "");
-      for (const phrase of ["Ireland", "eu-west-1"]) expect(outsideTables, phrase).not.toContain(phrase);
+      // Our own hosting is Frankfurt (D-02): no statement of where the service is hosted names Ireland. Where a model
+      // call or a sub-processor may run is stated as such (DPA 6.2 lists the AWS EU inference Regions, the
+      // sub-processor list puts Langfuse in Ireland, D-17), never in a hosting statement or a Supabase, Vercel or
+      // Render row.
+      for (const p of await page.locator('main p:not([role="cell"])').allInnerTexts()) {
+        if (/hosted|[Hh]osting/.test(p)) expect(p, p).not.toMatch(/Ireland|eu-west-1/);
+      }
       for (const row of await page.locator('[role="table"] [role="row"]').allInnerTexts()) {
         if (/Supabase|Vercel|Render/.test(row)) expect(row, row).not.toMatch(/Ireland|eu-west-1/);
       }
