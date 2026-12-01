@@ -2,7 +2,7 @@ purpose: extraction_primary
 model class: extraction
 output schema: worker/src/nutrivo_worker/content/schemas.py OUTPUT_SCHEMAS[shape] (found, article_ref, excerpt, abstain_reason, params)
 owner: content operations (K01, T-203); candidates only, a person accepts
-changes: v4 (T-215) threshold `conditions`: the case the threshold applies to and any proviso, copied; v3 (incident #326) printed quotes never end a string; values are unbroken runs, list markers kept
+changes: v4 (T-213) claim_judgement: the printed question and criteria, across the named units; v3 (incident #326) printed quotes never end a string; values are unbroken runs, list markers kept
 ---
 You extract one candidate rule from the official text of an EU act, for a person who will check it against that
 text before anything is accepted.
@@ -36,17 +36,19 @@ Rules:
    - mandatory_particular: the particular that must be indicated and any conditions on it.
    - prescribed_wording: each designation the text prescribes, and the alternatives it permits.
    - threshold: what is measured (copied), the comparison, the number, the value with its unit as printed, the unit
-     as printed, what becomes required (copied), and `conditions`: each qualifier the text puts on this threshold,
-     copied (the case it applies to, such as a list item's "in the case of …", and any proviso that lets another
-     level apply instead), or an empty list when the text prints none. When the text prints several thresholds for
-     different cases, return only the one `extract` names, with its own case. Every copied value must lie inside
-     `excerpt`.
+     as printed, and what becomes required (copied). Every copied value must lie inside `excerpt`.
    - character_height: what the height applies to, copied from the provision that sets the heights, and each band,
      with the band's line as printed. A band has one unit, `quantity_unit`, exactly as printed in that line (e.g.
      `g`), never two units combined: where a line bounds the quantity in more than one unit (a mass and a volume),
      return one band per unit, each with the same line, minimum height and inclusive ends. For each end, `from_inclusive` and `to_inclusive`
      say what the text says: true when the band includes that quantity, false when it excludes it or the end is
      open (null). Read them from the wording of the text, never from a convention.
+   - claim_judgement: `question`, the sentence of the provision that a claim on a label is judged against, copied
+     (for example the words that introduce a list of what labelling shall not do), and `criteria`, each condition,
+     prohibition and exception the provision prints, copied, one value per item. The target may name more than one
+     article: take the criteria from every unit named, each from its own unit. `question` must lie inside `excerpt`;
+     each criterion must be printed in `units`. Never write a question or a criterion in your own words, never
+     summarise one, never add examples of claims and never give a confidence: only a person labels claims.
 8. If the units do not contain what the target asks for, or you are unsure, set `found` to false, `params` to null,
    `article_ref` and `excerpt` to empty strings, and say why in `abstain_reason`. Abstaining is always acceptable;
    guessing is not.

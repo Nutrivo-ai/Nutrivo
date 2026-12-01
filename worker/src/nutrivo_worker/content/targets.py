@@ -20,10 +20,12 @@ import yaml
 
 from ..errors import SafeError
 
-# Shapes extracted here. claim_judgement needs the claims evaluation harness (T-501) and additive_condition the
-# EU Register of Feed Additives import (T-202): both are reported as skipped, never extracted half-way.
-EXTRACTED_SHAPES = ("mandatory_particular", "prescribed_wording", "threshold", "character_height")
-NOT_EXTRACTED = {"claim_judgement": "needs_claims_harness", "additive_condition": "needs_additive_register"}
+# Shapes extracted here. additive_condition is extracted from its act with the stored EU Register of Feed Additives
+# snapshot beside it (T-212). claim_judgement extracts only the printed question and criteria (T-213); its labelled
+# examples and min_confidence are never extracted.
+EXTRACTED_SHAPES = ("mandatory_particular", "prescribed_wording", "threshold", "character_height",
+                    "additive_condition", "claim_judgement")
+NOT_EXTRACTED: dict[str, str] = {}
 # Copyrighted industry texts (docs/12, D-10): never a source, whatever a file says.
 REFUSED_SOURCES = re.compile(r"\b(fediaf|aafco)\b", re.IGNORECASE)
 

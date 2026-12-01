@@ -138,7 +138,7 @@ def test_K02_must_1_T215_tiers_go_to_a_person_and_a_missing_proviso_is_a_disagre
     assert extract.unverified_fields("threshold", tier_answer(ITEMS[0], []), ANNEX_I) == []
     assert all(r.agree for k, r in results.items() if k != "EU.767.MOISTURE")
     first = store.rows[("src-en", "EU.767.MOISTURE_MILK")]["first_value"]
-    assert first["verified"] and first["prompt_version"] == "extraction_primary.v4"
+    assert first["verified"] and first["prompt_version"] == "extraction_primary.v5"
     assert first["extraction"]["params"]["conditions"][0] == PROVISO
 
 
