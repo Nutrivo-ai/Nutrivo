@@ -22,13 +22,18 @@ export function toJobChecks(rows: Row[]): JobCheck[] {
   return rows.map((r) => ({
     nodeId: r.node_id,
     language: r.language,
-    labelState: r.label_state === "action" ? "action" : clear(r) ? "clear" : "not_assessed",
-    open: r.check_findings?.[0]?.count ?? 0,
+    // As Fix mode: a panel that is not readable reads Not assessed ("Couldn't read"), whatever the engine counted.
+    labelState: !readable(r) ? "not_assessed" : r.label_state === "action" ? "action" : clear(r) ? "clear" : "not_assessed",
+    open: readable(r) ? r.check_findings?.[0]?.count ?? 0 : 0,
   }));
 }
 
+function readable(r: Row): boolean {
+  return r.artwork_panels?.status === "extracted";
+}
+
 function clear(r: Row): boolean {
-  return r.label_state === "clear" && (r.withheld_rule_keys ?? []).length === 0 && r.artwork_panels?.status === "extracted";
+  return r.label_state === "clear" && (r.withheld_rule_keys ?? []).length === 0 && readable(r);
 }
 
 export async function readJobChecks(db: Db, jobId: string): Promise<JobCheck[]> {

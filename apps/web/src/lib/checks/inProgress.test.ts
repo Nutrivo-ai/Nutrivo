@@ -220,6 +220,9 @@ describe("Check in progress: the finished chips, per market from the job's own c
     expect(state({ withheld_rule_keys: ["eu.767.claim.x"] })).toBe("not_assessed");
     expect(state({ artwork_panels: { status: "not_assessable" } })).toBe("not_assessed");
     expect(state({ artwork_panels: null })).toBe("not_assessed");
+    // An unreadable panel the engine counted as Action needed reads Not assessed, as Fix mode's "Couldn't read" does.
+    const unreadable = toJobChecks([{ ...row, label_state: "action", withheld_rule_keys: [], artwork_panels: { status: "not_assessable" }, check_findings: [{ count: 2 }] }]);
+    expect(marketResults(unreadable)).toEqual([{ nodeId: "EU-SE", state: "not_assessed", open: 0, actionLanguages: [] }]);
   });
 
   it("[T-1115] markets read by name; a node that is not one country keeps its id", () => {
