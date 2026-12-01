@@ -178,9 +178,9 @@ target × source. It never writes a rule.
   The schema has no labelled `examples` and no `min_confidence`: the act prints neither and the model never supplies
   them. T-213 is scoped to `question` and `criteria` (founder decision on #417, 1 Dec 2026); how a person supplies
   `examples` and `min_confidence` is T-217. Until it lands, a version accepted from the extraction alone is
-  refused by the harness and the evaluator
-  (`RuleSpecInvalid`), and real checks stay withheld `claim_not_evaluated` until a harness threshold record exists
-  (#209 Q1). Every claim candidate goes to `needs_review`.
+  refused (`RuleSpecInvalid`): the harness exits 2, and in a check the evaluator reads the params before the threshold,
+  so the rule is withheld `evaluator_error` (reported to Sentry), never Clear, with no model call. Once `examples` and
+  `min_confidence` are present it is withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
 - **Not extracted yet.** `additive_condition` targets (`needs_additive_register`, T-202). Fixtures for the reviewer are drafted after
   acceptance by `nutrivo fixtures draft` (docs/05 §Proposed and confirmed).
 - **Idempotent.** There is one candidate per (source_id, rule key), under an advisory lock.
