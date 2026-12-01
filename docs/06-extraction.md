@@ -177,7 +177,8 @@ and is about 30 times slower. The founder decision on #39 made it development-on
 ## The extract job (T-303)
 `worker/src/nutrivo_worker/handlers/extract.py`, registered for the `extract` kind that app.register_artwork enqueues.
 - **Input.** The payload is `{artwork_version_id}`. The bytes come from the private `artwork` bucket with the service
-  role. They are read only from the artwork's own content-addressed path, `<workspace>/<product>/<sha256>.<pdf|png|jpg>`.
+  role. They are read only from the artwork's own content-addressed path,
+  `<workspace>/<product>/<sha256>.<pdf|png|jpg|heic|tif>`.
   Since #179 (DB-7) register_artwork refuses a malformed path (22023) and any path naming another workspace or product
   (42501); the service role still reads past Storage RLS, so the worker keeps its own check and any other path fails
   the job before a fetch. The bytes must hash to `file_sha256`.
@@ -186,9 +187,23 @@ and is about 30 times slower. The founder decision on #39 made it development-on
   retries through the runtime (5 attempts, backoff).
 - **No retry from the screen yet.** A failed job stays failed: registering the same bytes again returns the same
   artwork version and its job. A retry needs an RPC (db follow-up, #41), so the screen offers no "try again" for it.
-- **Raster uploads.** PNG and JPEG are typed by their magic numbers and never reach pdfium. They are one panel,
-  not_assessable `rasterised`, bbox `[0, 0, 0, 0]`, with no page count or size, because geometry is never guessed
-  (D01.fail.1). Every other file goes to the engine, which names one it cannot open `unreadable`.
+- **Accepted types (founder request, 1 Dec 2026).** The browser types a file by its bytes (apps/web/src/lib/artwork/upload.ts):
+  | Upload | Bytes | Stored as | Extraction |
+  |---|---|---|---|
+  | PDF | `%PDF-` | `.pdf`, application/pdf | the engine |
+  | Illustrator `.ai`, PDF-compatible | `%PDF-` | `.pdf`, application/pdf (the file name keeps `.ai`) | the engine, as the PDF it is |
+  | Illustrator `.ai`, PostScript only | `%!PS` | refused in the browser: "Save the Illustrator file with 'Create PDF Compatible File' on, or export a PDF" | – |
+  | PNG, JPEG | signature, SOI | `.png`, `.jpg` | raster |
+  | HEIC/HEIF (iPhone photos) | ISO-BMFF `ftyp` with major brand heic, heix, mif1, msf1 or hevc | `.heic`, image/heic | raster |
+  | TIFF | `II*\0` or `MM\0*` | `.tif`, image/tiff | raster |
+
+  HEIC and TIFF are stored as they are, not converted: nothing reads their pixels at launch, so a converter would be
+  a new dependency for no result. The artwork bucket has no MIME allow-list (only the 50 MiB limit) and
+  register_artwork checks the path, not the type, so no migration was needed.
+- **Raster uploads.** PNG, JPEG, HEIC/HEIF and TIFF are typed by their magic numbers and never reach pdfium. They are
+  one panel, not_assessable `rasterised`, bbox `[0, 0, 0, 0]`, with no page count or size, because geometry is never
+  guessed (D01.fail.1). Photos are not read at launch (D-15: no OCR geometry); the screen's remedy says so and asks for
+  the print PDF with live text. Every other file goes to the engine, which names one it cannot open `unreadable`.
 - **Persisting.** One transaction inserts the `app.extraction_runs` row first, `on conflict (idempotency_key) do
   nothing`, then its panels, their text objects (`reading_order` in content order) and `artwork_versions.page_count`
   and `page_size_mm` (the first page). The key is the engine's key plus the artwork version id, so the same file in two

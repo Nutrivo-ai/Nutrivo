@@ -12,7 +12,8 @@ export const metadata: Metadata = { title: "Check in progress · Nutrivo" };
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
-// S-NV2-024 Check in progress (spec/screens.yaml; design: product/Nutrivo 2.0.dc.html, screen "prog"), T-1111, D04.
+// Check in progress: S-CHK-001 to 006 (D-33, T-1115; design: product/Nutrivo Check in Progress*.dc.html), first built
+// as S-NV2-024 in T-1111. D01, D04.
 // [check] is the app.jobs id of the product's check job (issue 353, option b): RunCheck comes here after app.request_check.
 // Everything is read under the person's session: a job of another workspace or product, or one about a market outside
 // their scope (app.jobs read_scoped, T-409), is not returned, and reads the same as one that never existed. A read
@@ -45,7 +46,7 @@ async function read(db: Db, workspaceId: string, productId: string, jobId: strin
   const { data: job, error } = await db
     .schema("app")
     .from("jobs")
-    .select("id, kind, status, progress, last_error, attempts, created_at, node_ids, payload")
+    .select("id, kind, status, progress, last_error, attempts, created_at, updated_at, node_ids, payload")
     .eq("id", jobId)
     .eq("kind", "check")
     .eq("product_id", product.id)
@@ -54,10 +55,12 @@ async function read(db: Db, workspaceId: string, productId: string, jobId: strin
   if (error) throw new ShellReadError("check job", error);
   if (!job) return null;
   const payload = (job.payload ?? {}) as { artwork_version_id?: string; ruleset_version?: string; request_id?: string };
+  const label = await checkedLabel(db, product.id, payload.artwork_version_id);
   return {
     product: product.name,
-    markets: (job.node_ids ?? []).length,
-    languages: await printedLanguages(db, product.id, payload.artwork_version_id),
+    artwork: label.artwork,
+    // The worker takes the markets in sorted order (worker handlers/check.py), each against every panel.
+    scope: { nodeIds: [...new Set(job.node_ids ?? [])].sort(), panels: label.panels, languages: label.languages },
     rulesetVersion: typeof payload.ruleset_version === "string" ? payload.ruleset_version : null,
     // private.enqueue stamps the request that queued the job; carried on so the watcher's events keep it (docs/17).
     requestId: typeof payload.request_id === "string" ? payload.request_id : null,
@@ -68,16 +71,25 @@ async function read(db: Db, workspaceId: string, productId: string, jobId: strin
       last_error: job.last_error,
       attempts: job.attempts,
       created_at: job.created_at,
-    } satisfies JobRow & { created_at: string },
+      updated_at: job.updated_at,
+    } satisfies JobRow & { created_at: string; updated_at: string },
   };
 }
 
-/** The printed languages of the checked artwork's extracted panels: the heading's "× N languages". */
-async function printedLanguages(db: Db, productId: string, artworkId: string | undefined): Promise<number> {
-  if (!artworkId) return 0;
+/**
+ * The checked artwork and its extraction's panels: the job runs every market against every panel of the run (worker
+ * engine/store.py), so their count makes the total; the languages found are those of the extracted panels.
+ */
+async function checkedLabel(db: Db, productId: string, artworkId: string | undefined) {
+  const none = { artwork: null, panels: 0, languages: [] as string[] };
+  if (!artworkId) return none;
   const artwork = await readArtwork(db, productId, artworkId);
-  const run = artwork?.run;
-  if (!run || (run.status !== "succeeded" && run.status !== "partial")) return 0;
+  if (!artwork) return none;
+  const found = { ...none, artwork: { version: artwork.version, fileName: artwork.fileName } };
+  const run = artwork.run;
+  // As the worker (engine/store.py): the latest run counts once it is no longer queued or running, whatever its outcome.
+  if (!run || run.status === "queued" || run.status === "running") return found;
   const panels = await readPanels(db, run.id);
-  return new Set(panels.filter((p) => p.status === "extracted" && p.language).map((p) => p.language)).size;
+  const languages = [...new Set(panels.filter((p) => p.status === "extracted" && p.language).map((p) => p.language!))];
+  return { ...found, panels: panels.length, languages };
 }

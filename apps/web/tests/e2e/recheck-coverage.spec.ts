@@ -148,13 +148,13 @@ async function allowanceOf(ws: string) {
 const short = (sha: string) => `${sha.slice(0, 4)}…${sha.slice(-4)}`;
 const bar = (page: Page) => page.locator("[data-run-check]");
 
-/** Runs the check from the bar, follows it on Check in progress (S-NV2-024, T-1111) and waits for it to finish. */
+/** Runs the check from the bar, follows it on Check in progress (S-CHK, T-1115) and waits for it to finish. */
 async function runFromBar(page: Page) {
   await expect(bar(page).getByRole("button", { name: "Run the check" })).toBeEnabled();
   await bar(page).getByRole("button", { name: "Run the check" }).click();
   await expect(page).toHaveURL(/\/checks\/[0-9a-f-]{36}$/);
   await expect(page.locator("[data-check-terminal]")).toBeVisible({ timeout: STEP_MS });
-  await expect(page.getByRole("link", { name: "Open the report" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Fix mode" })).toBeVisible();
 }
 
 /** Back to Upload & scope from Check in progress. */
@@ -225,7 +225,7 @@ test.describe("re-check a revision, and coverage per product", () => {
     await page.reload();
     await expect(bar(page).getByRole("heading", { level: 2 })).toHaveText("1 product × 2 jurisdiction nodes × 3 languages, answered in one pass");
     await runFromBar(page);
-    await page.getByRole("link", { name: "Open the report" }).click();
+    await page.getByRole("link", { name: "Open Fix mode" }).click();
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${productId}/report$`));
 
     // The report reads the revision's check: one set per market × printed panel, pinned to the new artwork.
