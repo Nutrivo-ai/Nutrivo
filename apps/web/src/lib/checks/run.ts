@@ -115,7 +115,7 @@ export function describeCheckJob(row: JobRow | null): CheckJobView {
 /** last_error holds codes and ids only; the person sees what it means, never the raw text. */
 export function failedReason(lastError: string | null): string {
   if (lastError?.includes("P0003")) {
-    return "The ruleset this check was pinned to is not released, so nothing was assessed. Run the check again.";
+    return "The ruleset this check was pinned to is not released, so nothing was assessed.";
   }
-  return "The check stopped after its retries, and wrote nothing. Earlier checks are unchanged. Run the check again.";
+  return "The check stopped after its retries, and wrote nothing. Earlier checks are unchanged.";
 }

@@ -328,7 +328,58 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   Artefacts label and the Report of Check card title against the S-NV2-018 baseline; the row model in
   `src/lib/exports/reports.test.ts`.
 
+### Built in T-1115: Check in progress as S-CHK-001 to 006 (D-33; same files, plus `apps/web/src/lib/checks/results.ts`)
+- **The design's four steps**, from what the job and the extraction already hold:
+  - Label read.
+  - Panels and languages found: the checked run's panels, and the languages of its extracted panels by name.
+  - Markets and languages checked: the job's live `progress.checks`, which the worker heartbeats after every market × panel, against markets × the run's panels, which is the total the worker iterates. It is drawn as one segment per market in the worker's (sorted) order, with Checked, Checking, Waiting or Stopped.
+  - Result.
+  Each step is done, active, waiting or stopped, with the design's marks. Naming the market-and-panel pair being checked still needs a per-check event, so the screen shows counts only, as the build notes say.
+- **Time from the job's own timestamps (D-33).**
+  - "Checked in n seconds" is `updated_at − created_at`; the worker sets `updated_at` when it ends the job. It heads the finished state and the Result step.
+  - The stamp line reads "Queued at" or "Requested … · n elapsed" while the job runs, and "· finished" or "· failed" once it ends.
+  - The job has no started-at timestamp, so the stamp says Requested where the design says Started.
+  - `JOB_COLUMNS` now carries `created_at` and `updated_at`.
+- **States.**
+  - Queued: every step waits.
+  - Running: `role=status` with "n of N market and language checks done".
+  - Slow: still running past `spec/nfr.yaml` `check_completion_p95_s` (120 s), with "keeps running if you leave" and Back to product.
+  - Finished: Checked in n seconds, and per-market chips from the job's own `app.checks` rows. A market is Action needed with its open items and the panel languages; it is Not assessed when any panel is; it is Label clear only when every panel is clear. A panel counts as clear by the same rule as Fix mode (`lib/report/fix.ts`): the engine's own `label_state` clear, no `withheld_rule_keys` and its panel readable (`extracted`); a panel that is not readable reads Not assessed even where the engine counted Action needed (Fix mode's "Couldn't read"); anything else reads Not assessed. The open count is the panel's `check_findings` in state action, where Fix mode counts the items it can render, so in a rare case the two counts can differ; the state cannot. The heading follows the same rule once the chips are read (`settled`): a job the engine counted as done whose every market reads Not assessed shows as withheld and stays, and the screen moves on to Fix mode only after the results are read. Then on to Fix mode (the label report) after 1.5 s, or straight away under reduced motion.
+  - Withheld: says nothing is Clear and stays.
+  - Failed: `role=alert` with "stopped at n of N, no results were saved", the plain reason, the job id as the error reference, what starts a new check, and Back to product. No Retry check (below).
+  - Stalled and unreadable: as in T-1111.
+- **No Retry check (founder decision on #369, 1 Dec 2026, option (a); spec/screens.yaml S-CHK-001 to 006 amended to match in #424, merged 1 Dec 2026).** The design and the build notes have Retry check request a new check through `app.request_check`. But a failed job's idempotency key is unchanged until the artwork, ruleset, classification, markets or formula change, and `private.enqueue` returns the existing failed job, so the button could not start a new check. It is left out rather than shown doing nothing. The alert says instead that a new check starts when the label or its scope changes (a new revision, or a change of markets). Requeuing a failed job (as `request_envelope` does) may come later as its own task, and the control would come back with it.
+- **The Not assessed chip does not link to gaps itself.** It summarises markets (for example "Not assessed · Austria, Germany"), so it has no single gap to link to. Each market's gaps are linked from Fix mode, which Open Fix mode, right under the chips, opens. This is a deliberate exception to "every Not assessed links to its coverage gap", made at the market-summary level.
+- **The finished status waits for its results.** Until the chips are read, the screen still shows the check as running (and its status region is `aria-busy`), so a job that turns out withheld is never shown or announced as Finished first. The stamp line is hidden until then too. The results are read up to three times (1 s, then 3 s apart) before the screen says they cannot be read, pointing to Fix mode.
+- **The panel count is read when the page loads.** If a newer extraction of the same artwork version starts after the job was queued, the total can differ from what the worker counted. This is rare; the web sorts runs by `created_at` and the worker also breaks ties by `id`. A per-check event (the backend request above) would remove the need to recount.
+- **A retried attempt's count.** The worker does not reset `progress` when it claims a retry, so a retry that is running shows the last attempt's count until its first heartbeat, and a retry that fails before one reports "stopped at n" with that earlier n. A queued retry shows 0 (`fromJob`). Resetting `progress` on claim is a worker change.
+- **Panels counted** from the artwork's latest extraction run once it is no longer queued or running, whatever its outcome, as the worker does (`engine/store.py`). With no panels read, Panels and languages found waits rather than showing done.
+- **Motion.** The active step and its market segment pulse through `.chk-live`, which `globals.css` animates only under `prefers-reduced-motion: no-preference`.
+- **Layout.** The built rail is kept, and the design's own menu and breadcrumb are not built. The label column shows the checked artwork's version and file name: there is no rendered pack image yet. The column is hidden on a phone, where the steps take the full width (S-CHK-006). Radii are Cobalt's 3 px, not the design's 10 px.
+- **Tests:**
+  - `tests/e2e/check-progress.spec.ts`:
+    - `D04.main` through the steps to Fix mode, with the per-market chips;
+    - queued then running counted over Realtime;
+    - reduced motion;
+    - slow;
+    - finished with Checked in 38 seconds, including under reduced motion, and opened after it finished (it stays);
+    - `D04.fail.1`, with no Retry check;
+    - no-permission;
+    - the no-dead-controls crawl;
+    - 390 px;
+    - the visual comparison (docs/20 §4), regions measured from each design file at 1600 px (the phone strip for S-CHK-006), every edge on a whole pixel:
+      S-CHK-001 the "Label check · Running" eyebrow, the "Checking the label" headline and the Label read step;
+      S-CHK-002 the Queued eyebrow and headline;
+      S-CHK-003 the "Running · slow" eyebrow, the "Still checking" headline and the slow note's sentence (its link is Cobalt's, not the design's underlined blue);
+      S-CHK-004 the Finished eyebrow and the Label read step (Open Fix mode is the kit's md button, 13.5 px, not the design's 15 px one, so it is checked by content);
+      S-CHK-005 the Failed eyebrow and the "Check failed" headline (the alert's action row is not compared: the design's Retry check is left out);
+      S-CHK-006 the failed frame's "Check failed" headline at 390 px.
+      The steps' counts, chips, timestamps and headlines with a time carry the design's demo figures and are checked by content.
+  - `src/components/checks/CheckInProgress.test.tsx` renders every state.
+  - `src/lib/checks/inProgress.test.ts` covers the steps, segments, slow (against `spec/nfr.yaml`) and the timing.
+
 ### Built in T-1111: Check in progress (`apps/web/src/components/checks/CheckInProgress.tsx`, `apps/web/src/lib/checks/inProgress.ts`)
+Superseded on screen by T-1115 above; the routing, the reads under RLS, Realtime and the stalled and unreadable states stay as written here.
 - **S-NV2-024 Check in progress** at `/w/[workspace]/products/[product]/checks/[check]`, where `[check]` is the
   `app.jobs` id of the product's `check` job (founder decision on #353, option b, 26 Nov 2026). Run the check on
   S-NV2-002 calls `app.request_check` and goes here; the bar no longer follows the job itself. The job is read under
