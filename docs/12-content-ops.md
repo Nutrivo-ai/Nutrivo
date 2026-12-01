@@ -186,10 +186,10 @@ target × source. It never writes a rule.
   byte-identical to an earlier pull reuses that earlier `ref.sources` row (and its older `created_at`) and moves the
   rows it supports back to it, while rows only a later pull wrote stay on that later pull as `stale`. The snapshot is
   then the later pull with only its stale rows: fewer strings and the wrong pull pinned, so more additives withheld,
-  never a false Clear. Choosing the pull of the last import needs that import recorded (a migration): a follow-up task, not yet in plan/tasks.yaml.
+  never a false Clear. Choosing the pull of the last import needs that import recorded (a migration): a follow-up.
   `EU.1831.ADDITIVE_AUTHORISED` names no unit of Reg. 1831/2003 yet, so it is skipped `no_units_named` until a person
   names one in content/candidates/eu-core.yaml. Founder decision on #416 (1 Dec 2026): T-212 ships without it; naming
-  the article (Q1) and settling Q2–Q5 (species keys, language, re-import, other checks) move to T-216.
+  the article (Q1) and settling Q2–Q5 (species keys, language, re-import, other checks) move to a follow-up task.
 - **Not extracted yet.** `claim_judgement` targets are skipped (`needs_claims_harness`; the harness itself is in place,
   docs/07, but no task yet extracts claim_judgement params). Fixtures for the reviewer are drafted after
   acceptance by `nutrivo fixtures draft` (docs/05 §Proposed and confirmed).
