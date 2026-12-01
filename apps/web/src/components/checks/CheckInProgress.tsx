@@ -69,6 +69,10 @@ export function CheckInProgress(props: CheckInProgressProps) {
   const results = useJobResults(db, props.initial.id, rawFinished, props.requestId);
   // Done or withheld by the chips' own rule, once they are read (lib/checks/inProgress.ts settled).
   const view = settled(raw, results.status === "ok" ? results.markets : null);
+  // Until the results are read, the screen still shows the check as running, so neither Finished nor Withheld is ever
+  // shown (or announced) and then taken back.
+  const settling = rawFinished && results.status === "loading";
+  const shown: ProgressView = settling && rawFinished ? { kind: "running", checks: raw.checks } : view;
   const terminal = isTerminal(view);
   const now = useNow(!terminal);
   const reduced = useReducedMotion();
@@ -98,13 +102,13 @@ export function CheckInProgress(props: CheckInProgressProps) {
         artwork={props.artwork}
         scope={props.scope}
         jobId={props.initial.id}
-        view={view}
+        view={shown}
         slow={isSlow(view, createdAt, now)}
         took={took}
         stamp={now === null ? null : stampFor(view, createdAt, updatedAt, now)}
         results={results.status === "ok" ? results.markets : null}
         resultsUnreadable={results.status === "error"}
-        settling={rawFinished && results.status === "loading"}
+        settling={settling}
         moving={moving}
         report={report}
         onCheckAgain={() => setGeneration((g) => g + 1)}
