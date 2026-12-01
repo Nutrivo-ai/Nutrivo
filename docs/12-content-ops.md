@@ -181,8 +181,30 @@ target × source. It never writes a rule.
   refused (`RuleSpecInvalid`): the harness exits 2, and in a check the evaluator reads the params before the threshold,
   so the rule is withheld `evaluator_error` (reported to Sentry), never Clear, with no model call. Once `examples` and
   `min_confidence` are present it is withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
-- **Not extracted yet.** `additive_condition` targets (`needs_additive_register`, T-202). Fixtures for the reviewer are drafted after
-  acceptance by `nutrivo fixtures draft` (docs/05 §Proposed and confirmed).
+- **Additive rules (T-212).** An `additive_condition` target is extracted from its act's named units like any other,
+  with its own prompts (`additive_extraction_primary.v1`, `additive_extraction_secondary.v1`) and a second data block:
+  the distinct species strings of the `ref.feed_additives` rows written from the newest stored register pull (rows
+  only an older pull wrote are left out). `check` and the article come from the act; `species_wordings.dog` and
+  `.cat` are register strings, and each must equal one of that snapshot's strings exactly, unsplit, or the
+  extraction is withheld `species_not_in_register`. `additives` is never extracted (absent: every additive of the formula),
+  nor is `max_content`, which the register does not serve: `within_max_content` stays withheld `data_missing`
+  (docs/05). The candidate pins the pull as `first_value.register` (source_id, sha256 and every species string the
+  first key read) and always goes to `needs_review`. With no register imported the target is withheld
+  `register_not_imported` and no model is called. A second key resumed after a failure reads the pinned strings,
+  never a newer import, so both keys always read one pull and the candidate can still complete; a first value without
+  them (never written by this code) is withheld `register_not_pinned` and stays for a person to reject in K03.
+  `check` is a choice among the evaluator's checks, not a printed value: only the excerpt is checked against the act,
+  so the reviewer confirms `check` against the excerpt; the second key's comparison shows where the keys differ on it.
+  The candidate's source is the act's stored EUR-Lex text, so `app.accept_candidate` takes it as it takes any other.
+  Known limitation: the snapshot is the register source with the latest `created_at` that still has rows. A re-import
+  byte-identical to an earlier pull reuses that earlier `ref.sources` row (and its older `created_at`) and moves the
+  rows it supports back to it, while rows only a later pull wrote stay on that later pull as `stale`. The snapshot is
+  then the later pull with only its stale rows: fewer strings and the wrong pull pinned, so more additives withheld,
+  never a false Clear. Choosing the pull of the last import needs that import recorded (a migration): a follow-up.
+  `EU.1831.ADDITIVE_AUTHORISED` names no unit of Reg. 1831/2003 yet, so it is skipped `no_units_named` until a person
+  names one in content/candidates/eu-core.yaml. Founder decision on #416 (1 Dec 2026): T-212 ships without it; naming
+  the article (Q1) and settling Q2–Q5 (species keys, language, re-import, other checks) move to a follow-up task.
+- **Reviewer fixtures.** They are drafted after acceptance by `nutrivo fixtures draft` (docs/05 §Proposed and confirmed).
 - **Idempotent.** There is one candidate per (source_id, rule key), under an advisory lock.
   - A candidate with both values gives `unchanged`, with no model call.
   - The first value is stored before the second key runs. A failed second key (for example `model_unavailable`) is

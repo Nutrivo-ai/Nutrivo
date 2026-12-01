@@ -13,6 +13,13 @@ For each target × stored source (one per language):
 5. The candidate is `pending`, or `needs_review` on any disagreement and for every threshold and prescribed wording
    (D-10). Nothing here sets `accepted` or writes ref.rules or ref.rule_versions: acceptance is a person's (K03).
 
+additive_condition (T-212) is extracted the same way, with its own prompts (`additive_extraction_*`) and the stored
+EU Register of Feed Additives beside the act: `check` comes from the act's units, `species_wordings` from the species
+strings of the latest imported register pull (ref.feed_additives), each of which must be one of those strings
+exactly or the result is withheld (`species_not_in_register`). Without an imported register nothing is extracted
+(`register_not_imported`). The candidate pins the pull (source_id, sha256 and the strings read), a resumed second key
+reads those pinned strings, and the candidate always goes to a person.
+
 Idempotent per (source_id, rule key): a candidate with both values is `unchanged`, one with the first value only
 resumes at the second, and a decided one is never touched. Every pair ends in a visible state with a reason code."""
 from __future__ import annotations
@@ -32,17 +39,21 @@ from ..errors import ModelError, SafeError
 from ..logs import get_logger, kv
 from ..models import ModelResult, Models
 from . import articles
-from .schemas import IN_UNITS, NUMBERS, OUTPUT_SCHEMAS, VERBATIM
+from .schemas import IN_UNITS, NUMBERS, OUTPUT_SCHEMAS, REGISTER, VERBATIM
 from .targets import REFUSED_SOURCES, Target
 
 log = get_logger(__name__)
 
 PROMPT_VERSION = "v4"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213)
 PRIMARY, SECONDARY = "extraction_primary", "extraction_secondary"
+# additive_condition reads the register snapshot beside the act, so it has its own prompts (T-212).
+ADDITIVE_PRIMARY, ADDITIVE_SECONDARY, ADDITIVE_PROMPT_VERSION = (
+    "additive_extraction_primary", "additive_extraction_secondary", "v1")
 OPEN_DECISIONS = ("pending", "needs_review")          # the only decisions extraction ever writes
-# Extracted twice and always reviewed: thresholds and prescribed wordings (D-10), and the printed criteria a claim is
-# judged against (T-213), which a person completes before the harness can measure them.
-REVIEW_SHAPES = ("threshold", "prescribed_wording", "claim_judgement")
+# Extracted twice and always reviewed: thresholds and prescribed wordings (D-10); additive_condition, whose species
+# strings are a reading of the register a person must confirm (T-212); and the printed criteria a claim is judged
+# against (T-213), which a person completes before the harness can measure them.
+REVIEW_SHAPES = ("threshold", "prescribed_wording", "additive_condition", "claim_judgement")
 
 Status = Literal["stored", "updated", "unchanged", "extracted", "skipped", "withheld", "failed"]
 
@@ -68,6 +79,14 @@ class SourceRow:
 
 
 @dataclass(frozen=True)
+class RegisterSnapshot:
+    """The species strings of ref.feed_additives rows written from one stored register entries pull (T-202)."""
+    source_id: str
+    sha256: str | None
+    species: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Candidate:
     id: str
     first_value: dict[str, Any] | None
@@ -78,6 +97,10 @@ class Candidate:
 class SourceReader(Protocol):
     def sources(self, act: str, languages: list[str] | None) -> list[SourceRow]: ...
     def body(self, row: SourceRow) -> bytes: ...
+
+
+class RegisterReader(Protocol):
+    def snapshot(self) -> RegisterSnapshot | None: ...
 
 
 class CandidateStore(Protocol):
@@ -223,6 +246,27 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
     return missing
 
 
+def register_unverified(shape: str, output: dict[str, Any], register: RegisterSnapshot | None) -> list[str]:
+    """The REGISTER fields holding a string that is not one of the stored snapshot's species strings exactly."""
+    paths = REGISTER.get(shape, ())
+    if not paths:
+        return []
+    known = set(register.species) if register else set()
+    params = output.get("params") or {}
+    return [f"params.{path}" for path in paths
+            if any(v not in known for v in _verbatim_values(params, path))
+            or _non_strings(params, path)]
+
+
+def _non_strings(params: Any, path: str) -> bool:
+    head, _, rest = path.partition(".")
+    value = params.get(head) if isinstance(params, dict) else None
+    if rest:
+        return _non_strings(value, rest) if isinstance(value, dict) else value is not None
+    items = value if isinstance(value, list) else [value]
+    return any(not isinstance(v, str) for v in items if v is not None)
+
+
 # ── comparison (K02) ────────────────────────────────────────────────────────────────────────────────
 def _norm(v: Any) -> Any:
     if isinstance(v, str):
@@ -268,24 +312,44 @@ class Extracted:
     verified: bool
 
 
-def _inputs(target: Target, row: SourceRow, units: dict[str, articles.Unit]) -> dict[str, Any]:
-    return {"target": {"key": target.key, "shape": target.shape, "domain": target.domain,
-                       "named_in": target.candidate_source, "extract": target.extract or ""},
-            "language": row.language or "",
-            "units": "\n\n".join(f"[{u.label}]\n{u.text}" for u in units.values())}
+def _inputs(target: Target, row: SourceRow, units: dict[str, articles.Unit],
+            register: RegisterSnapshot | None) -> dict[str, Any]:
+    inputs: dict[str, Any] = {
+        "target": {"key": target.key, "shape": target.shape, "domain": target.domain,
+                   "named_in": target.candidate_source, "extract": target.extract or ""},
+        "language": row.language or "",
+        "units": "\n\n".join(f"[{u.label}]\n{u.text}" for u in units.values())}
+    if target.shape in REGISTER and register is not None:
+        inputs["register"] = {"name": "EU Register of Feed Additives", "source_id": register.source_id,
+                              "species": list(register.species)}
+    return inputs
 
 
-def _extract(models: Models, purpose: str, target: Target, row: SourceRow, units: dict[str, articles.Unit],
-             store: CandidateStore | None) -> Extracted:
-    res: ModelResult = models.call_full(purpose, PROMPT_VERSION, _inputs(target, row, units),
+def prompts_for(shape: str, key: Literal["primary", "secondary"]) -> tuple[str, str]:
+    """(purpose, prompt version) of the first or second key for a shape."""
+    if shape == "additive_condition":
+        return (ADDITIVE_PRIMARY if key == "primary" else ADDITIVE_SECONDARY), ADDITIVE_PROMPT_VERSION
+    return (PRIMARY if key == "primary" else SECONDARY), PROMPT_VERSION
+
+
+def _extract(models: Models, key: Literal["primary", "secondary"], target: Target, row: SourceRow,
+             units: dict[str, articles.Unit], store: CandidateStore | None,
+             register: RegisterSnapshot | None = None) -> Extracted:
+    purpose, version = prompts_for(target.shape, key)
+    res: ModelResult = models.call_full(purpose, version, _inputs(target, row, units, register),
                                         OUTPUT_SCHEMAS[target.shape], store=store)
     text = "\n".join(u.text for u in units.values())
     output, recovered = as_printed(target.shape, res.raw_output, text)
-    missing = unverified_fields(target.shape, output, text) if output.get("found") else []
+    missing = (unverified_fields(target.shape, output, text) + register_unverified(target.shape, output, register)
+               if output.get("found") else [])
     value = {"extraction": output, "verified": not missing, "unverified_fields": missing,
              "printed_fields": recovered,
-             "prompt_version": f"{purpose}.{PROMPT_VERSION}", "model_id": res.model_id, "provider": res.provider,
+             "prompt_version": f"{purpose}.{version}", "model_id": res.model_id, "provider": res.provider,
              "input_hash": res.input_hash, "source_sha256": row.sha256, "units": list(units)}
+    if target.shape in REGISTER and register is not None:
+        # The strings the key read, pinned whole: a resumed second key reads these, never a newer import.
+        value["register"] = {"source_id": register.source_id, "sha256": register.sha256,
+                             "species": list(register.species)}
     return Extracted(value, output, not missing)
 
 
@@ -298,7 +362,7 @@ def _trace(target: Target, row: SourceRow) -> Iterator[None]:
 
 
 def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: CandidateStore | None,
-                 models: Models) -> Result:
+                 models: Models, register: RegisterSnapshot | None = None) -> Result:
     base = {"target": target.key, "source_id": row.id, "celex": row.celex, "language": row.language}
     try:
         check_source(row, target.act or "")
@@ -323,21 +387,31 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
             if existing:
                 first_value = existing.first_value or {}
                 first = first_value.get("extraction") or {}
+                if target.shape in REGISTER:
+                    # Both keys read one register pull: a resumed second key reads the strings the first key
+                    # read, pinned in its value, whatever has been imported since.
+                    register = pinned_register(first_value)
+                    if register is None:
+                        return Result(**base, status="withheld",  # type: ignore[arg-type]
+                                      reason="register_not_pinned", candidate_id=existing.id)
                 status: Status = "updated"
             else:
-                one = _extract(models, PRIMARY, target, row, units, store)
+                one = _extract(models, "primary", target, row, units, store, register)
                 if not one.output.get("found"):
                     return Result(**base, status="withheld", reason="not_found")  # type: ignore[arg-type]
                 if not one.verified:
                     log.warning("extraction not verbatim", extra=kv(rule_key=target.key, source_id=row.id,
                                                                      fields=",".join(one.value["unverified_fields"])))
-                    return Result(**base, status="withheld", reason="excerpt_not_in_source")  # type: ignore[arg-type]
+                    reason = ("species_not_in_register" if all(f in _register_paths(target.shape)
+                                                       for f in one.value["unverified_fields"])
+                              else "excerpt_not_in_source")
+                    return Result(**base, status="withheld", reason=reason)  # type: ignore[arg-type]
                 first, first_value, status = one.output, one.value, "stored"
                 if store is not None:   # stored before the second key, so a failed second call resumes there
                     candidate_id = store.insert_first(
                         row.id, target.key, unit_of(first, units),
                         f"{row.celex} {row.language} {first.get('article_ref', '')}".strip(), first_value)
-            two = _extract(models, SECONDARY, target, row, units, store)
+            two = _extract(models, "secondary", target, row, units, store, register)
         fields = compare(first, two.output)
         agree = bool(first_value.get("verified")) and two.verified and all(fields.values())
         decision = "needs_review" if (not agree or target.shape in REVIEW_SHAPES) else "pending"
@@ -353,6 +427,22 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                       decision=decision, disagreements=disagreements or None)
 
 
+def pinned_register(value: dict[str, Any]) -> RegisterSnapshot | None:
+    """The register snapshot a stored first value was extracted with, or None when it does not carry one whole."""
+    pinned = value.get("register")
+    if not isinstance(pinned, dict) or not isinstance(pinned.get("source_id"), str):
+        return None
+    species = pinned.get("species")
+    if not isinstance(species, list) or not species or not all(isinstance(x, str) for x in species):
+        return None
+    sha = pinned.get("sha256")
+    return RegisterSnapshot(pinned["source_id"], sha if isinstance(sha, str) else None, tuple(species))
+
+
+def _register_paths(shape: str) -> set[str]:
+    return {f"params.{p}" for p in REGISTER.get(shape, ())}
+
+
 def unit_of(first: dict[str, Any], units: dict[str, articles.Unit]) -> str:
     """The unit the excerpt was found in ("Art. 15"): ref.rule_candidates.article."""
     excerpt = first.get("excerpt") or ""
@@ -360,13 +450,27 @@ def unit_of(first: dict[str, Any], units: dict[str, articles.Unit]) -> str:
 
 
 def run(targets: Iterable[Target], reader: SourceReader, store: CandidateStore | None, models: Models, *,
-        languages: list[str] | None = None) -> list[Result]:
-    """Every extractable target × its stored sources. A failure is reported and the run goes on."""
+        languages: list[str] | None = None, register: RegisterReader | None = None) -> list[Result]:
+    """Every extractable target × its stored sources. A failure is reported and the run goes on. The register
+    snapshot is read once, and only for a target whose shape needs it."""
     results: list[Result] = []
+    snapshot: RegisterSnapshot | None = None
+    snapshot_read = False
     for target in targets:
         if target.skip_reason:
             results.append(Result(target.key, "skipped", reason=target.skip_reason))
             continue
+        if target.shape in REGISTER:
+            if not snapshot_read:
+                try:
+                    snapshot = register.snapshot() if register is not None else None
+                except Exception as exc:  # noqa: BLE001  visible, reported, the run goes on
+                    results.append(_failed(Result(target.key, "failed"), exc))
+                    continue
+                snapshot_read = True
+            if snapshot is None or not snapshot.species:
+                results.append(Result(target.key, "withheld", reason="register_not_imported"))
+                continue
         try:
             rows = reader.sources(target.act or "", languages)
         except Exception as exc:  # noqa: BLE001  visible, reported, the run goes on
@@ -377,7 +481,8 @@ def run(targets: Iterable[Target], reader: SourceReader, store: CandidateStore |
             continue
         for row in rows:
             try:
-                results.append(extract_pair(target, row, reader, store, models))
+                results.append(extract_pair(target, row, reader, store, models,
+                                            snapshot if target.shape in REGISTER else None))
             except Exception as exc:  # noqa: BLE001
                 results.append(_failed(Result(target.key, "failed", source_id=row.id, celex=row.celex,
                                               language=row.language), exc))

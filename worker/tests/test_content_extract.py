@@ -262,7 +262,7 @@ def test_every_pair_ends_in_a_visible_state(tmp_path):
                                   ("Art. 99",))
     results = extract.run([additive, BATCH, missing_unit], Reader(), Store(), m)
     assert [(r.status, r.reason) for r in results] == [
-        ("skipped", "needs_additive_register"), ("withheld", "not_found"), ("withheld", "units_not_in_source")]
+        ("skipped", "no_units_named"), ("withheld", "not_found"), ("withheld", "units_not_in_source")]
     assert extract.run([BATCH], Reader(rows=[]), Store(), m)[0].reason == "source_not_stored"
     # Dry run: both keys, compared, nothing written.
     m2, _ = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer()})

@@ -3,7 +3,8 @@ params, or `found: false` with a reason. Closed schemas for structured outputs; 
 
 `VERBATIM` names the fields that must be printed in the excerpt exactly (up to whitespace), and the excerpt in the
 stored text: a value the text does not carry was not extracted from it, so it is withheld (non-negotiable 7: never
-from memory, never translated). `NUMBERS` ties each number to the printed field it must be read from."""
+from memory, never translated). `NUMBERS` ties each number to the printed field it must be read from. `REGISTER` names the fields that must be
+strings of the stored EU Register of Feed Additives snapshot instead (additive_condition, T-212)."""
 from __future__ import annotations
 
 from typing import Literal
@@ -59,6 +60,18 @@ class ClaimJudgement(_Closed):
                                             "exactly from the text, one per value")
 
 
+class SpeciesWordings(_Closed):
+    dog: list[str] = Field(description="Register species strings that authorise dogs, each exactly as listed in "
+                                       "`register.species`")
+    cat: list[str] = Field(description="Register species strings that authorise cats, each exactly as listed in "
+                                       "`register.species`")
+
+
+class AdditiveCondition(_Closed):
+    check: Literal["authorised_for_species", "within_max_content", "declaration_required"]
+    species_wordings: SpeciesWordings
+
+
 class _Envelope(_Closed):
     found: bool = Field(description="False when the units given do not contain what is asked; then explain why")
     article_ref: str = Field(description="Exact to the paragraph and point: 'Art. 15(e)' or 'Annex I point 6'")
@@ -86,12 +99,17 @@ class ClaimJudgementExtraction(_Envelope):
     params: ClaimJudgement | None
 
 
+class AdditiveConditionExtraction(_Envelope):
+    params: AdditiveCondition | None
+
+
 OUTPUT_SCHEMAS: dict[str, type[_Envelope]] = {
     "mandatory_particular": MandatoryParticularExtraction,
     "prescribed_wording": PrescribedWordingExtraction,
     "threshold": ThresholdExtraction,
     "character_height": CharacterHeightExtraction,
     "claim_judgement": ClaimJudgementExtraction,
+    "additive_condition": AdditiveConditionExtraction,
 }
 
 VERBATIM: dict[str, tuple[str, ...]] = {
@@ -100,6 +118,13 @@ VERBATIM: dict[str, tuple[str, ...]] = {
     "threshold": ("quantity", "value_text", "unit", "then"),
     "character_height": ("target", "bands.text", "bands.quantity_unit"),
     "claim_judgement": ("question", "criteria"),
+    "additive_condition": (),   # `check` is a choice the second key compares; species strings are REGISTER fields
+}
+
+# Fields read from the stored register snapshot, not from the act (T-212): each string must equal one of the
+# register's species strings exactly, as ref.feed_additives holds it, or the extraction is withheld.
+REGISTER: dict[str, tuple[str, ...]] = {
+    "additive_condition": ("species_wordings.dog", "species_wordings.cat"),
 }
 
 # Verbatim fields checked against the named units rather than the excerpt: a claim rule may be named in more than one
