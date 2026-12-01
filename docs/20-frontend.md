@@ -575,6 +575,17 @@ Superseded on screen by T-1115 above; the routing, the reads under RLS, Realtime
   (`tests/e2e/public-faq.spec.ts`); the footers of /pricing and / (`tests/e2e/public.spec.ts`, where the new link moves
   the landing footer's middle line). The email footer departs from the Email Templates design the same way.
 
+### Artwork file types (founder, 1 Dec 2026)
+- Upload & scope (S-NV2-002) and Add a product's label card accept a PDF-compatible Illustrator `.ai`, HEIC/HEIF and
+  TIFF besides PDF, PNG and JPEG (docs/06 accepted types). Copy that departs from the design: the dropzone's mono line
+  reads "PDF, AI, PNG, JPEG, HEIC or TIFF · up to 50 MB"; the label card reads "A PDF or Illustrator file of the
+  printed label, or a PNG, JPEG, HEIC or TIFF image."; an unsupported file reads "This is not a PDF, Illustrator, PNG,
+  JPEG, HEIC or TIFF file."; a PostScript-only `.ai` reads "This Illustrator file has no PDF inside it. Save the
+  Illustrator file with 'Create PDF Compatible File' on, or export a PDF."
+- The `rasterised` remedy on S-NV2-025 says photos and flat images are not read yet at launch and asks for the print
+  PDF with live text. None of these lines is inside a compared baseline region (the Artwork card, the rulebook head
+  and the S-NV2-025 regions in upload.spec.ts and classification.spec.ts).
+
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
 (spec/nfr.yaml).

@@ -194,7 +194,7 @@ export function ArtworkUpload({
               <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n600">Not uploaded</span>
             )}
           </div>
-          <p className="mt-[5px] mb-0 font-mono text-[11px] text-n600">PDF, PNG or JPEG · up to 50 MB</p>
+          <p className="mt-[5px] mb-0 font-mono text-[11px] text-n600">PDF, AI, PNG, JPEG, HEIC or TIFF · up to 50 MB</p>
           <p className="mt-[6px] mb-0 text-[12.5px] leading-[1.45] text-n700">
             {latest
               ? "A new file becomes the next version. Replacing the file costs nothing, and re-checks are unlimited."
