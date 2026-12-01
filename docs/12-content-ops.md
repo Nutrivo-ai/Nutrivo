@@ -172,10 +172,13 @@ target × source. It never writes a rule.
   `question`, the provision's own sentence a claim is judged against, which must lie inside the excerpt; and
   `criteria`, each condition, prohibition and exception printed in the units the target names, one per value. A target
   may name two articles (EU.767.CLAIMS_GENERAL: Art. 11(1) and 13(3)(a)) that no one continuous excerpt spans, so
-  each criterion is checked against the named units instead (`schemas.IN_UNITS`), still verbatim. At least one
-  criterion is required. The schema has no labelled `examples` and no `min_confidence`: the act prints neither and the
-  model never supplies them. Where they come from is open on the T-213 issue (needs-human). Until a person supplies
-  them, a version accepted from the extraction alone is refused by the harness and the evaluator
+  each criterion is checked against the named units instead (`schemas.IN_UNITS`), still verbatim. Units are whole
+  articles: a criterion copied from another paragraph of a named article (say Art. 13(3)(b)) also verifies, so the
+  person reviewing checks that each criterion belongs to the paragraphs named. At least one criterion is required.
+  The schema has no labelled `examples` and no `min_confidence`: the act prints neither and the model never supplies
+  them. T-213 is scoped to `question` and `criteria` (founder decision on #417, 1 Dec 2026); how a person supplies
+  `examples` and `min_confidence` is a follow-up task. Until it lands, a version accepted from the extraction alone is
+  refused by the harness and the evaluator
   (`RuleSpecInvalid`), and real checks stay withheld `claim_not_evaluated` until a harness threshold record exists
   (#209 Q1). Every claim candidate goes to `needs_review`.
 - **Not extracted yet.** `additive_condition` targets (`needs_additive_register`, T-202). Fixtures for the reviewer are drafted after

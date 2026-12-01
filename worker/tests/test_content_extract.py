@@ -461,7 +461,7 @@ def test_T213_K02_must_1_a_claim_candidate_always_goes_to_review_and_never_carri
 
 def test_T213_an_extracted_claim_rule_without_a_persons_min_confidence_is_never_judged():
     """Params as accepted from an extraction alone (question and criteria) are refused by the harness and the
-    evaluator: no judgement without the min_confidence a person sets (open on the T-213 issue)."""
+    evaluator: no judgement without the min_confidence a person sets (a follow-up task, founder decision on #417)."""
     from nutrivo_worker.evals.claims import RuleSpec, RuleSpecInvalid
     ans, _, _ = claims_answer(EN_767)
     with pytest.raises(RuleSpecInvalid, match="min_confidence"):
