@@ -105,7 +105,8 @@ export function CheckInProgress(props: CheckInProgressProps) {
         view={shown}
         slow={isSlow(view, createdAt, now)}
         took={took}
-        stamp={now === null ? null : stampFor(view, createdAt, updatedAt, now)}
+        // No stamp while the results are read: the screen still shows the check as running, so "finished" would contradict it.
+        stamp={now === null || settling ? null : stampFor(view, createdAt, updatedAt, now)}
         results={results.status === "ok" ? results.markets : null}
         resultsUnreadable={results.status === "error"}
         settling={settling}
@@ -148,20 +149,33 @@ function useReducedMotion(): boolean {
 }
 
 /** The finished job's own app.checks rows, read once it has finished (they are written in one transaction at the end). */
+/** The waits before the second and third read of a finished job's results. */
+export const RESULT_RETRIES_MS = [1_000, 3_000];
+
 function useJobResults(db: ReturnType<typeof createClient>, jobId: string, finished: boolean, requestId: string | null): Results {
   const [results, setResults] = useState<Results>({ status: "loading" });
   useEffect(() => {
     if (!finished) return;
     let live = true;
-    readJobChecks(db, jobId).then(
-      (checks) => live && setResults({ status: "ok", markets: marketResults(checks) }),
-      (error) => {
-        Sentry.captureException(error, { tags: { area: "check", job_id: jobId, request_id: requestId ?? "none" } });
-        if (live) setResults({ status: "error" });
-      },
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // A bounded retry (docs/18): three reads, 1 s then 3 s apart, then the error is said and Fix mode has the results.
+    const read = (attempt: number) =>
+      readJobChecks(db, jobId).then(
+        (checks) => live && setResults({ status: "ok", markets: marketResults(checks) }),
+        (error) => {
+          if (!live) return;
+          if (attempt < RESULT_RETRIES_MS.length) {
+            timer = setTimeout(() => void read(attempt + 1), RESULT_RETRIES_MS[attempt]);
+            return;
+          }
+          Sentry.captureException(error, { tags: { area: "check", job_id: jobId, request_id: requestId ?? "none" } });
+          setResults({ status: "error" });
+        },
+      );
+    void read(0);
     return () => {
       live = false;
+      clearTimeout(timer);
     };
   }, [db, jobId, finished, requestId]);
   return results;
