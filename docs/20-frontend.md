@@ -650,7 +650,9 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   that they promise nothing the product does not do today. They have **not** been reviewed by counsel (docs/21 §8 still
   asks for that before launch) and are updated as we go: a changed text gets a new version and date (`LEGAL_VERSION`
   in `apps/web/src/components/public/legal/types.ts`).
-- **Published.** Six documents, each "Version 2.0 · 1 December 2026", in one legal nav: `/legal/terms` (Terms of
+- **Published.** Six documents, each "Version 2.1 · 1 December 2026" (2.1: the cookie notice, privacy policy and
+  sub-processor list say analytics and error monitoring store nothing on the device, D-39; the footer's Sub-processors
+  links /legal/sub-processors), in one legal nav: `/legal/terms` (Terms of
   Service), `/legal/dpa` (Data Processing Agreement with Annexes I–III), `/legal/privacy` (Privacy Policy),
   `/legal/sub-processors` (Sub-processor list, DPA Annex III), `/legal/cookies` (Cookie notice: only "What runs today")
   and `/legal/imprint` (Company information, read from `lib/public/company.ts`). The data modules sit in
@@ -667,6 +669,11 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   /legal/sub-processors, /legal/cookies and /legal/imprint have no design and no screen id yet (spec/screens.yaml lists
   S-LGL-001…003 only; a human-approved spec PR adds them). A section's table may follow the clause that introduces it
   (`tableAfter`, Terms 7.1), and an empty intro or clause list draws nothing.
+
+### Retention and closing copy (founder, 1 Dec 2026)
+- Settings · Data and retention says artwork files and supplier documents are held for the life of the workspace
+  (tag KEPT), matching the published DPA Annex I: no deletion job exists, so the design's "2 years after" and "6 years"
+  are not shown. Workspace settings says a closed workspace "is kept rather than deleted" (no dormancy, D-41).
 
 ### Artwork file types (founder, 1 Dec 2026)
 - Upload & scope (S-NV2-002) and Add a product's label card accept a PDF-compatible Illustrator `.ai`, HEIC/HEIF and

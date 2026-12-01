@@ -269,7 +269,7 @@ test.describe("public home (S-WEB-001, P01, P02)", () => {
     // The footer links what exists (decision 6).
     const footer = page.getByRole("contentinfo").getByRole("navigation", { name: "Footer" });
     await expect(footer.getByRole("link")).toHaveText(["DPA", "Sub-processors", "Privacy", "Contact"]);
-    await expect(footer.getByRole("link", { name: "Sub-processors" })).toHaveAttribute("href", "/legal/dpa#section-05");
+    await expect(footer.getByRole("link", { name: "Sub-processors" })).toHaveAttribute("href", "/legal/sub-processors");
     // The provider information, from every public footer (founder, 30 Nov 2026; lib/public/company.ts).
     await expect(page.getByRole("contentinfo").getByTestId("company-link")).toHaveAttribute("href", "/about#company");
     expect(errors).toEqual([]);

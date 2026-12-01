@@ -224,7 +224,7 @@ function WorkspaceScreen({ view }: { view: WorkspaceView }) {
         <Blueprint as="section" edge="border-l-4 border-l-blocked" className="py-[20px] px-[22px]">
           <h2 className={cx(KICKER, "text-blocked font-normal")}>Closing this workspace</h2>
           <p className="mt-[10px] mb-0 text-[13px] leading-[1.55] text-n700">
-            It goes dormant rather than being deleted. Nobody can sign in, nothing new can be checked, and every report
+            It is kept rather than deleted. Nobody can sign in, nothing new can be checked, and every report
             already sent stays verifiable — because somebody outside your company may still be holding one.
           </p>
         </Blueprint>

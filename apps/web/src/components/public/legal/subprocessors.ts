@@ -27,7 +27,7 @@ export const SUBPROCESSORS: LegalDoc = {
         ["Vercel", "Web application hosting", "Request data, session cookies, rendered pages", "Frankfurt (fra1)"],
         ["Render", "Processing worker (extraction, checks, reports, email, export, malware scan)", "All customer data the worker reads", "Frankfurt"],
         ["Sentry", "Error and performance monitoring", "Scrubbed events: ids, workspace hash, opaque user id; no email, tokens or label text", "EU region, Frankfurt"],
-        ["PostHog", "Product analytics", "Eight events (workspace_created, report_shared, artwork_uploaded, check_requested, extraction_retried, product_created_from_artwork, classification_confirmed, registration_recorded) with ids and enums; browser identifier", "EU cloud, Frankfurt"],
+        ["PostHog", "Product analytics", "Eight events (workspace_created, report_shared, artwork_uploaded, check_requested, extraction_retried, product_created_from_artwork, classification_confirmed, registration_recorded) with ids and enums; user id when signed in; nothing stored on the device", "EU cloud, Frankfurt"],
         ["Langfuse", "Tracing and evaluation of model calls", "Label text and model outputs, with no account data (names, emails); label text may contain personal data", "EU – Langfuse cloud, eu-west-1 (Ireland). This is the vendor's own location; customer data is hosted in Frankfurt."],
         ["Stripe", "Payments, subscriptions, invoices, VAT", "Legal name, address, VAT number, company id, PO reference, finance email; card data (never stored by us)", "—"],
       ],
