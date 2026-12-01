@@ -83,7 +83,7 @@ export default function AboutPage() {
 
         {/* Omitted: "How this started" (placeholder story) and "Who does this" (placeholder people), D-19. */}
 
-        <section data-testid="about-company" aria-labelledby="company-title" style={sx("border-bottom: 1px solid var(--ink); background: var(--panel)")}>
+        <section id="company" data-testid="about-company" aria-labelledby="company-title" style={sx("border-bottom: 1px solid var(--ink); background: var(--panel)")}>
           <div style={sx("max-width: 1120px; margin: 0 auto; padding: 34px 26px 40px")}>
             <h2 id="company-title" style={sx("margin: 0; font-family: var(--mono); font-size: 10px; font-weight: 400; line-height: 1.55; letter-spacing: 0.13em; text-transform: uppercase; color: var(--accent)")}>The company</h2>
             <dl style={sx("margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px")}>
