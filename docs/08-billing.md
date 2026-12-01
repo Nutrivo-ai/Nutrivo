@@ -3,6 +3,10 @@
 Stripe Billing and Stripe Tax are the source of truth (D-18). Postgres mirrors what the product needs to decide.
 
 ## Plans and dials (D-03)
+**D-34 accepted (30 Nov 2026).** Both founders accepted D-34, plans and prices revised: it replaces the Free row
+below and adds a Starter plan (docs/02). T-1117 applies it to `config/pricing.ts`, the Stripe test catalogue, the
+allowance and this page before Stripe live mode (T-705). Until T-1117 merges, the table below is what the product does.
+
 | Plan | Price (net, per month) | Regions | Notes |
 |---|---|---|---|
 | Free | €0 | EU | Three new label artworks per workspace, the whole product, no card, no clock (BE-32) |

@@ -199,7 +199,7 @@ test.describe("S-TDY-001 Today", () => {
     const lede = today(page).locator('[data-region="lede"]');
     await expect(lede.locator('[data-plan="free"]')).toHaveText("Free plan");
     await expect(lede.getByRole("link", { name: "See plans" })).toHaveAttribute("href", `/w/${ws}/billing/plans`);
-    // No allowance numbers until D-34 is decided.
+    // No allowance numbers until T-1117 builds the D-34 plans.
     await expect(lede).not.toContainText(/\d+ (of|\/) \d+|checks? left|remaining/i);
     await axe(page);
     await expectLikeBaseline(page, lede.locator('[data-plan="free"]'), "S-TDY-005", REGION["S-TDY-005"], maxDiffPixelRatio);
