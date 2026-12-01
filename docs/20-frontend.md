@@ -536,7 +536,7 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   One answer serves every render on a server for 60 s, so home-page traffic makes at most one `verify` call a minute per
   server and never spends the function's per-client or per-instance budget that /verify visitors use.
 - **Pricing teaser (decision 5):** Free and Basic from config/pricing.ts (D-03) until D-34 is accepted (T-1117).
-- **Footer (decision 6):** DPA, Sub-processors (`/legal/dpa#section-05`), Privacy, Contact. Under them, the company line links to `/about#company` (Company information, below). Status and Imprint are left
+- **Footer (decision 6; spec/screens.yaml S-WEB-001 amended to match in #424, merged 1 Dec 2026; worker and fixture files approved as in scope with `scope-approved`):** DPA, Sub-processors (`/legal/dpa#section-05`), Privacy, Contact. Under them, the company line links to `/about#company` (Company information, below). Status and Imprint are left
   out for 1.0. /verify's Unavailable state drops the file's "Status is shown on the status page."
 - **/verify copy.** The build notes and the phone file set the wording:
   - Verified: "This report is current", with the reference, issue date and ruleset, and "Lists items not assessed"
