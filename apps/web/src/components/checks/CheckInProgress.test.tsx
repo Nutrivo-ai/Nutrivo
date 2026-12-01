@@ -172,4 +172,13 @@ describe("Check in progress view (S-CHK)", () => {
     expect(stampFor({ kind: "done", ...finished }, created, updated, now)).toMatch(/^Requested \d\d:\d\d:\d\d · finished \d\d:\d\d:\d\d$/);
     expect(stampFor({ kind: "failed", reason: "r", checks: 1 }, created, updated, now)).toMatch(/· failed \d\d:\d\d:\d\d$/);
   });
+
+  it("[D04.must.1] a finished job whose results are not read yet holds its status from screen readers", () => {
+    const html = renderToStaticMarkup(
+      <CheckProgressView workspaceId={WS} productId={PR} product="P" artwork={null} scope={SCOPE} jobId={JOB}
+        view={{ kind: "done", ...finished }} slow={false} took="Checked in 38 seconds" stamp={null} results={null}
+        settling moving={false} report="/r" onCheckAgain={() => {}} />,
+    );
+    expect(html).toMatch(/role="status"[^>]*aria-busy="true"/);
+  });
 });

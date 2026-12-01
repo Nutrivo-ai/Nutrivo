@@ -104,6 +104,7 @@ export function CheckInProgress(props: CheckInProgressProps) {
         stamp={now === null ? null : stampFor(view, createdAt, updatedAt, now)}
         results={results.status === "ok" ? results.markets : null}
         resultsUnreadable={results.status === "error"}
+        settling={rawFinished && results.status === "loading"}
         moving={moving}
         report={report}
         onCheckAgain={() => setGeneration((g) => g + 1)}
@@ -211,6 +212,7 @@ export function CheckProgressView({
   stamp,
   results,
   resultsUnreadable = false,
+  settling = false,
   moving,
   report,
   onCheckAgain,
@@ -228,6 +230,8 @@ export function CheckProgressView({
   stamp: string | null;
   results: MarketResult[] | null;
   resultsUnreadable?: boolean;
+  /** Finished, with its results not read yet: the heading may still turn from Finished to Withheld (lib/checks/inProgress.ts settled). */
+  settling?: boolean;
   moving: boolean;
   report: string;
   onCheckAgain: () => void;
@@ -264,6 +268,8 @@ export function CheckProgressView({
         <div
           role="status"
           aria-live="polite"
+          // Held from screen readers until the results are read, so a job that settles as withheld is never announced as Finished first.
+          aria-busy={settling || undefined}
           data-check-status
           data-check-terminal={finished ? view.kind : undefined}
           className="flex flex-col gap-[6px] md:gap-[8px]"
