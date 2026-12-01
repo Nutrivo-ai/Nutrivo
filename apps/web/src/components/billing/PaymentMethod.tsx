@@ -29,7 +29,7 @@ const ENTITY: [string, string][] = [
   ["Trading as", "Nutrivo.ai"],
   ["Company ID", SELLER.companyId],
   ["VAT number", SELLER.vat],
-  ["Registered address", SELLER.address],
+  ["Address", SELLER.address],
 ];
 
 const BRAND: Record<string, string> = { visa: "VISA", mastercard: "MASTERCARD", amex: "AMEX", discover: "DISCOVER", jcb: "JCB", unionpay: "UNIONPAY", diners: "DINERS" };
