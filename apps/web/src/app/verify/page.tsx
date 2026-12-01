@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import { VerifyPage } from "@/components/verify/VerifyScreen";
 import { normaliseRef } from "@/lib/public/verify";
 
-// S-NV2-027's form before a reference is entered. The form submits here (GET ?ref=), and the answer lives at
-// /verify/<ref>, the address a report's reader is given.
-export const metadata: Metadata = { title: "Verify a reference · Nutrivo", referrer: "no-referrer" };
+// S-WEB-003 (design/public/Nutrivo Verify.dc.html): the form before a reference is entered. The form submits here
+// (GET ?ref=), and the answer lives at /verify/<ref>, the address a report's reader is given.
+export const metadata: Metadata = { title: "Verify a report · Nutrivo", referrer: "no-referrer" };
 
 type Search = Promise<{ ref?: string | string[] }>;
 
