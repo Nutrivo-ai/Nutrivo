@@ -23,8 +23,11 @@
 - Standard with two regions is €698; a third region exists only on Advanced at €999; Basic €249; caps €374 / €749.
 - The DPA draft names "Supabase on AWS Ireland"; D-02 moves hosting to Frankfurt, so the DPA must change.
 - The Handoff says it "supersedes the earlier Claude Code handoff": this repository supersedes both.
-- Company details for Stripe and legal pages: Sunny Ventures AB, trading as Nutrivo.ai, Karlbergsvägen 48,
-  113 37 Stockholm; company number 5594297151; VAT SE559429715101.
+- Company details for Stripe and legal pages (founder, 30 Nov 2026; `apps/web/src/lib/public/company.ts`): Sunny Ventures
+  AB, trading as Nutrivo.ai, c/o Karlbergsvägen 48, 113 37 Stockholm, Sweden; organisation number 559429-7151; registered
+  office Stockholm; legal representative Alexander Baumann; VAT SE559429715101; privacy and legal contact
+  privacy@nutrivo.ai. No phone number is published. The full provider information is at /about#company, linked from
+  every public footer.
 
 ## Verified on 21 Oct 2026 (milestone 0, T-011)
 Web search and the primary pages below, read on 21 Oct 2026. "Unconfirmed" means the page did not show the fact; nothing

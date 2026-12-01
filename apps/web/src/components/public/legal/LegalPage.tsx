@@ -4,6 +4,7 @@ import { PUBLIC_ROUTES } from "@/lib/public/links";
 import { sx } from "@/lib/public/sx";
 import { LEGAL_DOCS, LEGAL_ORDER, type LegalKey } from ".";
 import type { Section, Table } from "./types";
+import { COMPANY_INFO } from "@/lib/public/company";
 
 // S-LGL-001…003, ported declaration by declaration from design/public/Nutrivo Legal - Terms, DPA, Privacy.dc.html.
 // The design's header tabs are buttons that switch its state; here they are links between the three routes. The
@@ -161,9 +162,9 @@ export function LegalPage({ doc: key }: { doc: LegalKey }) {
         <div data-testid="legal-contact" style={sx("padding: 26px 34px 40px")}>
           <p style={sx("margin: 0; font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--n600)")}>Contact</p>
           <p style={sx("margin: 10px 0 0; font-size: 14px; line-height: 1.7")}>
-            Sunny Ventures AB, trading as Nutrivo.ai · Karlbergsvägen 48, 113 37 Stockholm, Sweden
+            {COMPANY_INFO.name}, trading as {COMPANY_INFO.tradingAs} · {COMPANY_INFO.address}
             <br />
-            Company registration 5594297151 · VAT SE559429715101
+            Org. no. {COMPANY_INFO.orgNumber} · VAT {COMPANY_INFO.vat} · Registered office {COMPANY_INFO.registeredOffice}
             <br />
             {d.contactLine}
           </p>

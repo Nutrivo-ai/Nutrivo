@@ -91,8 +91,9 @@ test.describe("pricing (P02)", () => {
     for (const name of ["Core", "Portfolio", "Verified"]) await expect(page.getByText(name, { exact: true })).toHaveCount(0);
   });
 
-  // Compared as drawn: header, the plans' heading and term toggle, never/not sold, the close and the footer, at the
-  // design's own positions. Not compared, because the review on PR #142 and the plan on #60 changed them: the intro
+  // Compared as drawn: header, the plans' heading and term toggle, never/not sold and the close, at the design's own
+  // positions. The footer is not compared: its company line reads the founder's details (company.ts, 30 Nov 2026) and
+  // links to /about#company. Not compared, because the review on PR #142 and the plan on #60 changed them: the intro
   // (its first card's title), the plan cards (regions as config counts, D-21 editors, nothing after launch), the omitted
   // "A region is sold whole" section, the plan table and growth notes (signing and third-region rows), Partner (after
   // launch, rows docs/08 does not hold) and the answers (the Texas answer).
@@ -101,7 +102,6 @@ test.describe("pricing (P02)", () => {
     for (const id of ["header", "ladder-head"]) await likeDesign(page, id, "S-PRC-001");
     await likeDesign(page, "never", "S-PRC-001", { y: 2103 });
     await likeDesign(page, "close", "S-PRC-001", { y: 4725 });
-    await likeDesign(page, "footer", "S-PRC-001", { y: 5090 });
   });
 
   test("/pricing passes axe and has no dead controls", async ({ page }) => {
@@ -247,7 +247,8 @@ test.describe("landing page (P01, P02)", () => {
   });
 
   // Compared at the design's own positions (measured in the design file at 1600 px): the introduction's text, the four
-  // states and their note, the two "never" notes, the close and the footer. Not compared: the header (its links to the
+  // states and their note, the two "never" notes and the close. Not compared: the footer (it gains a link to
+  // /about#company, founder, 30 Nov 2026, which moves its middle line), the header (its links to the
   // removed sections are gone), the hero's right half and the sections the design reveals on scroll (blank in the
   // baseline), the coverage matrix (the snapshot's), and the plans (Free's people, Advanced's experts, the EU-only
   // region). The page is shorter than the design because of the omissions (plan on issue #60).
@@ -264,7 +265,6 @@ test.describe("landing page (P01, P02)", () => {
     // where the design draws "Check a label free"; its wording may change again, so the button is not compared. Its
     // box is fixed by its column, so the wording cannot move anything around it.
     await likeDesign(page, "start", "S-LND-001", { y: 9012, fractionY: 0.5, ignore: ["start-cta"] });
-    await likeDesign(page, "footer", "S-LND-001", { y: 9287, fractionY: 0.5 });
   });
 
   test("/ passes axe and has no dead controls", async ({ page }) => {
