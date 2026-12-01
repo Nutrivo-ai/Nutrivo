@@ -12,6 +12,7 @@
 // - from "The company": "Governing law: Swedish law, Stockholm District Court" (no source: legal terms await counsel,
 //   D-20), "Data processed in: Ireland, European Union" (decision: hosting is Frankfurt, D-02) and "Security:
 //   security@nutrivo.ai · acknowledged within one working day" (no source on record for the address or the time).
+import { COMPANY_INFO } from "@/lib/public/company";
 
 const C = { clear: "var(--clear)", action: "var(--action)", accent: "var(--accent)" };
 
@@ -30,13 +31,17 @@ export const NEVER = [
   "Guarantee that anybody will accept your label",
 ];
 
-/** Company details as docs/14-research-log.md records them for Stripe and the legal pages. */
+/** The company's registered details (lib/public/company.ts): the provider information, published here in full. */
 export const COMPANY = [
-  { k: "Legal entity", v: "Sunny Ventures AB, company registration 5594297151" },
-  { k: "Trading as", v: "Nutrivo.ai" },
-  { k: "Registered office", v: "Karlbergsvägen 48, 113 37 Stockholm, Sweden" },
-  { k: "VAT", v: "SE559429715101" },
-  { k: "General enquiries", v: "hello@nutrivo.ai" },
+  { k: "Legal entity", v: COMPANY_INFO.name },
+  { k: "Trading as", v: COMPANY_INFO.tradingAs },
+  { k: "Organisation number", v: COMPANY_INFO.orgNumber },
+  { k: "Address", v: COMPANY_INFO.address },
+  { k: "Registered office", v: COMPANY_INFO.registeredOffice },
+  { k: "Legal representative", v: COMPANY_INFO.representative },
+  { k: "VAT", v: COMPANY_INFO.vat },
+  { k: "Privacy and legal", v: COMPANY_INFO.privacyEmail },
+  { k: "General enquiries", v: COMPANY_INFO.generalEmail },
 ];
 
 /** Distinctive parts of what /about omits, for the test that none of it appears on the page. */

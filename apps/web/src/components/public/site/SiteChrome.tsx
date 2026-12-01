@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { COMPANY_HREF, COMPANY_INFO } from "@/lib/public/company";
 import { CONTACT, PUBLIC_ROUTES, SIGN_IN } from "@/lib/public/links";
 import { MobileMenu } from "./MobileMenu";
 
@@ -55,6 +56,15 @@ export function SiteFooter({ tight = false }: { tight?: boolean }) {
             </a>
           ))}
         </nav>
+        {/* Not in the design: the provider information must be reachable from every public footer (E-Commerce Directive
+            Art. 5; founder, 30 Nov 2026, lib/public/company.ts). Its own line, under the links. */}
+        <Link
+          href={COMPANY_HREF}
+          data-testid="company-link"
+          className="md:basis-full font-mono text-[11px] leading-[normal] uppercase tracking-[0.08em] text-na underline hover:text-accent-600 focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2"
+        >
+          {COMPANY_INFO.name} · Company information
+        </Link>
       </div>
     </footer>
   );

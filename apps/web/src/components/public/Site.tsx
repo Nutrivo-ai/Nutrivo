@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { SEGMENTS, SIGN_IN, START, START_LABEL, segmentHref } from "@/lib/public/links";
 import { sx } from "@/lib/public/sx";
+import { COMPANY_HREF, COMPANY_INFO } from "@/lib/public/company";
 
 // Pieces every public design file draws the same way (design/public/). Each route keeps its own file's header where
 // the files differ; Coverage - public and Segment Pages share the one below.
@@ -58,7 +59,13 @@ export function SiteHeader({ items, current }: { items: NavItem[]; current: NavI
 export function SiteFooter({ note }: { note: ReactNode }) {
   return (
     <footer style={sx("border-top: 1px solid var(--ink); padding: 22px 56px; display: flex; align-items: baseline; justify-content: space-between; gap: 30px")}>
-      <p style={sx("margin: 0; font-size: 12.5px; color: var(--n600)")}>Nutrivo.ai is operated by Sunny Ventures AB, Karlbergsvägen 48, 113 37 Stockholm, Sweden.</p>
+      <p style={sx("margin: 0; font-size: 12.5px; color: var(--n600)")}>
+        Nutrivo.ai is operated by{" "}
+        <Link href={COMPANY_HREF} style={sx("color: inherit")}>
+          {COMPANY_INFO.name}, {COMPANY_INFO.address}
+        </Link>
+        .
+      </p>
       <p style={sx("margin: 0; font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; color: var(--n600)")}>{note}</p>
     </footer>
   );

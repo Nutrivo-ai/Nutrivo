@@ -23,8 +23,11 @@
 - Standard with two regions is €698; a third region exists only on Advanced at €999; Basic €249; caps €374 / €749.
 - The DPA draft names "Supabase on AWS Ireland"; D-02 moves hosting to Frankfurt, so the DPA must change.
 - The Handoff says it "supersedes the earlier Claude Code handoff": this repository supersedes both.
-- Company details for Stripe and legal pages: Sunny Ventures AB, trading as Nutrivo.ai, Karlbergsvägen 48,
-  113 37 Stockholm; company number 5594297151; VAT SE559429715101.
+- Company details for Stripe and legal pages (founder, 30 Nov 2026; `apps/web/src/lib/public/company.ts`): Sunny Ventures
+  AB, trading as Nutrivo.ai, c/o Karlbergsvägen 48, 113 37 Stockholm, Sweden; organisation number 559429-7151; registered
+  office Stockholm; legal representative Alexander Baumann; VAT SE559429715101; privacy and legal contact
+  privacy@nutrivo.ai. No phone number is published. The full provider information is at /about#company, linked from
+  every public footer.
 
 ## Verified on 21 Oct 2026 (milestone 0, T-011)
 Web search and the primary pages below, read on 21 Oct 2026. "Unconfirmed" means the page did not show the fact; nothing
@@ -154,6 +157,18 @@ Checked only whether each cited provision covers the named subject, against 0200
 | Annex III's eight high-risk areas: biometrics; critical infrastructure; education; employment; access to essential private and public services; law enforcement; migration, asylum and border control; administration of justice and democratic processes. None names product-label or feed-compliance checking. Annex I (product-safety legislation) was not checked | ai-act-service-desk.ec.europa.eu/en/ai-act/annex-3 |
 | After the AI Act omnibus amendment (in force 27 July 2026) Annex III high-risk obligations apply from 2 Dec 2027 and Annex I ones from 2 Aug 2028 | digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai |
 | Counsel's confirmation: **still open** | — |
+
+### 10. Particulars that print no term (T-214, 30 Nov 2026)
+Read from the consolidated English text `02009R0767-20181226` fetched from CELLAR with `sources.eurlex.fetch`
+(sha256 `da76a11a…7eb45567`). Art. 15 quotes wording only in (a), the type of feed, and (f), the heading
+‘additives’. (b) "the name or business name and the address of the feed business operator responsible for the
+labelling", (c) "if available, the establishment approval number … in accordance with … Article 10 of Regulation (EC)
+No 183/2005", (d) "the batch or lot reference number" and (e) "the net quantity expressed in units of mass in the
+case of solid products, and in units of mass or volume in the case of liquid products" quote nothing a label must
+print. Art. 17(1)(c) adds the producer's name and address or number, pointing to the format in Chapter II of Annex V
+to Reg. 183/2005, which is not among the stored sources yet. The K02 term extraction therefore has no target for
+these four; how they are detected is a founder decision (the T-214 issue). Only the English text was read here;
+each language's own text is read again when any detection is extracted.
 
 ## Still to verify
 1. Counsel's confirmation that label checking is not a high-risk use (Annex III and Annex I).
