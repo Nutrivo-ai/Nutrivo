@@ -15,6 +15,9 @@ Every failure is seen within minutes, every model call can be explained later, a
     `SENTRY_AUTH_TOKEN` and marks deploys.
   - Trace sample rate: 1.0 in staging, 0.2 in production.
 - **Privacy.** `send_default_pii` is off, and a `before_send` scrubber removes label text, emails and tokens.
+- **Nothing on the device (D-39).** The browser SDK (@sentry/nextjs 11.17) runs without replay or feedback
+  integrations; browser tracing links the previous trace in memory (its default `linkPreviousTrace: 'in-memory'`, never
+  `'session-storage'`), so Sentry writes no cookie, localStorage or sessionStorage entry.
 - **Tags on every event:** release, environment, `workspace` (a hash, never the name), `job_kind`, `job_id`,
   `ruleset_version`, `request_id`.
 - **Cron monitors (check-ins).** Every scheduled job has exactly one monitor, named in `config/monitors.yaml`
@@ -102,6 +105,27 @@ Every failure is seen within minutes, every model call can be explained later, a
 - **Only these events are sent (D-25):** `posthog-js` starts with `autocapture`, `capture_pageview`,
   `capture_pageleave`, heatmaps, dead-click capture and session recording all off, so nothing on screen (label
   text, names, emails) reaches PostHog by itself. Event properties carry ids and enums, never free text.
+- **Cookieless: nothing on the device (D-39).** `posthogOptions` in `apps/web/src/lib/analytics.ts` sets
+  `persistence: 'memory'` and `disable_persistence: true` (posthog-js 1.454.2), so the distinct id, session id, super
+  properties and flags live in page memory and no cookie, localStorage or sessionStorage entry is written; with
+  `memory` posthog-js also skips its sessionStorage window id. `disable_external_dependency_loading` keeps every
+  PostHog script (replay, surveys, toolbar, site apps) from loading, and surveys, product tours, conversations and web
+  experiments are off. `save_referrer` and `save_campaign_params` are off. `cookieless_mode` is not used: it needs a
+  project setting and replaces identify with a server-side hash. No consent banner is needed or shown.
+- **The identify rule (D-39).** A signed-in person is tied together by our own login, never by a cookie: the
+  workspace layout and onboarding (after sign-in) render `AnalyticsIdentity`, which calls `identifyMember(userId,
+  workspaceId)`: `posthog.identify(<auth user id>)` with no person properties (never an email or name) and
+  `workspace_id` registered as a super property in memory, so every later event carries it. `reuseAnonymousId` keeps
+  identify from merging each page's throwaway anonymous id into the person, and `person_profiles: 'identified_only'`
+  makes no person for anyone else. Leaving the signed-in pages (sign-out included) calls `posthog.reset()`. A public
+  visitor is never identified and gets a fresh anonymous id on every page load: counted, never followed across visits.
+- **Product learning comes first from our own database** (jobs, checks, audit); PostHog adds funnels for signed-in
+  people only.
+- **Proof.** `analytics.test.ts` asserts the init options; `tests/e2e/storage.spec.ts` loads a public page and a
+  signed-in workspace page with posthog-js running against the fake PostHog (`tests/fake-posthog`, started by the
+  Playwright global setup when `scripts/ci/e2e.sh` points `NEXT_PUBLIC_POSTHOG_HOST` at it) and finds no cookie,
+  localStorage or sessionStorage entry but the Supabase `sb-*` cookies, and an `$identify` carrying the user id and
+  workspace id and no email.
 
 ## Correlation
 A `request_id` is created at the web edge and passed to RPCs (the `x-request-id` header, which PostgREST exposes as
