@@ -83,7 +83,7 @@ def test_K01_main_T212_additive_condition_is_extracted_with_its_own_prompts_and_
     first, second = cand["first_value"], cand["second_value"]
     assert first["verified"] and second["verified"] and first["unverified_fields"] == []
     assert first["extraction"]["params"]["species_wordings"]["cat"] == ["All animal species", "Cats and dogs"]
-    assert first["register"] == {"source_id": "reg-pull-1", "sha256": "f" * 64, "species_strings": len(SPECIES)}
+    assert first["register"] == {"source_id": "reg-pull-1", "sha256": "f" * 64, "species": list(SPECIES)}
     assert first["prompt_version"] == "additive_extraction_primary.v1"
     assert second["prompt_version"] == "additive_extraction_secondary.v1"
     assert [c["prompt_version"] for c in store.model_calls] == ["additive_extraction_primary.v1",
@@ -192,17 +192,31 @@ def test_D04_main_D04_must_1_T212_accepted_params_judge_an_additive_authorised_o
     assert expired.label_state == "action" and "9z999" in expired.findings[0]["message"]
 
 
-def test_K02_must_1_T212_a_resumed_second_key_reads_the_pull_the_first_key_read_and_the_candidate_stays_in_review(
+def test_K02_must_1_T212_a_resumed_second_key_reads_the_pinned_register_and_the_candidate_stays_in_review(
         tmp_path):
     m, _ = models(tmp_path, {("eu.extract", TARGET.key): answer()})
     store = Store()
     units = {"Art. 3": articles.split_units(BODY)["Art. 3"]}
     first = extract._extract(m, "primary", TARGET, src(), units, store, SNAPSHOT)
     store.insert_first("src-1831-en", TARGET.key, "Art. 3", "x", first.value)   # a second key that failed
-    newer = RegisterSnapshot("reg-pull-2", "e" * 64, SPECIES)
-    (res,) = extract.run([TARGET], Reader([src()], BODY), store, m, register=Register(newer))
-    assert (res.status, res.reason) == ("withheld", "register_changed")
-    assert store.rows[("src-1831-en", TARGET.key)]["second_value"] is None
-    m2, _ = models(tmp_path, {("eu.judge", TARGET.key): answer()})
-    (res,) = extract.run([TARGET], Reader([src()], BODY), store, m2, register=Register())
-    assert res.status == "updated" and res.decision == "needs_review"
+    # A newer import without "Dogs": the resumed second key still reads the first key's strings, so its "Dogs"
+    # is verified against what the first key saw, and the newer pull never leaks in.
+    newer = RegisterSnapshot("reg-pull-2", "e" * 64, ("Cats and dogs", "Brand-new test species"))
+    m2, provider = models(tmp_path, {("eu.judge", TARGET.key): answer()})
+    users = []
+    complete = provider.complete
+    provider.complete = lambda *a: users.append(a[2]) or complete(*a)
+    (res,) = extract.run([TARGET], Reader([src()], BODY), store, m2, register=Register(newer))
+    assert res.status == "updated" and res.agree is True and res.decision == "needs_review"
+    second = store.rows[("src-1831-en", TARGET.key)]["second_value"]
+    assert second["verified"] and second["register"]["source_id"] == "reg-pull-1"
+    assert "reg-pull-1" in users[0] and "Brand-new test species" not in users[0]
+
+
+def test_T212_a_first_value_without_its_pinned_register_is_withheld_never_resumed_on_another_pull(tmp_path):
+    store = Store()
+    store.insert_first("src-1831-en", TARGET.key, "Art. 3", "x",
+                       {"extraction": answer(), "verified": True, "register": {"source_id": "reg-pull-1"}})
+    m, _ = models(tmp_path, {})
+    (res,) = extract.run([TARGET], Reader([src()], BODY), store, m, register=Register())
+    assert (res.status, res.reason) == ("withheld", "register_not_pinned") and store.model_calls == []

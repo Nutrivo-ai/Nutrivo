@@ -174,9 +174,13 @@ target × source. It never writes a rule.
   `.cat` are register strings, and each must equal one of that snapshot's strings exactly, unsplit, or the
   extraction is withheld `not_in_register`. `additives` is never extracted (absent: every additive of the formula),
   nor is `max_content`, which the register does not serve: `within_max_content` stays withheld `data_missing`
-  (docs/05). The candidate pins the pull as `first_value.register` (source_id, sha256) and always goes to
-  `needs_review`. With no register imported the target is withheld `register_not_imported` and no model is called;
-  a second key resumed after a newer import is withheld `register_changed`, so both keys always read one pull.
+  (docs/05). The candidate pins the pull as `first_value.register` (source_id, sha256 and every species string the
+  first key read) and always goes to `needs_review`. With no register imported the target is withheld
+  `register_not_imported` and no model is called. A second key resumed after a failure reads the pinned strings,
+  never a newer import, so both keys always read one pull and the candidate can still complete; a first value without
+  them (never written by this code) is withheld `register_not_pinned` and stays for a person to reject in K03.
+  `check` is a choice among the evaluator's checks, not a printed value: only the excerpt is checked against the act,
+  so the reviewer confirms `check` against the excerpt; the second key's comparison shows where the keys differ on it.
   The candidate's source is the act's stored EUR-Lex text, so `app.accept_candidate` takes it as it takes any other.
   `EU.1831.ADDITIVE_AUTHORISED` names no unit of Reg. 1831/2003 yet, so it is skipped `no_units_named` until a person
   names one in content/candidates/eu-core.yaml (asked on the T-212 issue).

@@ -17,7 +17,8 @@ additive_condition (T-212) is extracted the same way, with its own prompts (`add
 EU Register of Feed Additives beside the act: `check` comes from the act's units, `species_wordings` from the species
 strings of the latest imported register pull (ref.feed_additives), each of which must be one of those strings
 exactly or the result is withheld (`not_in_register`). Without an imported register nothing is extracted
-(`register_not_imported`). The candidate pins the pull (source_id, sha256) and always goes to a person.
+(`register_not_imported`). The candidate pins the pull (source_id, sha256 and the strings read), a resumed second key
+reads those pinned strings, and the candidate always goes to a person.
 
 Idempotent per (source_id, rule key): a candidate with both values is `unchanged`, one with the first value only
 resumes at the second, and a decided one is never touched. Every pair ends in a visible state with a reason code."""
@@ -340,8 +341,9 @@ def _extract(models: Models, key: Literal["primary", "secondary"], target: Targe
              "prompt_version": f"{purpose}.{version}", "model_id": res.model_id, "provider": res.provider,
              "input_hash": res.input_hash, "source_sha256": row.sha256, "units": list(units)}
     if target.shape in REGISTER and register is not None:
+        # The strings the key read, pinned whole: a resumed second key reads these, never a newer import.
         value["register"] = {"source_id": register.source_id, "sha256": register.sha256,
-                             "species_strings": len(register.species)}
+                             "species": list(register.species)}
     return Extracted(value, output, not missing)
 
 
@@ -379,11 +381,13 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
             if existing:
                 first_value = existing.first_value or {}
                 first = first_value.get("extraction") or {}
-                pinned = (first_value.get("register") or {}).get("source_id")
-                if target.shape in REGISTER and (register is None or pinned != register.source_id):
-                    # Both keys read one register pull: a resumed second key never reads a newer import.
-                    return Result(**base, status="withheld", reason="register_changed",  # type: ignore[arg-type]
-                                  candidate_id=existing.id)
+                if target.shape in REGISTER:
+                    # Both keys read one register pull: a resumed second key reads the strings the first key
+                    # read, pinned in its value, whatever has been imported since.
+                    register = pinned_register(first_value)
+                    if register is None:
+                        return Result(**base, status="withheld",  # type: ignore[arg-type]
+                                      reason="register_not_pinned", candidate_id=existing.id)
                 status: Status = "updated"
             else:
                 one = _extract(models, "primary", target, row, units, store, register)
@@ -415,6 +419,18 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                           reason="decided_meanwhile")
         return Result(**base, status=status, candidate_id=candidate_id, agree=agree,  # type: ignore[arg-type]
                       decision=decision, disagreements=disagreements or None)
+
+
+def pinned_register(value: dict[str, Any]) -> RegisterSnapshot | None:
+    """The register snapshot a stored first value was extracted with, or None when it does not carry one whole."""
+    pinned = value.get("register")
+    if not isinstance(pinned, dict) or not isinstance(pinned.get("source_id"), str):
+        return None
+    species = pinned.get("species")
+    if not isinstance(species, list) or not species or not all(isinstance(x, str) for x in species):
+        return None
+    sha = pinned.get("sha256")
+    return RegisterSnapshot(pinned["source_id"], sha if isinstance(sha, str) else None, tuple(species))
 
 
 def _register_paths(shape: str) -> set[str]:
