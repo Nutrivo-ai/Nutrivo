@@ -133,6 +133,9 @@ def test_K02_must_1_T215_tiers_go_to_a_person_and_a_missing_proviso_is_a_disagre
     results = {r.target: r for r in extract.run(wanted, Reader(), store, m)}
     assert {r.decision for r in results.values()} == {"needs_review"} and len(store.rows) == len(KEYS)
     assert results["EU.767.MOISTURE"].disagreements == ["params.conditions"]
+    # No conditions at all is not paired with a tier (nothing to pair), so one key's empty list verifies; the other
+    # key's conditions make it a disagreement, and the tier goes to a person either way.
+    assert extract.unverified_fields("threshold", tier_answer(ITEMS[0], []), ANNEX_I) == []
     assert all(r.agree for k, r in results.items() if k != "EU.767.MOISTURE")
     first = store.rows[("src-en", "EU.767.MOISTURE_MILK")]["first_value"]
     assert first["verified"] and first["prompt_version"] == "extraction_primary.v4"
