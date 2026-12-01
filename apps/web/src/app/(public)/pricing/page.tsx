@@ -5,6 +5,7 @@ import { Ladder } from "@/components/public/pricing/Ladder";
 import { CONTACT, PUBLIC_ROUTES, SEGMENTS, START, segmentHref } from "@/lib/public/links";
 import { addonAmount, amount, euros, inWords, PARTNER, plan } from "@/lib/public/pricing";
 import { sx } from "@/lib/public/sx";
+import { COMPANY_HREF, COMPANY_LINE } from "@/lib/public/company";
 
 export const metadata: Metadata = { title: "Pricing · Nutrivo" };
 
@@ -262,7 +263,9 @@ export default function PricingPage() {
 
       <footer data-testid="footer" style={sx("border-top: 1px solid var(--ink); background: var(--paper)")}>
         <div style={sx("max-width: 1180px; margin: 0 auto; padding: 20px 26px; display: flex; align-items: baseline; gap: 20px; flex-wrap: wrap")}>
-          <p style={sx("margin: 0; font-size: 12.5px; color: var(--n600)")}>Sunny Ventures AB, trading as Nutrivo.ai · Karlbergsvägen 48, 113 37 Stockholm, Sweden · VAT SE559429715101</p>
+          <p style={sx("margin: 0; font-size: 12.5px; color: var(--n600)")}>
+            <Link href={COMPANY_HREF} style={sx("color: inherit")}>{COMPANY_LINE}</Link>
+          </p>
           <div style={sx("flex: 1")} />
           <Link href={PUBLIC_ROUTES.terms} style={sx("font-size: 12.5px")}>Terms</Link>
           <Link href={PUBLIC_ROUTES.privacy} style={sx("font-size: 12.5px")}>Privacy</Link>

@@ -16,11 +16,11 @@ export const TERMS: LegalDoc = {
     // (Frankfurt)" and says "customers are promised the EU, not one city", so Ireland is dropped.
     { k: "Processing location", v: "European Union" },
   ],
-  contactLine: "Commercial and contractual: finance@nutrivo.ai · +46 76 347 03 92",
+  contactLine: "Commercial and contractual: finance@nutrivo.ai · Privacy and legal: privacy@nutrivo.ai",
   version: "VERSION 1.0 DRAFT · 5 SEPTEMBER 2026 · SUPERSEDES NOTHING",
   sections: [
     sec("01", "Who these terms are between", null, [
-      { n: "1.1", v: "The service is provided by Sunny Ventures AB, company registration number 5594297151, of Karlbergsvägen 48, 113 37 Stockholm, Sweden, which trades under the name Nutrivo.ai. In these terms \"we\" and \"Nutrivo\" mean that company." },
+      { n: "1.1", v: "The service is provided by Sunny Ventures AB, organisation number 559429-7151, of c/o Karlbergsvägen 48, 113 37 Stockholm, Sweden, which trades under the name Nutrivo.ai. In these terms \"we\" and \"Nutrivo\" mean that company." },
       { n: "1.2", v: "\"You\" means the company or other legal person named as the customer in the workspace's billing details. Where an individual accepts these terms, they confirm that they are authorised to bind that company." },
       { n: "1.3", v: "The service is offered to businesses only. It is not offered to consumers, and the Swedish Consumer Sales Act and the Distance Contracts Act do not apply to it." },
       { n: "1.4", v: "These terms, the Data Processing Agreement, the privacy policy and the plan and price in effect for your workspace together form the whole agreement. Where they conflict, the Data Processing Agreement prevails on the processing of personal data and these terms prevail on everything else." },

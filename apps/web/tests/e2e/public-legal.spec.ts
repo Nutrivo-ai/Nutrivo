@@ -12,10 +12,14 @@ import { INVENTED, axe, crawl, maxDiffPixelRatio, open } from "./support/public"
 // fact in each (Terms "Processing location", DPA "Processing location", Privacy "Data held in") reads "European
 // Union" instead of the design's Ireland (docs/02-decisions.md D-02). For the same reason the sections that name
 // hosting or sub-processors are not compared: DPA 05 and 06, Privacy 04.
+//
+// The contact block is compared down to its "Contact" heading only: the lines below it state the company details the
+// founder corrected on 30 Nov 2026 (c/o address, organisation number 559429-7151, no phone number, privacy@nutrivo.ai;
+// lib/public/company.ts), which the design file still draws the old way.
 const HEADER: Region = { x: 0, y: 0, width: 1600, height: 57 };
 const BANNER: Region = { x: 325, y: 79, width: 950, height: 122, fractionY: 0.594 };
 const TITLE: Region = { x: 291, y: 201, width: 1018, height: 168, fractionY: 0.703 };
-const CONTACT = (y: number): Region => ({ x: 291, y: Math.floor(y), width: 1018, height: 192, fractionY: +(y % 1).toFixed(3) });
+const CONTACT = (y: number): Region => ({ x: 291, y: Math.floor(y), width: 1018, height: 44, fractionY: +(y % 1).toFixed(3) });
 const SECTION = (y: number, height: number): Region => ({ x: 291, y: Math.floor(y), width: 1018, height: Math.floor(height), fractionY: +(y % 1).toFixed(3) });
 
 const ROUTES = [
