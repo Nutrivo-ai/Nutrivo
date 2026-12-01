@@ -40,7 +40,7 @@ The same names and sources as staging (docs/23 §3), from the production account
 | `SENTRY_DSN_FUNCTIONS` | The production `stripe-webhook` function's DSN (staging has its own) |
 | `APP_BASE_URL` | The production web URL, https |
 | `SYNTHETIC_USER_EMAIL`, `SYNTHETIC_USER_PASSWORD` | A synthetic account on a business domain (D-27) |
-| `SYNTHETIC_VERIFY_REF` | Optional: a report of the synthetic workspace, once one exists (scripts/synthetic/check.py) |
+| `SYNTHETIC_VERIFY_REF` | Optional: a report of the synthetic workspace, once one exists (scripts/synthetic/check.py). Set in Vercel's production environment too, the home page's sample report shows its reference, issue date and ruleset once `verify` answers for it (T-1116); unset, it shows none |
 | `SYNTHETIC_BYPASS_TOKEN` | A long random value (`openssl rand -hex 32`) for the Vercel rule "synthetic bypass" while production is closed (§6) |
 | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | The `github-actions-prod` identity's |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL_*` | **Leave unset.** The worker refuses to start in prod when they are set (D-11) |

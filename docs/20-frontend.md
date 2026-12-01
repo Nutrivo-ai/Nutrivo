@@ -561,14 +561,84 @@ Superseded on screen by T-1115 above; the routing, the reads under RLS, Realtime
   - `src/components/today/Today.test.tsx`: a viewer is offered read actions, never Re-check or Request document.
   - `src/components/today/Today.test.tsx`: every state rendered.
 
+### Built in T-1116: the 1.0 public site and /verify (`apps/web/src/app/(public)/page.tsx`, `apps/web/src/components/public/site`, `apps/web/src/components/verify/VerifyScreen.tsx`)
+Built from design/public/Nutrivo Site*.dc.html and Nutrivo Verify*.dc.html (S-WEB-001 to 009, D-33), with the build
+notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #370 (Alex Baumann; cited here as
+"decision n"). `/` replaces the S-LND-001 page; `/verify` replaces S-NV2-027's page, whose frame `/share` keeps.
+- **The hero is the engine's answer (decisions 1, 2).** `nutrivo demo-snapshot` (worker/src/nutrivo_worker/demo_snapshot.py)
+  runs `engine.core.evaluate_check` on the synthetic pack fixtures/synth/demo_pack.json. It checks the DE panel for
+  EU-DE, SV for EU-SE and FI for EU-FI, against the latest released ruleset in the database. It writes
+  apps/web/src/content/demo-snapshot.json, and the page reads that file at build time (`lib/public/demo.ts`).
+  - Until G6 (T-208), every panel is **Not assessed**, with its six gap ids.
+  - `worker/tests/test_demo_snapshot_pg.py` fails when the committed file differs from what the engine answers on the
+    database, so the file is regenerated after every release and can never be greener than the engine.
+  - The reader refuses a snapshot whose panel reads clear over a gap.
+  - The snapshot holds no timing, so "Checked in [n] seconds" is left out. The caption reads "Demo data · ruleset <id>".
+  - Each Not assessed chip links to its market's open gaps on `/coverage` (`publicHref`, as the app links gaps; the web
+    rule that every Not assessed links to its gap). So the desktop label is a labelled group of panels, not one image
+    described by its alt text, which could not hold the links.
+- **What Not assessed means (decision 3)** is the snapshot's own Not assessed item: a claims one first, on an English
+  panel if the pack had one. It shows its domain, the gap's description and its `gap_id`, and links to
+  `/coverage?region=…&node=…#node`, the page the app links gaps to. Nothing is written by hand.
+- **Sample report (decision 4).** Reference, issue date and ruleset show only when `SYNTHETIC_VERIFY_REF` is set in the
+  web app's environment and `verify` answers that it is current (`lib/public/sample-report.ts`); a superseded report
+  would read as current under "A report anyone can verify", so it shows no fields. Otherwise the section shows the
+  explanation and Verify a report, without fields. There are no placeholders and no QR code (the report has none yet).
+  One answer serves every render on a server for 60 s, so home-page traffic makes at most one `verify` call a minute per
+  server and never spends the function's per-client or per-instance budget that /verify visitors use.
+- **Pricing teaser (decision 5):** Free and Basic from config/pricing.ts (D-03) until D-34 is accepted (T-1117).
+- **Footer (decision 6; spec/screens.yaml S-WEB-001 amended to match in #424, merged 1 Dec 2026; worker and fixture files approved as in scope with `scope-approved`):** DPA, Sub-processors (`/legal/dpa#section-05`), Privacy, Contact. Under them, the company line links to `/about#company` (Company information, below). Status and Imprint are left
+  out for 1.0. /verify's Unavailable state drops the file's "Status is shown on the status page."
+- **/verify copy.** The build notes and the phone file set the wording:
+  - Verified: "This report is current", with the reference, issue date and ruleset, and "Lists items not assessed"
+    when the function says so.
+  - Superseded: "The rules behind this report have changed since it was issued." and "It was current when issued.",
+    never "A newer result exists".
+  - No verified report, Too many attempts, Unavailable ("Try again shortly.") and Checking.
+  - Too many attempts keeps the files' "Try again in a minute" rather than the function's `Retry-After` seconds: both
+    the function's and the page's limits are one-minute windows, so the wait is at most a minute, and the card is the
+    design's (compared with S-WEB-007).
+  - "Lists items not assessed" shows when the function says the report has Not assessed items. When it says there are
+    none, the card shows nothing, as the Verified file draws it: the false case is shown by absence.
+  - The help line is "The reference is printed in the footer of every page of the report."
+  - An unknown reference echoes nothing in the card (I04.fail.1).
+- **Departures, mapped to Cobalt (decision 7).** Colours and type are the files' own, which are Cobalt tokens
+  (`#5f6570` is `--none`, set as `text-na`). The other mappings:
+
+  | In the files | Built as |
+  |---|---|
+  | 4–16 px radii | Cobalt's 3 px `rounded-control` (2 px on the decorative grey bars) |
+  | The hero card's drop shadow | Removed: Cobalt allows shadows on modals only |
+  | The chips' own check, triangle and minus icons | The kit's state glyphs (`StateGlyph`): a state always shows Cobalt's glyph |
+  | The carousel dots' `aria-current` | `aria-pressed`, as one pressed button of a group, so the no-dead-controls crawl can press each dot |
+  | The phone menu button | Opens a menu of Pricing and Verify a report, which closes on Escape |
+  | The header's "Check a label free" | Production's pre-launch "Join the pilot" (`START_LABEL`) |
+  | 1280 px containers with 40 px padding (content-box) | `max-w-[1360px]` with `md:px-[40px]` (border-box): the same 1280 px of content |
+  | 220 px hero buttons with 20 px padding (content-box) | `md:flex-[0_0_260px]` (border-box) |
+  | Line height left at `normal` | `leading-[normal]` (Tailwind's `leading-normal` is 1.5) |
+  | Headings with no letter spacing (/verify's card) | `tracking-normal` over the base headings' −0.03em |
+  | A scrolling carousel | Focusable (`tabIndex=0`), so it scrolls from the keyboard (axe scrollable-region-focusable) |
+
+- **Tests.**
+  - `tests/e2e/public.spec.ts`: P01.must.1 and P02.must.1 on the home page, the gap link checked against the released
+    coverage, S-WEB-001 regions (header, introduction, How it works), axe and the crawl at 1600 and 390 px, and the phone
+    carousel and menu.
+  - `tests/e2e/verify.spec.ts`: I04.main, I04.must.1, I04.must.2 and I04.fail.1 on the new layout, Too many attempts,
+    the phone view, and S-WEB-003 to 007 regions.
+  - Unit tests: `src/lib/public/demo.test.ts` and `verify.test.ts`, and `worker/tests/test_demo_snapshot*.py`.
+  - The carousel ignores the scroll positions a dot's smooth scroll passes through, so the pressed dot never flickers
+    back to the slide it left.
+  - S-WEB-002 is checked for behaviour, not pixels: its baseline is seven phone frames side by side. S-WEB-008 and 009
+    (unavailable, loading) are covered by the copy tests only: no test makes the function fail or hang.
+
 ### Company information (founder, 30 Nov 2026)
 - The provider information an EU online service must publish (E-Commerce Directive Art. 5, as implemented in Sweden) is
   at `/about#company`: legal entity, trading name, organisation number, address, registered office, legal representative,
-  VAT and the privacy and legal contact. Every public footer links to it; the landing page's footer, which the design
-  draws with no company line, gains one link. All of it comes from `apps/web/src/lib/public/company.ts`, which the
+  VAT and the privacy and legal contact. Every public footer links to it; the home page's and /verify's footer (T-1116 `SiteFooter`), which the
+  design draws with no company line, gains one link. All of it comes from `apps/web/src/lib/public/company.ts`, which the
   footers, the legal pages' contact block and invoices read. No phone number is published.
   Outgoing emails carry the same details in their footer (`worker/src/nutrivo_worker/email_templates.py` `OPERATOR`).
-  The legal pages and /verify have no footer; the legal pages' contact block states the details inline.
+  The legal pages have no footer; their contact block states the details inline. /verify has the site footer (T-1116).
 - Deliberate departures from the design, which still draws the old details: these regions are no longer compared with
   their baselines. The legal pages' contact block is compared down to its heading only
   (`tests/e2e/public-legal.spec.ts`); /about "The company" and the footer of /faq and /about
