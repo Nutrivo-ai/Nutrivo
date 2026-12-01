@@ -129,16 +129,20 @@ def c_pitr(env):
 
 
 # What scripts/deploy/function-secrets.sh puts in each Supabase project before the Edge Functions deploy.
-FUNCTION_SECRETS = ("STRIPE_WEBHOOK_SECRET", "SENTRY_DSN_FUNCTIONS", "NUTRIVO_ENV", "NUTRIVO_RELEASE")
+FUNCTION_SECRETS = ("STRIPE_WEBHOOK_SECRET", "SENTRY_DSN_FUNCTIONS", "VISITOR_KEY_SECRET", "NUTRIVO_ENV",
+                    "NUTRIVO_RELEASE")
 
 
 def c_function_secrets(env):
     """The Edge Functions' secrets exist in the Supabase project (names only: the Management API never returns a
-    value), and the stored DSN is in Sentry's EU region. stripe-webhook refuses every event without its secret."""
-    need("SUPABASE_ACCESS_TOKEN", "SUPABASE_PROJECT_REF", "STRIPE_WEBHOOK_SECRET", "SENTRY_DSN_FUNCTIONS")
+    value), and the stored DSN is in Sentry's EU region. stripe-webhook refuses every event without its secret;
+    without VISITOR_KEY_SECRET every web visitor shares the web server's rate limit at verify, share and supplier-upload."""
+    need("SUPABASE_ACCESS_TOKEN", "SUPABASE_PROJECT_REF", "STRIPE_WEBHOOK_SECRET", "SENTRY_DSN_FUNCTIONS",
+         "VISITOR_KEY_SECRET")
     host = urllib.parse.urlparse(E("SENTRY_DSN_FUNCTIONS")).hostname or ""
     assert host.endswith(SENTRY_EU_SUFFIX), f"SENTRY_DSN_FUNCTIONS is not in Sentry's EU region (*{SENTRY_EU_SUFFIX}, D-17)"
     assert E("STRIPE_WEBHOOK_SECRET").startswith("whsec_"), "STRIPE_WEBHOOK_SECRET is not a Stripe signing secret"
+    assert len(E("VISITOR_KEY_SECRET")) >= 32, "VISITOR_KEY_SECRET is shorter than 32 characters"
     s, b = http("GET", f"https://api.supabase.com/v1/projects/{E('SUPABASE_PROJECT_REF')}/secrets",
                 bearer(E("SUPABASE_ACCESS_TOKEN")))
     assert s == 200, f"management API returned {s} for the project's secrets"

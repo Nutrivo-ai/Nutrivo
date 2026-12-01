@@ -7,6 +7,7 @@ import * as Sentry from "@sentry/nextjs";
 import { shortHash } from "@/lib/share/model";
 import { makeLimiter } from "./verify";
 import { FUNCTION_REGION } from "./region";
+import { visitorHeaders } from "./visitor-proof";
 
 /** What app.create_share and the notify worker mint: 43 URL-safe characters. Anything else is unknown at once. */
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -107,6 +108,8 @@ type Deps = {
   fetchFn?: typeof fetch;
   now?: () => number;
   limit?: ReturnType<typeof makeLimiter>;
+  /** VISITOR_KEY_SECRET: signs the visitor for the function's per-client limit (visitor-proof.ts). */
+  visitorSecret?: string;
 };
 type Caller = { requestId: string | null; visitor: string; userAgent?: string | null };
 
@@ -119,6 +122,7 @@ async function callFunction(token: string, pdf: boolean, { requestId, visitor, u
     fetchFn = fetch,
     now = Date.now,
     limit = visitorLimit,
+    visitorSecret = process.env.VISITOR_KEY_SECRET,
   } = deps;
   const gate = limit(visitor, now());
   if (!gate.ok) return { kind: "rate_limited", retryAfter: gate.retryAfter };
@@ -135,7 +139,8 @@ async function callFunction(token: string, pdf: boolean, { requestId, visitor, u
         apikey: anonKey,
         Authorization: `Bearer ${anonKey}`,
         "Content-Type": "application/json",
-        "x-forwarded-for": visitor,
+        // The visitor, signed, so the function's per-client limit is this visitor's own (visitor-proof.ts).
+        ...(await visitorHeaders("share", visitor, { secret: visitorSecret, now })),
         // Frankfurt, next to the database (D-02, non-negotiable 10), as for verify.
         "x-region": FUNCTION_REGION,
         ...(userAgent ? { "user-agent": userAgent.slice(0, 256) } : {}),

@@ -12,7 +12,8 @@ while [ $# -gt 0 ]; do
 done
 """
 OK = {"SUPABASE_PROJECT_REF": "abcdefghijklmnopqrst", "STRIPE_WEBHOOK_SECRET": "whsec_test_not_a_real_secret_0001",
-      "SENTRY_DSN_FUNCTIONS": "https://k3y@o1.ingest.de.sentry.io/42"}
+      "SENTRY_DSN_FUNCTIONS": "https://k3y@o1.ingest.de.sentry.io/42",
+      "VISITOR_KEY_SECRET": "visitor-key-test-not-a-real-secret-0001"}
 
 
 class FunctionSecrets(unittest.TestCase):
@@ -32,16 +33,17 @@ class FunctionSecrets(unittest.TestCase):
         path = os.path.join(self.dir, name)
         return open(path).read() if os.path.exists(path) else ""
 
-    def test_sets_all_four_through_a_private_file_and_never_prints_a_value(self):
+    def test_sets_all_five_through_a_private_file_and_never_prints_a_value(self):
         r = self.run_script("staging", "abc123", **OK)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("secrets set --project-ref abcdefghijklmnopqrst --env-file", self.read("supabase.log"))
         self.assertEqual(self.read("env-file").splitlines(),
                          [f"STRIPE_WEBHOOK_SECRET={OK['STRIPE_WEBHOOK_SECRET']}",
-                          f"SENTRY_DSN_FUNCTIONS={OK['SENTRY_DSN_FUNCTIONS']}", "NUTRIVO_ENV=staging",
+                          f"SENTRY_DSN_FUNCTIONS={OK['SENTRY_DSN_FUNCTIONS']}",
+                          f"VISITOR_KEY_SECRET={OK['VISITOR_KEY_SECRET']}", "NUTRIVO_ENV=staging",
                           "NUTRIVO_RELEASE=abc123"])
         self.assertEqual(self.read("env-file.mode").strip(), "600")
-        for value in (OK["STRIPE_WEBHOOK_SECRET"], OK["SENTRY_DSN_FUNCTIONS"]):
+        for value in (OK["STRIPE_WEBHOOK_SECRET"], OK["SENTRY_DSN_FUNCTIONS"], OK["VISITOR_KEY_SECRET"]):
             self.assertNotIn(value, r.stdout + r.stderr + self.read("supabase.log"))
         self.assertEqual([n for n in os.listdir(self.dir) if n.startswith("tmp")], [], "the env file is removed")
 
@@ -63,6 +65,16 @@ class FunctionSecrets(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("whsec_", r.stderr)
         self.assertNotIn("sk_test_wrong_key", r.stderr)
+
+    def test_the_visitor_key_secret_is_required_and_long_enough(self):
+        r = self.run_script("prod", "abc123", **{**OK, "VISITOR_KEY_SECRET": ""})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("missing VISITOR_KEY_SECRET in the prod Infisical project", r.stderr)
+        r = self.run_script("staging", "abc123", **{**OK, "VISITOR_KEY_SECRET": "short-visitor-secret"})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("shorter than 32", r.stderr)
+        self.assertNotIn("short-visitor-secret", r.stdout + r.stderr)
+        self.assertEqual(self.read("supabase.log"), "")
 
     def test_unknown_environment_is_refused(self):
         self.assertEqual(self.run_script("dev", "abc123", **OK).returncode, 2)

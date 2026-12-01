@@ -7,8 +7,9 @@ from unittest import mock
 import doctor
 
 ENV = {"SUPABASE_ACCESS_TOKEN": "sbp_test", "SUPABASE_PROJECT_REF": "abcdefghijklmnopqrst",
-       "STRIPE_WEBHOOK_SECRET": "whsec_test_not_real", "SENTRY_DSN_FUNCTIONS": "https://k@o1.ingest.de.sentry.io/42"}
-ALL = ["STRIPE_WEBHOOK_SECRET", "SENTRY_DSN_FUNCTIONS", "NUTRIVO_ENV", "NUTRIVO_RELEASE"]
+       "STRIPE_WEBHOOK_SECRET": "whsec_test_not_real", "SENTRY_DSN_FUNCTIONS": "https://k@o1.ingest.de.sentry.io/42",
+       "VISITOR_KEY_SECRET": "visitor-key-test-not-a-real-secret-0001"}
+ALL = ["STRIPE_WEBHOOK_SECRET", "SENTRY_DSN_FUNCTIONS", "VISITOR_KEY_SECRET", "NUTRIVO_ENV", "NUTRIVO_RELEASE"]
 
 
 def run(names, status=200, **env):
@@ -23,9 +24,9 @@ def run(names, status=200, **env):
 
 
 class FunctionSecrets(unittest.TestCase):
-    def test_all_four_present_passes_and_reads_names_from_the_management_api(self):
+    def test_all_five_present_passes_and_reads_names_from_the_management_api(self):
         detail, calls = run(ALL + ["SUPABASE_URL"])
-        self.assertEqual(detail, "4 function secrets set")
+        self.assertEqual(detail, "5 function secrets set")
         self.assertEqual(calls, [("GET", "https://api.supabase.com/v1/projects/abcdefghijklmnopqrst/secrets")])
 
     def test_a_missing_one_fails_by_name(self):
@@ -43,6 +44,10 @@ class FunctionSecrets(unittest.TestCase):
     def test_a_webhook_secret_that_is_not_one_fails(self):
         with self.assertRaisesRegex(AssertionError, "signing secret"):
             run(ALL, STRIPE_WEBHOOK_SECRET="sk_test_wrong")
+
+    def test_a_short_visitor_key_secret_fails(self):
+        with self.assertRaisesRegex(AssertionError, "VISITOR_KEY_SECRET is shorter"):
+            run(ALL, VISITOR_KEY_SECRET="short")
 
     def test_required_on_staging_and_prod_only(self):
         self.assertIn("function-secrets", doctor.REQUIRED["staging"])

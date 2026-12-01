@@ -38,6 +38,7 @@ Every name below is canonical (`config/secrets.yaml`). If you already use anothe
 | `SES_FROM_ADDRESS` | An address on the verified domain, for example `noreply@<domain>` |
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY` | Stripe **test mode** → Developers → API keys (live keys only in prod, at G8) |
 | `STRIPE_WEBHOOK_SECRET` | Stripe test mode → Webhooks → add an endpoint for the staging `stripe-webhook` function → signing secret. Send the payment, subscription and invoice events docs/08 lists, plus `invoice.voided` and `invoice.marked_uncollectible` (T-704). Turn Smart Retries off under Billing settings |
+| `VISITOR_KEY_SECRET` | A long random value (`openssl rand -hex 32`), staging's own. The web signs the visitor it calls `verify`, `share` and `supplier-upload` for with it, and the functions give each signed visitor their own rate limit (docs/09); `scripts/deploy/function-secrets.sh` refuses a missing or shorter-than-32 value |
 | `SENTRY_DSN_WEB`, `SENTRY_DSN_WORKER` | Sentry → each project → Settings → Client Keys (DSN) |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT_WEB`, `SENTRY_PROJECT_WORKER` | Sentry → Settings → Auth Tokens; the organisation and project slugs |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Langfuse → project → Settings → API keys; base URL `https://cloud.langfuse.com` (EU) |
