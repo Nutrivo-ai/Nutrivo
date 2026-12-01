@@ -146,12 +146,15 @@ target × source. It never writes a rule.
   case; the target's `extract` names the case. A threshold whose `conditions` are printed verifies only when one list item of the
   excerpt (split at a newline, dash, semicolon, `a)` or `(i)`) prints its `value_text` and at least one condition,
   and every other condition lies in that item or in the lead-in before the first marker (where a proviso is
-  printed). So one tier's value does not verify with another tier's case, nor with its own case plus another's. An
+  printed); an excerpt that starts at a marker has no lead-in, so its first item is never read as a proviso. So one tier's value does not verify with another tier's case, nor with its own case plus another's. An
   excerpt with none of those markers is a single item, and there the check only finds both printed in it: the
   reviewer still checks that the case is the tier's own. **Stale candidates.** A candidate of any shape whose first
   extraction lacks a param its shape's current schema requires (a threshold from before v4 has no `conditions`) is
-  stale; a schema that gains a required param therefore supersedes every candidate of that shape on the next run.
-  The run writes a new candidate row, with `first_value.supersedes` naming the old row's id, and reports
+  stale, whatever its decision: an open, rejected or accepted one alike gets a new `needs_review` row (an accepted
+  rule version is untouched; the new row only asks a person to read the text again). A schema that gains a required
+  param therefore supersedes every candidate of that shape on the next run.
+  The run writes a new candidate row, with `first_value.supersedes` naming the old row's id (run metadata beside
+  the model's `extraction`, never compared by K02), and reports
   `supersedes:<old id>`. The old row is never edited and stays `needs_review`: **the reviewer rejects it**, and tells
   it apart by its older `created_at`, its `first_value.prompt_version` and the newer row's `supersedes`.
   `app.accept_candidate` does not yet refuse a superseded row; that guard is proposed on #419 (db and web, outside

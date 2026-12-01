@@ -232,7 +232,9 @@ def _one_item(params: dict[str, Any], excerpt: str) -> bool:
     if not conditions or not isinstance(value_text, str):
         return True
     items = [i for i in _ITEM.split(excerpt) if i.strip()]
-    lead = items[0] if len(items) > 1 else ""
+    # The lead-in is text before the first marker; an excerpt that starts at a marker has none (its first item is a
+    # tier, not a proviso).
+    lead = items[0] if len(items) > 1 and not _ITEM.match(excerpt.lstrip()) else ""
     for item in items:
         if not articles.contains(item, value_text):
             continue

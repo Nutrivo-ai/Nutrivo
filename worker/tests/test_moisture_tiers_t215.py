@@ -88,6 +88,13 @@ def test_K01_must_1_T215_each_tier_verifies_only_with_its_case_and_the_proviso_c
     # Its own case plus another tier's case: every condition but the lead-in's proviso must be in the value's item.
     both = tier_answer(ITEMS[0], [PROVISO, tier(ITEMS[0])[1], tier(ITEMS[-1])[1]])
     assert extract.unverified_fields("threshold", both, ANNEX_I) == ["params.conditions"]
+    # An excerpt that starts at a list marker has no lead-in: its first item is a tier, never read as a proviso.
+    tiers_only = POINT_6[POINT_6.index("—"):]
+    borrowed = {**tier_answer(ITEMS[-1], [tier(ITEMS[-1])[1], tier(ITEMS[0])[1]]), "excerpt": tiers_only}
+    # (quantity and then are in the lead-in, so they are unverified here too; only conditions matter for this check)
+    assert "params.conditions" in extract.unverified_fields("threshold", borrowed, ANNEX_I)
+    own = {**tier_answer(ITEMS[-1], [tier(ITEMS[-1])[1]]), "excerpt": tiers_only}
+    assert "params.conditions" not in extract.unverified_fields("threshold", own, ANNEX_I)
 
 
 def test_K01_must_1_T215_the_tier_check_holds_in_another_language_version():
