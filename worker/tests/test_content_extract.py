@@ -84,6 +84,7 @@ class Store:
 
     def __init__(self):
         self.rows, self.model_calls, self.locks = {}, [], []
+        self.all_rows = []      # every row ever inserted: rows holds the newest per (source, key), as find reads it
 
     @contextlib.contextmanager
     def locked(self, source_id, rule_key):
@@ -95,16 +96,17 @@ class Store:
         return Candidate(r["id"], r["first_value"], r["second_value"], r["decision"]) if r else None
 
     def insert_first(self, source_id, rule_key, article, source_ref, first_value):
-        rid = f"cand-{len(self.rows) + 1}"
+        rid = f"cand-{len(self.all_rows) + 1}"
         self.rows[(source_id, rule_key)] = {"id": rid, "source_id": source_id, "proposed_rule_key": rule_key,
                                             "article": article, "source_ref": source_ref, "first_value": first_value,
                                             "second_value": None, "agree": None, "decision": "pending"}
+        self.all_rows.append(self.rows[(source_id, rule_key)])
         return rid
 
     def set_second(self, candidate_id, second_value, agree, decision):
         if decision not in extract.OPEN_DECISIONS:
             raise ValueError(decision)
-        r = next(r for r in self.rows.values() if r["id"] == candidate_id)
+        r = next(r for r in self.all_rows if r["id"] == candidate_id)
         if r["second_value"] is not None or r["decision"] not in extract.OPEN_DECISIONS:
             return False
         r.update(second_value=second_value, agree=agree, decision=decision)

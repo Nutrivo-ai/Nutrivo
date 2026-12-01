@@ -3,10 +3,11 @@ proviso as verbatim `conditions`, extracted twice and left for a person.
 
 The tier lines, their cases and their numbers are read here from the recorded T-201 English consolidated text, never
 written into this file: nothing here is regulatory content. The engine tests use synthetic rules (TEST.T215.*)."""
+import gzip
 import re
 
 import pytest
-from test_content_extract import ACT, EN_767, Reader, Store, answer, models
+from test_content_extract import ACT, EN_767, TESTS, Reader, Store, answer, models
 from test_engine_t502 import FACTS, check, line, panel
 
 import nutrivo_worker.engine  # noqa: F401  registers the evaluators
@@ -84,6 +85,32 @@ def test_K01_must_1_T215_each_tier_verifies_only_with_its_case_and_the_proviso_c
     assert extract.unverified_fields("threshold", mixed, ANNEX_I) == ["params.conditions"]
     # Only the proviso: it is in the lead-in and no tier value is, so the tier is not told and is withheld.
     assert extract.unverified_fields("threshold", tier_answer(ITEMS[0], [PROVISO]), ANNEX_I) == ["params.conditions"]
+    # Its own case plus another tier's case: every condition but the lead-in's proviso must be in the value's item.
+    both = tier_answer(ITEMS[0], [PROVISO, tier(ITEMS[0])[1], tier(ITEMS[-1])[1]])
+    assert extract.unverified_fields("threshold", both, ANNEX_I) == ["params.conditions"]
+
+
+def test_K01_must_1_T215_the_tier_check_holds_in_another_language_version():
+    """[K01.must.1] The Danish version, read from its recording: each tier verifies with its own case in Danish and
+    the Danish proviso, and a value with another tier's case is withheld."""
+    da = articles.split_units(gzip.decompress((TESTS / "recordings" / "eurlex" / "7585be7f2e9f3ae1.body.gz")
+                                              .read_bytes()))["Annex I"].text
+    start = da.index("6. ")
+    point = da[start:da.index("\n7.", start)] if "\n7." in da[start:] else da[start:]
+    point = point[:point.rindex(".") + 1]
+    lead, *items = [p.strip() for p in point.split("—")]
+    proviso = lead[3:lead.index(",")]
+    def da_answer(item, case_of):
+        value_text = re.match(r"\d+ %", item).group(0)
+        case = items[case_of][len(re.match(r"\d+ %", items[case_of]).group(0)):].strip().rstrip(".")
+        return answer(ref="Annex I point 6", excerpt=point, params={
+            "quantity": "vandindholdet", "operator": "gt", "value": float(value_text.split()[0]),
+            "value_text": value_text, "unit": "%", "then": "vandindholdet i foder angives",
+            "conditions": [proviso, case]})
+    assert len(items) == len(KEYS)
+    for i, item in enumerate(items):
+        assert extract.unverified_fields("threshold", da_answer(item, i), da) == [], item
+    assert extract.unverified_fields("threshold", da_answer(items[0], len(items) - 1), da) == ["params.conditions"]
 
 
 def test_K02_must_1_T215_tiers_go_to_a_person_and_a_missing_proviso_is_a_disagreement(tmp_path):
@@ -152,6 +179,10 @@ def test_K02_main_T215_a_threshold_candidate_without_conditions_is_superseded_by
     (res,) = extract.run([by_key["EU.767.MOISTURE"]], Reader(), store, m)
     assert (res.status, res.decision, res.reason) == ("stored", "needs_review", f"supersedes:{old_id}")
     assert res.candidate_id != old_id
+    # The old row survives as it was, and the new row records which row it supersedes.
+    old_row, new_row = store.all_rows
+    assert old_row["id"] == old_id and old_row["first_value"] == old_first and old_row["decision"] == "needs_review"
+    assert new_row["id"] == res.candidate_id and new_row["first_value"]["supersedes"] == old_id
     # A current candidate is not re-extracted.
     (again,) = extract.run([by_key["EU.767.MOISTURE"]], Reader(), store, m)
     assert again.status == "unchanged"

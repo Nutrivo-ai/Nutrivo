@@ -143,11 +143,19 @@ target × source. It never writes a rule.
 - **First key (K01).** `extraction_primary.v4` runs on the extraction model class. v4 (T-215) adds a threshold's
   `conditions`: each qualifier printed on it, verbatim (the case it applies to and any proviso letting another level
   apply), so a text printing several thresholds for different cases gives one candidate per case, each with its own
-  case; the target's `extract` names the case. A threshold whose `conditions` are printed verifies only when its
-  `value_text` and at least one condition lie in the same list item or line of the excerpt, so one tier's value
-  cannot verify with another tier's case; the reviewer still checks that the case is the tier's own. A threshold
-  candidate from before v4 (no `conditions`) is stale: the next run writes a new candidate row and reports
-  `supersedes:<old id>`; the old row is never edited, and the reviewer rejects it. A run reads a key's newest row.
+  case; the target's `extract` names the case. A threshold whose `conditions` are printed verifies only when one list item of the
+  excerpt (split at a newline, dash, semicolon, `a)` or `(i)`) prints its `value_text` and at least one condition,
+  and every other condition lies in that item or in the lead-in before the first marker (where a proviso is
+  printed). So one tier's value does not verify with another tier's case, nor with its own case plus another's. An
+  excerpt with none of those markers is a single item, and there the check only finds both printed in it: the
+  reviewer still checks that the case is the tier's own. **Stale candidates.** A candidate of any shape whose first
+  extraction lacks a param its shape's current schema requires (a threshold from before v4 has no `conditions`) is
+  stale; a schema that gains a required param therefore supersedes every candidate of that shape on the next run.
+  The run writes a new candidate row, with `first_value.supersedes` naming the old row's id, and reports
+  `supersedes:<old id>`. The old row is never edited and stays `needs_review`: **the reviewer rejects it**, and tells
+  it apart by its older `created_at`, its `first_value.prompt_version` and the newer row's `supersedes`.
+  `app.accept_candidate` does not yet refuse a superseded row; that guard is proposed on #419 (db and web, outside
+  T-215). A run reads a key's newest row by `created_at`.
   It keeps everything v3 added. v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list

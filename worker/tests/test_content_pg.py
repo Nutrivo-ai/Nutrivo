@@ -114,6 +114,8 @@ def test_T215_a_stale_threshold_candidate_is_superseded_by_a_new_row_on_postgres
     (res,) = extract.run([extract_target(MOISTURE)], reader, store, m, languages=["en"])
     assert (res.status, res.reason) == ("stored", f"supersedes:{old_id}") and res.candidate_id != old_id
     assert store.find(str(source), MOISTURE.key).id == res.candidate_id
+    new = store.find(str(source), MOISTURE.key)
+    assert new.first_value["supersedes"] == old_id
     (again,) = extract.run([extract_target(MOISTURE)], reader, store, m, languages=["en"])
     assert again.status == "unchanged"
     rows = conn.execute("select id, decision from ref.rule_candidates where source_id = %s and proposed_rule_key = %s",

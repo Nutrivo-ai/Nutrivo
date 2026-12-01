@@ -218,18 +218,29 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
     return missing
 
 
-_ITEM = re.compile(r"\n|—|;")
+_ITEM = re.compile(r"\n|[—–]|;|(?<!\w)(?:[a-z]|[ivx]+)\)")
 
 
 def _one_item(params: dict[str, Any], excerpt: str) -> bool:
-    """A threshold's printed value and at least one of its conditions lie in the same list item (or line) of the
-    excerpt, so a case read from one tier cannot verify with another tier's value (T-215). No conditions: true."""
+    """A threshold's printed value and its conditions read from one list item of the excerpt (T-215): some item that
+    prints `value_text` holds at least one condition, and every other condition lies in that item or in the lead-in
+    before the first list marker (where a proviso is printed). So one tier's value cannot verify with another tier's
+    case, nor with its own case plus another's. An excerpt with no list marker this knows (newline, dash, semicolon,
+    a) or (i)) is one item, and there the check only finds both printed in it; a person reviews every threshold."""
     conditions = [c for c in params.get("conditions") or [] if isinstance(c, str) and c.strip()]
     value_text = params.get("value_text")
     if not conditions or not isinstance(value_text, str):
         return True
     items = [i for i in _ITEM.split(excerpt) if i.strip()]
-    return any(articles.contains(i, value_text) and any(articles.contains(i, c) for c in conditions) for i in items)
+    lead = items[0] if len(items) > 1 else ""
+    for item in items:
+        if not articles.contains(item, value_text):
+            continue
+        inside = [articles.contains(item, c) for c in conditions]
+        if any(inside) and all(ok or (lead and articles.contains(lead, c)) for ok, c in zip(inside, conditions,
+                                                                                          strict=True)):
+            return True
+    return False
 
 
 def stale(shape: str, candidate: Candidate) -> bool:
@@ -329,7 +340,7 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
         existing = store.find(row.id, target.key) if store else None
         supersedes = None
         if existing and stale(target.shape, existing):
-            supersedes, existing = existing.id, None    # a new row; the old one stays for a person to reject
+            supersedes, existing = existing.id, None    # a new row; the old one stays, never edited
         if existing and (existing.decision not in OPEN_DECISIONS or existing.second_value is not None):
             return Result(**base, status="unchanged", candidate_id=existing.id,  # type: ignore[arg-type]
                           decision=existing.decision)
@@ -356,6 +367,8 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                                                                      fields=",".join(one.value["unverified_fields"])))
                     return Result(**base, status="withheld", reason="excerpt_not_in_source")  # type: ignore[arg-type]
                 first, first_value, status = one.output, one.value, "stored"
+                if supersedes:      # stored on the new row, so the review queue can show which row is stale
+                    first_value = {**first_value, "supersedes": supersedes}
                 if store is not None:   # stored before the second key, so a failed second call resumes there
                     candidate_id = store.insert_first(
                         row.id, target.key, unit_of(first, units),
