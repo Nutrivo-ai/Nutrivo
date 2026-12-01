@@ -19,6 +19,9 @@ export const PUBLIC_ROUTES = {
   terms: "/legal/terms",
   dpa: "/legal/dpa",
   privacy: "/legal/privacy",
+  "sub-processors": "/legal/sub-processors",
+  cookies: "/legal/cookies",
+  imprint: "/legal/imprint",
 } as const;
 
 export const SEGMENTS = [

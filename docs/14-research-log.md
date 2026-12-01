@@ -22,6 +22,8 @@
 - The Priced Ladder's Free row is stale; the three-label allowance supersedes it (Handoff §06).
 - Standard with two regions is €698; a third region exists only on Advanced at €999; Basic €249; caps €374 / €749.
 - The DPA draft names "Supabase on AWS Ireland"; D-02 moves hosting to Frankfurt, so the DPA must change.
+- Legal 2.0 (founder, 1 Dec 2026): the draft 1.0 legal pages are replaced by published, uncounselled version 2.0 texts
+  (Terms, DPA, Privacy, Sub-processors, Cookies, Company information), hosted in Frankfurt; docs/20 "Legal 2.0".
 - The Handoff says it "supersedes the earlier Claude Code handoff": this repository supersedes both.
 - Company details for Stripe and legal pages (founder, 30 Nov 2026; `apps/web/src/lib/public/company.ts`): Sunny Ventures
   AB, trading as Nutrivo.ai, c/o Karlbergsvägen 48, 113 37 Stockholm, Sweden; organisation number 559429-7151; registered

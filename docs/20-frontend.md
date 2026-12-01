@@ -519,10 +519,33 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   Outgoing emails carry the same details in their footer (`worker/src/nutrivo_worker/email_templates.py` `OPERATOR`).
   The legal pages and /verify have no footer; the legal pages' contact block states the details inline.
 - Deliberate departures from the design, which still draws the old details: these regions are no longer compared with
-  their baselines. The legal pages' contact block is compared down to its heading only
-  (`tests/e2e/public-legal.spec.ts`); /about "The company" and the footer of /faq and /about
+  their baselines. The legal pages' contact block is no longer compared at all (Legal 2.0, below); /about "The company" and the footer of /faq and /about
   (`tests/e2e/public-faq.spec.ts`); the footers of /pricing and / (`tests/e2e/public.spec.ts`, where the new link moves
   the landing footer's middle line). The email footer departs from the Email Templates design the same way.
+
+### Legal 2.0 (founder, 1 Dec 2026)
+- **Decision.** Alex Baumann, 1 Dec 2026: "go live with clean versions of all [legal documents]. We will update them
+  as we go." Both founders confirmed the liability cap. The texts are the founder's draft 2.0 of 1 Dec 2026, cleaned so
+  that they promise nothing the product does not do today. They have **not** been reviewed by counsel (docs/21 §8 still
+  asks for that before launch) and are updated as we go: a changed text gets a new version and date (`LEGAL_VERSION`
+  in `apps/web/src/components/public/legal/types.ts`).
+- **Published.** Six documents, each "Version 2.0 · 1 December 2026", in one legal nav: `/legal/terms` (Terms of
+  Service), `/legal/dpa` (Data Processing Agreement with Annexes I–III), `/legal/privacy` (Privacy Policy),
+  `/legal/sub-processors` (Sub-processor list, DPA Annex III), `/legal/cookies` (Cookie notice: only "What runs today")
+  and `/legal/imprint` (Company information, read from `lib/public/company.ts`). The data modules sit in
+  `apps/web/src/components/public/legal/`, one per document, in the design's shape; `legal.test.ts` keeps them free of
+  drafting markers and checks the plan figures against `config/pricing.ts` and the company details against
+  `COMPANY_INFO`.
+- **Cleaned to what is true now.** Plans are those of D-03 (`config/pricing.ts`): the three-artwork Free plan, Basic,
+  Standard, Advanced; Starter and the one-product Free plan of D-34 wait for T-1117. No dormancy, no 30-day export
+  window, no in-product assistant, photos are not read, claims are withheld, backups are kept 7 days, security reports
+  go to security@nutrivo.ai. When T-1117 or any other change makes a statement untrue, change the text in the same PR.
+- **Departures from the design.** The "Draft for review by Swedish counsel" banner is gone and the pages are indexed
+  (no `noindex`). The nav holds six tabs where the design draws three, and every title, fact, section and contact block
+  carries 2.0's words, so `tests/e2e/public-legal.spec.ts` compares only the legal header with the nav left out;
+  /legal/sub-processors, /legal/cookies and /legal/imprint have no design and no screen id yet (spec/screens.yaml lists
+  S-LGL-001…003 only; a human-approved spec PR adds them). A section's table may follow the clause that introduces it
+  (`tableAfter`, Terms 7.1), and an empty intro or clause list draws nothing.
 
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
