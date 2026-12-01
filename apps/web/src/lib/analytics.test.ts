@@ -1,8 +1,19 @@
 import posthog from "posthog-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { initAnalytics, posthogOptions, track } from "./analytics";
+import { forgetMember, identifyMember, initAnalytics, posthogOptions, track } from "./analytics";
 
-vi.mock("posthog-js", () => ({ default: { init: vi.fn(), capture: vi.fn(), __loaded: false } }));
+vi.mock("posthog-js", () => ({
+  default: {
+    init: vi.fn(),
+    capture: vi.fn(),
+    identify: vi.fn(),
+    register: vi.fn(),
+    unregister: vi.fn(),
+    reset: vi.fn(),
+    get_distinct_id: vi.fn(() => "anon-1"),
+    __loaded: false,
+  },
+}));
 
 const HOST = "https://eu.i.posthog.com";
 
@@ -21,6 +32,30 @@ describe("PostHog options (D-25)", () => {
       disable_session_recording: true,
       disable_surveys: true,
     });
+  });
+
+  it("stores nothing on the device: memory persistence and no persistence writes (D-39)", () => {
+    expect(posthogOptions(HOST)).toMatchObject({
+      persistence: "memory",
+      disable_persistence: true,
+      person_profiles: "identified_only",
+      reuseAnonymousId: true,
+      save_referrer: false,
+      save_campaign_params: false,
+      disable_product_tours: true,
+      disable_conversations: true,
+      disable_web_experiments: true,
+      disable_external_dependency_loading: true,
+    });
+  });
+
+  it("never records sessions or captures automatically (D-25, D-39)", () => {
+    const options = posthogOptions(HOST);
+    expect(options.autocapture).toBe(false);
+    expect(options.capture_pageview).toBe(false);
+    expect(options.disable_session_recording).toBe(true);
+    expect(options).not.toHaveProperty("cookieless_mode");
+    expect(options).not.toHaveProperty("bootstrap");
   });
 });
 
@@ -73,5 +108,45 @@ describe("track", () => {
     (posthog as unknown as { __loaded: boolean }).__loaded = true;
     expect(track("workspace_created", { workspace_id: "w1", plan: "free" })).toBe(true);
     expect(posthog.capture).toHaveBeenCalledWith("workspace_created", { workspace_id: "w1", plan: "free" });
+  });
+});
+
+describe("identifyMember and forgetMember (D-39)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+    (posthog as unknown as { __loaded: boolean }).__loaded = false;
+  });
+
+  it("does nothing when PostHog was not started", () => {
+    vi.stubGlobal("window", {});
+    expect(identifyMember("u1", "w1")).toBe(false);
+    expect(forgetMember()).toBe(false);
+    expect(posthog.identify).not.toHaveBeenCalled();
+    expect(posthog.reset).not.toHaveBeenCalled();
+  });
+
+  it("identifies by the user id alone, with no person properties, and attaches the workspace id", () => {
+    vi.stubGlobal("window", {});
+    (posthog as unknown as { __loaded: boolean }).__loaded = true;
+    expect(identifyMember("u1", "w1")).toBe(true);
+    expect(posthog.identify).toHaveBeenCalledWith("u1");
+    expect(posthog.register).toHaveBeenCalledWith({ workspace_id: "w1" });
+  });
+
+  it("does not identify again when already identified, and drops the workspace id outside a workspace", () => {
+    vi.stubGlobal("window", {});
+    (posthog as unknown as { __loaded: boolean }).__loaded = true;
+    vi.mocked(posthog.get_distinct_id).mockReturnValueOnce("u1");
+    identifyMember("u1");
+    expect(posthog.identify).not.toHaveBeenCalled();
+    expect(posthog.unregister).toHaveBeenCalledWith("workspace_id");
+  });
+
+  it("forgets the person with a reset", () => {
+    vi.stubGlobal("window", {});
+    (posthog as unknown as { __loaded: boolean }).__loaded = true;
+    expect(forgetMember()).toBe(true);
+    expect(posthog.reset).toHaveBeenCalledOnce();
   });
 });
