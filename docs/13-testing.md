@@ -88,5 +88,12 @@ profile.
   fails with the problem the screen showed instead of a bare timeout.
 - **Local Auth limits.** With no custom SMTP the CLI runs Auth with `GOTRUE_RATE_LIMIT_EMAIL_SENT=360000` whatever
   `[auth.rate_limit] email_sent` says, and applies no per-IP limit: neither is a cause of local or CI e2e failures.
+- **Against a deployment (the nightly's `make acceptance-staging`).** Vercel overwrites `X-Forwarded-For` with the
+  caller's own address, so a spec cannot be a visitor of its own there: every anonymous page of the run shares one
+  per-visitor budget of /verify and /share. A spec that spends it on purpose waits out its minute when `BASE_URL` is set.
+  Requests the page makes that are telemetry, not writes (PostHog, and Sentry envelopes with no error in them; staging
+  samples every transaction), are told apart by tests/e2e/support/telemetry.ts.
 - **Evidence.** Every e2e job uploads `apps/web/test-results` as the `e2e-test-results` artifact: the error context
-  (with the page snapshot) and trace of each failed attempt, including one that passed on its retry.
+  (with the page snapshot) and trace of each failed attempt, including one that passed on its retry. The nightly's
+  staging run uploads the same as `nightly-test-results` (7 days), and its doctor, schema-drift and audit steps run
+  whether or not a test failed.

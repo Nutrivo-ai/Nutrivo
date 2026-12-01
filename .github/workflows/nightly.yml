@@ -34,15 +34,20 @@ jobs:
           (cd worker && uv sync && uv run python ../fixtures/synth/generate.py --out ../fixtures/synth/out && touch ../fixtures/synth/out/.built)
       - name: Full acceptance suite against staging (real models, real email)
         run: make acceptance-staging
+      # The checks below run whatever the suite's result: a failing test must not hide drift, a red doctor or a
+      # vulnerable dependency (from 21 to 30 Nov 2026 none of them ran, as every night had a failing test).
       - name: Doctor for every environment
+        if: ${{ !cancelled() }}
         run: |
           uv run --no-project --with boto3 python scripts/doctor/doctor.py --env staging
       - name: Schema drift (staging must equal the migrations)
+        if: ${{ !cancelled() }}
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
           diff="$(supabase db diff --linked -s app,ref,private,public)"   # a failed diff fails the step
           test -z "$(printf '%s\n' "$diff" | grep -v '^--' | grep -v '^$')"
       - name: Dependency audit
+        if: ${{ !cancelled() }}
         run: |
           (cd worker && uv export --frozen --no-hashes --no-emit-project --format requirements-txt > /tmp/worker-requirements.txt \
             && uvx pip-audit -r /tmp/worker-requirements.txt --disable-pip --no-deps)
@@ -50,6 +55,12 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: nightly-reports, path: reports/ }
+      # docs/13 §Evidence, as ci.yml's e2e job: the error context (page snapshot) and trace of every failed attempt, so a
+      # staging-only failure can be read instead of guessed (the nightlies of 25 to 30 Nov left none). Staging test
+      # identities only (random addresses, sessions that expire within the hour); kept 7 days.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: nightly-test-results, path: apps/web/test-results/, retention-days: 7, if-no-files-found: ignore }
       - name: Conformance on staging
         if: always()
         run: uv run --no-project --with pyyaml python scripts/conformance/report.py --results 'reports/**/*.xml' --summary "$GITHUB_STEP_SUMMARY"
