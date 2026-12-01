@@ -33,6 +33,9 @@ class Threshold(_Closed):
     value_text: str = Field(description="The value with its unit exactly as printed, e.g. '14 %'")
     unit: str = Field(description="The unit exactly as printed, e.g. '%'")
     then: str = Field(description="What becomes required when the condition holds, copied exactly from the text")
+    conditions: list[str] = Field(description="Each qualifier on this threshold, copied exactly from the text: the "
+                                              "case it applies to and any proviso letting another level apply; "
+                                              "empty when none is printed")
 
 
 class HeightBand(_Closed):
@@ -115,7 +118,7 @@ OUTPUT_SCHEMAS: dict[str, type[_Envelope]] = {
 VERBATIM: dict[str, tuple[str, ...]] = {
     "mandatory_particular": ("particular", "conditions"),
     "prescribed_wording": ("wordings", "alternatives"),
-    "threshold": ("quantity", "value_text", "unit", "then"),
+    "threshold": ("quantity", "value_text", "unit", "then", "conditions"),
     "character_height": ("target", "bands.text", "bands.quantity_unit"),
     "claim_judgement": ("question", "criteria"),
     "additive_condition": (),   # `check` is a choice the second key compares; species strings are REGISTER fields

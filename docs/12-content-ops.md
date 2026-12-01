@@ -140,8 +140,27 @@ target × source. It never writes a rule.
   extracted only when the stored text has every unit it names: if any is missing (for example `Annex` of an act whose
   annexes are numbered), the whole target is withheld as `units_not_in_source`, with the missing units listed, and
   no model is called.
-- **First key (K01).** `extraction_primary.v4` runs on the extraction model class. v4 (T-213) adds claim_judgement
-  (below) and changes nothing else. v3 (incident #326) tells the
+- **First key (K01).** `extraction_primary.v5` runs on the extraction model class. v5 (T-215) adds a threshold's
+  `conditions`: each qualifier printed on it, verbatim (the case it applies to and any proviso letting another level
+  apply), so a text printing several thresholds for different cases gives one candidate per case, each with its own
+  case; the target's `extract` names the case. A threshold whose `conditions` are printed verifies only when one list item of the
+  excerpt (split at a newline, dash, semicolon, `a)` or `(i)`) prints its `value_text` and at least one condition,
+  and every other condition lies in that item or in the lead-in before the first marker (where a proviso is
+  printed); an excerpt that starts at a marker has no lead-in, so its first item is never read as a proviso. So one tier's value does not verify with another tier's case, nor with its own case plus another's. An
+  excerpt with none of those markers is a single item, and there the check only finds both printed in it: the
+  reviewer still checks that the case is the tier's own. A threshold answer with no `conditions` is not paired at
+  all; when the other key returns them, K02 reports `params.conditions` as a disagreement. **Stale candidates.** A candidate of any shape whose first
+  extraction lacks a param its shape's current schema requires (a threshold from before v5 has no `conditions`) is
+  stale, whatever its decision: an open, rejected or accepted one alike gets a new `needs_review` row (an accepted
+  rule version is untouched; the new row only asks a person to read the text again). A schema that gains a required
+  param therefore supersedes every candidate of that shape on the next run.
+  The run writes a new candidate row, with `first_value.supersedes` naming the old row's id (run metadata beside
+  the model's `extraction`, never compared by K02), and reports
+  `supersedes:<old id>`. The old row is never edited and keeps its decision; an open one stays in the queue and **the reviewer rejects it**, and tells
+  it apart by its older `created_at`, its `first_value.prompt_version` and the newer row's `supersedes`.
+  `app.accept_candidate` does not yet refuse a superseded row; that guard is T-221 (decided on #419; db and web,
+  outside T-215's lanes). A run reads a key's newest row by `created_at`.
+  It keeps everything v4 and v3 added. v4 (T-213) adds claim_judgement (below). v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list
   markers inside it kept, never stitched from separate items. It keeps v2's bands (#325): one per unit, each with
@@ -159,7 +178,7 @@ target × source. It never writes a rule.
   is also what keeps a term from being translated. The comparison operator is worded differently in every language,
   so it is not checked here: the second key compares it, and thresholds always go to a person. When the
   model abstains, the result is withheld as `not_found`.
-- **Second key (K02).** `extraction_secondary.v4` runs on the judgement model class with its own prompt and the same
+- **Second key (K02).** `extraction_secondary.v5` runs on the judgement model class with its own prompt and the same
   inputs. It never sees the first answer. `agree` is computed field by field: `found`, the article reference and
   every param, with case, whitespace and list order ignored. Excerpts are not compared. The second key's answer gets
   the same printed-text recovery as the first (quotation-mark and dash style only) before it is checked and compared. The per-field map is in

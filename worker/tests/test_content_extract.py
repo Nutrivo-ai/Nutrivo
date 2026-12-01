@@ -43,7 +43,7 @@ ANNEX_I = articles.split_units(EN_767)["Annex I"].text
 POINT_6 = ANNEX_I[ANNEX_I.index("6. Provided"):ANNEX_I.index("other feed.") + len("other feed.")]
 MOISTURE_14 = answer(ref="Annex I point 6", excerpt=POINT_6, params={
     "quantity": "moisture content", "operator": "gt", "value": 14, "value_text": "14 %", "unit": "%",
-    "then": "the moisture content of the feed must be stated"})
+    "then": "the moisture content of the feed must be stated", "conditions": []})
 
 
 class Scripted(FakeProvider):
@@ -84,6 +84,7 @@ class Store:
 
     def __init__(self):
         self.rows, self.model_calls, self.locks = {}, [], []
+        self.all_rows = []      # every row ever inserted: rows holds the newest per (source, key), as find reads it
 
     @contextlib.contextmanager
     def locked(self, source_id, rule_key):
@@ -95,16 +96,17 @@ class Store:
         return Candidate(r["id"], r["first_value"], r["second_value"], r["decision"]) if r else None
 
     def insert_first(self, source_id, rule_key, article, source_ref, first_value):
-        rid = f"cand-{len(self.rows) + 1}"
+        rid = f"cand-{len(self.all_rows) + 1}"
         self.rows[(source_id, rule_key)] = {"id": rid, "source_id": source_id, "proposed_rule_key": rule_key,
                                             "article": article, "source_ref": source_ref, "first_value": first_value,
                                             "second_value": None, "agree": None, "decision": "pending"}
+        self.all_rows.append(self.rows[(source_id, rule_key)])
         return rid
 
     def set_second(self, candidate_id, second_value, agree, decision):
         if decision not in extract.OPEN_DECISIONS:
             raise ValueError(decision)
-        r = next(r for r in self.rows.values() if r["id"] == candidate_id)
+        r = next(r for r in self.all_rows if r["id"] == candidate_id)
         if r["second_value"] is not None or r["decision"] not in extract.OPEN_DECISIONS:
             return False
         r.update(second_value=second_value, agree=agree, decision=decision)
@@ -130,10 +132,10 @@ def test_K01_main_first_extraction_from_the_stored_text_writes_a_candidate_with_
     assert cand["article"] == "Art. 15" and cand["source_ref"] == "02009R0767-20181226 en Art. 15(d)"
     first = cand["first_value"]
     assert first["extraction"]["excerpt"] == "the batch or lot reference number;" and first["verified"] is True
-    assert first["source_sha256"] == SHA and first["prompt_version"] == "extraction_primary.v4"
+    assert first["source_sha256"] == SHA and first["prompt_version"] == "extraction_primary.v5"
     assert first["model_id"] == "eu.extract" and first["units"] == ["Art. 15"]
     # One app.model_calls row per call, with the prompt file that produced it.
-    assert [c["prompt_version"] for c in store.model_calls] == ["extraction_primary.v4", "extraction_secondary.v4"]
+    assert [c["prompt_version"] for c in store.model_calls] == ["extraction_primary.v5", "extraction_secondary.v5"]
     assert store.locks == [("src-en", BATCH.key)]
 
 
@@ -189,7 +191,7 @@ def test_K02_main_second_extraction_is_independent_and_agreement_is_computed_fie
     assert cand["article"] == "Annex I" and cand["agree"] is False
     fields = cand["second_value"]["fields"]
     assert fields["params.value"] is False and fields["params.operator"] is True and fields["article_ref"] is True
-    assert cand["second_value"]["prompt_version"] == "extraction_secondary.v4"
+    assert cand["second_value"]["prompt_version"] == "extraction_secondary.v5"
     # An abstaining second key disagrees on `found` and goes to a person.
     m2, _ = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer(found=False)})
     (res,) = extract.run([BATCH], Reader(), Store(), m2)
@@ -304,7 +306,7 @@ def test_K01_must_1_threshold_params_are_read_from_the_excerpt_in_the_texts_own_
     da_row = row(id="src-da", language="da", sha256=hashlib.sha256(da).hexdigest())
     probe = answer(ref="Annex I point 6", excerpt="14 %", params={
         "quantity": "moisture content", "operator": "lt", "value": 41, "value_text": "14 %", "unit": "%",
-        "then": "the moisture content of the feed must be stated"})
+        "then": "the moisture content of the feed must be stated", "conditions": []})
     m, _ = models(tmp_path, {("eu.extract", MOISTURE.key): probe, ("eu.judge", MOISTURE.key): probe})
     store = Store()
     (res,) = extract.run([MOISTURE], Reader([da_row], body=da), store, m)
@@ -423,7 +425,7 @@ def test_T213_K01_main_claim_judgement_extracts_the_printed_question_and_criteri
     # Art. 13(3)(a) lies outside the excerpt, which cannot span two articles, yet it is printed in the units.
     assert not articles.contains(first["extraction"]["excerpt"], point_13_3_a)
     assert first["verified"] is True and params["question"] == question and point_13_3_a in params["criteria"]
-    assert first["units"] == ["Art. 11", "Art. 13"] and first["prompt_version"] == "extraction_primary.v4"
+    assert first["units"] == ["Art. 11", "Art. 13"] and first["prompt_version"] == "extraction_primary.v5"
 
 
 def test_T213_K01_must_1_a_question_or_criterion_not_printed_in_the_stored_text_is_withheld(tmp_path):

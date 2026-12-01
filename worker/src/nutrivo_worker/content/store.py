@@ -81,7 +81,7 @@ class PgCandidateStore:
     def find(self, source_id: str, rule_key: str) -> Candidate | None:
         with self.conn.cursor(row_factory=dict_row) as cur:
             r = cur.execute("""select id, first_value, second_value, decision from ref.rule_candidates
-                                where source_id = %s and proposed_rule_key = %s order by created_at limit 1""",
+                                where source_id = %s and proposed_rule_key = %s order by created_at desc limit 1""",
                             (source_id, rule_key)).fetchone()
         return Candidate(str(r["id"]), r["first_value"], r["second_value"], r["decision"]) if r else None
 

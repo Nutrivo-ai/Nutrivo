@@ -30,7 +30,7 @@ import json
 import re
 from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
-from typing import Any, Literal, Protocol
+from typing import Any, Literal, Protocol, get_args
 
 import sentry_sdk
 
@@ -44,7 +44,8 @@ from .targets import REFUSED_SOURCES, Target
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v4"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213)
+PROMPT_VERSION = "v5"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213);
+                        # v5: threshold conditions (T-215)
 PRIMARY, SECONDARY = "extraction_primary", "extraction_secondary"
 # additive_condition reads the register snapshot beside the act, so it has its own prompts (T-212).
 ADDITIVE_PRIMARY, ADDITIVE_SECONDARY, ADDITIVE_PROMPT_VERSION = (
@@ -233,6 +234,8 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
         within = text if path in IN_UNITS.get(shape, ()) else excerpt
         if any(not articles.contains(within, v) for v in _verbatim_values(params, path)):
             missing.append(f"params.{path}")
+    if shape == "threshold" and "params.conditions" not in missing and not _one_item(params, excerpt):
+        missing.append("params.conditions")
     if shape == "claim_judgement" and not params.get("criteria"):
         missing.append("params.criteria")   # the harness refuses a rule with nothing to judge against
     for items_key, number, printed in NUMBERS.get(shape, ()):
@@ -244,6 +247,44 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
                 if path not in missing:
                     missing.append(path)
     return missing
+
+
+_ITEM = re.compile(r"\n|[—–]|;|(?<!\w)(?:[a-z]|[ivx]+)\)")
+
+
+def _one_item(params: dict[str, Any], excerpt: str) -> bool:
+    """A threshold's printed value and its conditions read from one list item of the excerpt (T-215): some item that
+    prints `value_text` holds at least one condition, and every other condition lies in that item or in the lead-in
+    before the first list marker (where a proviso is printed). So one tier's value cannot verify with another tier's
+    case, nor with its own case plus another's. An excerpt with no list marker this knows (newline, dash, semicolon,
+    a) or (i)) is one item, and there the check only finds both printed in it; a person reviews every threshold."""
+    conditions = [c for c in params.get("conditions") or [] if isinstance(c, str) and c.strip()]
+    value_text = params.get("value_text")
+    if not conditions or not isinstance(value_text, str):
+        return True
+    items = [i for i in _ITEM.split(excerpt) if i.strip()]
+    # The lead-in is text before the first marker; an excerpt that starts at a marker has none (its first item is a
+    # tier, not a proviso).
+    lead = items[0] if len(items) > 1 and not _ITEM.match(excerpt.lstrip()) else ""
+    for item in items:
+        if not articles.contains(item, value_text):
+            continue
+        inside = [articles.contains(item, c) for c in conditions]
+        if any(inside) and all(ok or (lead and articles.contains(lead, c)) for ok, c in zip(inside, conditions,
+                                                                                          strict=True)):
+            return True
+    return False
+
+
+def stale(shape: str, candidate: Candidate) -> bool:
+    """A candidate whose first extraction lacks a param the shape's current schema requires (e.g. a threshold from
+    before `conditions`, T-215): superseded by a new candidate row, never edited (corrections are rows)."""
+    first = (candidate.first_value or {}).get("extraction") or {}
+    params = first.get("params")
+    if not first.get("found") or not isinstance(params, dict):
+        return False
+    model = next(a for a in get_args(OUTPUT_SCHEMAS[shape].model_fields["params"].annotation) if a is not type(None))
+    return any(name not in params for name, field in model.model_fields.items() if field.is_required())
 
 
 def register_unverified(shape: str, output: dict[str, Any], register: RegisterSnapshot | None) -> list[str]:
@@ -371,6 +412,9 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
     lock = store.locked(row.id, target.key) if store else contextlib.nullcontext()
     with lock:
         existing = store.find(row.id, target.key) if store else None
+        supersedes = None
+        if existing and stale(target.shape, existing):
+            supersedes, existing = existing.id, None    # a new row; the old one stays, never edited
         if existing and (existing.decision not in OPEN_DECISIONS or existing.second_value is not None):
             return Result(**base, status="unchanged", candidate_id=existing.id,  # type: ignore[arg-type]
                           decision=existing.decision)
@@ -407,6 +451,8 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                               else "excerpt_not_in_source")
                     return Result(**base, status="withheld", reason=reason)  # type: ignore[arg-type]
                 first, first_value, status = one.output, one.value, "stored"
+                if supersedes:      # stored on the new row, so the review queue can show which row is stale
+                    first_value = {**first_value, "supersedes": supersedes}
                 if store is not None:   # stored before the second key, so a failed second call resumes there
                     candidate_id = store.insert_first(
                         row.id, target.key, unit_of(first, units),
@@ -424,7 +470,8 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
             return Result(**base, status="unchanged", candidate_id=candidate_id,  # type: ignore[arg-type]
                           reason="decided_meanwhile")
         return Result(**base, status=status, candidate_id=candidate_id, agree=agree,  # type: ignore[arg-type]
-                      decision=decision, disagreements=disagreements or None)
+                      decision=decision, disagreements=disagreements or None,
+                      reason=f"supersedes:{supersedes}" if supersedes else None)
 
 
 def pinned_register(value: dict[str, Any]) -> RegisterSnapshot | None:
