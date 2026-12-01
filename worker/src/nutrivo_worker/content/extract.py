@@ -39,20 +39,21 @@ from ..errors import ModelError, SafeError
 from ..logs import get_logger, kv
 from ..models import ModelResult, Models
 from . import articles
-from .schemas import NUMBERS, OUTPUT_SCHEMAS, REGISTER, VERBATIM
+from .schemas import IN_UNITS, NUMBERS, OUTPUT_SCHEMAS, REGISTER, VERBATIM
 from .targets import REFUSED_SOURCES, Target
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v3"   # v2: character_height bands per unit, with inclusive ends (#325); v3: verbatim quotes and runs (#326)
+PROMPT_VERSION = "v4"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213)
 PRIMARY, SECONDARY = "extraction_primary", "extraction_secondary"
 # additive_condition reads the register snapshot beside the act, so it has its own prompts (T-212).
 ADDITIVE_PRIMARY, ADDITIVE_SECONDARY, ADDITIVE_PROMPT_VERSION = (
     "additive_extraction_primary", "additive_extraction_secondary", "v1")
 OPEN_DECISIONS = ("pending", "needs_review")          # the only decisions extraction ever writes
-# Always reviewed: thresholds and prescribed wording (D-10), and additive_condition, whose species strings are a
-# reading of the register a person must confirm (T-212).
-REVIEW_SHAPES = ("threshold", "prescribed_wording", "additive_condition")
+# Extracted twice and always reviewed: thresholds and prescribed wordings (D-10); additive_condition, whose species
+# strings are a reading of the register a person must confirm (T-212); and the printed criteria a claim is judged
+# against (T-213), which a person completes before the harness can measure them.
+REVIEW_SHAPES = ("threshold", "prescribed_wording", "additive_condition", "claim_judgement")
 
 Status = Literal["stored", "updated", "unchanged", "extracted", "skipped", "withheld", "failed"]
 
@@ -213,22 +214,27 @@ def as_printed(shape: str, output: dict[str, Any], text: str) -> tuple[dict[str,
     params = out.get("params")
     if isinstance(params, dict):
         for path in VERBATIM[shape]:
-            params = _printed(params, path, passage, f"params.{path}", recovered)
+            within = text if path in IN_UNITS.get(shape, ()) else passage
+            params = _printed(params, path, within, f"params.{path}", recovered)
         out["params"] = params
     return out, recovered
 
 
 def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str]:
     """The fields the stored text does not bear out: empty means every value was read from it. The excerpt must be
-    printed in the units, every verbatim param inside the excerpt, and every number among the numbers printed in its
+    printed in the units, every verbatim param inside the excerpt (or, for IN_UNITS fields, inside the units), at least
+    one claim_judgement criterion, and every number among the numbers printed in its
     own verbatim field. The comparison (`operator`) is worded differently in every language and is not checked here;
     the second key compares it and thresholds always go to a person."""
     excerpt = output.get("excerpt") or ""
     missing = [] if articles.contains(text, excerpt) else ["excerpt"]
     params = output.get("params") or {}
     for path in VERBATIM[shape]:
-        if any(not articles.contains(excerpt, v) for v in _verbatim_values(params, path)):
+        within = text if path in IN_UNITS.get(shape, ()) else excerpt
+        if any(not articles.contains(within, v) for v in _verbatim_values(params, path)):
             missing.append(f"params.{path}")
+    if shape == "claim_judgement" and not params.get("criteria"):
+        missing.append("params.criteria")   # the harness refuses a rule with nothing to judge against
     for items_key, number, printed in NUMBERS.get(shape, ()):
         items = params.get(items_key) if items_key else [params]
         for item in items if isinstance(items, list) else []:

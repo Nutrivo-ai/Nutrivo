@@ -53,6 +53,13 @@ class CharacterHeight(_Closed):
     bands: list[HeightBand]
 
 
+class ClaimJudgement(_Closed):
+    question: str = Field(description="The provision's own sentence that the claim is judged against, copied exactly "
+                                      "from the text (e.g. the words that introduce a list of prohibitions)")
+    criteria: list[str] = Field(description="Each condition, prohibition or exception the provision prints, copied "
+                                            "exactly from the text, one per value")
+
+
 class SpeciesWordings(_Closed):
     dog: list[str] = Field(description="Register species strings that authorise dogs, each exactly as listed in "
                                        "`register.species`")
@@ -88,6 +95,10 @@ class CharacterHeightExtraction(_Envelope):
     params: CharacterHeight | None
 
 
+class ClaimJudgementExtraction(_Envelope):
+    params: ClaimJudgement | None
+
+
 class AdditiveConditionExtraction(_Envelope):
     params: AdditiveCondition | None
 
@@ -97,6 +108,7 @@ OUTPUT_SCHEMAS: dict[str, type[_Envelope]] = {
     "prescribed_wording": PrescribedWordingExtraction,
     "threshold": ThresholdExtraction,
     "character_height": CharacterHeightExtraction,
+    "claim_judgement": ClaimJudgementExtraction,
     "additive_condition": AdditiveConditionExtraction,
 }
 
@@ -105,6 +117,7 @@ VERBATIM: dict[str, tuple[str, ...]] = {
     "prescribed_wording": ("wordings", "alternatives"),
     "threshold": ("quantity", "value_text", "unit", "then"),
     "character_height": ("target", "bands.text", "bands.quantity_unit"),
+    "claim_judgement": ("question", "criteria"),
     "additive_condition": (),   # `check` is a choice the second key compares; species strings are REGISTER fields
 }
 
@@ -113,6 +126,11 @@ VERBATIM: dict[str, tuple[str, ...]] = {
 REGISTER: dict[str, tuple[str, ...]] = {
     "additive_condition": ("species_wordings.dog", "species_wordings.cat"),
 }
+
+# Verbatim fields checked against the named units rather than the excerpt: a claim rule may be named in more than one
+# article (Reg. 767/2009 Art. 11(1) and 13(3)(a)), which no one continuous excerpt can span. They are still read only
+# from the stored text. Labelled `examples` and `min_confidence` are never extracted: the act prints neither (T-213).
+IN_UNITS: dict[str, tuple[str, ...]] = {"claim_judgement": ("criteria",)}
 
 # (list in params, or "" for params itself; number field; the printed field the number must be read from).
 NUMBERS: dict[str, tuple[tuple[str, str, str], ...]] = {

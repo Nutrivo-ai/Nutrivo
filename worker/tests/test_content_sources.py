@@ -44,7 +44,8 @@ def test_targets_resolve_to_their_first_act_and_its_units():
     assert by_key["EU.767.ADDITIVES_DECLARATION"].units == ("Art. 15", "Annex VII")
     assert by_key["EU.76-211.FIGURE_HEIGHT"].act == "31976L0211"
     assert by_key["EU.76-211.FIGURE_HEIGHT"].units == ("Annex I",)
-    assert by_key["EU.767.CLAIMS_GENERAL"].skip_reason == "needs_claims_harness"
+    assert by_key["EU.767.CLAIMS_GENERAL"].skip_reason is None
+    assert by_key["EU.767.CLAIMS_GENERAL"].units == ("Art. 11", "Art. 13")
     # T-212: additive_condition is extracted now, but the target names no unit of Reg. 1831/2003 yet, so it is
     # skipped visibly until a person names one; never extracted from the whole act or a guessed article.
     assert by_key["EU.1831.ADDITIVE_AUTHORISED"].act == "32003R1831"
