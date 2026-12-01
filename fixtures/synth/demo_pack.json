@@ -1,0 +1,59 @@
+{
+  "name": "Lachs & Reis Adult",
+  "note": "Synthetic demo pack for the public site's hero (T-1116, D-33): one back label with a German, a Swedish and a Finnish panel. Fixture text, not regulatory content and not a real product. Each panel is checked for the market of its language by `nutrivo demo-snapshot`.",
+  "facts": {
+    "species": null,
+    "life_stage": null,
+    "product_class": null,
+    "intended_use": null,
+    "parnut_status": null,
+    "format": null,
+    "additives": null,
+    "quantity": null,
+    "quantities": {}
+  },
+  "panels": [
+    {
+      "code": "DE",
+      "language": "de",
+      "language_name": "German",
+      "node_id": "EU-DE",
+      "lines": [
+        "Lachs & Reis Adult",
+        "Trockenfutter für ausgewachsene Hunde",
+        "Zusammensetzung: Lachs (26 %), Reis (24 %), Mais, Geflügelfett, Rübenschnitzel",
+        "Analytische Bestandteile: Rohprotein 24 %, Fettgehalt 14 %, Rohasche 7 %, Rohfaser 2,5 %",
+        "Fütterungsempfehlung: siehe Tabelle",
+        "Nettogewicht 2 kg"
+      ]
+    },
+    {
+      "code": "SV",
+      "language": "sv",
+      "language_name": "Swedish",
+      "node_id": "EU-SE",
+      "lines": [
+        "Lax & ris Adult",
+        "Torrfoder för vuxna hundar",
+        "Sammansättning: lax (26 %), ris (24 %), majs, fjäderfäfett, betmassa",
+        "Analytiska beståndsdelar: råprotein 24 %, fetthalt 14 %, råaska 7 %, växttråd 2,5 %",
+        "Utfodringsrekommendation: se tabellen",
+        "Nettovikt 2 kg"
+      ]
+    },
+    {
+      "code": "FI",
+      "language": "fi",
+      "language_name": "Finnish",
+      "node_id": "EU-FI",
+      "lines": [
+        "Lohi & riisi Adult",
+        "Kuivaruoka aikuisille koirille",
+        "Koostumus: lohi (26 %), riisi (24 %), maissi, siipikarjanrasva, juurikasleike",
+        "Analyyttiset ainesosat: raakavalkuainen 24 %, rasvapitoisuus 14 %, raakatuhka 7 %, raakakuitu 2,5 %",
+        "Ruokintasuositus: katso taulukko",
+        "Nettopaino 2 kg"
+      ]
+    }
+  ]
+}

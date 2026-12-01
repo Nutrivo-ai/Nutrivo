@@ -133,6 +133,15 @@ ids, never label text, names or emails.
 Identity lives in `app.people`, apart from `auth.users`. Erasure tombstones a person ("Former member #n", email and
 user id removed) while insert-only records keep the actor id. Full export is free on every plan (BE-44).
 Retention periods follow the Workspace Settings design.
+- **Device storage (D-39).** The app stores nothing on a visitor's device except the Supabase sign-in cookies
+  (`sb-*`) after sign-in, so there is no consent banner. PostHog keeps its state in page memory only and Sentry's
+  browser SDK stores nothing (no replay; its previous-trace link stays in memory). A signed-in person's analytics are
+  tied together by their user id, a public visitor's never are (docs/17). `tests/e2e/storage.spec.ts` proves it.
+
+## Vulnerability reports (D-40)
+`security@nutrivo.ai`, published in `/.well-known/security.txt` (RFC 9116; text in `apps/web/src/lib/security-txt.ts`,
+its policy link the privacy page). `privacy@nutrivo.ai` stays for privacy and legal requests. Its `Expires` is about a
+year ahead; the unit test fails 30 days before it passes, so it is moved forward in time.
 
 ## Sub-processors as deployed (update the DPA draft)
 Supabase (AWS eu-central-1) · AWS Bedrock (EU Regions, through the EU geo profile; D-02) · AWS SES (eu-central-1) ·

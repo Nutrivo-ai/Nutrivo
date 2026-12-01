@@ -122,7 +122,7 @@ test("S-FAQ-002 /about#company publishes the provider information, and no public
   }
   // No public page publishes a phone number (founder, 30 Nov 2026), and every public footer links here. The legal
   // pages have no footer: their contact block states the details inline.
-  for (const url of ["/", "/pricing", "/faq", "/about", "/coverage", "/legal/terms", "/legal/dpa", "/legal/privacy"]) {
+  for (const url of ["/", "/pricing", "/faq", "/about", "/coverage", "/legal/terms", "/legal/dpa", "/legal/privacy", "/legal/sub-processors", "/legal/cookies", "/legal/imprint"]) {
     await open(page, url);
     await expect(page.locator("body")).not.toContainText(/\+46|76 347/);
   }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 
-import { makeLimiter, normaliseRef, parseVerification, verificationFacts, verifyReference, visitorOf } from "./verify";
+import { makeLimiter, normaliseRef, parseVerification, RESULT_COPY, resultKind, verificationFacts, verifyReference, visitorOf } from "./verify";
 
 const REF = "N7QK42P9MXR31ABCDEFGHJKLMQ";
 const CURRENT = { status: "current", issued_at: "2026-08-25T09:14:00+00:00", ruleset_version: "2026.08", has_not_assessed: true };
@@ -19,8 +19,8 @@ function deps(answer: { status?: number; body?: unknown; throws?: boolean; heade
 
 const who = { requestId: "req-1", visitor: "192.0.2.7" };
 
-describe("public verification (I04, S-NV2-027)", () => {
-  it("[I04.main] asks the verify Edge Function with the anon key and shows the five facts of the design", async () => {
+describe("public verification (I04, S-WEB-003 to 009)", () => {
+  it("[I04.main] asks the verify Edge Function with the anon key and shows the three fields of the design", async () => {
     const { calls, deps: d } = deps();
     const outcome = await verifyReference(REF, who, d);
     expect(outcome).toEqual({ kind: "answer", verification: CURRENT });
@@ -30,13 +30,27 @@ describe("public verification (I04, S-NV2-027)", () => {
     expect(headers["x-request-id"]).toBe("req-1");
     expect(headers["x-forwarded-for"]).toBe("192.0.2.7");
     expect(headers["x-region"]).toBe("eu-central-1"); // next to the database, whoever calls (issue 311)
+    // S-WEB-004: reference, issue date and ruleset; items not assessed is the card's chip.
     expect(verificationFacts(REF, CURRENT as never)).toEqual([
       { k: "Reference", v: REF },
-      { k: "Document type", v: "Report of Check · generated, attested by nobody" },
       { k: "Issued", v: "25 August 2026" },
-      { k: "Ruleset version", v: "2026.08" },
-      { k: "Items not assessed", v: "Yes — the report lists them by name" },
+      { k: "Ruleset", v: "2026.08" },
     ]);
+  });
+
+  it("[I04.main] each result reads Verified, Superseded or No verified report, with the build notes' copy", () => {
+    expect(resultKind({ kind: "answer", verification: CURRENT as never })).toBe("current");
+    expect(RESULT_COPY.current).toMatchObject({ eyebrow: "Verified", title: "This report is current" });
+    expect(RESULT_COPY.superseded).toMatchObject({
+      eyebrow: "Superseded",
+      title: "The rules behind this report have changed since it was issued.",
+      sub: "It was current when issued.",
+    });
+    expect(RESULT_COPY.unknown).toMatchObject({ eyebrow: "No verified report", role: "alert" });
+    expect(resultKind({ kind: "rate_limited", retryAfter: 9 })).toBe("rate_limited");
+    expect(resultKind({ kind: "unavailable" })).toBe("unavailable");
+    const words = JSON.stringify(RESULT_COPY);
+    for (const never of ["A newer result exists", "status page", "Clear", "compliant"]) expect(words).not.toContain(never);
   });
 
   it("[I04.main] only the BE-28 fields are taken from the answer; anything else is not an answer", () => {
@@ -46,8 +60,8 @@ describe("public verification (I04, S-NV2-027)", () => {
     expect(parseVerification(null)).toBeNull();
   });
 
-  it("[I04.fail.1] an unknown reference shows only the reference typed, and a malformed one never leaves the server", async () => {
-    expect(verificationFacts(REF, { status: "unknown" })).toEqual([{ k: "Reference", v: REF }]);
+  it("[I04.fail.1] an unknown reference shows no fields at all, and a malformed one never leaves the server", async () => {
+    expect(verificationFacts(REF, { status: "unknown" })).toEqual([]);
     const { calls, deps: d } = deps({ throws: true });
     for (const probe of ["short", "x".repeat(65), "has space in it padding", "../../etc/passwd/aaaaaaaa"]) {
       expect(await verifyReference(probe, who, d)).toEqual({ kind: "answer", verification: { status: "unknown" } });

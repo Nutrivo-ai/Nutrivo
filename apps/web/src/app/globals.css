@@ -114,6 +114,11 @@
 }
 
 /* Cobalt §5: 120ms ease-out on state change; nothing animates on load. */
+/* S-CHK-001: the running step and its market segment pulse while a check runs; under reduced motion they hold still. */
+@keyframes chk-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: no-preference) {
+  .chk-live { animation: chk-pulse 1.2s ease-in-out infinite; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .kit-transition { transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out; }
 }

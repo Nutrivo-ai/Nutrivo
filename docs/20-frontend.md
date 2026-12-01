@@ -328,7 +328,58 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   Artefacts label and the Report of Check card title against the S-NV2-018 baseline; the row model in
   `src/lib/exports/reports.test.ts`.
 
+### Built in T-1115: Check in progress as S-CHK-001 to 006 (D-33; same files, plus `apps/web/src/lib/checks/results.ts`)
+- **The design's four steps**, from what the job and the extraction already hold:
+  - Label read.
+  - Panels and languages found: the checked run's panels, and the languages of its extracted panels by name.
+  - Markets and languages checked: the job's live `progress.checks`, which the worker heartbeats after every market × panel, against markets × the run's panels, which is the total the worker iterates. It is drawn as one segment per market in the worker's (sorted) order, with Checked, Checking, Waiting or Stopped.
+  - Result.
+  Each step is done, active, waiting or stopped, with the design's marks. Naming the market-and-panel pair being checked still needs a per-check event, so the screen shows counts only, as the build notes say.
+- **Time from the job's own timestamps (D-33).**
+  - "Checked in n seconds" is `updated_at − created_at`; the worker sets `updated_at` when it ends the job. It heads the finished state and the Result step.
+  - The stamp line reads "Queued at" or "Requested … · n elapsed" while the job runs, and "· finished" or "· failed" once it ends.
+  - The job has no started-at timestamp, so the stamp says Requested where the design says Started.
+  - `JOB_COLUMNS` now carries `created_at` and `updated_at`.
+- **States.**
+  - Queued: every step waits.
+  - Running: `role=status` with "n of N market and language checks done".
+  - Slow: still running past `spec/nfr.yaml` `check_completion_p95_s` (120 s), with "keeps running if you leave" and Back to product.
+  - Finished: Checked in n seconds, and per-market chips from the job's own `app.checks` rows. A market is Action needed with its open items and the panel languages; it is Not assessed when any panel is; it is Label clear only when every panel is clear. A panel counts as clear by the same rule as Fix mode (`lib/report/fix.ts`): the engine's own `label_state` clear, no `withheld_rule_keys` and its panel readable (`extracted`); a panel that is not readable reads Not assessed even where the engine counted Action needed (Fix mode's "Couldn't read"); anything else reads Not assessed. The open count is the panel's `check_findings` in state action, where Fix mode counts the items it can render, so in a rare case the two counts can differ; the state cannot. The heading follows the same rule once the chips are read (`settled`): a job the engine counted as done whose every market reads Not assessed shows as withheld and stays, and the screen moves on to Fix mode only after the results are read. Then on to Fix mode (the label report) after 1.5 s, or straight away under reduced motion.
+  - Withheld: says nothing is Clear and stays.
+  - Failed: `role=alert` with "stopped at n of N, no results were saved", the plain reason, the job id as the error reference, what starts a new check, and Back to product. No Retry check (below).
+  - Stalled and unreadable: as in T-1111.
+- **No Retry check (founder decision on #369, 1 Dec 2026, option (a); spec/screens.yaml S-CHK-001 to 006 amended to match in #424, merged 1 Dec 2026).** The design and the build notes have Retry check request a new check through `app.request_check`. But a failed job's idempotency key is unchanged until the artwork, ruleset, classification, markets or formula change, and `private.enqueue` returns the existing failed job, so the button could not start a new check. It is left out rather than shown doing nothing. The alert says instead that a new check starts when the label or its scope changes (a new revision, or a change of markets). Requeuing a failed job (as `request_envelope` does) may come later as its own task, and the control would come back with it.
+- **The Not assessed chip does not link to gaps itself.** It summarises markets (for example "Not assessed · Austria, Germany"), so it has no single gap to link to. Each market's gaps are linked from Fix mode, which Open Fix mode, right under the chips, opens. This is a deliberate exception to "every Not assessed links to its coverage gap", made at the market-summary level.
+- **The finished status waits for its results.** Until the chips are read, the screen still shows the check as running (and its status region is `aria-busy`), so a job that turns out withheld is never shown or announced as Finished first. The stamp line is hidden until then too. The results are read up to three times (1 s, then 3 s apart) before the screen says they cannot be read, pointing to Fix mode.
+- **The panel count is read when the page loads.** If a newer extraction of the same artwork version starts after the job was queued, the total can differ from what the worker counted. This is rare; the web sorts runs by `created_at` and the worker also breaks ties by `id`. A per-check event (the backend request above) would remove the need to recount.
+- **A retried attempt's count.** The worker does not reset `progress` when it claims a retry, so a retry that is running shows the last attempt's count until its first heartbeat, and a retry that fails before one reports "stopped at n" with that earlier n. A queued retry shows 0 (`fromJob`). Resetting `progress` on claim is a worker change.
+- **Panels counted** from the artwork's latest extraction run once it is no longer queued or running, whatever its outcome, as the worker does (`engine/store.py`). With no panels read, Panels and languages found waits rather than showing done.
+- **Motion.** The active step and its market segment pulse through `.chk-live`, which `globals.css` animates only under `prefers-reduced-motion: no-preference`.
+- **Layout.** The built rail is kept, and the design's own menu and breadcrumb are not built. The label column shows the checked artwork's version and file name: there is no rendered pack image yet. The column is hidden on a phone, where the steps take the full width (S-CHK-006). Radii are Cobalt's 3 px, not the design's 10 px.
+- **Tests:**
+  - `tests/e2e/check-progress.spec.ts`:
+    - `D04.main` through the steps to Fix mode, with the per-market chips;
+    - queued then running counted over Realtime;
+    - reduced motion;
+    - slow;
+    - finished with Checked in 38 seconds, including under reduced motion, and opened after it finished (it stays);
+    - `D04.fail.1`, with no Retry check;
+    - no-permission;
+    - the no-dead-controls crawl;
+    - 390 px;
+    - the visual comparison (docs/20 §4), regions measured from each design file at 1600 px (the phone strip for S-CHK-006), every edge on a whole pixel:
+      S-CHK-001 the "Label check · Running" eyebrow, the "Checking the label" headline and the Label read step;
+      S-CHK-002 the Queued eyebrow and headline;
+      S-CHK-003 the "Running · slow" eyebrow, the "Still checking" headline and the slow note's sentence (its link is Cobalt's, not the design's underlined blue);
+      S-CHK-004 the Finished eyebrow and the Label read step (Open Fix mode is the kit's md button, 13.5 px, not the design's 15 px one, so it is checked by content);
+      S-CHK-005 the Failed eyebrow and the "Check failed" headline (the alert's action row is not compared: the design's Retry check is left out);
+      S-CHK-006 the failed frame's "Check failed" headline at 390 px.
+      The steps' counts, chips, timestamps and headlines with a time carry the design's demo figures and are checked by content.
+  - `src/components/checks/CheckInProgress.test.tsx` renders every state.
+  - `src/lib/checks/inProgress.test.ts` covers the steps, segments, slow (against `spec/nfr.yaml`) and the timing.
+
 ### Built in T-1111: Check in progress (`apps/web/src/components/checks/CheckInProgress.tsx`, `apps/web/src/lib/checks/inProgress.ts`)
+Superseded on screen by T-1115 above; the routing, the reads under RLS, Realtime and the stalled and unreadable states stay as written here.
 - **S-NV2-024 Check in progress** at `/w/[workspace]/products/[product]/checks/[check]`, where `[check]` is the
   `app.jobs` id of the product's `check` job (founder decision on #353, option b, 26 Nov 2026). Run the check on
   S-NV2-002 calls `app.request_check` and goes here; the bar no longer follows the job itself. The job is read under
@@ -510,19 +561,112 @@ issue #22). `make db-reset` does not load it, because the gate tests assume an e
   - `src/components/today/Today.test.tsx`: a viewer is offered read actions, never Re-check or Request document.
   - `src/components/today/Today.test.tsx`: every state rendered.
 
+### Built in T-1116: the 1.0 public site and /verify (`apps/web/src/app/(public)/page.tsx`, `apps/web/src/components/public/site`, `apps/web/src/components/verify/VerifyScreen.tsx`)
+Built from design/public/Nutrivo Site*.dc.html and Nutrivo Verify*.dc.html (S-WEB-001 to 009, D-33), with the build
+notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #370 (Alex Baumann; cited here as
+"decision n"). `/` replaces the S-LND-001 page; `/verify` replaces S-NV2-027's page, whose frame `/share` keeps.
+- **The hero is the engine's answer (decisions 1, 2).** `nutrivo demo-snapshot` (worker/src/nutrivo_worker/demo_snapshot.py)
+  runs `engine.core.evaluate_check` on the synthetic pack fixtures/synth/demo_pack.json. It checks the DE panel for
+  EU-DE, SV for EU-SE and FI for EU-FI, against the latest released ruleset in the database. It writes
+  apps/web/src/content/demo-snapshot.json, and the page reads that file at build time (`lib/public/demo.ts`).
+  - Until G6 (T-208), every panel is **Not assessed**, with its six gap ids.
+  - `worker/tests/test_demo_snapshot_pg.py` fails when the committed file differs from what the engine answers on the
+    database, so the file is regenerated after every release and can never be greener than the engine.
+  - The reader refuses a snapshot whose panel reads clear over a gap.
+  - The snapshot holds no timing, so "Checked in [n] seconds" is left out. The caption reads "Demo data · ruleset <id>".
+  - Each Not assessed chip links to its market's open gaps on `/coverage` (`publicHref`, as the app links gaps; the web
+    rule that every Not assessed links to its gap). So the desktop label is a labelled group of panels, not one image
+    described by its alt text, which could not hold the links.
+- **What Not assessed means (decision 3)** is the snapshot's own Not assessed item: a claims one first, on an English
+  panel if the pack had one. It shows its domain, the gap's description and its `gap_id`, and links to
+  `/coverage?region=…&node=…#node`, the page the app links gaps to. Nothing is written by hand.
+- **Sample report (decision 4).** Reference, issue date and ruleset show only when `SYNTHETIC_VERIFY_REF` is set in the
+  web app's environment and `verify` answers that it is current (`lib/public/sample-report.ts`); a superseded report
+  would read as current under "A report anyone can verify", so it shows no fields. Otherwise the section shows the
+  explanation and Verify a report, without fields. There are no placeholders and no QR code (the report has none yet).
+  One answer serves every render on a server for 60 s, so home-page traffic makes at most one `verify` call a minute per
+  server and never spends the function's per-client or per-instance budget that /verify visitors use.
+- **Pricing teaser (decision 5):** Free and Basic from config/pricing.ts (D-03) until D-34 is accepted (T-1117).
+- **Footer (decision 6; spec/screens.yaml S-WEB-001 amended to match in #424, merged 1 Dec 2026; worker and fixture files approved as in scope with `scope-approved`):** DPA, Sub-processors (`/legal/dpa#section-05`), Privacy, Contact. Under them, the company line links to `/about#company` (Company information, below). Status and Imprint are left
+  out for 1.0. /verify's Unavailable state drops the file's "Status is shown on the status page."
+- **/verify copy.** The build notes and the phone file set the wording:
+  - Verified: "This report is current", with the reference, issue date and ruleset, and "Lists items not assessed"
+    when the function says so.
+  - Superseded: "The rules behind this report have changed since it was issued." and "It was current when issued.",
+    never "A newer result exists".
+  - No verified report, Too many attempts, Unavailable ("Try again shortly.") and Checking.
+  - Too many attempts keeps the files' "Try again in a minute" rather than the function's `Retry-After` seconds: both
+    the function's and the page's limits are one-minute windows, so the wait is at most a minute, and the card is the
+    design's (compared with S-WEB-007).
+  - "Lists items not assessed" shows when the function says the report has Not assessed items. When it says there are
+    none, the card shows nothing, as the Verified file draws it: the false case is shown by absence.
+  - The help line is "The reference is printed in the footer of every page of the report."
+  - An unknown reference echoes nothing in the card (I04.fail.1).
+- **Departures, mapped to Cobalt (decision 7).** Colours and type are the files' own, which are Cobalt tokens
+  (`#5f6570` is `--none`, set as `text-na`). The other mappings:
+
+  | In the files | Built as |
+  |---|---|
+  | 4–16 px radii | Cobalt's 3 px `rounded-control` (2 px on the decorative grey bars) |
+  | The hero card's drop shadow | Removed: Cobalt allows shadows on modals only |
+  | The chips' own check, triangle and minus icons | The kit's state glyphs (`StateGlyph`): a state always shows Cobalt's glyph |
+  | The carousel dots' `aria-current` | `aria-pressed`, as one pressed button of a group, so the no-dead-controls crawl can press each dot |
+  | The phone menu button | Opens a menu of Pricing and Verify a report, which closes on Escape |
+  | The header's "Check a label free" | Production's pre-launch "Join the pilot" (`START_LABEL`) |
+  | 1280 px containers with 40 px padding (content-box) | `max-w-[1360px]` with `md:px-[40px]` (border-box): the same 1280 px of content |
+  | 220 px hero buttons with 20 px padding (content-box) | `md:flex-[0_0_260px]` (border-box) |
+  | Line height left at `normal` | `leading-[normal]` (Tailwind's `leading-normal` is 1.5) |
+  | Headings with no letter spacing (/verify's card) | `tracking-normal` over the base headings' −0.03em |
+  | A scrolling carousel | Focusable (`tabIndex=0`), so it scrolls from the keyboard (axe scrollable-region-focusable) |
+
+- **Tests.**
+  - `tests/e2e/public.spec.ts`: P01.must.1 and P02.must.1 on the home page, the gap link checked against the released
+    coverage, S-WEB-001 regions (header, introduction, How it works), axe and the crawl at 1600 and 390 px, and the phone
+    carousel and menu.
+  - `tests/e2e/verify.spec.ts`: I04.main, I04.must.1, I04.must.2 and I04.fail.1 on the new layout, Too many attempts,
+    the phone view, and S-WEB-003 to 007 regions.
+  - Unit tests: `src/lib/public/demo.test.ts` and `verify.test.ts`, and `worker/tests/test_demo_snapshot*.py`.
+  - The carousel ignores the scroll positions a dot's smooth scroll passes through, so the pressed dot never flickers
+    back to the slide it left.
+  - S-WEB-002 is checked for behaviour, not pixels: its baseline is seven phone frames side by side. S-WEB-008 and 009
+    (unavailable, loading) are covered by the copy tests only: no test makes the function fail or hang.
+
 ### Company information (founder, 30 Nov 2026)
 - The provider information an EU online service must publish (E-Commerce Directive Art. 5, as implemented in Sweden) is
   at `/about#company`: legal entity, trading name, organisation number, address, registered office, legal representative,
-  VAT and the privacy and legal contact. Every public footer links to it; the landing page's footer, which the design
-  draws with no company line, gains one link. All of it comes from `apps/web/src/lib/public/company.ts`, which the
+  VAT and the privacy and legal contact. Every public footer links to it; the home page's and /verify's footer (T-1116 `SiteFooter`), which the
+  design draws with no company line, gains one link. All of it comes from `apps/web/src/lib/public/company.ts`, which the
   footers, the legal pages' contact block and invoices read. No phone number is published.
   Outgoing emails carry the same details in their footer (`worker/src/nutrivo_worker/email_templates.py` `OPERATOR`).
-  The legal pages and /verify have no footer; the legal pages' contact block states the details inline.
+  The legal pages have no footer; their contact block states the details inline. /verify has the site footer (T-1116).
 - Deliberate departures from the design, which still draws the old details: these regions are no longer compared with
-  their baselines. The legal pages' contact block is compared down to its heading only
-  (`tests/e2e/public-legal.spec.ts`); /about "The company" and the footer of /faq and /about
+  their baselines. The legal pages' contact block is no longer compared at all (Legal 2.0, below); /about "The company" and the footer of /faq and /about
   (`tests/e2e/public-faq.spec.ts`); the footers of /pricing and / (`tests/e2e/public.spec.ts`, where the new link moves
   the landing footer's middle line). The email footer departs from the Email Templates design the same way.
+
+### Legal 2.0 (founder, 1 Dec 2026)
+- **Decision.** Alex Baumann, 1 Dec 2026: "go live with clean versions of all [legal documents]. We will update them
+  as we go." Both founders confirmed the liability cap. The texts are the founder's draft 2.0 of 1 Dec 2026, cleaned so
+  that they promise nothing the product does not do today. They have **not** been reviewed by counsel (docs/21 §8 still
+  asks for that before launch) and are updated as we go: a changed text gets a new version and date (`LEGAL_VERSION`
+  in `apps/web/src/components/public/legal/types.ts`).
+- **Published.** Six documents, each "Version 2.0 · 1 December 2026", in one legal nav: `/legal/terms` (Terms of
+  Service), `/legal/dpa` (Data Processing Agreement with Annexes I–III), `/legal/privacy` (Privacy Policy),
+  `/legal/sub-processors` (Sub-processor list, DPA Annex III), `/legal/cookies` (Cookie notice: only "What runs today")
+  and `/legal/imprint` (Company information, read from `lib/public/company.ts`). The data modules sit in
+  `apps/web/src/components/public/legal/`, one per document, in the design's shape; `legal.test.ts` keeps them free of
+  drafting markers and checks the plan figures against `config/pricing.ts` and the company details against
+  `COMPANY_INFO`.
+- **Cleaned to what is true now.** Plans are those of D-03 (`config/pricing.ts`): the three-artwork Free plan, Basic,
+  Standard, Advanced; Starter and the one-product Free plan of D-34 wait for T-1117. No dormancy, no 30-day export
+  window, no in-product assistant, photos are not read, claims are withheld, backups are kept 7 days, security reports
+  go to security@nutrivo.ai. When T-1117 or any other change makes a statement untrue, change the text in the same PR.
+- **Departures from the design.** The "Draft for review by Swedish counsel" banner is gone and the pages are indexed
+  (no `noindex`). The nav holds six tabs where the design draws three, and every title, fact, section and contact block
+  carries 2.0's words, so `tests/e2e/public-legal.spec.ts` compares only the legal header with the nav left out;
+  /legal/sub-processors, /legal/cookies and /legal/imprint have no design and no screen id yet (spec/screens.yaml lists
+  S-LGL-001…003 only; a human-approved spec PR adds them). A section's table may follow the clause that introduces it
+  (`tableAfter`, Terms 7.1), and an empty intro or clause list draws nothing.
 
 ### Artwork file types (founder, 1 Dec 2026)
 - Upload & scope (S-NV2-002) and Add a product's label card accept a PDF-compatible Illustrator `.ai`, HEIC/HEIF and

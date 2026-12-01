@@ -162,7 +162,8 @@ test.describe("workspace shell", () => {
     expect((await ann.db.schema("app").from("workspaces").select("id").eq("id", east)).data).toEqual([]);
     expect((await ann.db.schema("app").from("memberships").select("id").eq("workspace_id", east)).data).toEqual([]);
 
-    // Switching writes nothing: no request but reads, and the audit trail of both workspaces is unchanged.
+    // Switching writes nothing: no request but reads, and the audit trail of both workspaces is unchanged. PostHog's
+    // own calls (D-39: identify on the new workspace reloads its flags) are analytics, not writes, and are left out.
     const service = admin();
     const audit = async () =>
       (await service.schema("app").from("audit_events").select("id", { count: "exact", head: true }).in("workspace_id", [north, south])).count;
@@ -171,7 +172,8 @@ test.describe("workspace shell", () => {
     const { errors } = await open(page, `/w/${north}/library/suppliers`);
     const writes: string[] = [];
     page.on("request", (request) => {
-      if (request.method() !== "GET") writes.push(`${request.method()} ${request.url()}`);
+      const analytics = Boolean(process.env.NEXT_PUBLIC_POSTHOG_HOST) && request.url().startsWith(process.env.NEXT_PUBLIC_POSTHOG_HOST!);
+      if (request.method() !== "GET" && !analytics) writes.push(`${request.method()} ${request.url()}`);
     });
     await switcher(page).click();
     await entries(page).filter({ hasText: SOUTH }).click();
