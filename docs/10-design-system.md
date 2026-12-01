@@ -29,7 +29,7 @@ specification's three rules on this exactly.
 | Nutrivo Pricing - Priced Ladder.dc.html | Prices and dials (its Free row is stale) |
 | Nutrivo Workspace Settings.dc.html | Permission model, retention per record kind, audit log content |
 | Nutrivo Brand - Cobalt Specification.dc.html | Tokens, state values and glyphs |
-| Nutrivo Legal - Terms, DPA, Privacy.dc.html | Contractual promises (drafts pending counsel) |
+| Nutrivo Legal - Terms, DPA, Privacy.dc.html | The legal pages' frame; its draft 1.0 text is superseded by Legal 2.0 (docs/20) |
 
 ## Layout
 Desktop designs at 1600 px; document pages have a minimum width of 1120 px; phone layouts for reading results;
