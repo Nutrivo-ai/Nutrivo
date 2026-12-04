@@ -15,17 +15,17 @@
     "baselines": "playwright test -c playwright.baselines.config.ts"
   },
   "dependencies": {
-    "@sentry/nextjs": "11.17.0",
+    "@sentry/nextjs": "11.21.0",
     "@supabase/ssr": "0.12.7",
-    "@supabase/supabase-js": "2.119.2",
+    "@supabase/supabase-js": "2.120.0",
     "next": "16.4.6",
-    "posthog-js": "1.454.2",
+    "posthog-js": "1.456.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.1",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
@@ -35,7 +35,7 @@
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "5.1.1",
+    "vitest": "5.1.2",
     "yaml": "2.9.1"
   },
   "packageManager": "pnpm@10.28.0",
