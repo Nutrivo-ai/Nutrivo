@@ -182,7 +182,11 @@ test.describe("public verification (I04, S-WEB-003 to 009)", () => {
     expect(errors).toEqual([]);
   });
 
-  test("I04: too many attempts from one visitor reads Too many attempts (S-WEB-007), and says nothing of the reference", async ({ page }) => {
+  // @local-only (#450): on staging Vercel replaces the client's x-forwarded-for with the runner's own address, so this
+  // test cannot be a visitor of its own; it would spend the budget every other public-page test then runs out of
+  // (the phone and I04.must.1 tests read Too many attempts for a minute). The limiter itself is unit-tested in
+  // src/lib/public/verify.test.ts.
+  test("@local-only I04: too many attempts from one visitor reads Too many attempts (S-WEB-007), and says nothing of the reference", async ({ page }) => {
     // A visitor of its own, so no other test's budget is spent; malformed references never reach the function.
     await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200) + 20}` });
     let card: Locator | undefined;

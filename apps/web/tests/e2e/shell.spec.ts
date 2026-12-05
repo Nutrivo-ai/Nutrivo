@@ -162,8 +162,11 @@ test.describe("workspace shell", () => {
     expect((await ann.db.schema("app").from("workspaces").select("id").eq("id", east)).data).toEqual([]);
     expect((await ann.db.schema("app").from("memberships").select("id").eq("workspace_id", east)).data).toEqual([]);
 
-    // Switching writes nothing: no request but reads, and the audit trail of both workspaces is unchanged. PostHog's
-    // own calls (D-39: identify on the new workspace reloads its flags) are analytics, not writes, and are left out.
+    // Switching writes nothing: no request but reads, and the audit trail of both workspaces is unchanged. Every write
+    // goes to the app (a server action) or to Supabase (an RPC), so a non-GET to either origin is a write. Third-party
+    // telemetry is not: PostHog reloading its flags on identify (D-39) and the browser Sentry SDK's envelopes post to
+    // their own hosts. On staging the specs see neither host's variable (Infisical holds POSTHOG_HOST and
+    // SENTRY_DSN_WEB), so they are told apart by origin, not by name (#435, #450).
     const service = admin();
     const audit = async () =>
       (await service.schema("app").from("audit_events").select("id", { count: "exact", head: true }).in("workspace_id", [north, south])).count;
@@ -171,9 +174,9 @@ test.describe("workspace shell", () => {
     await signIn(context, ann, baseURL!);
     const { errors } = await open(page, `/w/${north}/library/suppliers`);
     const writes: string[] = [];
+    const ours = new Set([new URL(baseURL!).origin, new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin]);
     page.on("request", (request) => {
-      const analytics = Boolean(process.env.NEXT_PUBLIC_POSTHOG_HOST) && request.url().startsWith(process.env.NEXT_PUBLIC_POSTHOG_HOST!);
-      if (request.method() !== "GET" && !analytics) writes.push(`${request.method()} ${request.url()}`);
+      if (request.method() !== "GET" && ours.has(new URL(request.url()).origin)) writes.push(`${request.method()} ${request.url()}`);
     });
     await switcher(page).click();
     await entries(page).filter({ hasText: SOUTH }).click();
