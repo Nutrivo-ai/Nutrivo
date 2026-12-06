@@ -106,12 +106,16 @@ From a US GitHub runner the network floor alone used most of the 300 ms budgets 
 15 ms locally; floor p50 165 ms), so `staging-load` runs in Render's Frankfurt region instead (docs/13 §Load test). Until
 the last step below is done, it keeps running on GitHub.
 
-1. **Render → Blueprints:** sync the blueprint (render.yaml). It creates the cron job `nutrivo-load-staging`
-   (Docker, `scripts/load/Dockerfile`, Frankfurt, plan `2c-4g`, schedule once a year, auto-deploy off, `NUTRIVO_ENV`
-   and `LOAD_RUNNER=render`). Leave the two workers as they are.
+1. **Render → New → Cron Job**, by hand: the workspace has no Blueprint instance (the two workers were created by
+   hand), and a new Blueprint from render.yaml would also claim both workers, prod included. Repository
+   Nutrivo-ai/Nutrivo, branch `main`, name `nutrivo-load-staging`, Docker, Dockerfile `./scripts/load/Dockerfile`,
+   context `.`, no start command (the image's CMD), Frankfurt, plan `2c-4g`, schedule `0 3 1 1 *`, auto-deploy off,
+   variables `NUTRIVO_ENV=staging` and `LOAD_RUNNER=render`. Keep it equal to its render.yaml entry. Done 6 Dec 2026.
 2. **Infisical → project `nutrivo-staging` → Integrations → Secret Syncs:** add a Render sync from environment
    `staging`, path `/`, scope Service, service `nutrivo-load-staging`, with the same options as the sync to
-   `nutrivo-worker-staging`, so `NUTRIVO_ENV` and `LOAD_RUNNER` stay. The job reads `APP_BASE_URL`, `SUPABASE_URL`,
+   `nutrivo-worker-staging` except the initial behaviour: overwrite, with deletion protection on, so `NUTRIVO_ENV` and
+   `LOAD_RUNNER` stay on Render and are not imported into Infisical staging (from there they would reach the worker and
+   Vercel). The job reads `APP_BASE_URL`, `SUPABASE_URL`,
    `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `VISITOR_KEY_SECRET` (the same names the GitHub job gets).
    Never sync the prod project to it.
 3. **GitHub → Settings → Secrets and variables → Actions → Variables:** `RENDER_LOAD_SERVICE_ID` = the cron job's
