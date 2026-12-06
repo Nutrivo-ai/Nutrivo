@@ -90,6 +90,7 @@ test.describe("full export", () => {
   });
 
   test("[O03.must.1] Free on every plan, never gated (BE-44).", async ({ page, context, baseURL }) => {
+    test.setTimeout(360_000); // two exports, each waited on for up to 150 s (issue 458: it had the default 30 s)
     // The free plan, in dunning and then closed, with a cancelled subscription: the export is still offered and runs.
     const service = admin();
     await service.schema("app").from("subscriptions").insert({ workspace_id: ws, plan: "basic", status: "canceled" });

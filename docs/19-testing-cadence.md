@@ -79,6 +79,12 @@ in the task's PR, from that list.
   single-recipient email fails its job, and nothing reads as sent. The addresses whose mail a spec reads are at
   `TEST_MAIL_DOMAIN` on staging, so only fixed addresses no spec reads (`no-seat@example.test`) still leave a failed
   `notify` job behind, by design. Mailpit, locally and in CI, still receives them.
+- **Waits are sized for a deployed environment.** When `BASE_URL` is not localhost, `playwright.config.ts` gives a
+  test 60 s and an expect 15 s instead of Playwright's 30 s and 5 s. From the US runner every request pays the network
+  floor, sign-up waits for Supabase Auth's SES SMTP send, and setup makes accounts through the hosted admin API; with
+  the local defaults the nightly failed a different set of specs each night on a pending "Creating…", "Saving…" or
+  "Sending…" (issues 450 and 458). Latency is judged by the load job's budgets, not by these waits. A test that waits
+  on a job longer than that sets its own timeout (`test.setTimeout`), as every export test now does.
 - Test setup never writes to a hosted database: `sql()` and `readyForEmail()` refuse a `DATABASE_URL` whose host is not
   127.0.0.1 or localhost (`tests/e2e/support/sql.ts`, tested in `tests/e2e/guards.spec.ts`).
 
