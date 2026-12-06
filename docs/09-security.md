@@ -179,5 +179,4 @@ do not use is a contractual problem.
 Backups with point-in-time recovery and a restore drill; Supabase security advisors clean; an
 accessibility audit (WCAG 2.2 AA); counsel's view on the EU AI Act (label checking is expected to fall outside
 Annex III high-risk uses, with transparency met by marking model judgements). An external pentest is not required before
-launch or the first paid contract (D-42); the automated tenant-isolation sweep in CI stands in until the founders
-book one.
+launch or the first paid contract (D-42); the founders book one manually when it is needed.
