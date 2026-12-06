@@ -1,5 +1,5 @@
 // S-LGL-001…003 and the three documents Legal 2.0 adds (/legal/sub-processors, /legal/cookies, /legal/imprint, which
-// have no screen id yet: spec/screens.yaml needs an entry in a human-approved spec PR). The first three are built from
+// have no design frame, so spec/screens.yaml gives them no screen id; S-LGL-001 notes). The first three are built from
 // design/public/Nutrivo Legal - Terms, DPA, Privacy.dc.html. These screens have no acceptance IDs, so the titles name
 // the screen or the route.
 import { expect, test } from "@playwright/test";
