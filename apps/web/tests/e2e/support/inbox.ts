@@ -116,6 +116,12 @@ function bodies(raw: string, out: { text: string; html: string }) {
   if (mediaType === "text/html" && !out.html) out.html = decodeBody(body, headers);
 }
 
+/** SES's own scan verdicts on received mail (the receipt rule scans for spam and viruses): both must be PASS. */
+export function sesPassed(headers: Headers): boolean {
+  const verdict = (name: string) => (headers.get(name)?.[0] ?? "").trim().toUpperCase();
+  return verdict("x-ses-spam-verdict") === "PASS" && verdict("x-ses-virus-verdict") === "PASS";
+}
+
 const ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 
 /**
@@ -192,6 +198,8 @@ export function s3Client(settings: InboxSettings): S3Client {
  */
 export class S3Inbox {
   private parsed = new Map<string, InboxMessage>();
+  // Per process: a Playwright worker restart forgets it. In serial groups a retry reruns the whole group with new
+  // people, so a forgotten count never meets an address it counted.
   private consumed = new Map<string, number>();
 
   constructor(
@@ -234,13 +242,16 @@ export class S3Inbox {
     return message;
   }
 
-  /** The messages to `email` still in the bucket, newest first. */
+  /**
+   * The messages to `email` still in the bucket, newest first. Only mail SES scanned and passed: the domain accepts
+   * mail from anyone, and a forged message to a test address must never hand a test a link to follow.
+   */
   async messagesTo(email: string): Promise<InboxMessage[]> {
     const to = email.toLowerCase();
     const out: InboxMessage[] = [];
     for (const { key, received } of await this.list()) {
       const m = await this.read(key, received);
-      if (m && m.mail.recipients.includes(to)) out.push(m);
+      if (m && m.mail.recipients.includes(to) && sesPassed(m.mail.headers)) out.push(m);
     }
     return out.sort((a, b) => b.received.getTime() - a.received.getTime());
   }

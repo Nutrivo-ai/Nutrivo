@@ -26,6 +26,8 @@ Received: from e226-55.smtp-out.eu-central-1.amazonses.com (e226-55.smtp-out.eu-
  by inbound-smtp.eu-west-1.amazonaws.com with SMTP id abc123
  for ${to};
  Mon, 01 Dec 2026 02:14:05 +0000 (UTC)
+X-SES-Spam-Verdict: PASS
+X-SES-Virus-Verdict: PASS
 From: Nutrivo <noreply@nutrivo.ai>
 To: ${to}
 Subject: =?UTF-8?B?UmVzZXQgeW91ciBOdXRyaXZv?= =?UTF-8?Q?_password_=E2=80=94_now?=
@@ -200,6 +202,15 @@ describe("S3Inbox", () => {
     b.objects["inbox/m5"] = { body: authEmail(erik), at: at(5) };
     expect(await inbox.countTo(erik)).toBe(3);
     expect(await inbox.consumeNewest("nobody@test-mail.nutrivo.ai")).toBeNull();
+  });
+
+  it("never hands a test a message SES did not pass: a forged one to a test address is ignored", async () => {
+    const forged = authEmail(erik, { link: "https://evil.example/steal" }).replace(/X-SES-Spam-Verdict: PASS\r?\n/, "X-SES-Spam-Verdict: FAIL\r\n");
+    const unscanned = authEmail(erik).replace(/X-SES-(Spam|Virus)-Verdict: PASS\r?\n/g, "");
+    const b = bucket({ "inbox/f1": { body: forged, at: at(1) }, "inbox/f2": { body: unscanned, at: at(2) } });
+    const inbox = new S3Inbox(b.client, "nutrivo-staging-test-mail", since);
+    expect(await inbox.messagesTo(erik)).toEqual([]);
+    expect(await inbox.consumeNewest(erik)).toBeNull();
   });
 
   it("passes over an object another worker deleted between the listing and the read", async () => {

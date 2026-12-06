@@ -87,9 +87,12 @@ async function newest(email: string, count: number, timeout: number, message: st
   if (mailMode() === "s3") {
     const limit = Math.max(timeout, S3_MIN_TIMEOUT_MS);
     extendTest(limit);
+    // The count is reached AND an unread message is there: a duplicate delivery consumed with an earlier read can lift
+    // the count without a new message, and then this waits for the resend instead of failing at once.
     await expect
-      .poll(() => inbox().countTo(email), { timeout: limit, intervals: [2_000, 5_000], message })
-      .toBeGreaterThanOrEqual(count);
+      .poll(async () => (await inbox().countTo(email)) >= count && (await inbox().messagesTo(email)).length > 0,
+            { timeout: limit, intervals: [2_000, 5_000], message })
+      .toBe(true);
     // Read, then deleted from the bucket with the older ones (support/inbox.ts, consumeNewest).
     const found = await inbox().consumeNewest(email);
     if (!found) throw new Error(`${message}: counted, then gone from the inbox`);

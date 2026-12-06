@@ -77,7 +77,7 @@ from a real inbox (docs/19). Names only; no key is kept here.
 
 | Resource | Name |
 |---|---|
-| AWS account, Region | `759204736091`, eu-west-1 (SES receives mail in eu-west-1; staging sends from eu-central-1) |
+| AWS account, Region | Nutrivo's AWS account (the same one SES sends from), eu-west-1: SES receives mail in eu-west-1; staging sends from eu-central-1 |
 | SES receiving domain | `test-mail.nutrivo.ai`: domain verified, MX record to SES inbound in eu-west-1; every address is accepted |
 | SES receipt rule set (active) | `nutrivo-staging-test-mail`: stores each message, raw MIME, in the bucket below under `inbox/` |
 | S3 bucket | `nutrivo-staging-test-mail`, objects under `inbox/` expire after 1 day |
@@ -87,3 +87,15 @@ from a real inbox (docs/19). Names only; no key is kept here.
 
 `test-mail.nutrivo.ai` is a business domain for D-27's hook, so the specs' accounts are created there. Hosted Supabase
 Auth keeps its 60 s per-address email window; the specs wait it out (docs/13).
+
+**Who sends the mail.** Invitations and shared reports are sent by the worker through SES. Confirmation, magic-link and
+recovery mail is sent by **Supabase Auth**, which on staging and prod uses SES as custom SMTP (founder, 25–26 Nov 2026,
+issue 365). Supabase's built-in mailer would deliver only to the project team, so custom SMTP is what makes the A01,
+A02, A07 and password-reset specs possible on staging.
+
+**Staging's Auth email limit differs from config.toml on purpose.** `supabase/config.toml` sets `[auth.rate_limit]
+email_sent = 2` an hour (local), and docs/24 asks the hosted projects to match it. One nightly run sends about 20 Auth
+emails (signups, magic links, resets and the A01.fail.1 sends), so **staging** sets "Rate limit for sending emails" to
+**100 an hour** (dashboard: Authentication → Rate Limits). Production keeps the docs/24 value. If staging's SES account
+is still in the SES sandbox, `test-mail.nutrivo.ai` must also be a verified identity in eu-central-1, the sending
+region.
