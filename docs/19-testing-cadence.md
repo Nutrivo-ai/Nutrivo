@@ -44,6 +44,13 @@ in the task's PR, from that list.
   (rules, rule diffs, horizon items, document requirements, register terms) would show them to every staging
   workspace, so it carries `@local-only` and `make acceptance-staging` leaves it out (`admin`, `alerts`, `briefs`,
   `documents`, `suppliers`).
+- **A spec cannot be its own visitor on staging.** Vercel replaces the client's `x-forwarded-for` with the caller's
+  address, so every request of the run is one visitor to the per-visitor limits of `/verify` and `/share`. The test
+  that spends `/verify`'s budget to reach Too many attempts is `@local-only` (the limiter is proved on every PR's full
+  stack); left in, it made the next public-page tests read Too many attempts for a minute (issue 450).
+- **Writes are told apart from telemetry.** On staging the browser posts to PostHog and Sentry, so a test that asserts
+  "no writes" ignores those (tests/e2e/support/telemetry.ts) but still counts a Sentry envelope carrying an error
+  (N02.must.1, issue 450).
 - **Test data accumulates on staging.** `person()` makes `@example.test` accounts and their workspaces through the
   service role every night, and the specs leave their `app` rows behind: jobs, checks, findings, reports, shares and
   audit events. Staging is not production, so that is acceptable. Insert-only rows (docs/03) can never be removed, so
