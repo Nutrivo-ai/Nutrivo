@@ -4,6 +4,7 @@
 // or the findings. The answer does not depend on the workspace's subscription or closure (BE-36).
 import * as Sentry from "@sentry/nextjs";
 import { FUNCTION_REGION } from "./region";
+import { visitorHeaders, reportMissingVisitorSecret } from "./visitor-proof";
 
 /** The same shape the function accepts (supabase/functions/verify/verify.js); anything else is unknown at once. */
 export const REF_PATTERN = /^[A-Za-z0-9-]{20,64}$/;
@@ -88,7 +89,7 @@ export function resultKind(outcome: VerifyOutcome): ResultKind {
 
 /**
  * Best-effort fixed window per visitor, in this server instance's memory (plan on #48, Q2). The function limits again
- * per client and per instance; a shared limiter is T-1103's.
+ * per client (this visitor, named with a signed proof: visitor-proof.ts) and per instance; a shared limiter is T-1103's.
  */
 export function makeLimiter(perMinute: number, maxClients = 10_000) {
   let windowStart = -Infinity;
@@ -109,7 +110,10 @@ export function makeLimiter(perMinute: number, maxClients = 10_000) {
 export const PER_VISITOR_PER_MINUTE = 30;
 const visitorLimit = makeLimiter(PER_VISITOR_PER_MINUTE);
 
-/** The visitor as the nearest proxy reports it; forwarded to the function so its own limit is per visitor too. */
+/**
+ * The visitor as the nearest proxy reports it (on Vercel, the client's real address: Vercel overwrites
+ * X-Forwarded-For and X-Real-IP). Named to the function with a signed proof so its own limit is per visitor too.
+ */
 export function visitorOf(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwarded || headers.get("x-real-ip") || "unknown";
@@ -121,6 +125,8 @@ type Deps = {
   fetchFn?: typeof fetch;
   now?: () => number;
   limit?: ReturnType<typeof makeLimiter>;
+  /** VISITOR_KEY_SECRET: signs the visitor for the function's per-client limit (visitor-proof.ts). */
+  visitorSecret?: string;
 };
 
 export async function verifyReference(
@@ -134,6 +140,7 @@ export async function verifyReference(
     fetchFn = fetch,
     now = Date.now,
     limit = visitorLimit,
+    visitorSecret = process.env.VISITOR_KEY_SECRET,
   } = deps;
   const gate = limit(visitor, now());
   if (!gate.ok) return { kind: "rate_limited", retryAfter: gate.retryAfter };
@@ -142,6 +149,9 @@ export async function verifyReference(
     Sentry.captureMessage("verify: Supabase URL or anon key missing", { level: "error", tags: { request_id: requestId ?? "" } });
     return { kind: "unavailable" };
   }
+  reportMissingVisitorSecret(visitorSecret, () =>
+    Sentry.captureMessage("VISITOR_KEY_SECRET is missing: every visitor shares one rate limit at the functions", { level: "error" }),
+  );
   let res: Response;
   try {
     res = await fetchFn(`${url.replace(/\/$/, "")}/functions/v1/verify/${encodeURIComponent(ref)}`, {
@@ -149,7 +159,8 @@ export async function verifyReference(
       headers: {
         apikey: anonKey,
         Authorization: `Bearer ${anonKey}`,
-        "x-forwarded-for": visitor,
+        // The visitor, signed, so the function's per-client limit is this visitor's own (visitor-proof.ts).
+        ...(await visitorHeaders("verify", visitor, { secret: visitorSecret, now })),
         // Run the function in Frankfurt, next to the database, whoever calls (D-02, non-negotiable 10): without it the
         // platform picks the region nearest the caller, and each database read crosses to eu-central-1 (issue 311).
         "x-region": FUNCTION_REGION,

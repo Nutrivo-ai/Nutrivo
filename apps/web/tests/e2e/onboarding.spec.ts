@@ -12,8 +12,8 @@ import { parse } from "yaml";
 import type { Database } from "../../src/lib/database.types";
 import { REPO_ROOT } from "../visual/screens";
 import { expectLikeBaseline } from "./support/baseline";
-import { haveMail, linkFromEmail, readyForEmail } from "./support/mail";
-import { admin, haveStack, person, signIn, workspace } from "./support/people";
+import { haveMail, linkFromEmail, mailMode, readyForEmail } from "./support/mail";
+import { admin, domainWorkspaceName, haveStack, person, signIn, testEmail, workspace } from "./support/people";
 import { sql } from "./support/sql";
 
 const nfr = parse(fs.readFileSync(path.join(REPO_ROOT, "spec/nfr.yaml"), "utf8")) as {
@@ -32,7 +32,7 @@ const CARD = {
 } as const;
 
 const secret = () => `onboarding ${randomUUID()}`; // never a literal password in the repository
-const emailFor = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
+const emailFor = testEmail; // at TEST_MAIL_DOMAIN on staging (support/people.ts)
 
 function watch(page: Page) {
   const errors: string[] = [];
@@ -139,7 +139,7 @@ test.describe("A01 sign up and create a workspace", () => {
 
     const [user] = await usersWith(email);
     expect(user.email_confirmed_at ?? null).toBeNull();
-    expect(user.user_metadata).toMatchObject({ display_name: "Johanna Holm", workspace_name: "Example" });
+    expect(user.user_metadata).toMatchObject({ display_name: "Johanna Holm", workspace_name: domainWorkspaceName() });
     expect(await personOf(user.id)).toBeNull(); // nothing in app until a confirmed account creates a workspace
 
     // The confirmation link comes back through /auth/callback to step 02.
@@ -207,7 +207,7 @@ test.describe("A01 sign up and create a workspace", () => {
 
     const db = admin().schema("app");
     const { data: created } = await db.from("workspaces").select("*").eq("id", ws).single();
-    expect(created).toMatchObject({ name: "Example", plan: "free", entitled_regions: ["EU"], status: "active" });
+    expect(created).toMatchObject({ name: domainWorkspaceName(), plan: "free", entitled_regions: ["EU"], status: "active" });
     expect(created!.default_operator).toEqual({
       name: "Halden Pet Nutrition AB", address: "Industrivägen 4, 412 63 Göteborg, SE", country: "SE", approval_number: "SE 14 2231 α",
     });
@@ -234,7 +234,7 @@ test.describe("A01 sign up and create a workspace", () => {
     const password = secret();
     await page.goto("/onboarding");
     await fillAccount(page, email, "Johanna Holm", password);
-    await expect(account).toContainText("Workspace will be called Example, from your email domain.");
+    await expect(account).toContainText(`Workspace will be called ${domainWorkspaceName()}, from your email domain.`);
     await account.getByRole("button", { name: "RENAME" }).click();
     await account.getByLabel("Workspace name").fill("Halden Pet Nutrition");
     await expect(account).not.toContainText("from your email domain");
@@ -371,6 +371,8 @@ test.describe("A01 sign up and create a workspace", () => {
   });
 
   test("[A01.fail.1] a new and a registered address read the same when Supabase Auth rate-limits the email, too", async ({ page }) => {
+    // Staging (the S3 inbox): the window is hosted Auth's real 60 s, and test setup never writes to its database.
+    const hosted = mailMode() === "s3";
     const owner = await person("a01-known-busy");
     const fresh = emailFor("a01-fresh-busy");
     const anon = () =>
@@ -390,25 +392,29 @@ test.describe("A01 sign up and create a workspace", () => {
     // 60 s hosted), counted from the address's last send: confirmation_sent_at for an unconfirmed signup, and
     // recovery_sent_at for a sign-in link. Each stamp is set a minute ahead, so the submit is inside the window however
     // long the server takes to reach Auth. Sending a real email just before the click did not hold on a loaded CI runner,
-    // where the submit could reach Auth more than a second later (#279).
+    // where the submit could reach Auth more than a second later (#279). Hosted, the real sends are the stamps: the
+    // signUp below for the new address and person()'s sign-in link for the known one, each well inside 60 s.
     const fresh2 = emailFor("a01-fresh-busy2");
     const first = await anon().auth.signUp({ email: fresh2, password: secret() }); // unconfirmed, as a first signup leaves it
     if (first.error) throw first.error;
-    sentAt(fresh2, "confirmation_sent_at", "now() + interval '1 minute'");
-    sentAt(owner.email, "recovery_sent_at", "now() + interval '1 minute'");
+    if (!hosted) {
+      sentAt(fresh2, "confirmation_sent_at", "now() + interval '1 minute'");
+      sentAt(owner.email, "recovery_sent_at", "now() + interval '1 minute'");
+    }
     const busyNew = await answer(fresh2);
     const busyKnown = await answer(owner.email);
     expect(busyNew).toContain("could not be created just now");
     expect(busyKnown).toBe(busyNew);
     // Outside the window both read "sent", alike.
-    sentAt(owner.email, "recovery_sent_at", "now() - interval '1 hour'");
+    if (hosted) await readyForEmail(owner.email); // waits out the window person() opened
+    else sentAt(owner.email, "recovery_sent_at", "now() - interval '1 hour'");
     expect(await answer(owner.email)).toBe(await answer(fresh));
     expect(await usersWith(owner.email)).toHaveLength(1);
   });
 
   test("[A01.fail.1] an email that is already registered gets the sign-in path, and never a second user", async ({ page }) => {
     const owner = await person("a01-known");
-    readyForEmail(owner.email); // issue 291: person() was just emailed a magic link
+    await readyForEmail(owner.email); // issue 291: person() was just emailed a magic link
     const ws = await workspace(owner, "Already Here");
     // Past onboarding: the operator is set, so the sign-in link goes on to the workspace.
     const set = await owner.db.schema("app").rpc("set_default_operator", {
@@ -440,7 +446,7 @@ test.describe("A01 sign up and create a workspace", () => {
   test("[A01.main] a confirmed account with no workspace signs in and lands on step 02, never on a dead end", async ({ page, context, baseURL }) => {
     // They confirmed, then left before step 02 (or confirmed on another device): an account, no person, no workspace.
     const who = await person("a01-returning");
-    readyForEmail(who.email);
+    await readyForEmail(who.email);
     const password = secret();
     const { error } = await admin().auth.admin.updateUserById(who.userId, { password });
     if (error) throw error;
