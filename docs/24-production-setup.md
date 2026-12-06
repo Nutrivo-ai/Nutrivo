@@ -7,8 +7,10 @@ a restore drill before any customer data; and Stripe runs in live mode only afte
 Every name below is canonical (`config/secrets.yaml`). Doors stay closed until §7.
 
 ## 1. Accounts that must work first
-- **Supabase:** the production project `nutrivo-prod` (ref `vjoklurplnegrdfofqvu`, eu-central-1) on a paid plan
-  with physical backups, because PITR needs both (docs/runbooks/restore-drill.md).
+- **Supabase:** the production project `nutrivo-prod` (ref `remlouoeznyoyfxxhbyx`, eu-central-1, created 25 Nov 2026)
+  on a paid plan with physical backups, because PITR needs both (docs/runbooks/restore-drill.md). The organisation's
+  only other project is `nutrivo-staging` (eu-central-1). An early unused project "Nutrivo.ai" in eu-west-1, whose ref
+  this line once named by mistake (issue 365), never held customer data and was deleted on 6 Dec 2026 (founder).
 - **AWS:** the production IAM identity has Bedrock invoke on the EU inference profiles, `bedrock:GetInferenceProfile`
   and `bedrock:GetAccountDataRetention` (read only), and SES send. Bedrock data retention is **none** in every EU
   Region (D-11). SES has **production access** for the sending domain; in the sandbox it only sends to verified
