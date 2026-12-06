@@ -8,6 +8,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { PUBLIC_ROUTES, SEGMENTS, segmentHref } from "../../src/lib/public/links";
 import { FUNCTION_REGION } from "../../src/lib/public/region";
+import { visitorHeaders } from "../../src/lib/public/visitor-proof";
 import { haveStack, signIn } from "../e2e/support/people";
 import { judgeP95, networkFloor, OUT, outcome, p95By, pool, profile, spread, timed, withhold } from "./support/budgets";
 import { finished, issuedReport, loadWorkspace, product, registerArtwork, type LoadWorkspace } from "./support/seed";
@@ -159,14 +160,16 @@ test.describe("performance budgets", () => {
     // Where the platform ran each call (hosted Edge Functions run in the region nearest the caller, not the database's;
     // absent on the local stack): reported so a p95 can be read against the hop to the database.
     const regions: Record<string, number> = {};
-    const call = (i: number) =>
+    const call = async (i: number) =>
       fetch(`${base}/functions/v1/verify/${ref}`, {
         headers: {
           Authorization: `Bearer ${anon}`,
           apikey: anon,
-          // Distinct callers from the documentation range (RFC 5737), as the per-client limit (60 a minute) would
-          // otherwise answer 429 to a single load client. A gateway that sets its own address ignores this.
-          "X-Forwarded-For": `198.51.100.${(i % 250) + 1}`,
+          // Distinct visitors from the documentation range (RFC 5737), named as the web server names them: signed with
+          // VISITOR_KEY_SECRET (src/lib/public/visitor-proof.ts), since the hosted gateway does not pass a caller's
+          // X-Forwarded-For on (the run of 30 Nov 2026 had 941 of 1,000 refused as one client). Without the secret the
+          // function keys on this runner's address and the per-client limit (60 a minute) answers most calls 429.
+          ...(await visitorHeaders("verify", `198.51.100.${(i % 250) + 1}`)),
           "x-request-id": `load-${i}`,
           // As the app calls it (src/lib/public/verify.ts): the function runs next to the database in eu-central-1,
           // not in the region nearest this runner (spec/nfr.yaml: latency is measured as EU visitors get it).

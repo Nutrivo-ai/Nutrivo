@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { PER_CLIENT_PER_MINUTE, UNKNOWN, makeHandler, makeLimiter, publicAnswer, referenceFrom } from "./verify.js";
+import { hmacHex, proofMessage } from "../_shared/client.js";
 
 const REF = "N7QK42P9MXR31ABCDEFGHJKLMQ";
 const ANON = "anon-key-t406-not-a-secret";
@@ -119,6 +120,32 @@ test("I04: a client past its limit is refused with Retry-After, and others still
   assert.ok(Number(refused.headers.get("retry-after")) >= 1);
   assert.equal((await handle(from("192.0.2.2"))).status, 200);
   assert.equal(calls.length, 3, "a refused request never reaches the database");
+});
+
+test("[visitor-key] I04: visitors the web server proves each get their own budget behind one gateway address", async () => {
+  const lines = [];
+  const handle = makeHandler({
+    supabaseUrl: "http://db.local/", anonKey: ANON, visitorSecret: "test-secret-not-real", now: () => 1_800_000_000_000,
+    limiter: makeLimiter({ perClient: 2, perInstance: 100 }), log: (l) => lines.push(l),
+    fetchFn: async () => Response.json({ status: "current", issued_at: ISSUED, ruleset_version: "2026.08", has_not_assessed: true }),
+  });
+  const viaWeb = async (visitor, secret = "test-secret-not-real") => {
+    const ts = "1800000000";
+    const sig = await hmacHex(secret, proofMessage("verify", ts, visitor));
+    return get(REF, { headers: { "x-forwarded-for": "203.0.113.50", "x-nutrivo-visitor": visitor,
+                                 "x-nutrivo-visitor-ts": ts, "x-nutrivo-visitor-sig": sig } });
+  };
+  for (let i = 1; i <= 5; i++) {
+    assert.equal((await handle(await viaWeb(`192.0.2.${i}`))).status, 200);
+    assert.equal((await handle(await viaWeb(`192.0.2.${i}`))).status, 200);
+  }
+  assert.equal((await handle(await viaWeb("192.0.2.1"))).status, 429, "each visitor still has a limit");
+  // A forged proof is keyed on the gateway's address, which is limited on its own.
+  assert.equal((await handle(await viaWeb("192.0.2.9", "guessed"))).status, 200);
+  assert.equal((await handle(await viaWeb("192.0.2.10", "guessed"))).status, 200);
+  assert.equal((await handle(await viaWeb("192.0.2.11", "guessed"))).status, 429);
+  assert.ok(lines.some((l) => l.outcome === "visitor_proof_refused" && l.proof === "invalid"));
+  assert.ok(!JSON.stringify(lines).includes("192.0.2."), "the visitor is never logged");
 });
 
 test("I04: the limiter's windows reset, and the instance ceiling holds across clients", () => {
