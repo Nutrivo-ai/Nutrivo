@@ -44,6 +44,7 @@ export const PRIVACY: LegalDoc = {
     sec("05", "Where your data is", null, [
       { n: "5.1", v: "Our service is hosted in Frankfurt, Germany." },
       { n: "5.2", v: "We will give 30 days' notice before adding or replacing a provider that processes your data." },
+      { n: "5.3", v: "Some of these providers are, or belong to, companies outside the European Economic Area. Any transfer of your data to them is covered by the EU Standard Contractual Clauses, the EU–US Data Privacy Framework where the provider is certified, or both, as each provider's data processing agreement states; the Sub-processor list names the safeguard for each." },
     ]),
     sec("06", "Your rights", null, [
       { n: "6.1", v: "You may ask for access, rectification, erasure, restriction, portability, and object to processing based on legitimate interest. Write to privacy@nutrivo.ai. We answer within one month." },

@@ -174,7 +174,9 @@ Supabase, Supabase Pte. Ltd. (AWS eu-central-1) · AWS Bedrock, AWS EMEA SARL (E
 D-02) · AWS SES, AWS EMEA SARL (eu-central-1) · Stripe, Stripe Payments Europe, Ltd. · Vercel, Vercel Inc. (functions in
 Frankfurt) · Render, Render Services, Inc. (Frankfurt) · Sentry, Functional Software, Inc. (EU, Frankfurt) · PostHog,
 PostHog, Inc. (EU, Frankfurt) · Langfuse, ClickHouse, Inc. (EU, Ireland). Entities from the founder's vendor-DPA
-tracker, 6 Dec 2026 (D-17). Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
+tracker, 6 Dec 2026 (D-17). Transfer safeguards, each from the vendor's own DPA (same tracker): EU SCCs only for
+Supabase, AWS and Vercel; the EU–US Data Privacy Framework with SCCs for Render (SCCs as fallback), Sentry, PostHog,
+Stripe and Langfuse (whose DPA is not yet signed). Published in Annex III, DPA 6.5 and privacy 5.3. Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
 do not use is a contractual problem.
 
 ## Before the first paid contract

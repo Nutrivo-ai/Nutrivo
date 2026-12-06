@@ -652,8 +652,8 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   in `apps/web/src/components/public/legal/types.ts`).
 - **Published.** Six documents, each "Version 2.2 · 6 December 2026" (2.1: the cookie notice, privacy policy and
   sub-processor list say analytics and error monitoring store nothing on the device, D-39; the footer's Sub-processors
-  links /legal/sub-processors. 2.2: the sub-processor list names each vendor's contracting entity, from the founder's
-  vendor-DPA tracker of 6 Dec 2026), in one legal nav: `/legal/terms` (Terms of
+  links /legal/sub-processors. 2.2: the sub-processor list names each vendor's contracting entity and transfer safeguard,
+  from the founder's vendor-DPA tracker of 6 Dec 2026, and DPA 6.5 and privacy 5.3 state how transfers are covered), in one legal nav: `/legal/terms` (Terms of
   Service), `/legal/dpa` (Data Processing Agreement with Annexes I–III), `/legal/privacy` (Privacy Policy),
   `/legal/sub-processors` (Sub-processor list, DPA Annex III), `/legal/cookies` (Cookie notice: only "What runs today")
   and `/legal/imprint` (Company information, read from `lib/public/company.ts`). The data modules sit in
