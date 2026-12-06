@@ -13,7 +13,7 @@ import { parse } from "yaml";
 import { REPO_ROOT } from "../visual/screens";
 import { expectLikeBaseline } from "./support/baseline";
 import { createClient } from "@supabase/supabase-js";
-import type { Database } from "../../src/lib/database.types";
+import type { Database, Json } from "../../src/lib/database.types";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
 import { totp } from "./support/totp";
 
@@ -534,6 +534,65 @@ test.describe("@local-only /admin content console", () => {
     // Regions without mock data (#35 question 2): measured in the design file at 1600 px.
     await expectLikeBaseline(page, page.locator('[data-region="routing"]'), "S-NV2-029", { x: 242, y: 527, width: 280, height: 297, fractionY: 0.625 }, maxDiff);
     await expectLikeBaseline(page, page.locator('[data-region="decision"]'), "S-NV2-029", { x: 567, y: 432, width: 600, height: 77, fractionY: 0.15625 }, maxDiff);
+  });
+
+  test("[K02.must.1] T-221: a superseded candidate is marked, offered no Accept, and refused (P0052); the newer one is accepted", async ({ page, context, baseURL }) => {
+    test.setTimeout(120_000);
+    // Setup as the service role: a stale candidate and the newer row that supersedes it, as the K01/K02 run writes
+    // them (first_value.supersedes names the old row). Synthetic, not law.
+    const KEY = `TEST.T221.${RUN}`;
+    const daSource = await source("da");
+    const value = (params: { [key: string]: Json }, extra: { [key: string]: Json } = {}): Json => ({
+      verified: true, ...extra, extraction: { found: true, article_ref: "TEST Art. 3(1)", excerpt: `TEST synthetic excerpt three ${run}`, params },
+    });
+    const old = await admin().schema("ref").from("rule_candidates").insert({
+      source_id: daSource, article: "TEST Art. 3", proposed_rule_key: KEY, first_value: value({ particular: "TEST old" }),
+      second_value: value({ particular: "TEST old" }), agree: true, decision: "needs_review", created_at: new Date(Date.now() - 86_400_000).toISOString(),
+    }).select("id").single();
+    if (old.error) throw old.error;
+    const newer = await admin().schema("ref").from("rule_candidates").insert({
+      source_id: daSource, article: "TEST Art. 3", proposed_rule_key: KEY,
+      first_value: value({ particular: "TEST new", conditions: [] }, { supersedes: old.data.id }),
+      second_value: value({ particular: "TEST new", conditions: [] }), agree: true, decision: "needs_review",
+    }).select("id").single();
+    if (newer.error) throw newer.error;
+
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    await page.goto("/admin/rules");
+    const stale = page.locator(`[data-candidate="${old.data.id}"]`);
+    await expect(stale).toContainText("Superseded");
+    await expect(stale.locator("[data-blocked]")).toHaveAttribute("data-superseded-by", newer.data.id);
+    await expect(stale.getByRole("button", { name: "Accept this rule version" })).toHaveCount(0);
+    await expect(stale.getByRole("link", { name: "Go to the newer candidate" })).toHaveAttribute("href", `/admin/rules#c-${newer.data.id}`);
+
+    // The database refuses it too, whatever a client sends.
+    const refused = await staff.db.schema("app").rpc("accept_candidate", {
+      p_candidate: old.data.id, p_use: "first", p_title: "TEST", p_shape: "mandatory_particular", p_domain: "mandatory_particulars",
+      p_node: "EU-SE", p_applicability: { all: [] }, p_effect_type: "new_obligation",
+    });
+    expect(refused.error?.code).toBe("P0052");
+
+    // The newer candidate is accepted as before; the stale row stays as the run left it, still marked.
+    const card = page.locator(`[data-candidate="${newer.data.id}"]`);
+    await expect(card.locator("[data-blocked]")).toHaveCount(0);
+    await card.getByLabel("First key").check();
+    await card.getByLabel("Title").fill(`TEST T-221 rule ${run}`);
+    await card.getByLabel("Shape").selectOption("mandatory_particular");
+    await card.getByLabel("Domain").selectOption("mandatory_particulars");
+    await card.getByLabel("Held on node").selectOption("EU-SE");
+    await card.getByLabel(/Applicability/).fill('{"all": []}');
+    await card.getByLabel(/Effect of the change/).selectOption("new_obligation");
+    await card.getByRole("button", { name: "Accept this rule version" }).click();
+    await expect(page.locator('[data-said="rules"]')).toHaveText(`Accepted as ${KEY} v1, with your name and the time.`);
+    const v1 = await admin().schema("ref").from("rule_versions").select("params").eq("rule_key", KEY).eq("version", 1).single();
+    expect(v1.data?.params).toEqual({ particular: "TEST new", conditions: [] });
+    const kept = await admin().schema("ref").from("rule_candidates").select("decision, decided_by").eq("id", old.data.id).single();
+    expect(kept.data).toEqual({ decision: "needs_review", decided_by: null });
+    await expect(stale.locator("[data-blocked]")).toHaveAttribute("data-superseded-by", newer.data.id);
+    await expect(stale.getByRole("link", { name: "Go to the newer candidate" })).toHaveCount(0);
+    await axe(page);
+    expect(errors).toEqual([]);
   });
 
   test("no dead controls on any /admin route", async ({ page, context, baseURL }) => {

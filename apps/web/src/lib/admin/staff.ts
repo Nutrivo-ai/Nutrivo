@@ -34,6 +34,7 @@ const REFUSALS: Record<string, string> = {
   P0038: "Refused: a ruleset holds accepted rule versions only",
   P0039: "Refused by the release gate (K05)",
   P0048: "Refused: a linked term lacks one of the node's languages (D-31)",
+  P0052: "Refused: a newer extraction supersedes this candidate (T-221)",
 };
 
 export function refusal(error: RpcFailure): Refusal {
