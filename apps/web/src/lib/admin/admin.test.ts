@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extraction, fixtureSummary, releaseBlockers, type DraftMember } from "./model";
+import { extraction, fixtureSummary, releaseBlockers, supersededBy, type CandidateLink, type DraftMember } from "./model";
 import { currentLinks, hasLinks, isStaff, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
 
 describe("/admin staff check (T-205)", () => {
@@ -140,5 +140,49 @@ describe("a proposed fixture, as the accepting person reads it (incident 360)", 
     const s = fixtureSummary({ panel: { language: "und", text_objects: [{ text: "Testparti" }] }, node }, { reason: "data_missing" });
     expect(s.language).toBe("Language undetermined (und)");
     expect(s.expected).toBe("withheld as data_missing");
+  });
+});
+
+// T-221 (#419): a candidate a newer row of the same source and rule key supersedes is marked and offered no Accept.
+describe("[T-221] superseded rule candidates", () => {
+  const row = (id: string, supersedes: string | null, createdAt: string, over: Partial<CandidateLink> = {}): CandidateLink => ({
+    id, sourceId: "s1", ruleKey: "TEST.T221.TIER", supersedes, createdAt, ...over,
+  });
+
+  it("[K02.must.1] marks every row a newer row of its source and key names, along a chain, and never the newest", () => {
+    const map = supersededBy([
+      row("a1", null, "2026-12-01T00:00:00Z"),
+      row("a2", "a1", "2026-12-02T00:00:00Z"),
+      row("a3", "a2", "2026-12-03T00:00:00Z"),
+    ]);
+    expect(Object.fromEntries(map)).toEqual({ a1: "a2", a2: "a3" });
+    expect(map.has("a3")).toBe(false);
+  });
+
+  it("[K02.main] a row named only by another key's or another source's row is not superseded", () => {
+    const map = supersededBy([
+      row("b1", null, "2026-12-01T00:00:00Z"),
+      row("b2", "b1", "2026-12-02T00:00:00Z", { ruleKey: "TEST.T221.ELSE" }),
+      row("c2", "b1", "2026-12-02T00:00:00Z", { sourceId: "s2" }),
+      row("d1", null, "2026-12-01T00:00:00Z", { ruleKey: null }),
+      row("d2", "d1", "2026-12-02T00:00:00Z", { ruleKey: null }),
+    ]);
+    expect(map.size).toBe(0);
+  });
+
+  it("names the newest of several superseding rows, as the database does", () => {
+    const map = supersededBy([
+      row("a1", null, "2026-12-01T00:00:00Z"),
+      row("n2", "a1", "2026-12-02T00:00:00Z"),
+      row("n3", "a1", "2026-12-03T00:00:00Z"),
+    ]);
+    expect(map.get("a1")).toBe("n3");
+  });
+
+  it("shows P0052 as a refusal with the database's reason", () => {
+    expect(refusal({ code: "P0052", message: "T-221: candidate x is superseded by candidate y" })).toEqual({
+      kind: "refused",
+      message: "Refused: a newer extraction supersedes this candidate (T-221): T-221: candidate x is superseded by candidate y",
+    });
   });
 });

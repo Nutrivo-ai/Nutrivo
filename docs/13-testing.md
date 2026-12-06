@@ -99,6 +99,33 @@ The job's variables come from a second Infisical Render sync of the staging proj
 own schedule (yearly) starts the image with no nonce, which does nothing. Tests: `scripts/load/test_render_run.py`,
 with a stubbed Render API.
 
+## Tenant-isolation sweep
+`apps/web/tests/e2e/tenant-isolation.spec.ts` (tests titled "tenant isolation: …", `@local-only`) is the HTTP layer on
+top of the pgTAP tenancy tests (`supabase/tests/gates/01_tenancy.test.sql`, `supabase/tests/app/99_security_sweep`).
+It runs in CI's `e2e` job with the rest of the suite (`make e2e-ci`: `supabase start` with the Edge Functions, the
+built web app), and locally with `make e2e` or, once the stack and `pnpm start` are up, with the variables of
+`scripts/ci/e2e.sh` and `pnpm --dir apps/web exec playwright test tenant-isolation`. What it proves: docs/09 §Tenancy.
+How it stays complete without being edited:
+- **Generated lists.** `support/tenancy.ts` reads the catalogue as postgres: exposed relations and functions in the
+  `[api]` schemas, the Realtime publication's tables and the buckets; the spec walks `apps/web/src/app` for route
+  handlers and pages with dynamic segments. Unknown things fail loudly: a relation with no tenant column
+  (`ownership()`), a tenant table with no seeded row of A, an RPC uuid parameter missing from `PARAM_TABLE`, a dynamic
+  segment missing from `segment()`, and an `ALLOW` entry naming nothing exposed.
+- **Seed.** People and workspaces the way the e2e suite makes them (`support/people.ts`); one row per tenant table with
+  `seed()` (as postgres, modelled on the demo seed, withheld findings against the empty baseline ruleset, nothing in
+  `ref`), every name carrying a random tag that the probes look for in every answer. A new tenant table needs a line
+  in `seed()` or an `ALLOW` entry with its reason.
+- **Allowlist.** `ALLOW` in the spec: today `app.alerts`, `app.alert_reads` and `app.mark_alerts_read`, which need a
+  released `ref.rule_diffs` row that tests never write (their RLS is in pgTAP 98_diff_fanout_alerts). `KNOWN_FINDINGS`
+  lists reported defects the cross-reference scan skips, each pinned by a `test.fail` that turns into an unexpected
+  pass when the fix lands.
+- **Controls.** Each surface checks that the same probe works for the owner (B reads its own products and page, A
+  downloads its artwork and receives its own Realtime change), so an empty answer is a refusal, not a broken probe.
+- **Rate limits.** The Edge Functions limit per address per minute and other specs share the address: a 429 waits out
+  `Retry-After` and asks again. Locally without CI's network, `share` and `stripe-webhook` need `npm:@sentry/deno`
+  in the edge runtime's Deno cache; `stripe-webhook` answers 500 misconfigured (no `STRIPE_WEBHOOK_SECRET`) before it
+  reads anything, and the spec accepts 400 or 500 so long as nothing is stored.
+
 ## End-to-end tests that hold on a loaded runner (#279)
 - **Axe after a state change.** Every axe helper calls `settled(page)` (apps/web/tests/e2e/support/settled.ts) first: it
   waits for the page's finite CSS transitions and animations to finish. A colour transition measured half-way reads as a

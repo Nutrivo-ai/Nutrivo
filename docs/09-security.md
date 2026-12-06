@@ -23,6 +23,24 @@ and pgTAP (`supabase/tests/app/99_board_rollup.test.sql`) holds it equal to the 
 product. A screen that needs a value per row (a roll-up, a count) reads it from one set-returning function rather than
 one RPC per row.
 
+**Tenant-isolation sweep (6 Dec 2026, standing in for the parked external pentest).** On every PR, CI's e2e job runs
+`apps/web/tests/e2e/tenant-isolation.spec.ts` against the local stack: two people sign in by magic link, each admin
+of their own workspace, both seeded with a row in every tenant table and a file in every bucket. B's real JWT and the
+anon key then try A's data through every client surface, each list generated rather than hand-written: every table
+and view `authenticated`/`anon` holds a privilege on and every function they may execute, in the schemas of
+`supabase/config.toml [api]` (reads filtered to A's tenant column and ids, inserts/updates/deletes with A's ids, every
+RPC with A's ids and with B's own ids aimed at one of A's); every Storage bucket (list, download, signed URL, info,
+overwrite, upload into A's folder, move, copy, remove, and registering A's artwork path as B's); `postgres_changes` on
+every table of the `supabase_realtime` publication (the only Realtime that carries rows; no broadcast or presence
+channel is authorised); the four Edge Functions; and every Next.js route handler and page whose path takes an id.
+Afterwards a digest of everything A owns must be unchanged and no row, queue message or object outside A may carry
+one of A's ids. A new exposed table, RPC, bucket, published table or dynamic route is swept without editing the spec;
+one it cannot attribute to a tenant or aim at fails it until it is given a tenant column, a seed row or a commented
+`ALLOW` entry. Findings so far: none that exposes A's data. Two are recorded: `app.invite_member` stores
+`p_scope_family_ids` from another workspace (`app.change_member` refuses them; integrity only, pinned by a
+`test.fail` and listed in `KNOWN_FINDINGS` until fixed), and Realtime tells a subscriber with no select privilege
+(anon) that *some* change happened on `app.jobs`, as a 401 event with no row in it (timing only, no content).
+
 **Public verification (I04, T-406).** The `verify` Edge Function holds the anon key only, never the service role, so
 it can execute `verify_reference` and nothing else. It answers status, issue date, ruleset version and whether Not
 assessed items existed; a missing and a malformed reference get the identical `unknown` answer, so a caller learns
