@@ -113,7 +113,7 @@ jobs:
         with: { node-version: 22 }
       # The schedule is the workflow's. The margin is measured to this job's start, which follows both jobs in turn. GitHub
       # started the 02:00 schedule 7.5 to 9.7 h late (runs of 23 Nov to 5 Dec 2026 started 09:30 to 11:42 UTC); add the
-      # jobs' timeouts (90 + up to 150 min) and the latest night lands near 13 h 45 min. 15 h leaves headroom.
+      # jobs' timeouts (90 + up to 150 min) and the latest night lands near 13 h 42 min. 15 h leaves headroom.
       - name: Check in to nightly-staging
         env:
           ACCEPTANCE: ${{ needs.staging-acceptance.result }}
