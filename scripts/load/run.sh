@@ -3,7 +3,9 @@
 # - local, ci: against the local stack (supabase start), with the worker and the web's production build started here,
 #   as scripts/ci/e2e.sh does. Models replay recorded responses, mail goes to Mailpit; nothing leaves the machine.
 # - staging: against BASE_URL and the staging Supabase project, only inside GitHub Actions (nightly.yml, staging-load),
-#   whose Infisical step has exported the staging variables. Never from a session or a laptop (CLAUDE.md 11).
+#   whose Infisical step has exported the staging variables, or in the Render job nutrivo-load-staging in Frankfurt
+#   (LOAD_RUNNER=render, scripts/load/render-job.sh), whose variables come from the staging Infisical sync. Never from
+#   a session or a laptop (CLAUDE.md 11).
 # Writes reports/load.xml (Playwright JUnit), reports/load/<budget>.json and reports/LOAD.md; fails when a budget the
 # profile enforces is exceeded or not measured, or when a budget in spec/nfr.yaml has no check.
 set -euo pipefail
@@ -25,8 +27,10 @@ trap cleanup EXIT
 
 case "$PROFILE" in
   staging)
-    if [ "${GITHUB_ACTIONS:-}" != "true" ]; then
-      echo "the staging profile runs only in GitHub Actions (nightly.yml, staging-load); locally use PROFILE=local or ci" >&2
+    # Only in GitHub Actions or in the Render job nutrivo-load-staging (render.yaml sets LOAD_RUNNER=render there, and
+    # Render sets RENDER=true in every service), both started by nightly.yml; never on a laptop or in a session.
+    if [ "${GITHUB_ACTIONS:-}" != "true" ] && { [ "${LOAD_RUNNER:-}" != render ] || [ "${RENDER:-}" != true ]; }; then
+      echo "the staging profile runs only in GitHub Actions or the Render job (nightly.yml, staging-load); locally use PROFILE=local or ci" >&2
       exit 2
     fi
     export BASE_URL="${BASE_URL:-${APP_BASE_URL:?APP_BASE_URL (the staging web) is required}}"

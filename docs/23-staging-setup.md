@@ -20,6 +20,7 @@ Every name below is canonical (`config/secrets.yaml`). If you already use anothe
 | SES (eu-central-1) | Verify the sending domain; request production access | Until then, SES sends only to verified addresses |
 | Sentry, Langfuse, PostHog | Use the existing EU projects, or a staging copy | All must be EU-hosted, or the strict doctor fails |
 | Render | A worker service in Frankfurt (the pipeline deploys to it) | Its service ID becomes `RENDER_WORKER_SERVICE_ID` |
+| Render | The cron job `nutrivo-load-staging` in Frankfurt, plan 2c-4g (render.yaml), for the nightly load test (§7) | Its ID (`crn-…`) becomes the repository variable `RENDER_LOAD_SERVICE_ID` |
 | Vercel | Project `nutrivo-staging` (team Nutrivoai), fra1, Root Directory `apps/web`, no Git connection (#19); `staging.nutrivo.ai` on its Production | Its ID becomes `VERCEL_PROJECT_ID`; the staging Infisical sync targets its Production environment |
 
 ## 3. Secrets into Infisical (project `nutrivo-staging`, environment `staging`, folder `/`)
@@ -99,3 +100,24 @@ emails (signups, magic links, resets and the A01.fail.1 sends), so **staging** s
 **100 an hour** (dashboard: Authentication → Rate Limits). Production keeps the docs/24 value. If staging's SES account
 is still in the SES sandbox, `test-mail.nutrivo.ai` must also be a verified identity in eu-central-1, the sending
 region.
+
+## 7. The nightly load test from Frankfurt (founder decision in session, 6 Dec 2026)
+From a US GitHub runner the network floor alone used most of the 300 ms budgets (verify p95 375 ms on staging against
+15 ms locally; floor p50 165 ms), so `staging-load` runs in Render's Frankfurt region instead (docs/13 §Load test). Until
+the last step below is done, it keeps running on GitHub.
+
+1. **Render → Blueprints:** sync the blueprint (render.yaml). It creates the cron job `nutrivo-load-staging`
+   (Docker, `scripts/load/Dockerfile`, Frankfurt, plan `2c-4g`, schedule once a year, auto-deploy off, `NUTRIVO_ENV`
+   and `LOAD_RUNNER=render`). Leave the two workers as they are.
+2. **Infisical → project `nutrivo-staging` → Integrations → Secret Syncs:** add a Render sync from environment
+   `staging`, path `/`, scope Service, service `nutrivo-load-staging`, with the same options as the sync to
+   `nutrivo-worker-staging`, so `NUTRIVO_ENV` and `LOAD_RUNNER` stay. The job reads `APP_BASE_URL`, `SUPABASE_URL`,
+   `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and `VISITOR_KEY_SECRET` (the same names the GitHub job gets).
+   Never sync the prod project to it.
+3. **GitHub → Settings → Secrets and variables → Actions → Variables:** `RENDER_LOAD_SERVICE_ID` = the cron job's
+   ID (`crn-…`, on its Settings page; an ID, not a secret), then `LOAD_RUNNER` = `render`.
+4. **Actions → nightly → Run workflow** (optional, `load_runner` = `render`) to see one run end to end before the
+   schedule does. To go back to GitHub, set `LOAD_RUNNER` to anything else or run with `load_runner` = `github`.
+
+`staging-load` deploys the cron job's latest `main` commit, starts a one-off job of it with `RENDER_API_KEY` (§3), and
+reads the report back from the job's logs: no new secret, bucket or vendor.

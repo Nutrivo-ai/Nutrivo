@@ -14,7 +14,7 @@
 | Worker database tests | worker/tests/*_pg.py via tests/pgtest.py | `make test` (local stack); required in CI | Claude Code |
 | Web unit and end-to-end | apps/web | `pnpm test`, `pnpm e2e`; `make e2e` runs the full stack | Claude Code |
 | Conformance report and ratchet | scripts/conformance/ (tests in test_report.py) | `make conformance`; CI's `conformance` | Claude Code |
-| Load test and budgets (T-1105) | apps/web/tests/load/, scripts/load/, worker/tests/test_nfr_reliability.py | `make load PROFILE=local\|ci`; `make budgets`; staging only in nightly.yml | Claude Code |
+| Load test and budgets (T-1105) | apps/web/tests/load/, scripts/load/, worker/tests/test_nfr_reliability.py | `make load PROFILE=local\|ci`; `make budgets`; staging only in nightly.yml (on Render Frankfurt once `LOAD_RUNNER=render`) | Claude Code |
 | Repository scripts | scripts/env/test_*.py, scripts/doctor/test_*.py, scripts/protocol/test_*.py | `make verify-fast`; CI's `protocol` check | Claude Code |
 
 ## The 13 gates (Backend Action Register rows tagged GATE)
@@ -73,9 +73,31 @@ alone.
 Profiles live in config/load/profiles.yaml. `local` is full size against `supabase start`, the worker and the web's
 production build (scripts/load/run.sh starts them, as scripts/ci/e2e.sh does). `ci` is reduced, in ci.yml's `load`
 job (not required). `staging` is full size, in nightly.yml's `staging-load`, and run.sh refuses it outside GitHub
-Actions. Each profile names the budgets it enforces. The others are reported in reports/LOAD.md and the job summary
+Actions and the Render job below. Each profile names the budgets it enforces. The others are reported in reports/LOAD.md and the job summary
 as met, exceeded, withheld (with a reason, never counted as met) or staging_only. A budget with no result fails every
 profile.
+
+**Where the staging load runs: Frankfurt, on Render** (founder decision in session, 6 Dec 2026). From a US GitHub
+runner the network floor alone took most of the 300 ms budgets (verify p95 375 ms on staging against 15 ms locally;
+floor p50 165 ms), so a budget measured the Atlantic, not Nutrivo. When the repository variable `LOAD_RUNNER` is
+`render` (or the nightly's `load_runner` input says so) and `RENDER_LOAD_SERVICE_ID` names the cron job
+`nutrivo-load-staging` (render.yaml, region frankfurt, plan 2c-4g), `staging-load` runs it there through
+`scripts/load/render_run.py`, with the Render public API and staging's `RENDER_API_KEY`:
+1. checks the service is that cron job, in Frankfurt (never a worker, never production);
+2. deploys it (a cron job deploys its branch's latest commit: Render takes no commit id for one) and waits until live;
+3. starts a one-off job of it, `scripts/load/render-job.sh <nonce>` (the nonce is the workflow run and attempt), which
+   runs `run.sh staging` (allowed there by `LOAD_RUNNER=render` with Render's own `RENDER=true`) on the image
+   `scripts/load/Dockerfile`: the official Playwright image at the lockfile's version, pinned by digest;
+4. polls the job until it succeeds, fails or is cancelled (100 minutes at most; past that, or when the workflow is
+   cancelled, it cancels the job);
+5. reads the job's logs back and decodes the report that `render-job.sh` printed: LOAD.md, load.xml and load/*.json as
+   one gzipped tar, base64 in lines of 120 characters between begin and end markers with the nonce and a SHA-256.
+   Only those paths are accepted. They land in reports/ where run.sh writes them on a runner, so the artifact, the
+   conformance report, the issue and the `nightly-staging` check-in are unchanged.
+The job's variables come from a second Infisical Render sync of the staging project (docs/23 §2). Without
+`LOAD_RUNNER=render` or without the service id, `staging-load` runs on the GitHub runner as before. The cron job's
+own schedule (yearly) starts the image with no nonce, which does nothing. Tests: `scripts/load/test_render_run.py`,
+with a stubbed Render API.
 
 ## End-to-end tests that hold on a loaded runner (#279)
 - **Axe after a state change.** Every axe helper calls `settled(page)` (apps/web/tests/e2e/support/settled.ts) first: it

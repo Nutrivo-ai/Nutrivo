@@ -25,3 +25,23 @@ services:
     envVars:
       - key: NUTRIVO_ENV
         value: prod
+  # The nightly staging load test from Frankfurt (founder decision in session, 6 Dec 2026; docs/13 §Load test). Staging
+  # only, never production. nightly.yml's staging-load deploys it (the branch's latest commit) and runs it as a one-off
+  # job through the Render API (scripts/load/render_run.py); the schedule is required for a cron job and runs the image
+  # once a year with no nonce, which does nothing (scripts/load/render-job.sh). 2c-4g: Chromium and the load's
+  # concurrent requests on two CPUs, so the client's own CPU does not inflate LCP. The staging variables come from a
+  # second Infisical Render sync of the staging project (docs/23); LOAD_RUNNER is the explicit opt-in run.sh requires.
+  - type: cron
+    name: nutrivo-load-staging
+    runtime: docker
+    region: frankfurt
+    plan: 2c-4g
+    schedule: "0 3 1 1 *"
+    dockerfilePath: ./scripts/load/Dockerfile
+    dockerContext: .
+    autoDeploy: false
+    envVars:
+      - key: NUTRIVO_ENV
+        value: staging
+      - key: LOAD_RUNNER
+        value: render
