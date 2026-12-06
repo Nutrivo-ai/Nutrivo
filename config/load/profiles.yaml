@@ -4,7 +4,8 @@
 # - concurrency: requests in flight at once while sampling (sustained load, not one at a time).
 # - enforce: budgets whose test fails when the budget is exceeded or not measured. Every other budget is measured and
 #   reported in reports/LOAD.md, never passed silently. A budget that cannot be measured is "withheld" with a reason.
-# The staging profile runs only in GitHub Actions (nightly.yml, staging-load), never from a session or a laptop.
+# The staging profile runs only from nightly.yml (staging-load): on its GitHub runner or in the Render job
+# nutrivo-load-staging in Frankfurt (docs/13 §Load test), never from a session or a laptop.
 local:
   recipes: 300
   markets_per_recipe: 3

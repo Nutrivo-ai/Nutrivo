@@ -82,6 +82,13 @@ in the task's PR, from that list.
 - Test setup never writes to a hosted database: `sql()` and `readyForEmail()` refuse a `DATABASE_URL` whose host is not
   127.0.0.1 or localhost (`tests/e2e/support/sql.ts`, tested in `tests/e2e/guards.spec.ts`).
 
+## The nightly load run on staging
+`staging-load` runs after the acceptance suite, whether or not it passed. Since 6 Dec 2026 (founder decision in session)
+it runs from Frankfurt, next to staging, as a one-off job of the Render cron job `nutrivo-load-staging`, once the
+repository variables `LOAD_RUNNER=render` and `RENDER_LOAD_SERVICE_ID` are set; until then, or with the workflow's
+`load_runner` input set to `github`, it runs on the GitHub runner. The report comes back through the job's logs into
+reports/, so the budgets, the issue and the monitor read it the same way (docs/13 §Load test).
+
 ## Determinism
 - **Models.** CI runs in `MODELS_MODE=replay` against recorded responses in `worker/tests/cassettes/`. The nightly run
   records against real models and opens a PR when outputs change.
