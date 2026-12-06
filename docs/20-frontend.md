@@ -666,8 +666,8 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
 - **Departures from the design.** The "Draft for review by Swedish counsel" banner is gone and the pages are indexed
   (no `noindex`). The nav holds six tabs where the design draws three, and every title, fact, section and contact block
   carries 2.0's words, so `tests/e2e/public-legal.spec.ts` compares only the legal header with the nav left out;
-  /legal/sub-processors, /legal/cookies and /legal/imprint have no design and no screen id yet (spec/screens.yaml lists
-  S-LGL-001…003 only; a human-approved spec PR adds them). A section's table may follow the clause that introduces it
+  /legal/sub-processors, /legal/cookies and /legal/imprint have no design frame, so spec/screens.yaml gives them no
+  screen id (S-LGL-001 notes); they are covered by public-legal.spec.ts and legal.test.ts. A section's table may follow the clause that introduces it
   (`tableAfter`, Terms 7.1), and an empty intro or clause list draws nothing.
 
 ### Retention and closing copy (founder, 1 Dec 2026)
