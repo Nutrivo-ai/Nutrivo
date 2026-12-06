@@ -12,6 +12,8 @@
 type Env = Record<string, string | undefined>;
 
 const SENTRY_ENVELOPE = /^https:\/\/[a-z0-9.-]+\.sentry\.io\/api\/\d+\/envelope\/?(\?|$)/;
+// Item types that carry an error. A user-feedback item ("feedback") would count as telemetry: add it here if the
+// feedback widget is ever enabled.
 const ERROR_ITEMS = new Set(["event"]);
 
 /** The item types of a Sentry envelope body: newline-delimited JSON, an envelope header, then a header per item. */

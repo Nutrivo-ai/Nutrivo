@@ -188,13 +188,11 @@ test.describe("public verification (I04, S-WEB-003 to 009)", () => {
     expect(errors).toEqual([]);
   });
 
-  test("I04: too many attempts from one visitor reads Too many attempts (S-WEB-007), and says nothing of the reference", async ({ page }) => {
+  test("I04: too many attempts from one visitor reads Too many attempts (S-WEB-007), and says nothing of the reference @local-only", async ({ page }) => {
     // A visitor of its own, so no other test's budget is spent; malformed references never reach the function. That holds
     // on the local stack only: Vercel overwrites X-Forwarded-For with the caller's own address (its "Request headers"
-    // page), so against a deployment (BASE_URL, the nightly) every anonymous page of the run is this one visitor. There
-    // the test waits out the minute it spent before it ends, so the specs after it get their budget back.
-    test.setTimeout(150_000);
-    const spent = Date.now();
+    // page), so against a deployment every anonymous page of the run is one visitor, and spending its budget here would
+    // refuse /verify pages in other workers too. So it is @local-only: CI's full stack proves the limiter on every PR.
     await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200) + 20}` });
     let card: Locator | undefined;
     for (let i = 0; i < 40; i++) {
@@ -212,7 +210,6 @@ test.describe("public verification (I04, S-WEB-003 to 009)", () => {
     await expect(card!).toContainText("Too many attempts");
     await likeVerifyDesign(page, "verify-error", "S-WEB-007");
     await axe(page);
-    if (process.env.BASE_URL) await new Promise((done) => setTimeout(done, Math.max(0, spent + 61_000 - Date.now())));
   });
 
   test("/verify on a phone (S-WEB-002): the form stacks, the menu opens, axe passes", async ({ page }) => {
