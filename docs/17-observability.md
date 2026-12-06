@@ -95,7 +95,9 @@ Every failure is seen within minutes, every model call can be explained later, a
   its generations are kept or dropped together. Production keeps 1.0: the worker refuses to start in prod with a lower
   rate, so every model call is traced. A lower rate suits
   an environment whose volume is synthetic, such as staging under the nightly load run. `app.model_calls` keeps every
-  call whatever the rate.
+  call whatever the rate. Set as of 6 Dec 2026 (founder): staging `LANGFUSE_SAMPLE_RATE=0.1` in Infisical
+  "Nutrivo staging"; dev and prod leave it unset (1.0). The Render syncs do not redeploy, so the staging worker reads
+  it at its next deploy.
 - **Scores.**
   - The accepting person's decision in the review queue is stored as a score on the extraction generation.
   - Claim-judgement evaluations run as Langfuse dataset runs (docs/07-ai.md, `nutrivo evals claims`).
