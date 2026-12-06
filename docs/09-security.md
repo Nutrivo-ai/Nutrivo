@@ -194,6 +194,7 @@ Langfuse (EU, Ireland). Anthropic is not a sub-processor: the API is used only i
 do not use is a contractual problem.
 
 ## Before the first paid contract
-Backups with point-in-time recovery and a restore drill; a pentest; Supabase security advisors clean; an
+Backups with point-in-time recovery and a restore drill; Supabase security advisors clean; an
 accessibility audit (WCAG 2.2 AA); counsel's view on the EU AI Act (label checking is expected to fall outside
-Annex III high-risk uses, with transparency met by marking model judgements).
+Annex III high-risk uses, with transparency met by marking model judgements). An external pentest is not required before
+launch or the first paid contract (D-42); the founders book one manually when it is needed.
