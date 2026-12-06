@@ -25,6 +25,26 @@ export function extraction(value: Json | null): Extraction | null {
   return { verified, found, articleRef, excerpt, params, acceptable: verified && found && !!articleRef && !!excerpt && isObject };
 }
 
+/** T-221: a rule candidate as supersession reads it: its source and key, and the row its first value supersedes. */
+export type CandidateLink = { id: string; sourceId: string; ruleKey: string | null; supersedes: string | null; createdAt: string };
+
+/**
+ * T-221 (issue 419): the newest row of the same source and rule key whose first_value.supersedes names each candidate, as
+ * private.candidate_superseded_by decides it. app.accept_candidate refuses a superseded row (P0052); the screen marks
+ * it and offers no Accept. A row named by another key's or another source's row is not superseded.
+ */
+export function supersededBy(rows: CandidateLink[]): Map<string, string> {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const newest = new Map<string, CandidateLink>();
+  for (const n of rows) {
+    const old = n.supersedes ? byId.get(n.supersedes) : undefined;
+    if (!old || old.id === n.id || old.sourceId !== n.sourceId || !old.ruleKey || old.ruleKey !== n.ruleKey) continue;
+    const seen = newest.get(old.id);
+    if (!seen || n.createdAt > seen.createdAt || (n.createdAt === seen.createdAt && n.id < seen.id)) newest.set(old.id, n);
+  }
+  return new Map([...newest].map(([id, n]) => [id, n.id]));
+}
+
 export type DraftMember = {
   ruleKey: string;
   version: number;

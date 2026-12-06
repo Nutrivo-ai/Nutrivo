@@ -4,7 +4,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import { AdminReadError } from "./server";
-import { extraction, type DraftMember, type Extraction, type FixtureRun } from "./model";
+import { extraction, supersededBy, type DraftMember, type Extraction, type FixtureRun } from "./model";
 import { DOMAINS } from "./staff";
 
 export { releaseBlockers, type DraftMember, type Extraction, type FixtureRun } from "./model";
@@ -120,6 +120,11 @@ export type RuleCandidate = {
   second: Extraction | null;
   /** The rule already exists: shape, domain and node are kept and not asked for. */
   existingRule: { shape: string; domain: string; nodeId: string; title: string } | null;
+  /**
+   * T-221: the newest candidate of the same source and rule key that supersedes this one (its first_value.supersedes
+   * names it), or null. A superseded candidate is kept as it is and is never accepted (P0052).
+   */
+  supersededBy: string | null;
 };
 
 export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
@@ -128,7 +133,7 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
     await db
       .schema("ref")
       .from("rule_candidates")
-      .select(`id, article, proposed_rule_key, first_value, second_value, agree, decision, created_at, source:sources(${SOURCE})`)
+      .select(`id, source_id, article, proposed_rule_key, first_value, second_value, agree, decision, created_at, source:sources(${SOURCE})`)
       .in("decision", ["pending", "needs_review"])
       .order("created_at")
       .order("id")
@@ -139,6 +144,23 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
     ? must("rules", await db.schema("ref").from("rules").select("rule_key, shape, domain, node_id, title").in("rule_key", keys))
     : [];
   const byKey = new Map(rules.map((r) => [r.rule_key, r]));
+  // T-221: every row of the queued keys, open or decided, whose first value supersedes another; supersededBy keeps
+  // those naming a queued row of their own source and key.
+  const newer = keys.length
+    ? must(
+        "superseding candidates",
+        await db
+          .schema("ref")
+          .from("rule_candidates")
+          .select("id, source_id, proposed_rule_key, created_at, supersedes:first_value->>supersedes")
+          .in("proposed_rule_key", keys)
+          .not("first_value->>supersedes", "is", null),
+      )
+    : [];
+  const superseded = supersededBy([
+    ...rows.map((r) => ({ id: r.id, sourceId: r.source_id, ruleKey: r.proposed_rule_key, supersedes: null, createdAt: r.created_at })),
+    ...newer.map((n) => ({ id: n.id, sourceId: n.source_id, ruleKey: n.proposed_rule_key, supersedes: n.supersedes as string | null, createdAt: n.created_at })),
+  ]);
   return rows.map((r) => {
     const rule = r.proposed_rule_key ? byKey.get(r.proposed_rule_key) : undefined;
     return {
@@ -152,6 +174,7 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
       first: extraction(r.first_value),
       second: extraction(r.second_value),
       existingRule: rule ? { shape: rule.shape, domain: rule.domain, nodeId: rule.node_id, title: rule.title } : null,
+      supersededBy: superseded.get(r.id) ?? null,
     };
   });
 }

@@ -52,6 +52,8 @@ function ExtractionColumn({ name, x, lang }: { name: string; x: Extraction | nul
 
 function blockedReason(c: RuleCandidate): string | null {
   if (!c.ruleKey) return "It names no rule key.";
+  // T-221: app.accept_candidate refuses it (P0052); it is kept as it is, so nobody needs to reject it.
+  if (c.supersededBy) return "A newer extraction of the same source and rule key supersedes it. Review the newer candidate; this one is kept as it is and is never accepted.";
   if (c.agree === null || !c.first || !c.second) return "The second extraction has not run for it yet.";
   if (!c.first.acceptable && !c.second.acceptable) return "Neither extraction is a verified finding with params, article and excerpt.";
   if (!c.source?.storedOfficial) return "Its source is not a stored official text.";
@@ -60,7 +62,7 @@ function blockedReason(c: RuleCandidate): string | null {
 
 type Outcome = { tone: "done" | "refused"; text: string; candidate: string } | null;
 
-function Candidate({ c, nodes, terms, outcome, setOutcome }: { c: RuleCandidate; nodes: Jurisdiction[]; terms: LinkableTerm[]; outcome: Outcome; setOutcome: (o: Outcome) => void }) {
+function Candidate({ c, nodes, terms, queued, outcome, setOutcome }: { c: RuleCandidate; nodes: Jurisdiction[]; terms: LinkableTerm[]; queued: Set<string>; outcome: Outcome; setOutcome: (o: Outcome) => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const blocked = blockedReason(c);
@@ -96,6 +98,7 @@ function Candidate({ c, nodes, terms, outcome, setOutcome }: { c: RuleCandidate;
       <div id={`c-${c.id}`} data-candidate={c.id}>
         <div className="flex flex-wrap items-baseline gap-[10px]">
           <p className="m-0 font-mono text-[10px] tracking-[0.13em] uppercase text-action">
+            {c.supersededBy ? "Superseded · " : null}
             {c.decision === "needs_review" ? "Needs review" : "Pending"} ·{" "}
             {c.agree === true ? "keys agree" : c.agree === false ? "keys disagree, to a person" : "second key pending"}
           </p>
@@ -113,9 +116,17 @@ function Candidate({ c, nodes, terms, outcome, setOutcome }: { c: RuleCandidate;
         </div>
 
         {blocked ? (
-          <p data-blocked="true" className="mt-[14px] mb-0 text-[13px] text-n700">
-            <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-action">Cannot be accepted yet · </span>
+          <p data-blocked="true" data-superseded-by={c.supersededBy ?? undefined} className="mt-[14px] mb-0 text-[13px] text-n700">
+            <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-action">
+              {c.supersededBy ? "Superseded, not accepted · " : "Cannot be accepted yet · "}
+            </span>
             {blocked}
+            {c.supersededBy && queued.has(c.supersededBy) ? (
+              <>
+                {" "}
+                <a href={`/admin/rules#c-${c.supersededBy}`} className="underline">Go to the newer candidate</a>
+              </>
+            ) : null}
           </p>
         ) : (
           <form onSubmit={accept} className="mt-[14px] border-t border-ink pt-[12px] grid grid-cols-1 md:grid-cols-2 gap-[12px]">
@@ -204,6 +215,7 @@ function Candidate({ c, nodes, terms, outcome, setOutcome }: { c: RuleCandidate;
 export function RuleQueue({ candidates, nodes, terms, rules, fixtures }: { candidates: RuleCandidate[]; nodes: Jurisdiction[]; terms: LinkableTerm[]; rules: AcceptedRule[]; fixtures: FixtureReview[] }) {
   // Page-level, so the outcome stays on screen after a decided candidate leaves the queue.
   const [outcome, setOutcome] = useState<Outcome>(null);
+  const queued = new Set(candidates.map((c) => c.id));
   return (
     <main id="main" className="flex-1 min-w-0 pt-[24px] px-[16px] md:px-[26px] pb-[48px]">
       <p role="status" data-said="rules" data-tone={outcome?.tone ?? ""} className={cx("mt-0 mb-[12px] text-[13px] min-h-[20px]", outcome?.tone === "refused" ? "text-blocked" : "text-n700")}>
@@ -218,7 +230,7 @@ export function RuleQueue({ candidates, nodes, terms, rules, fixtures }: { candi
               body="Candidates appear here after the K01 and K02 extractions have read a stored official text. Nothing becomes a rule without a person's acceptance."
             />
           ) : (
-            candidates.map((c) => <Candidate key={c.id} c={c} nodes={nodes} terms={terms} outcome={outcome} setOutcome={setOutcome} />)
+            candidates.map((c) => <Candidate key={c.id} c={c} nodes={nodes} terms={terms} queued={queued} outcome={outcome} setOutcome={setOutcome} />)
           )}
           <AcceptedRules rules={rules} terms={terms} />
           <ProposedFixtures reviews={fixtures} />
