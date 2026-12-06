@@ -18,6 +18,8 @@ export default defineConfig({
   // real SMTP for Auth's emails, and then the page's router.refresh(): on staging it often lands after 5 s (#441, #450,
   // #458), so the answer gets 15 s and a test 60 s there. Locally and in CI the defaults (5 s, 30 s) stay. The
   // assertions are the same either way; only how long the remote is waited for changes.
+  // The post-deploy @smoke run (make smoke, staging and prod) sets BASE_URL too, so a failing smoke test fails
+  // up to 3x later; it passes or fails the same way.
   ...(process.env.BASE_URL ? { timeout: 60_000, expect: { timeout: 15_000 } } : {}),
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:3000",
