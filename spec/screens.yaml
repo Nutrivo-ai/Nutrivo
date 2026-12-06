@@ -1870,7 +1870,7 @@ screens:
     states: [loaded]
     baseline: apps/web/tests/visual/baselines/S-LGL-001.png
     notes: ["Design draws draft 1.0, superseded by Legal 2.x (docs/10, docs/20).",
-            "Published as legal 2.x on 1 Dec 2026 (founder): no draft banner, indexed, texts true to the product today; counsel review stays a launch gate (docs/21 §8).",
+            "Published as legal 2.x on 1 Dec 2026 (founder): no draft banner, indexed, texts true to the product today; counsel review follows when a lawyer is available and is not a launch gate (D-20, founder, 6 Dec 2026).",
             "The same page also serves /legal/sub-processors, /legal/cookies and /legal/imprint: no design frame draws them, so they are not screens here; their axe, crawl and texts are tested in apps/web/tests/e2e/public-legal.spec.ts and apps/web/src/components/public/legal/legal.test.ts (docs/20 Legal 2.0)."]
   - id: S-LGL-002
     title: Data processing agreement

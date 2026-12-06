@@ -22,8 +22,8 @@ describe("Legal 2.0 documents", () => {
     expect(isLegalKey("unknown")).toBe(false);
   });
 
-  it.each(LEGAL_ORDER)("%s carries version 2.1 of 1 December 2026", (key) => {
-    expect(LEGAL_VERSION).toBe("Version 2.1 · 1 December 2026");
+  it.each(LEGAL_ORDER)("%s carries version 2.2 of 6 December 2026", (key) => {
+    expect(LEGAL_VERSION).toBe("Version 2.2 · 6 December 2026");
     expect(LEGAL_DOCS[key].version).toBe(LEGAL_VERSION);
     expect(LEGAL_DOCS[key].kicker).toContain(LEGAL_VERSION);
   });
