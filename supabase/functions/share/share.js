@@ -22,6 +22,14 @@
 //
 // Plain JavaScript with fetch only, so the same file runs in Supabase's Deno runtime (index.ts) and under node:test
 // (share.test.mjs, run by worker/tests/test_share_function.py).
+//
+// The per-client limit counts a direct caller by its address and a web-server call by the visitor it names with a valid
+// VISITOR_KEY_SECRET proof (../_shared/client.js), so every /share visitor has their own budget here.
+
+import { clientKey, refusedProof } from "../_shared/client.js";
+
+/** Whether this instance has already told Sentry that the visitor secret is missing or wrong. */
+let secretAlarmSent = false;
 
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const PER_CLIENT_PER_MINUTE = 60;
@@ -120,12 +128,6 @@ export function makeLimiter({ perClient = PER_CLIENT_PER_MINUTE, perInstance = P
   };
 }
 
-/** The caller as the nearest proxy reports it. The web page forwards its visitor's address the same way. */
-export function clientOf(req) {
-  const forwarded = req.headers.get("x-forwarded-for");
-  const first = forwarded ? forwarded.split(",")[0].trim() : "";
-  return first || req.headers.get("x-real-ip") || "unknown";
-}
 
 /** The signed object path Storage returns, checked to be one object of the reports bucket, with the download name. */
 export function signedPath(signedURL, ref) {
@@ -135,8 +137,9 @@ export function signedPath(signedURL, ref) {
   return `${path}&download=${encodeURIComponent(`${ref}.pdf`)}`;
 }
 
-export function makeHandler({ supabaseUrl, serviceKey, fetchFn = fetch, now = () => Date.now(), limiter = makeLimiter(),
-                              log = (line) => console.log(JSON.stringify(line)), report = async () => {} }) {
+export function makeHandler({ supabaseUrl, serviceKey, visitorSecret = "", fetchFn = fetch, now = () => Date.now(),
+                              limiter = makeLimiter(), log = (line) => console.log(JSON.stringify(line)),
+                              report = async () => {} }) {
   const base = (supabaseUrl ?? "").replace(/\/$/, "");
   const auth = () => ({ apikey: serviceKey, Authorization: `Bearer ${serviceKey}` });
 
@@ -158,7 +161,23 @@ export function makeHandler({ supabaseUrl, serviceKey, fetchFn = fetch, now = ()
     };
 
     if (req.method !== "POST") return done(405, { error: "method_not_allowed" }, "method_not_allowed", { Allow: "POST" });
-    const gate = limiter(clientOf(req), now());
+    const at = now();
+    const client = await clientKey(req, { fn: "share", secret: visitorSecret, nowMs: at });
+    if (refusedProof(client)) {
+      const line = { fn: "share", outcome: "visitor_proof_refused", proof: client.proof, request_id: requestId };
+      log(line);
+      // A missing or mismatched secret refuses every proof from the web server, so visitors share one limit again:
+      // that reaches Sentry, once per instance. Malformed or stale proofs are a caller's problem and stay in the log.
+      if ((client.proof === "unconfigured" || client.proof === "invalid") && !secretAlarmSent) {
+        secretAlarmSent = true;
+        try {
+          await report(line);
+        } catch {
+          // Reporting never changes the answer.
+        }
+      }
+    }
+    const gate = limiter(client.key, at);
     if (!gate.ok) return done(429, { error: "rate_limited" }, "rate_limited", { "Retry-After": String(gate.retryAfter) });
     if (!base || !serviceKey) return fail("misconfigured");
 

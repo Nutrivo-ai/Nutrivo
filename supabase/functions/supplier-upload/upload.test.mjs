@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { MAX_BYTES, TYPES, UNAVAILABLE, makeHandler, makeLimiter, safeName, sniff } from "./upload.js";
+import { hmacHex, proofMessage } from "../_shared/client.js";
 
 const TOKEN = "A".repeat(20) + "b-_".repeat(7) + "Z".repeat(2);   // 43 URL-safe characters
 const OTHER = "Q".repeat(43);
@@ -193,6 +194,21 @@ test("[T-802] OPTIONS answers CORS, other methods 405, unavailability 503, and t
   const res = await limited(describe(TOKEN));
   assert.equal(res.status, 429);
   assert.ok(Number(res.headers.get("retry-after")) >= 1);
+});
+
+test("[visitor-key] [T-802] the portal's describe call is limited per proven visitor, a direct upload per address", async () => {
+  const limited = makeHandler({ supabaseUrl: "http://db.local", serviceKey: SERVICE, visitorSecret: "test-secret-not-real",
+                                log: () => {}, now: () => 1_800_000_000_000, limiter: makeLimiter({ perClient: 1 }),
+                                fetchFn: async () => Response.json({ status: "unknown" }) });
+  const viaWeb = async (visitor) => describe(TOKEN, {
+    "x-forwarded-for": "203.0.113.50", "x-nutrivo-visitor": visitor, "x-nutrivo-visitor-ts": "1800000000",
+    "x-nutrivo-visitor-sig": await hmacHex("test-secret-not-real", proofMessage("supplier-upload", "1800000000", visitor)),
+  });
+  assert.equal((await limited(await viaWeb("192.0.2.1"))).status, 404);
+  assert.equal((await limited(await viaWeb("192.0.2.2"))).status, 404);
+  assert.equal((await limited(await viaWeb("192.0.2.1"))).status, 429);
+  assert.equal((await limited(describe(TOKEN, { "x-forwarded-for": "203.0.113.50" }))).status, 404);
+  assert.equal((await limited(describe(TOKEN, { "x-forwarded-for": "203.0.113.50" }))).status, 429);
 });
 
 test("[T-802] sniff and safeName", () => {

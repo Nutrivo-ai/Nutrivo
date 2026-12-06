@@ -42,5 +42,7 @@ async function report(line: Record<string, unknown>): Promise<void> {
 Deno.serve(makeHandler({
   supabaseUrl: Deno.env.get("SUPABASE_URL") ?? "",
   serviceKey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+  // The web server's visitor proof (../_shared/client.js, config/secrets.yaml): unset, every caller is keyed by address.
+  visitorSecret: Deno.env.get("VISITOR_KEY_SECRET") ?? "",
   report,
 }));

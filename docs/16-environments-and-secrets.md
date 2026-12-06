@@ -30,6 +30,12 @@
     `vercel pull --environment=production` there, #19) and to the Render service `nutrivo-worker-staging`; the prod project to Vercel **Production** and `nutrivo-worker-prod`. The
     syncs carry the canonical names: the web build maps `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `POSTHOG_KEY`,
     `POSTHOG_HOST` and `SENTRY_DSN_WEB` onto the browser's `NEXT_PUBLIC_*` names itself (apps/web/next.config.ts).
+  - One secret is shared by the web server and the Edge Functions: `VISITOR_KEY_SECRET` (staging and prod, each its
+    own, 32 characters or more). The sync gives it to the web server, which never maps it to a `NEXT_PUBLIC_*` name;
+    `scripts/deploy/function-secrets.sh` gives it to the Supabase project. The web server signs the visitor it calls
+    `verify`, `share` and `supplier-upload` for, and the functions rate-limit that visitor on its own only with a valid
+    signature (docs/09 Rate limits). Dev and the local stack leave it unset: the functions then key on the caller's
+    address, which the local gateway passes on.
 - **Switches.** Repository variables turn deployments on at their gates: `STAGING_DEPLOY_ENABLED` (T-010, G7),
   `PRODUCTION_DEPLOY_ENABLED` (T-1101, G7) and `SYNTHETIC_ENABLED` (T-1102). Until an organisation owner sets one to `true`, the
   matching workflow does nothing. docs/22-github-and-team.md has the click path.
@@ -39,6 +45,13 @@
   buttons reach Supabase Auth, which answers that the provider is not configured. Staging and production keep their
   own clients in each project's Authentication → Providers settings (a founder step, like the before-user-created hook
   under Authentication → Hooks), because no workflow pushes Auth settings to hosted projects.
+- **Staging test inbox (issue 85).** `TEST_MAIL_AWS_ACCESS_KEY_ID` and `TEST_MAIL_AWS_SECRET_ACCESS_KEY` exist in
+  staging only: the key of the IAM user `nutrivo-staging-mail-reader`, which can list the SES receipt bucket and read
+  and delete its `inbox/` objects, nothing else. The nightly `staging-acceptance` step reads the specs' emails with
+  it (docs/19, docs/23 §6); the specs pass it to the S3 client explicitly, never the platform's `AWS_*` keys. Its
+  settings `TEST_MAIL_BUCKET`, `TEST_MAIL_REGION` and `TEST_MAIL_DOMAIN` are not secrets and are set in nightly.yml on
+  that step alone. The Infisical action loads the whole staging environment, so the other staging jobs hold the key
+  as they hold every staging name, but nothing outside that step reads mail.
 - **Existing names.** Names you already use can map to the canonical ones in `config/secret-aliases.env`
   (names only, never values): one `CANONICAL=EXISTING` per line, `#` comments allowed. `scripts/env/aliases.py` reads
   it for the run wrapper, `make env-check` and CI alike; a line that is not two upper-case names stops them with its

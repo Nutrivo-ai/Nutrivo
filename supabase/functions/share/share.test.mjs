@@ -6,6 +6,7 @@ import {
   PDF_LINK_SECONDS, PER_CLIENT_PER_MINUTE, PER_INSTANCE_PER_MINUTE, UNKNOWN, makeHandler, makeLimiter, shareAnswer,
   signedPath,
 } from "./share.js";
+import { hmacHex, proofMessage } from "../_shared/client.js";
 
 const TOKEN = "Abcdefghijklmnopqrstuvwxyz0123456789_-ABCDE";
 const SERVICE = "service-role-key-t604-not-a-secret";
@@ -157,6 +158,31 @@ test("I02: only POST is answered, and a caller's own session is never forwarded"
   assert.equal(calls.length, 0);
   await handle(post({ token: TOKEN }, { authorization: "Bearer some-user-session" }));
   assert.equal(calls[0].init.headers.Authorization, `Bearer ${SERVICE}`);
+});
+
+test("[visitor-key] I02: visitors the web server proves each get their own budget behind one gateway address", async () => {
+  const lines = [];
+  const reported = [];
+  const handle = makeHandler({
+    supabaseUrl: "http://db.local/", serviceKey: SERVICE, visitorSecret: "test-secret-not-real", now: () => 1_800_000_000_000,
+    limiter: makeLimiter({ perClient: 1, perInstance: 100 }), log: (l) => lines.push(l), report: async (l) => reported.push(l),
+    fetchFn: async () => Response.json(OPEN),
+  });
+  const viaWeb = async (visitor, fn = "share") => {
+    const sig = await hmacHex("test-secret-not-real", proofMessage(fn, "1800000000", visitor));
+    return post({ token: TOKEN }, { "x-forwarded-for": "203.0.113.50", "x-nutrivo-visitor": visitor,
+                                    "x-nutrivo-visitor-ts": "1800000000", "x-nutrivo-visitor-sig": sig });
+  };
+  assert.equal((await handle(await viaWeb("192.0.2.1"))).status, 200);
+  assert.equal((await handle(await viaWeb("192.0.2.2"))).status, 200);
+  assert.equal((await handle(await viaWeb("192.0.2.1"))).status, 429);
+  // A proof made for verify is not one for share: keyed on the gateway's address instead.
+  assert.equal((await handle(await viaWeb("192.0.2.3", "verify"))).status, 200);
+  assert.equal((await handle(await viaWeb("192.0.2.4", "verify"))).status, 429);
+  assert.ok(lines.some((l) => l.outcome === "visitor_proof_refused" && l.proof === "invalid"));
+  // A wrong secret refuses every proof the web server sends: Sentry hears of it once per instance, never with the visitor.
+  assert.equal(reported.filter((l) => l.outcome === "visitor_proof_refused").length, 1);
+  assert.ok(reported.every((l) => !JSON.stringify(l).includes("192.0.2.")));
 });
 
 test("I02: a client past its limit is refused with Retry-After, and others still get through", async () => {
