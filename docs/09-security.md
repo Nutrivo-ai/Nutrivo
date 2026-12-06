@@ -169,10 +169,12 @@ Retention periods follow the Workspace Settings design.
 its policy link the privacy page). `privacy@nutrivo.ai` stays for privacy and legal requests. Its `Expires` is about a
 year ahead; the unit test fails 30 days before it passes, so it is moved forward in time.
 
-## Sub-processors as deployed (update the DPA draft)
-Supabase (AWS eu-central-1) · AWS Bedrock (EU Regions, through the EU geo profile; D-02) · AWS SES (eu-central-1) ·
-Stripe · Vercel (functions in Frankfurt) · Render (Frankfurt) · Sentry (EU, Frankfurt) · PostHog (EU, Frankfurt) ·
-Langfuse (EU, Ireland). Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
+## Sub-processors as deployed (DPA Annex III, /legal/sub-processors)
+Supabase, Supabase Pte. Ltd. (AWS eu-central-1) · AWS Bedrock, AWS EMEA SARL (EU Regions, through the EU geo profile;
+D-02) · AWS SES, AWS EMEA SARL (eu-central-1) · Stripe, Stripe Payments Europe, Ltd. · Vercel, Vercel Inc. (functions in
+Frankfurt) · Render, Render Services, Inc. (Frankfurt) · Sentry, Functional Software, Inc. (EU, Frankfurt) · PostHog,
+PostHog, Inc. (EU, Frankfurt) · Langfuse, ClickHouse, Inc. (EU, Ireland). Entities from the founder's vendor-DPA
+tracker, 6 Dec 2026 (D-17). Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
 do not use is a contractual problem.
 
 ## Before the first paid contract
