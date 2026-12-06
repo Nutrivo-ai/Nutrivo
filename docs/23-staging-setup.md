@@ -47,6 +47,7 @@ Every name below is canonical (`config/secrets.yaml`). If you already use anothe
 | `APP_BASE_URL` | The staging web URL, https |
 | `STAGING_DOMAIN` | Optional: a custom domain for staging |
 | `SYNTHETIC_USER_EMAIL`, `SYNTHETIC_USER_PASSWORD` | A test account for the smoke tests, on a business domain (free mail is refused, D-27) |
+| `TEST_MAIL_AWS_ACCESS_KEY_ID`, `TEST_MAIL_AWS_SECRET_ACCESS_KEY` | The access key of the IAM user `nutrivo-staging-mail-reader` (§6). Read by the nightly acceptance run only |
 | `INFISICAL_CLIENT_ID`, `INFISICAL_CLIENT_SECRET` | The `github-actions-staging` identity's credentials, stored in its own project (docs/16) |
 | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL_*` | **Leave unset.** The worker refuses to start in staging when they are set (D-11) |
 
@@ -68,3 +69,20 @@ User Created" (D-27, T-109).
   authenticator app at first sign-in to /admin.
 - Tell a Claude session that staging is up. It fills the review queue (EUR-Lex fetch, importers, K01/K02 against
   staging; docs/12). Alex then works the queue (T-208).
+
+## 6. The test inbox (issue 85, set up 1 Dec 2026)
+The nightly acceptance run reads the emails its specs follow (sign-in and reset links, invitations, shared reports)
+from a real inbox (docs/19). Names only; no key is kept here.
+
+| Resource | Name |
+|---|---|
+| AWS account, Region | `759204736091`, eu-west-1 (SES receives mail in eu-west-1; staging sends from eu-central-1) |
+| SES receiving domain | `test-mail.nutrivo.ai`: domain verified, MX record to SES inbound in eu-west-1; every address is accepted |
+| SES receipt rule set (active) | `nutrivo-staging-test-mail`: stores each message, raw MIME, in the bucket below under `inbox/` |
+| S3 bucket | `nutrivo-staging-test-mail`, objects under `inbox/` expire after 1 day |
+| IAM user | `nutrivo-staging-mail-reader`: `s3:ListBucket` on the bucket, `s3:GetObject` and `s3:DeleteObject` on `inbox/*` |
+| Infisical (staging) | `TEST_MAIL_AWS_ACCESS_KEY_ID`, `TEST_MAIL_AWS_SECRET_ACCESS_KEY`: that user's key (§3) |
+| nightly.yml | `TEST_MAIL_BUCKET`, `TEST_MAIL_REGION`, `TEST_MAIL_DOMAIN` on the `staging-acceptance` step: not secrets |
+
+`test-mail.nutrivo.ai` is a business domain for D-27's hook, so the specs' accounts are created there. Hosted Supabase
+Auth keeps its 60 s per-address email window; the specs wait it out (docs/13).
