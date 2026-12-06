@@ -56,7 +56,8 @@ class Settings(BaseModel):
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
-    # LANGFUSE_SAMPLE_RATE: the share of job traces kept, decided per trace id, so a job's retries share the decision.
+    # LANGFUSE_SAMPLE_RATE: the share of the job loop's traces kept (`nutrivo work` only; every other command keeps all),
+    # decided per trace id, so a job's retries share the decision. Refused below 1.0 in prod.
     langfuse_sample_rate: float = Field(1.0, ge=0.0, le=1.0)
 
     # Models (docs/07, D-11). Ids live in configuration only.

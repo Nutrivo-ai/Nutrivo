@@ -239,3 +239,19 @@ def test_sampling_keeps_or_drops_a_job_trace_whole_and_the_same_on_retry():
     out = subprocess.run([sys.executable, "-c", SAMPLED_PROCESS], capture_output=True, text=True, check=True)
     kept, distinct = map(int, out.stdout.split())
     assert 0 < distinct < 40 and kept == 2 * distinct      # some dropped; a kept job is kept on its retry too
+
+
+@pytest.mark.parametrize(("command", "expected"), [("work", 0.1), ("content", 1.0), ("sources", 1.0), ("evals", 1.0),
+                                                   ("fixtures", 1.0), ("reap", 1.0), (None, 1.0)])
+def test_only_the_job_loop_samples_langfuse_traces(monkeypatch, command, expected):
+    """Content extraction runs against staging too, and the accepting person's score needs its generation: only the
+    job loop (`work`) applies LANGFUSE_SAMPLE_RATE; every other command keeps every trace."""
+    from nutrivo_worker import cli
+
+    seen: list[float] = []
+    monkeypatch.setattr(cli, "setup_logging", lambda *a, **k: None)
+    monkeypatch.setattr(cli.observability, "init_sentry", lambda s: None)
+    monkeypatch.setattr(cli.observability, "init_langfuse", lambda s, **k: seen.append(s.langfuse_sample_rate))
+    monkeypatch.setattr(cli.models, "configure", lambda s: None)
+    cli._start(Settings(langfuse_sample_rate=0.1), command=command)
+    assert seen == [expected]

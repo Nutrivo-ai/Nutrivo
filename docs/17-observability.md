@@ -91,10 +91,11 @@ Every failure is seen within minutes, every model call can be explained later, a
 - **Volume.** Langfuse counts traces, observations and scores as units, per organisation, so every environment's
   keys draw on one quota (docs/14-research-log.md, Langfuse Cloud). A job that calls a model costs its trace, its job span and one
   generation per call; a job that calls none costs nothing. `LANGFUSE_SAMPLE_RATE` (not a secret, 0.0 to 1.0,
-  default 1.0, config/secrets.yaml) keeps that share of traces. It is decided by trace id, so a job's retries and all
+  default 1.0, config/secrets.yaml) keeps that share of the job loop's traces (`nutrivo work`); every other command (content operations, the source
+  watch, evaluations, fixtures) keeps every trace, because a person's acceptance is a score on its extraction generation. It is decided by trace id, so a job's retries and all
   its generations are kept or dropped together. Production keeps 1.0: the worker refuses to start in prod with a lower
   rate, so every model call is traced. A lower rate suits
-  an environment whose volume is synthetic, such as staging under the nightly load run. `app.model_calls` keeps every
+  an environment whose job volume is synthetic, such as staging under the nightly load run. `app.model_calls` keeps every
   call whatever the rate. Set as of 6 Dec 2026 (founder): staging `LANGFUSE_SAMPLE_RATE=0.1` in Infisical
   "Nutrivo staging"; dev and prod leave it unset (1.0). The Render syncs do not redeploy, so the staging worker reads
   it at its next deploy.
