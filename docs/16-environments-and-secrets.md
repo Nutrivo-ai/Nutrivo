@@ -45,6 +45,13 @@
   buttons reach Supabase Auth, which answers that the provider is not configured. Staging and production keep their
   own clients in each project's Authentication → Providers settings (a founder step, like the before-user-created hook
   under Authentication → Hooks), because no workflow pushes Auth settings to hosted projects.
+- **Staging test inbox (issue 85).** `TEST_MAIL_AWS_ACCESS_KEY_ID` and `TEST_MAIL_AWS_SECRET_ACCESS_KEY` exist in
+  staging only: the key of the IAM user `nutrivo-staging-mail-reader`, which can list the SES receipt bucket and read
+  and delete its `inbox/` objects, nothing else. The nightly `staging-acceptance` step reads the specs' emails with
+  it (docs/19, docs/23 §6); the specs pass it to the S3 client explicitly, never the platform's `AWS_*` keys. Its
+  settings `TEST_MAIL_BUCKET`, `TEST_MAIL_REGION` and `TEST_MAIL_DOMAIN` are not secrets and are set in nightly.yml on
+  that step alone. The Infisical action loads the whole staging environment, so the other staging jobs hold the key
+  as they hold every staging name, but nothing outside that step reads mail.
 - **Existing names.** Names you already use can map to the canonical ones in `config/secret-aliases.env`
   (names only, never values): one `CANONICAL=EXISTING` per line, `#` comments allowed. `scripts/env/aliases.py` reads
   it for the run wrapper, `make env-check` and CI alike; a line that is not two upper-case names stops them with its

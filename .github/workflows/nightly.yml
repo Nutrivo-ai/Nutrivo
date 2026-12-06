@@ -32,7 +32,14 @@ jobs:
         run: |
           pnpm --dir apps/web install --frozen-lockfile
           (cd worker && uv sync && uv run python ../fixtures/synth/generate.py --out ../fixtures/synth/out && touch ../fixtures/synth/out/.built)
+      # The specs read the emails they follow from the SES test inbox (docs/19, docs/23 §6): test addresses are at
+      # TEST_MAIL_DOMAIN, and SES stores what arrives there in TEST_MAIL_BUCKET. Its read key,
+      # TEST_MAIL_AWS_ACCESS_KEY_ID and TEST_MAIL_AWS_SECRET_ACCESS_KEY, comes from staging's Infisical (step above).
       - name: Full acceptance suite against staging (real models, real email)
+        env:
+          TEST_MAIL_BUCKET: nutrivo-staging-test-mail
+          TEST_MAIL_REGION: eu-west-1
+          TEST_MAIL_DOMAIN: test-mail.nutrivo.ai
         run: make acceptance-staging
       # The checks below run whatever the suite's result: a failing test must not hide drift, a red doctor or a
       # vulnerable dependency (from 21 to 30 Nov 2026 none of them ran, as every night had a failing test).

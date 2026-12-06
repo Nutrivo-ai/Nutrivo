@@ -219,7 +219,7 @@ test.describe("[T-1104] choosing a new password", () => {
     await workspace(who, "Halden Reset");
     const { error } = await admin().auth.admin.updateUserById(who.userId, { password: `pass ${randomUUID()}` });
     if (error) throw error;
-    readyForEmail(who.email);
+    await readyForEmail(who.email);
 
     await settle(page, "/auth/forgot");
     await page.getByLabel("Email address").fill(who.email);

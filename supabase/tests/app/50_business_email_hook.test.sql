@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(28);
+select plan(29);
 set local client_min_messages = warning;
 
 create temp table refusal as select jsonb_build_object('error', jsonb_build_object('http_code', 403,
@@ -34,6 +34,8 @@ select is(private.before_user_created_hook(pg_temp.ev('mia@haldenpet.com', 'goog
   '[T-109] a business domain is allowed through Google');
 select is(private.before_user_created_hook(pg_temp.ev('mia@haldenpet.com', 'azure')), '{}'::jsonb,
   '[T-109] a business domain is allowed through Microsoft');
+select is(private.before_user_created_hook(pg_temp.ev('a01-main-1a2b3c4d@test-mail.nutrivo.ai', 'email')), '{}'::jsonb,
+  '[T-109] the staging test inbox''s domain (a nutrivo.ai subdomain, docs/23) is a business domain');
 select is(private.before_user_created_hook(pg_temp.ev(null, 'email')), (select body from refusal),
   '[T-109] an event without an email is refused, never guessed');
 select is(private.before_user_created_hook('{}'::jsonb), (select body from refusal),
