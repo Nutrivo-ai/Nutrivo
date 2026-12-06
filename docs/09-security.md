@@ -32,19 +32,45 @@ carries a reference. Rate limits are best-effort and per instance (below, Rate l
 ## Rate limits, advisors and scans (T-1103)
 | Surface | Limit | Where |
 |---|---|---|
-| `verify` Edge Function | 60 a minute per client, 1,200 per instance, 429 with Retry-After | `supabase/functions/verify/verify.js` |
+| `verify` Edge Function | 60 a minute per client, 1,200 per instance, 429 with Retry-After. A client is the visitor the web server names with a valid `VISITOR_KEY_SECRET` signature, else the caller's address (below) | `supabase/functions/verify/verify.js`, `supabase/functions/_shared/client.js` |
 | `/verify/[ref]` in the web app | 30 a minute per visitor | `apps/web/src/lib/public/verify.ts` |
-| `supplier-upload` Edge Function | 30 a minute per client, 600 per instance; 25 MiB per file | `supabase/functions/supplier-upload/upload.js` |
+| `supplier-upload` Edge Function | 30 a minute per client (the portal's signed visitor for a describe, the browser's address for an upload), 600 per instance; 25 MiB per file | `supabase/functions/supplier-upload/upload.js` |
 | `stripe-webhook` Edge Function | No rate limit: only a request with Stripe's signature over the exact payload, at most 300 s old and 1 MiB, reaches the database | `supabase/functions/stripe-webhook/webhook.js` |
-| `share` Edge Function (D-30, T-604) | 60 a minute per client, 1,200 per instance, 429 with Retry-After (`verify`'s limiter) | `supabase/functions/share/share.js` |
+| `share` Edge Function (D-30, T-604) | 60 a minute per client (the signed visitor, as `verify`), 1,200 per instance, 429 with Retry-After (`verify`'s limiter) | `supabase/functions/share/share.js` |
 | `/share/[token]` in the web app | 30 a minute per visitor (its own budget, separate from `/verify`'s) | `apps/web/src/lib/public/share.ts` |
 | Email shares (D-30, T-604) | 50 per workspace per UTC day, every email share counted (revoked ones too, link shares never); refused with P0050 and `{limit, resets_at}` | `app.create_share` (migration 20261125104559) |
 | RPCs that queue work or email (T-1103) | Per signed-in person and per workspace, per job kind, over a sliding hour: check and extract 300 / 1,500, report 120 / 600, envelope 60 / 300, export 10 / 30, notify (invitations, document requests, shares) 60 / 200. Refused with P0049 and `{kind, retry_after_s}` (the seconds until the sliding count allows one more; the web shows "Too many requests; try again in N minutes" and does not report it to Sentry); the RPC rolls back, so nothing is queued or sent. The worker, pg_cron and the service role are never limited; a request answered by an existing job is not counted | `private.enqueue` → `private.rate_limit_job`, limits in `private.rate_limits` (defaults pending #81); counters older than two days are purged by the daily `rate_purge` job (Sentry cron `rate-counter-purge`) |
 | Supabase Auth | Per IP: 30 sign-ins and sign-ups and 30 code verifications per 5 minutes, 150 token refreshes per 5 minutes; minimum password length 12, as the web requires | `supabase/config.toml` `[auth]`, `[auth.rate_limit]`; the hosted projects set the same in the dashboard |
 
-The Edge Function limits are best-effort and held per instance. A shared, durable limiter and the question of which
-client-IP header the hosted gateway overwrites (the functions key on the first `X-Forwarded-For` entry, which a
-caller can set, so only the per-instance cap is a hard bound) are open on #81 (Q1, Q2).
+The Edge Function limits are best-effort and held per instance; a shared, durable limiter is open on #81 (Q1, Q2).
+
+**Who a function counts as one client (1 Dec 2026, founder request).** The web server calls `verify`, `share` and
+`supplier-upload` (describe) for its visitors, from Vercel's few egress addresses, and the hosted gateway does not pass
+the `X-Forwarded-For` a caller sets on to the function: the nightly load run of 30 Nov 2026 sent 1,000 calls with 250
+distinct values after one warm-up call and had 941 refused, exactly one 60-a-minute budget (59 left after the warm-up).
+So every visitor of `/verify` shared one budget at the function. Supabase documents no client-IP header for Edge
+Functions; Supabase Auth, for the same server-side case, takes a forwarded address only in its own `Sb-Forwarded-For`
+header with a secret key (supabase.com/docs/guides/auth/rate-limits). Vercel overwrites `X-Forwarded-For` and
+`X-Real-IP` with the client's real address and does not forward external values (vercel.com/docs/headers/request-headers),
+so on the web server `visitorOf` is the visitor's own address. Now:
+- The web server sends `x-nutrivo-visitor` (that address), `x-nutrivo-visitor-ts` (Unix seconds) and
+  `x-nutrivo-visitor-sig`: hex HMAC-SHA256 under `VISITOR_KEY_SECRET` of
+  `nutrivo-visitor/v1\n<function>\n<ts>\n<visitor>` (`apps/web/src/lib/public/visitor-proof.ts`).
+- The function keys its per-client limit on `visitor:<visitor>` only when the signature is valid, made for that
+  function, and at most 300 s old or ahead (`supabase/functions/_shared/client.js`). Anything else (no secret in the
+  function, no proof, a malformed, stale or wrong one) keys on `address:<first X-Forwarded-For entry or X-Real-IP>`,
+  as before, so a direct caller keeps its own per-address limit and gains nothing by naming someone else. A refused
+  proof is logged as `visitor_proof_refused` with its reason, never its values.
+- The home page's sample report calls as its own signed visitor, `nutrivo-home-sample`, at most once a minute per web
+  server (`sample-report.ts`), so it never spends a visitor's budget and stays bounded.
+  Every web server instance signs as that one visitor, so with many instances the home sample can itself be refused;
+  the page then shows no sample, which is safe.
+- The per-instance cap (1,200 or 600 a minute) still bounds everything together.
+- **A missing or mismatched secret is alarmed, not silent**, because it brings back one shared limit for every visitor.
+  The web server sends Sentry an error once per process when `VISITOR_KEY_SECRET` is unset in staging or prod
+  (`reportMissingVisitorSecret`). `share` sends Sentry the first `unconfigured` or `invalid` refusal per instance.
+  `verify` and `supplier-upload` have no Sentry wiring and log the refusal only; the doctor's `function-secrets` check
+  proves the functions hold the secret, and the web-side alarm covers Vercel.
 
 **Advisors (local, 14 Nov 2026).** `supabase db advisors --local --type security`: clean apart from INFO
 `rls_enabled_no_policy` on `app.model_calls`, which is deliberate (service role only, gate BE-02). Performance: INFO

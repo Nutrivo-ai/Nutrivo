@@ -18,4 +18,4 @@ def test_I04_main_the_verify_function_answers_through_verify_reference_only():
     run = subprocess.run([node, "--test", "verify.test.mjs"], cwd=FUNCTION, capture_output=True, text=True, check=False,
                          timeout=120)
     assert run.returncode == 0, run.stdout[-4000:] + run.stderr[-2000:]
-    assert "# fail 0" in run.stdout and "# pass 11" in run.stdout
+    assert "# fail 0" in run.stdout and "# pass 12" in run.stdout

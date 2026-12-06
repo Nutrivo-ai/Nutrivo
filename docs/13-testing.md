@@ -83,10 +83,24 @@ profile.
   contrast failure (the demo path's report tab, `kit-transition`, 120 ms).
 - **Never race a Supabase Auth window.** Auth refuses a second email to one address within `max_frequency` (1 s locally,
   60 s hosted), counted from `confirmation_sent_at` or `recovery_sent_at`. A test that needs an address inside the window
-  sets that stamp ahead with `sql()` (support/sql.ts) instead of sending an email just before the click.
+  sets that stamp ahead with `sql()` (support/sql.ts) instead of sending an email just before the click. On staging,
+  where test setup never runs SQL, `readyForEmail()` waits out the 60 s instead (docs/19).
+- **Where mail is read.** Locally and in CI, from Mailpit (`MAILPIT_URL`). In the nightly staging run, from the SES test
+  inbox: raw messages in S3, read and deleted by `support/mail.ts` through `support/inbox.ts`, with every test address
+  at `TEST_MAIL_DOMAIN` (docs/19 §The nightly acceptance run, docs/23 §6). The MIME parsing and the matching have
+  Vitest tests with a stubbed S3 client (`tests/e2e/support/inbox.test.ts`, run by `pnpm test`).
 - **Assert the screen's answer, not just a wait.** Step 01's "Check your email" is asserted through `checkEmail()`, which
   fails with the problem the screen showed instead of a bare timeout.
 - **Local Auth limits.** With no custom SMTP the CLI runs Auth with `GOTRUE_RATE_LIMIT_EMAIL_SENT=360000` whatever
   `[auth.rate_limit] email_sent` says, and applies no per-IP limit: neither is a cause of local or CI e2e failures.
+- **Against a deployment (the nightly's `make acceptance-staging`).** Vercel overwrites `X-Forwarded-For` with the
+  caller's own address, so a spec cannot be a visitor of its own there: every anonymous page of the run shares a
+  per-visitor budget for each of /verify and /share. The spec that spends the /verify budget on purpose (S-WEB-007) is
+  `@local-only`, so it never refuses pages in other workers; CI's full stack proves the limiter on every PR.
+  Requests the page makes that are telemetry, not writes (PostHog, and Sentry envelopes with no error in them; staging
+  samples every transaction), are told apart by tests/e2e/support/telemetry.ts.
 - **Evidence.** Every e2e job uploads `apps/web/test-results` as the `e2e-test-results` artifact: the error context
-  (with the page snapshot) and trace of each failed attempt, including one that passed on its retry.
+  (with the page snapshot) and trace of each failed attempt, including one that passed on its retry. The nightly's
+  staging run uploads only the error contexts and screenshots as `nightly-test-results` (7 days), never `trace.zip`,
+  which holds the test user's session cookies, and its doctor, schema-drift and audit steps run
+  whether or not a test failed.
