@@ -14,6 +14,11 @@ export default defineConfig({
   snapshotPathTemplate: "{testDir}/../visual/{arg}{ext}",
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  // Against a deployment (BASE_URL), a click's answer crosses from the US runner to fra1, a cold function, Supabase,
+  // real SMTP for Auth's emails, and then the page's router.refresh(): on staging it often lands after 5 s (#441, #450,
+  // #458), so the answer gets 15 s and a test 60 s there. Locally and in CI the defaults (5 s, 30 s) stay. The
+  // assertions are the same either way; only how long the remote is waited for changes.
+  ...(process.env.BASE_URL ? { timeout: 60_000, expect: { timeout: 15_000 } } : {}),
   use: {
     baseURL: process.env.BASE_URL || "http://localhost:3000",
     trace: "retain-on-failure",
