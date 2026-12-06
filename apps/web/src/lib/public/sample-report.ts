@@ -17,8 +17,11 @@ export function sampleFrom(reference: string, outcome: VerifyOutcome): SampleRep
 const unlimited = () => ({ ok: true, retryAfter: 0 });
 
 /** How long one answer serves every home-page render on this server, so home traffic never reaches the verify
- * function's per-client or per-instance budget (supabase/functions/verify/verify.js), which real /verify visitors use. */
+ * function's per-client or per-instance budget (supabase/functions/verify/verify.js), which real /verify visitors use.
+ * The call names its own signed visitor, SAMPLE_VISITOR, so the function counts it apart from every real visitor. */
 export const SAMPLE_TTL_MS = 60_000;
+/** Not an address, so no visitor's own key (the visitor's address, visitorOf) is ever this one. */
+export const SAMPLE_VISITOR = "nutrivo-home-sample";
 
 type Memo = { reference: string; at: number; value: Promise<SampleReport | null> };
 let memo: Memo | null = null;
@@ -33,7 +36,7 @@ export async function sampleReport(
   if (!reference) return null;
   const t = now();
   if (memo && memo.reference === reference && t - memo.at < SAMPLE_TTL_MS) return memo.value;
-  const value = verify(reference, { requestId, visitor: "nutrivo-home-sample" }, { limit: unlimited })
+  const value = verify(reference, { requestId, visitor: SAMPLE_VISITOR }, { limit: unlimited })
     .then((outcome) => sampleFrom(reference, outcome))
     .catch(() => null);
   memo = { reference, at: t, value };

@@ -13,6 +13,11 @@
 // A malformed reference and one that does not exist get the same body, status and headers (I04.fail.1): nothing tells a
 // caller how close a guess was. 405 for any other method · 429 with Retry-After past the rate limit · 503 when the
 // database cannot answer. Logs carry the outcome and the request id only, never the reference.
+//
+// The per-client limit counts a direct caller by its address and a web-server call by the visitor it names with a valid
+// VISITOR_KEY_SECRET proof (../_shared/client.js), so every /verify visitor has their own budget here.
+
+import { clientKey, refusedProof } from "../_shared/client.js";
 
 export const REF_PATTERN = /^[A-Za-z0-9-]{20,64}$/;
 export const PER_CLIENT_PER_MINUTE = 60;
@@ -82,19 +87,15 @@ export function makeLimiter({ perClient = PER_CLIENT_PER_MINUTE, perInstance = P
   };
 }
 
-/** The caller as the nearest proxy reports it. The web route forwards its visitor's address the same way. */
-export function clientOf(req) {
-  const forwarded = req.headers.get("x-forwarded-for");
-  const first = forwarded ? forwarded.split(",")[0].trim() : "";
-  return first || req.headers.get("x-real-ip") || "unknown";
-}
-
-export function makeHandler({ supabaseUrl, anonKey, fetchFn = fetch, now = () => Date.now(), limiter = makeLimiter(),
-                              log = (line) => console.log(JSON.stringify(line)) }) {
+export function makeHandler({ supabaseUrl, anonKey, visitorSecret = "", fetchFn = fetch, now = () => Date.now(),
+                              limiter = makeLimiter(), log = (line) => console.log(JSON.stringify(line)) }) {
   return async function handle(req) {
     const requestId = (req.headers.get("x-request-id") ?? "").slice(0, 64) || null;
     if (req.method !== "GET") return answer(405, { error: "method_not_allowed" }, { Allow: "GET" });
-    const gate = limiter(clientOf(req), now());
+    const at = now();
+    const client = await clientKey(req, { fn: "verify", secret: visitorSecret, nowMs: at });
+    if (refusedProof(client)) log({ fn: "verify", outcome: "visitor_proof_refused", proof: client.proof, request_id: requestId });
+    const gate = limiter(client.key, at);
     if (!gate.ok) {
       log({ fn: "verify", outcome: "rate_limited", request_id: requestId });
       return answer(429, { error: "rate_limited" }, { "Retry-After": String(gate.retryAfter) });

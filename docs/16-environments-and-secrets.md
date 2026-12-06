@@ -30,6 +30,12 @@
     `vercel pull --environment=production` there, #19) and to the Render service `nutrivo-worker-staging`; the prod project to Vercel **Production** and `nutrivo-worker-prod`. The
     syncs carry the canonical names: the web build maps `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `POSTHOG_KEY`,
     `POSTHOG_HOST` and `SENTRY_DSN_WEB` onto the browser's `NEXT_PUBLIC_*` names itself (apps/web/next.config.ts).
+  - One secret is shared by the web server and the Edge Functions: `VISITOR_KEY_SECRET` (staging and prod, each its
+    own, 32 characters or more). The sync gives it to the web server, which never maps it to a `NEXT_PUBLIC_*` name;
+    `scripts/deploy/function-secrets.sh` gives it to the Supabase project. The web server signs the visitor it calls
+    `verify`, `share` and `supplier-upload` for, and the functions rate-limit that visitor on its own only with a valid
+    signature (docs/09 Rate limits). Dev and the local stack leave it unset: the functions then key on the caller's
+    address, which the local gateway passes on.
 - **Switches.** Repository variables turn deployments on at their gates: `STAGING_DEPLOY_ENABLED` (T-010, G7),
   `PRODUCTION_DEPLOY_ENABLED` (T-1101, G7) and `SYNTHETIC_ENABLED` (T-1102). Until an organisation owner sets one to `true`, the
   matching workflow does nothing. docs/22-github-and-team.md has the click path.
