@@ -56,6 +56,9 @@ class Settings(BaseModel):
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
+    # LANGFUSE_SAMPLE_RATE: the share of the job loop's traces kept (`nutrivo work` only; every other command keeps all),
+    # decided per trace id, so a job's retries share the decision. Refused below 1.0 in prod.
+    langfuse_sample_rate: float = Field(1.0, ge=0.0, le=1.0)
 
     # Models (docs/07, D-11). Ids live in configuration only.
     models_mode: ModelsMode = "live"
@@ -107,6 +110,14 @@ class Settings(BaseModel):
         if self.env in DEPLOYED and (self.anthropic_api_key or self.anthropic_models):
             raise ConfigError(f"the Anthropic API is refused in {self.env} (D-11): unset ANTHROPIC_API_KEY and "
                               f"ANTHROPIC_MODEL_*")
+        return self
+
+    @model_validator(mode="after")
+    def _every_model_call_traced_in_prod(self) -> Settings:
+        # docs/17: every production model call can be explained later, so prod never samples its Langfuse traces.
+        if self.env == "prod" and self.langfuse_sample_rate < 1.0:
+            raise ConfigError(f"LANGFUSE_SAMPLE_RATE={self.langfuse_sample_rate} is refused in prod: every production "
+                              f"model call is traced (docs/17)")
         return self
 
     @model_validator(mode="after")
@@ -190,6 +201,8 @@ class Settings(BaseModel):
                 values[field] = get(name)
         if get("LANGFUSE_BASE_URL"):
             values["langfuse_base_url"] = get("LANGFUSE_BASE_URL")
+        if get("LANGFUSE_SAMPLE_RATE"):
+            values["langfuse_sample_rate"] = get("LANGFUSE_SAMPLE_RATE")
         if get("MODELS_CASSETTE_DIR"):
             values["cassette_dir"] = Path(get("MODELS_CASSETTE_DIR"))
         for field, name in (("concurrency", "WORKER_CONCURRENCY"), ("max_attempts", "WORKER_MAX_ATTEMPTS")):
