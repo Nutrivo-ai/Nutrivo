@@ -105,14 +105,15 @@ jobs:
           env-slug: staging
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22 }
-      # The schedule is the workflow's; the margin covers both jobs' timeouts (90 + 120 min) and a late start.
+      # The schedule is the workflow's; the margin covers both jobs' timeouts (90 + 120 min) and GitHub starting the 02:00
+      # schedule 8 to 9 hours late (runs of 23 Nov to 5 Dec 2026 started 09:30 to 11:42 UTC): 12 h in all.
       - name: Check in to nightly-staging
         env:
           ACCEPTANCE: ${{ needs.staging-acceptance.result }}
           LOAD: ${{ needs.staging-load.result }}
         run: >
           SENTRY_DSN="$SENTRY_DSN_WEB" npx --yes @sentry/cli@3.8.0 monitors run -e staging
-          -s "0 2 * * *" --check-in-margin 300 --max-runtime 10 --failure-issue-threshold 1 --recovery-threshold 1
+          -s "0 2 * * *" --check-in-margin 720 --max-runtime 10 --failure-issue-threshold 1 --recovery-threshold 1
           nightly-staging -- test "$ACCEPTANCE/$LOAD" = success/success
 
   # T-1105: every budget in spec/nfr.yaml under full load against staging (config/load/profiles.yaml, staging;
