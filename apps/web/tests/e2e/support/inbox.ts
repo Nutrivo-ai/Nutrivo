@@ -117,6 +117,8 @@ function bodies(raw: string, out: { text: string; html: string }) {
 }
 
 /** SES's own scan verdicts on received mail (the receipt rule scans for spam and viruses): both must be PASS. */
+// The first value is SES's own: SES prepends its headers above any a sender wrote. This filters spam and malware, not
+// forgery (docs/23 §6 records that the receipt rule scans).
 export function sesPassed(headers: Headers): boolean {
   const verdict = (name: string) => (headers.get(name)?.[0] ?? "").trim().toUpperCase();
   return verdict("x-ses-spam-verdict") === "PASS" && verdict("x-ses-virus-verdict") === "PASS";

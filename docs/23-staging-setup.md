@@ -79,7 +79,7 @@ from a real inbox (docs/19). Names only; no key is kept here.
 |---|---|
 | AWS account, Region | Nutrivo's AWS account (the same one SES sends from), eu-west-1: SES receives mail in eu-west-1; staging sends from eu-central-1 |
 | SES receiving domain | `test-mail.nutrivo.ai`: domain verified, MX record to SES inbound in eu-west-1; every address is accepted |
-| SES receipt rule set (active) | `nutrivo-staging-test-mail`: stores each message, raw MIME, in the bucket below under `inbox/` |
+| SES receipt rule set (active) | `nutrivo-staging-test-mail`: stores each message, raw MIME, in the bucket below under `inbox/`. Spam and virus scanning is on (founder, 1 Dec 2026), so SES adds `X-SES-Spam-Verdict` and `X-SES-Virus-Verdict`; the specs read only mail with both `PASS`, and turning scanning off would make every mail spec time out |
 | S3 bucket | `nutrivo-staging-test-mail`, objects under `inbox/` expire after 1 day |
 | IAM user | `nutrivo-staging-mail-reader`: `s3:ListBucket` on the bucket, `s3:GetObject` and `s3:DeleteObject` on `inbox/*` |
 | Infisical (staging) | `TEST_MAIL_AWS_ACCESS_KEY_ID`, `TEST_MAIL_AWS_SECRET_ACCESS_KEY`: that user's key (§3) |
