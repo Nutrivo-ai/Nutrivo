@@ -79,10 +79,22 @@ Every failure is seen within minutes, every model call can be explained later, a
   `/api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`. Nothing uses the v3 ingestion API, which
   Langfuse Cloud retires on 2026-11-16, or the retired v3 trace reads. Langfuse's AI features stay off in the
   organisation (issue #17).
-- **Traces.** One trace per job (`job:<kind>:<id>`), or per unit of content work run from the CLI
+- **Traces.** One trace per job that calls a model (`job:<kind>:<id>`), or per unit of content work run from the CLI
   (`content:extract:<rule_key>:<source_id>`, docs/12), and one generation per model call: model id, prompt version,
   input hash, tokens, cost, latency. The trace id is derived from the job, so retries of a job share one trace. The
   same ids go to `app.model_calls`.
+  - The job's span is opened by its first model call and ends with the job, so a job that calls no model (email,
+    export, report PDF, scan, billing, sweeps) sends nothing to Langfuse; Sentry still has its `job:<kind>`
+    transaction. A job that fails after a call marks its span `ERROR` with the exception type only.
+  - Only the SDK's own spans are exported (`should_export_span=is_langfuse_span`): spans from any other
+    OpenTelemetry instrumentation never reach Langfuse.
+- **Volume.** Langfuse counts traces, observations and scores as units, per organisation, so every environment's
+  keys draw on one quota (docs/14-research-log.md, Langfuse Cloud). A job that calls a model costs its trace, its job span and one
+  generation per call; a job that calls none costs nothing. `LANGFUSE_SAMPLE_RATE` (not a secret, 0.0 to 1.0,
+  default 1.0, config/secrets.yaml) keeps that share of traces. It is decided by trace id, so a job's retries and all
+  its generations are kept or dropped together. Production keeps 1.0: every model call is traced. A lower rate suits
+  an environment whose volume is synthetic, such as staging under the nightly load run. `app.model_calls` keeps every
+  call whatever the rate.
 - **Scores.**
   - The accepting person's decision in the review queue is stored as a score on the extraction generation.
   - Claim-judgement evaluations run as Langfuse dataset runs (docs/07-ai.md, `nutrivo evals claims`).

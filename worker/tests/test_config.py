@@ -24,6 +24,14 @@ def test_secrets_never_appear_in_repr_or_dump():
     assert MARKER not in repr(s) and MARKER not in s.model_dump_json()
 
 
+def test_langfuse_sample_rate_defaults_to_every_trace_and_is_read_from_the_environment():
+    assert Settings.from_env({}).langfuse_sample_rate == 1.0
+    assert Settings.from_env({"LANGFUSE_SAMPLE_RATE": "0.1"}).langfuse_sample_rate == 0.1
+    for bad in ("1.5", "-0.1", "most"):
+        with pytest.raises(ConfigError):
+            Settings.from_env({"LANGFUSE_SAMPLE_RATE": bad})
+
+
 def test_ci_defaults_to_replay_and_mode_is_explicit_otherwise():
     assert Settings.from_env({"NUTRIVO_ENV": "ci"}).models_mode == "replay"
     assert Settings.from_env({"NUTRIVO_ENV": "dev", "MODELS_MODE": "record"}).models_mode == "record"

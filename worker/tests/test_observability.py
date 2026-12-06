@@ -1,4 +1,6 @@
 """Sentry and Langfuse wiring, observed through an in-process transport and an in-memory span exporter."""
+import uuid
+
 import pytest
 import sentry_sdk
 from fakes import FakeStore, fake_jwt, fake_secret
@@ -122,20 +124,118 @@ def test_sentry_is_off_without_a_dsn():
 @pytest.fixture
 def spans():
     exporter = InMemorySpanExporter()
-    # The SDK keeps one set of resources per public key, so the test client gets its own key.
-    obs.init_langfuse(Settings(env="dev", release="abc123", langfuse_public_key="pk-lf-test",
+    # The SDK keeps one set of resources (and exporter) per public key, so each test's client gets its own key.
+    obs.init_langfuse(Settings(env="dev", release="abc123", langfuse_public_key=f"pk-lf-test-{uuid.uuid4().hex}",
                                langfuse_secret_key="sk-lf-test"), span_exporter=exporter)
     yield exporter
     obs.init_langfuse(Settings())
 
 
-def test_each_job_is_one_langfuse_trace_named_after_it(spans):
+def _run_job(handler, kind="notify", job_id="j7"):
     store = FakeStore()
-    msg = store.add("j7", payload={"request_id": "req-1"})
+    msg = store.add(job_id, kind=kind, payload={"request_id": "req-1"})
     reg = Registry()
-    reg.register("notify")(lambda job, ctx: None)
-    process_message(store, reg, msg, Settings())
+    reg.register(kind)(handler)
+    outcome = process_message(store, reg, msg, Settings())
     obs.langfuse().flush()
-    [span] = [s for s in spans.get_finished_spans() if s.name == "job:notify:j7"]
-    assert format(span.context.trace_id, "032x") == obs.job_trace_id("notify", "j7")
-    assert span.attributes.get("langfuse.trace.name") == "job:notify:j7"
+    return outcome
+
+
+def _two_model_calls(job, ctx):
+    for _ in range(2):
+        with obs.model_observation(name="triage", input={"x": "1"}):
+            pass
+
+
+def test_each_job_that_calls_a_model_is_one_langfuse_trace_named_after_it(spans):
+    assert _run_job(_two_model_calls, kind="check") == "succeeded"
+    finished = spans.get_finished_spans()
+    [span] = [s for s in finished if s.name == "job:check:j7"]
+    gens = [s for s in finished if s.name == "triage"]
+    assert len(finished) == 3 and len(gens) == 2      # one job span and one generation per call: nothing else
+    assert format(span.context.trace_id, "032x") == obs.job_trace_id("check", "j7")
+    assert span.attributes.get("langfuse.trace.name") == "job:check:j7"
+    assert all(g.parent.span_id == span.context.span_id and g.context.trace_id == span.context.trace_id for g in gens)
+    assert {g.attributes["langfuse.observation.type"] for g in gens} == {"generation"}
+    assert all(g.attributes.get("langfuse.trace.name") == "job:check:j7" for g in gens)
+
+
+def test_a_job_that_calls_no_model_sends_nothing_to_langfuse(spans):
+    assert _run_job(lambda job, ctx: None) == "succeeded"
+    assert spans.get_finished_spans() == ()
+
+
+def test_a_failing_job_marks_its_langfuse_span_as_an_error_without_its_message(spans):
+    def fails_after_a_call(job, ctx):
+        with obs.model_observation(name="triage"):
+            pass
+        raise RuntimeError("Ingredients: chicken")
+
+    assert _run_job(fails_after_a_call, kind="check") == "retry"
+    [span] = [s for s in spans.get_finished_spans() if s.name == "job:check:j7"]
+    assert span.attributes.get("langfuse.observation.level") == "ERROR"
+    assert "chicken" not in str(dict(span.attributes))
+
+
+def test_model_calls_in_a_content_trace_inside_a_job_belong_to_the_content_trace(spans):
+    def content_inside_job(job, ctx):
+        with obs.content_observation("content:extract:k:s", {"rule_key": "k"}), obs.model_observation(name="triage"):
+            pass
+
+    _run_job(content_inside_job, kind="check")
+    finished = {s.name: s for s in spans.get_finished_spans()}
+    assert "job:check:j7" not in finished
+    assert finished["triage"].parent.span_id == finished["content:extract:k:s"].context.span_id
+
+
+def test_only_langfuse_spans_are_exported(spans):
+    from opentelemetry import trace
+
+    def instrumented(job, ctx):
+        tracer = trace.get_tracer("opentelemetry.instrumentation.botocore")
+        with obs.model_observation(name="triage"), tracer.start_as_current_span("bedrock.invoke") as other:
+            other.set_attribute("gen_ai.system", "aws.bedrock")   # the SDK's default filter would export this one
+
+    _run_job(instrumented, kind="check")
+    assert sorted(s.name for s in spans.get_finished_spans()) == ["job:check:j7", "triage"]
+
+
+def test_the_sample_rate_reaches_the_langfuse_client():
+    exporter = InMemorySpanExporter()
+    try:
+        client = obs.init_langfuse(Settings(langfuse_public_key="pk-lf-sample", langfuse_secret_key="sk-lf-sample",
+                                            langfuse_sample_rate=0.1), span_exporter=exporter)
+        assert client._resources.sample_rate == 0.1
+    finally:
+        obs.init_langfuse(Settings())
+
+
+SAMPLED_PROCESS = """
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from nutrivo_worker import observability as obs
+from nutrivo_worker.config import Settings
+
+class Job:
+    kind, workspace_id, request_id, payload = "check", None, None, {}
+    def __init__(self, id): self.id = id
+
+exporter = InMemorySpanExporter()
+obs.init_langfuse(Settings(langfuse_public_key="pk-lf-s", langfuse_secret_key="sk-lf-s", langfuse_sample_rate=0.5),
+                  span_exporter=exporter)
+for job_id in [f"j{i}" for i in range(40)] * 2:       # every job twice, as a retry
+    with obs.job_observation(Job(job_id)), obs.model_observation(name="triage"):
+        pass
+obs.langfuse().flush()
+kept = [s.name for s in exporter.get_finished_spans() if s.name.startswith("job:")]
+print(len(kept), len(set(kept)))
+"""
+
+
+def test_sampling_keeps_or_drops_a_job_trace_whole_and_the_same_on_retry():
+    """The sampler is fixed when the SDK creates the process's tracer provider, so this runs in a fresh process."""
+    import subprocess
+    import sys
+
+    out = subprocess.run([sys.executable, "-c", SAMPLED_PROCESS], capture_output=True, text=True, check=True)
+    kept, distinct = map(int, out.stdout.split())
+    assert 0 < distinct < 40 and kept == 2 * distinct      # some dropped; a kept job is kept on its retry too

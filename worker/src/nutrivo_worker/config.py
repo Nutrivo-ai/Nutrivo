@@ -56,6 +56,8 @@ class Settings(BaseModel):
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
+    # LANGFUSE_SAMPLE_RATE: the share of job traces kept, decided per trace id, so a job's retries share the decision.
+    langfuse_sample_rate: float = Field(1.0, ge=0.0, le=1.0)
 
     # Models (docs/07, D-11). Ids live in configuration only.
     models_mode: ModelsMode = "live"
@@ -190,6 +192,8 @@ class Settings(BaseModel):
                 values[field] = get(name)
         if get("LANGFUSE_BASE_URL"):
             values["langfuse_base_url"] = get("LANGFUSE_BASE_URL")
+        if get("LANGFUSE_SAMPLE_RATE"):
+            values["langfuse_sample_rate"] = get("LANGFUSE_SAMPLE_RATE")
         if get("MODELS_CASSETTE_DIR"):
             values["cassette_dir"] = Path(get("MODELS_CASSETTE_DIR"))
         for field, name in (("concurrency", "WORKER_CONCURRENCY"), ("max_attempts", "WORKER_MAX_ATTEMPTS")):
