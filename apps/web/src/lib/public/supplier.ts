@@ -3,6 +3,7 @@
 // function in a POST body, never in a URL the page builds; the page reads nothing else and keeps no session. An
 // expired, used, unknown or malformed link reads the same: "This link is no longer open" (H03.fail.1).
 import * as Sentry from "@sentry/nextjs";
+import { visitorHeaders, reportMissingVisitorSecret } from "./visitor-proof";
 
 /** What the worker mints (secrets.token_urlsafe(32)): 43 URL-safe characters. Anything else is unavailable at once. */
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -44,7 +45,7 @@ export function parseOpen(body: unknown): OpenRequest | null {
   };
 }
 
-type Deps = { url?: string | null; anonKey?: string; fetchFn?: typeof fetch };
+type Deps = { url?: string | null; anonKey?: string; fetchFn?: typeof fetch; visitorSecret?: string };
 
 /** Server side: what the link asks for, or the generic unavailable answer. */
 export async function describeRequest(
@@ -52,12 +53,16 @@ export async function describeRequest(
   { requestId, visitor }: { requestId: string | null; visitor: string },
   deps: Deps = {},
 ): Promise<DescribeOutcome> {
-  const { url = functionUrl(), anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, fetchFn = fetch } = deps;
+  const { url = functionUrl(), anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, fetchFn = fetch,
+          visitorSecret = process.env.VISITOR_KEY_SECRET } = deps;
   if (!TOKEN_PATTERN.test(token)) return { kind: "unavailable" };
   if (!url || !anonKey) {
     Sentry.captureMessage("supplier portal: Supabase URL or anon key missing", { level: "error", tags: { request_id: requestId ?? "" } });
     return { kind: "error" };
   }
+  reportMissingVisitorSecret(visitorSecret, () =>
+    Sentry.captureMessage("VISITOR_KEY_SECRET is missing: every visitor shares one rate limit at the functions", { level: "error" }),
+  );
   let res: Response;
   try {
     res = await fetchFn(url, {
@@ -66,7 +71,8 @@ export async function describeRequest(
         apikey: anonKey,
         Authorization: `Bearer ${anonKey}`,
         "Content-Type": "application/json",
-        "x-forwarded-for": visitor,
+        // The visitor, signed, so the function's per-client limit is this visitor's own (visitor-proof.ts).
+        ...(await visitorHeaders("supplier-upload", visitor, { secret: visitorSecret })),
         ...(requestId ? { "x-request-id": requestId } : {}),
       },
       body: JSON.stringify({ token }),

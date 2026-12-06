@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/database.types";
 import { expectLikeBaseline, type Region } from "./support/baseline";
 import { haveMail, shareLinkFromEmail } from "./support/mail";
-import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
+import { admin, haveStack, person, signIn, testEmail, workspace, type Person } from "./support/people";
 import { maxDiffPixelRatio } from "./support/public";
 
 function watch(page: Page) {
@@ -196,7 +196,7 @@ test.describe("share a report (I02, S-NV2-026)", () => {
 
     // Email, with no expiry: the notify job holds ids only, and the worker emails Template 01 with its own token, which
     // opens the same page.
-    const recipient = `buyer-${randomBytes(4).toString("hex")}@example.test`;
+    const recipient = testEmail("buyer"); // at TEST_MAIL_DOMAIN on staging, so the worker sends it (docs/19)
     await s.getByLabel("Expires").selectOption("never");
     await s.getByLabel("Recipient email").fill(recipient);
     await s.getByRole("button", { name: "Send", exact: true }).click();

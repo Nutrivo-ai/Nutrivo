@@ -128,9 +128,9 @@ admin can start it.
    (docs/19).
 2. Runs migrations (`supabase db push`), then Edge Functions, then the Render worker, then the Vercel web build, in
    docs/18's order. Before the Edge Functions it sets their secrets in the Supabase project
-   (`scripts/deploy/function-secrets.sh`: `STRIPE_WEBHOOK_SECRET`, `SENTRY_DSN_FUNCTIONS`, `NUTRIVO_ENV`,
-   `NUTRIVO_RELEASE`, never printed); a missing one, a value that is not a `whsec_` signing secret or a DSN outside
-   Sentry's EU region stops the deploy there. Before deploying the worker it records the deploy that was live, as its
+   (`scripts/deploy/function-secrets.sh`: `STRIPE_WEBHOOK_SECRET`, `SENTRY_DSN_FUNCTIONS`, `VISITOR_KEY_SECRET`,
+   `NUTRIVO_ENV`, `NUTRIVO_RELEASE`, never printed); a missing one, a value that is not a `whsec_` signing secret, a
+   DSN outside Sentry's EU region or a `VISITOR_KEY_SECRET` shorter than 32 characters stops the deploy there. Before deploying the worker it records the deploy that was live, as its
    rollback target.
 3. Runs the `@smoke` suite against the build it just deployed (`STAGING_DOMAIN`, or the deployment's own URL): health,
    the home page, and the synthetic user (#183, `tests/e2e/smoke-synthetic.spec.ts`), who signs in, runs a full export
@@ -146,7 +146,7 @@ admin can start it.
 
 **Before setting `STAGING_DEPLOY_ENABLED`**, the staging prerequisites (the checklist on T-010's issue) must all be in
 place. Then:
-1. Store the two values the Edge Functions need in the staging Infisical project:
+1. Store the three values the Edge Functions need in the staging Infisical project:
    - `SENTRY_DSN_FUNCTIONS`: the DSN of the Sentry project `nutrivo-functions` (platform Deno, error monitoring
      only, EU: the host ends in `.de.sentry.io`).
    - `STRIPE_WEBHOOK_SECRET`: in Stripe's test mode, Developers → Webhooks → Add endpoint.
@@ -155,6 +155,8 @@ place. Then:
        `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`.
      - Then the endpoint's signing secret (`whsec_…`).
      - Production gets its own endpoint and secret at gate G8 (T-705).
+   - `VISITOR_KEY_SECRET`: a long random value (`openssl rand -hex 32`), generated for staging and never reused in
+     production. The Infisical sync carries it to the web on Vercel, the deploy to the functions (docs/09 Rate limits).
 2. Run Actions → doctor with `staging` and `all` ticked, `strict` not ticked. Every name must be present. Every
    service check must be green except those that need the first deploy: the schema checks (`postgres`,
    `supabase-grants`), `function-secrets` and `app` may skip.
