@@ -92,7 +92,8 @@ Every failure is seen within minutes, every model call can be explained later, a
   keys draw on one quota (docs/14-research-log.md, Langfuse Cloud). A job that calls a model costs its trace, its job span and one
   generation per call; a job that calls none costs nothing. `LANGFUSE_SAMPLE_RATE` (not a secret, 0.0 to 1.0,
   default 1.0, config/secrets.yaml) keeps that share of traces. It is decided by trace id, so a job's retries and all
-  its generations are kept or dropped together. Production keeps 1.0: every model call is traced. A lower rate suits
+  its generations are kept or dropped together. Production keeps 1.0: the worker refuses to start in prod with a lower
+  rate, so every model call is traced. A lower rate suits
   an environment whose volume is synthetic, such as staging under the nightly load run. `app.model_calls` keeps every
   call whatever the rate.
 - **Scores.**

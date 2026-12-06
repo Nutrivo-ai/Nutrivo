@@ -112,6 +112,14 @@ class Settings(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def _every_model_call_traced_in_prod(self) -> Settings:
+        # docs/17: every production model call can be explained later, so prod never samples its Langfuse traces.
+        if self.env == "prod" and self.langfuse_sample_rate < 1.0:
+            raise ConfigError(f"LANGFUSE_SAMPLE_RATE={self.langfuse_sample_rate} is refused in prod: every production "
+                              f"model call is traced (docs/17)")
+        return self
+
+    @model_validator(mode="after")
     def _stripe_test_mode_outside_prod(self) -> Settings:
         key = self.stripe_secret_key.get_secret_value() if self.stripe_secret_key else ""
         if self.env != "prod" and key.startswith(("sk_live_", "rk_live_")):

@@ -27,6 +27,13 @@ def test_secrets_never_appear_in_repr_or_dump():
 def test_langfuse_sample_rate_defaults_to_every_trace_and_is_read_from_the_environment():
     assert Settings.from_env({}).langfuse_sample_rate == 1.0
     assert Settings.from_env({"LANGFUSE_SAMPLE_RATE": "0.1"}).langfuse_sample_rate == 0.1
+
+
+def test_langfuse_sampling_is_refused_in_prod_and_allowed_in_staging():
+    with pytest.raises(ConfigError, match="LANGFUSE_SAMPLE_RATE"):
+        Settings.from_env({"NUTRIVO_ENV": "prod", "LANGFUSE_SAMPLE_RATE": "0.5"})
+    assert Settings.from_env({"NUTRIVO_ENV": "prod"}).langfuse_sample_rate == 1.0
+    assert Settings.from_env({"NUTRIVO_ENV": "staging", "LANGFUSE_SAMPLE_RATE": "0.1"}).langfuse_sample_rate == 0.1
     for bad in ("1.5", "-0.1", "most"):
         with pytest.raises(ConfigError):
             Settings.from_env({"LANGFUSE_SAMPLE_RATE": bad})
