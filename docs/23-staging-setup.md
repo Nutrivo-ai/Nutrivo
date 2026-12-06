@@ -43,6 +43,7 @@ Every name below is canonical (`config/secrets.yaml`). If you already use anothe
 | `SENTRY_DSN_WEB`, `SENTRY_DSN_WORKER` | Sentry → each project → Settings → Client Keys (DSN) |
 | `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`, `SENTRY_PROJECT_WEB`, `SENTRY_PROJECT_WORKER` | Sentry → Settings → Auth Tokens; the organisation and project slugs |
 | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` | Langfuse → project → Settings → API keys; base URL `https://cloud.langfuse.com` (EU) |
+| `LANGFUSE_SAMPLE_RATE` | Optional, not a secret, staging only: `0.1` (set 6 Dec 2026). Thins the job loop's traces on Langfuse's free plan; content operations keep every trace (docs/17) |
 | `POSTHOG_KEY`, `POSTHOG_HOST` | PostHog EU → Project settings → project API key; host `https://eu.i.posthog.com` |
 | `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` | Vercel → Account → Tokens; the team ID and the project ID (Project → Settings → General) |
 | `RENDER_API_KEY`, `RENDER_WORKER_SERVICE_ID` | Render → Account → API Keys; the worker service's ID (`srv-…`) |

@@ -39,9 +39,17 @@ from .logs import get_logger, kv, setup_logging
 log = get_logger("nutrivo")
 
 
-def _start(settings: Settings, log_stream: object = None) -> None:
+# Only the job loop samples its Langfuse traces (LANGFUSE_SAMPLE_RATE, docs/17). Content operations, the source watch,
+# evaluations and fixtures run against staging too, and every one of their traces is kept: a person's acceptance is
+# stored as a score on the extraction generation, so it must exist.
+SAMPLED_COMMANDS = frozenset({"work"})
+
+
+def _start(settings: Settings, log_stream: object = None, command: str | None = None) -> None:
     setup_logging(settings.release, stream=log_stream)
     observability.init_sentry(settings)
+    if command not in SAMPLED_COMMANDS:
+        settings = settings.model_copy(update={"langfuse_sample_rate": 1.0})
     observability.init_langfuse(settings)
     models.configure(settings)
 
@@ -612,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"nutrivo: configuration error: {exc}", file=sys.stderr)
         return 2
     if args.command == "fixtures":
-        _start(settings, log_stream=sys.stderr)   # stdout carries the report only
+        _start(settings, log_stream=sys.stderr, command=args.command)   # stdout carries the report only
         try:
             if args.fixtures_command == "draft":
                 return cmd_fixtures_draft(settings, args)
@@ -622,7 +630,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     if args.command != "config":   # the watch's and the harness's stdout carry their reports alone
         watching = (args.command == "sources" and args.sources_command == "watch") or args.command == "evals"
-        _start(settings, log_stream=sys.stderr if watching else None)
+        _start(settings, log_stream=sys.stderr if watching else None, command=args.command)
     try:
         if args.command == "sources":
             if args.sources_command == "watch":
