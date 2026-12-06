@@ -63,7 +63,14 @@ so on the web server `visitorOf` is the visitor's own address. Now:
   proof is logged as `visitor_proof_refused` with its reason, never its values.
 - The home page's sample report calls as its own signed visitor, `nutrivo-home-sample`, at most once a minute per web
   server (`sample-report.ts`), so it never spends a visitor's budget and stays bounded.
+  Every web server instance signs as that one visitor, so with many instances the home sample can itself be refused;
+  the page then shows no sample, which is safe.
 - The per-instance cap (1,200 or 600 a minute) still bounds everything together.
+- **A missing or mismatched secret is alarmed, not silent**, because it brings back one shared limit for every visitor.
+  The web server sends Sentry an error once per process when `VISITOR_KEY_SECRET` is unset in staging or prod
+  (`reportMissingVisitorSecret`). `share` sends Sentry the first `unconfigured` or `invalid` refusal per instance.
+  `verify` and `supplier-upload` have no Sentry wiring and log the refusal only; the doctor's `function-secrets` check
+  proves the functions hold the secret, and the web-side alarm covers Vercel.
 
 **Advisors (local, 14 Nov 2026).** `supabase db advisors --local --type security`: clean apart from INFO
 `rls_enabled_no_policy` on `app.model_calls`, which is deliberate (service role only, gate BE-02). Performance: INFO

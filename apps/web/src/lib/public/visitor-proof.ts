@@ -45,3 +45,25 @@ export async function visitorHeaders(
   headers[VISITOR_SIG_HEADER] = await hmacHex(secret, proofMessage(fn, ts, visitor));
   return headers;
 }
+
+let missingReported = false;
+
+/**
+ * In staging or prod, a missing VISITOR_KEY_SECRET silently brings back one shared limit for every visitor (the 30 Nov
+ * 2026 failure this proof fixes), so it is reported once per server process. Locally and in CI it is unset on purpose.
+ */
+export function reportMissingVisitorSecret(
+  secret: string | undefined,
+  report: () => void,
+  env: string | undefined = process.env.NUTRIVO_ENV,
+): boolean {
+  if (secret || missingReported || (env !== "staging" && env !== "prod")) return false;
+  missingReported = true;
+  report();
+  return true;
+}
+
+/** Tests only: forget that the missing secret was reported. */
+export function resetMissingVisitorSecretReport(): void {
+  missingReported = false;
+}

@@ -28,6 +28,9 @@
 
 import { clientKey, refusedProof } from "../_shared/client.js";
 
+/** Whether this instance has already told Sentry that the visitor secret is missing or wrong. */
+let secretAlarmSent = false;
+
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const PER_CLIENT_PER_MINUTE = 60;
 export const PER_INSTANCE_PER_MINUTE = 1200;
@@ -160,7 +163,20 @@ export function makeHandler({ supabaseUrl, serviceKey, visitorSecret = "", fetch
     if (req.method !== "POST") return done(405, { error: "method_not_allowed" }, "method_not_allowed", { Allow: "POST" });
     const at = now();
     const client = await clientKey(req, { fn: "share", secret: visitorSecret, nowMs: at });
-    if (refusedProof(client)) log({ fn: "share", outcome: "visitor_proof_refused", proof: client.proof, request_id: requestId });
+    if (refusedProof(client)) {
+      const line = { fn: "share", outcome: "visitor_proof_refused", proof: client.proof, request_id: requestId };
+      log(line);
+      // A missing or mismatched secret refuses every proof from the web server, so visitors share one limit again:
+      // that reaches Sentry, once per instance. Malformed or stale proofs are a caller's problem and stay in the log.
+      if ((client.proof === "unconfigured" || client.proof === "invalid") && !secretAlarmSent) {
+        secretAlarmSent = true;
+        try {
+          await report(line);
+        } catch {
+          // Reporting never changes the answer.
+        }
+      }
+    }
     const gate = limiter(client.key, at);
     if (!gate.ok) return done(429, { error: "rate_limited" }, "rate_limited", { "Retry-After": String(gate.retryAfter) });
     if (!base || !serviceKey) return fail("misconfigured");

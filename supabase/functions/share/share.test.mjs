@@ -162,9 +162,10 @@ test("I02: only POST is answered, and a caller's own session is never forwarded"
 
 test("[visitor-key] I02: visitors the web server proves each get their own budget behind one gateway address", async () => {
   const lines = [];
+  const reported = [];
   const handle = makeHandler({
     supabaseUrl: "http://db.local/", serviceKey: SERVICE, visitorSecret: "test-secret-not-real", now: () => 1_800_000_000_000,
-    limiter: makeLimiter({ perClient: 1, perInstance: 100 }), log: (l) => lines.push(l),
+    limiter: makeLimiter({ perClient: 1, perInstance: 100 }), log: (l) => lines.push(l), report: async (l) => reported.push(l),
     fetchFn: async () => Response.json(OPEN),
   });
   const viaWeb = async (visitor, fn = "share") => {
@@ -179,6 +180,9 @@ test("[visitor-key] I02: visitors the web server proves each get their own budge
   assert.equal((await handle(await viaWeb("192.0.2.3", "verify"))).status, 200);
   assert.equal((await handle(await viaWeb("192.0.2.4", "verify"))).status, 429);
   assert.ok(lines.some((l) => l.outcome === "visitor_proof_refused" && l.proof === "invalid"));
+  // A wrong secret refuses every proof the web server sends: Sentry hears of it once per instance, never with the visitor.
+  assert.equal(reported.filter((l) => l.outcome === "visitor_proof_refused").length, 1);
+  assert.ok(reported.every((l) => !JSON.stringify(l).includes("192.0.2.")));
 });
 
 test("I02: a client past its limit is refused with Retry-After, and others still get through", async () => {

@@ -4,7 +4,7 @@
 // or the findings. The answer does not depend on the workspace's subscription or closure (BE-36).
 import * as Sentry from "@sentry/nextjs";
 import { FUNCTION_REGION } from "./region";
-import { visitorHeaders } from "./visitor-proof";
+import { visitorHeaders, reportMissingVisitorSecret } from "./visitor-proof";
 
 /** The same shape the function accepts (supabase/functions/verify/verify.js); anything else is unknown at once. */
 export const REF_PATTERN = /^[A-Za-z0-9-]{20,64}$/;
@@ -149,6 +149,9 @@ export async function verifyReference(
     Sentry.captureMessage("verify: Supabase URL or anon key missing", { level: "error", tags: { request_id: requestId ?? "" } });
     return { kind: "unavailable" };
   }
+  reportMissingVisitorSecret(visitorSecret, () =>
+    Sentry.captureMessage("VISITOR_KEY_SECRET is missing: every visitor shares one rate limit at the functions", { level: "error" }),
+  );
   let res: Response;
   try {
     res = await fetchFn(`${url.replace(/\/$/, "")}/functions/v1/verify/${encodeURIComponent(ref)}`, {

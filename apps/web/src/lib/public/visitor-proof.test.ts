@@ -6,7 +6,7 @@ import { describeRequest } from "./supplier";
 import { openSharedReport } from "./share";
 import { sampleReport, resetSampleMemo, SAMPLE_VISITOR } from "./sample-report";
 import { makeLimiter, verifyReference } from "./verify";
-import { hmacHex, proofMessage, visitorHeaders } from "./visitor-proof";
+import { hmacHex, proofMessage, reportMissingVisitorSecret, resetMissingVisitorSecretReport, visitorHeaders } from "./visitor-proof";
 
 const SECRET = "test-secret-not-real";
 /** The vector supabase/functions/_shared/client.test.mjs checks too: both sides sign the same message. */
@@ -81,5 +81,19 @@ describe("visitor proof for the public Edge Functions' rate limits", () => {
                           { url: "http://api.local", anonKey: "anon", fetchFn, now: () => NOW, limit: makeLimiter(10), visitorSecret: SECRET });
     expect(calls[0].headers["x-nutrivo-visitor"]).toBe(SAMPLE_VISITOR);
     resetSampleMemo();
+  });
+});
+
+describe("missing VISITOR_KEY_SECRET", () => {
+  it("[visitor-key] is reported once per process in staging and prod, never locally or when set", () => {
+    resetMissingVisitorSecretReport();
+    const report = vi.fn();
+    expect(reportMissingVisitorSecret("set", report, "prod")).toBe(false);
+    expect(reportMissingVisitorSecret(undefined, report, "local")).toBe(false);
+    expect(reportMissingVisitorSecret(undefined, report, undefined)).toBe(false);
+    expect(reportMissingVisitorSecret(undefined, report, "staging")).toBe(true);
+    expect(reportMissingVisitorSecret(undefined, report, "prod")).toBe(false);
+    expect(report).toHaveBeenCalledTimes(1);
+    resetMissingVisitorSecretReport();
   });
 });

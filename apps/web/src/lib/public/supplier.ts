@@ -3,7 +3,7 @@
 // function in a POST body, never in a URL the page builds; the page reads nothing else and keeps no session. An
 // expired, used, unknown or malformed link reads the same: "This link is no longer open" (H03.fail.1).
 import * as Sentry from "@sentry/nextjs";
-import { visitorHeaders } from "./visitor-proof";
+import { visitorHeaders, reportMissingVisitorSecret } from "./visitor-proof";
 
 /** What the worker mints (secrets.token_urlsafe(32)): 43 URL-safe characters. Anything else is unavailable at once. */
 export const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -60,6 +60,9 @@ export async function describeRequest(
     Sentry.captureMessage("supplier portal: Supabase URL or anon key missing", { level: "error", tags: { request_id: requestId ?? "" } });
     return { kind: "error" };
   }
+  reportMissingVisitorSecret(visitorSecret, () =>
+    Sentry.captureMessage("VISITOR_KEY_SECRET is missing: every visitor shares one rate limit at the functions", { level: "error" }),
+  );
   let res: Response;
   try {
     res = await fetchFn(url, {
