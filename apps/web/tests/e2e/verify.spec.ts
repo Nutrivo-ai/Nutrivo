@@ -3,7 +3,7 @@
 // issued it: through the `verify` Edge Function, which calls public.verify_reference only. Verified, Superseded or No
 // verified report, never a guess. Runs on the full local stack (scripts/ci/e2e.sh), which serves supabase/functions/.
 import { randomBytes } from "node:crypto";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { expectLikeBaseline, type Region } from "./support/baseline";
 import { admin, haveStack } from "./support/people";
 import { axe, maxDiffPixelRatio, watch } from "./support/public";
@@ -61,6 +61,16 @@ async function closeWorkspace(workspaceId: string) {
     const { error } = await step;
     if (error) throw error;
   }
+}
+
+/**
+ * Every address answers below 400, each one once and all at the same time: against staging each request crosses the
+ * Atlantic, and one after another the public footer's links alone took this test past its 30 s (nightly of 30 Nov).
+ */
+async function everyAnswers(request: APIRequestContext, hrefs: string[]) {
+  const unique = [...new Set(hrefs.map((href) => href.split("#")[0]))];
+  const statuses = await Promise.all(unique.map(async (href) => [href, (await request.get(href, { maxRedirects: 0 })).status()] as const));
+  expect(statuses.filter(([, status]) => status >= 400)).toEqual([]);
 }
 
 async function result(page: Page) {
@@ -160,11 +170,9 @@ test.describe("public verification (I04, S-WEB-003 to 009)", () => {
     await likeVerifyDesign(page, "verify-head", "S-WEB-003");
     await axe(page);
     // Every link answers; the one button submits the form and moves to the reference's own page.
-    for (const href of await page.locator("header a, main a, footer a").filter({ visible: true }).evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
-      if (href!.startsWith("mailto:")) continue;
-      expect(href).toMatch(/^\//);
-      expect((await request.get(href!.split("#")[0], { maxRedirects: 0 })).status()).toBeLessThan(400);
-    }
+    const links = await page.locator("header a, main a, footer a").filter({ visible: true }).evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+    for (const href of links) if (!href.startsWith("mailto:")) expect(href).toMatch(/^\//);
+    await everyAnswers(request, links.filter((href) => !href.startsWith("mailto:")));
     await expect(page.getByRole("main").getByRole("button")).toHaveCount(1);
     await input.fill(`  ${ref}  `);
     await page.getByRole("button", { name: "Verify", exact: true }).click();
@@ -176,14 +184,15 @@ test.describe("public verification (I04, S-WEB-003 to 009)", () => {
     await page.getByRole("button", { name: "Verify", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/verify/${other}$`));
     await expect(await result(page)).toHaveAttribute("data-status", "unknown");
-    for (const href of await page.locator("header a, main a").filter({ visible: true }).evaluateAll((as) => as.map((a) => a.getAttribute("href")))) {
-      expect((await request.get(href!, { maxRedirects: 0 })).status()).toBeLessThan(400);
-    }
+    await everyAnswers(request, await page.locator("header a, main a").filter({ visible: true }).evaluateAll((as) => as.map((a) => a.getAttribute("href")!)));
     expect(errors).toEqual([]);
   });
 
-  test("I04: too many attempts from one visitor reads Too many attempts (S-WEB-007), and says nothing of the reference", async ({ page }) => {
-    // A visitor of its own, so no other test's budget is spent; malformed references never reach the function.
+  test("I04: too many attempts from one visitor reads Too many attempts (S-WEB-007), and says nothing of the reference @local-only", async ({ page }) => {
+    // A visitor of its own, so no other test's budget is spent; malformed references never reach the function. That holds
+    // on the local stack only: Vercel overwrites X-Forwarded-For with the caller's own address (its "Request headers"
+    // page), so against a deployment every anonymous page of the run is one visitor, and spending its budget here would
+    // refuse /verify pages in other workers too. So it is @local-only: CI's full stack proves the limiter on every PR.
     await page.setExtraHTTPHeaders({ "x-forwarded-for": `198.51.100.${Math.floor(Math.random() * 200) + 20}` });
     let card: Locator | undefined;
     for (let i = 0; i < 40; i++) {

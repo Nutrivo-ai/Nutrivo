@@ -10,16 +10,21 @@ export const metadata: Metadata = { title: "Verify a report · Nutrivo", referre
 
 type Search = Promise<{ ref?: string | string[] }>;
 
+// The form is rendered once, in the static shell; only the redirect waits on the search params. A whole page as the
+// Suspense fallback put a second form in the DOM while the streamed one was swapped in, so #ref, #ref-help and #main
+// were briefly duplicated (the nightly of 1 Dec 2026, issue 435).
 export default function VerifyFormPage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<VerifyPage reference="" />}>
-      <Form searchParams={searchParams} />
-    </Suspense>
+    <VerifyPage reference="">
+      <Suspense fallback={null}>
+        <RedirectToAnswer searchParams={searchParams} />
+      </Suspense>
+    </VerifyPage>
   );
 }
 
-async function Form({ searchParams }: { searchParams: Search }) {
+async function RedirectToAnswer({ searchParams }: { searchParams: Search }) {
   const reference = normaliseRef((await searchParams).ref);
   if (reference) redirect(`/verify/${encodeURIComponent(reference)}`);
-  return <VerifyPage reference="" />;
+  return null;
 }

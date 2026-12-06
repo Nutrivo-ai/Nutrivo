@@ -5,6 +5,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { settled } from "./support/settled";
+import { isTelemetry } from "./support/telemetry";
 import { expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
 import { REPO_ROOT } from "../visual/screens";
@@ -162,8 +163,9 @@ test.describe("workspace shell", () => {
     expect((await ann.db.schema("app").from("workspaces").select("id").eq("id", east)).data).toEqual([]);
     expect((await ann.db.schema("app").from("memberships").select("id").eq("workspace_id", east)).data).toEqual([]);
 
-    // Switching writes nothing: no request but reads, and the audit trail of both workspaces is unchanged. PostHog's
-    // own calls (D-39: identify on the new workspace reloads its flags) are analytics, not writes, and are left out.
+    // Switching writes nothing: no request but reads, and the audit trail of both workspaces is unchanged. Telemetry is
+    // not a write and is left out (support/telemetry.ts): PostHog's own calls (D-39: identify on the new workspace
+    // reloads its flags) and, on staging, Sentry's transaction for the navigation. An error sent to Sentry still counts.
     const service = admin();
     const audit = async () =>
       (await service.schema("app").from("audit_events").select("id", { count: "exact", head: true }).in("workspace_id", [north, south])).count;
@@ -172,8 +174,7 @@ test.describe("workspace shell", () => {
     const { errors } = await open(page, `/w/${north}/library/suppliers`);
     const writes: string[] = [];
     page.on("request", (request) => {
-      const analytics = Boolean(process.env.NEXT_PUBLIC_POSTHOG_HOST) && request.url().startsWith(process.env.NEXT_PUBLIC_POSTHOG_HOST!);
-      if (request.method() !== "GET" && !analytics) writes.push(`${request.method()} ${request.url()}`);
+      if (request.method() !== "GET" && !isTelemetry(request.url(), request.postData())) writes.push(`${request.method()} ${request.url()}`);
     });
     await switcher(page).click();
     await entries(page).filter({ hasText: SOUTH }).click();
