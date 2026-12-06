@@ -38,13 +38,35 @@ in the task's PR, from that list.
 
 ## The nightly acceptance run on staging
 - `make acceptance-staging` maps staging's canonical `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the `NEXT_PUBLIC_*`
-  names the specs read, so every spec gated only on `haveStack()` runs there (#343). Specs that read mail back from
-  Mailpit (`haveMail()`) still skip until staging has a real test inbox (a founder decision, #85).
+  names the specs read, so every spec gated only on `haveStack()` runs there (#343).
+- **Staging reads mail from the SES test inbox** (issue 85, decided 1 Dec 2026; resources in docs/23 §6). SES
+  receives everything for `@test-mail.nutrivo.ai` and stores each message, raw MIME, in the S3 bucket
+  `nutrivo-staging-test-mail` under `inbox/` (kept one day). The `staging-acceptance` step sets `TEST_MAIL_BUCKET`,
+  `TEST_MAIL_REGION` and `TEST_MAIL_DOMAIN`, and staging's Infisical gives it `TEST_MAIL_AWS_ACCESS_KEY_ID` and
+  `TEST_MAIL_AWS_SECRET_ACCESS_KEY`. With all five and no `MAILPIT_URL`, `haveMail()` is true and:
+  - `person()`, `testEmail()` and onboarding's addresses are at `TEST_MAIL_DOMAIN` instead of `example.test`
+    (`support/people.ts`, `mailDomain()`), so the worker and Supabase Auth really send to them; D-27's hook accepts the
+    domain (tested in `50_business_email_hook`).
+  - The `*FromEmail` helpers (`support/mail.ts`) list `inbox/`, parse each new object once (`support/inbox.ts`, unit
+    tests in `inbox.test.ts`), match by recipient (To, Cc, and the `for <address>` of SES's Received header), take the
+    newest, poll for up to 180 s (extending the test's timeout) and delete every message to that address once read.
+    The `count` argument still counts the ones deleted, as Mailpit's search would.
+  - `readyForEmail()` cannot clear Auth's stamp (no SQL on a hosted database), so it waits out hosted Auth's 60 s
+    window from `person()`'s sign-in link. The A01.fail.1 rate-limit test uses the real sends as its stamps there.
+  - The specs that now run on staging: A01 (onboarding), A02 and A07 (auth), the Workspace Settings group (A03–A07,
+    B01), the T-1104 reset in keyboard, and the emailed branch of the I02 share test. Suppliers stays `@local-only`.
 - **Specs that write shared `ref` data are `@local-only`.** A spec that inserts reference rows as the service role
   (rules, rule diffs, horizon items, document requirements, register terms) would show them to every staging
   workspace, so it carries `@local-only` and `make acceptance-staging` leaves it out (`admin`, `alerts`, `briefs`,
   `documents`, `suppliers`).
-- **Test data accumulates on staging.** `person()` makes `@example.test` accounts and their workspaces through the
+- **A spec cannot be its own visitor on staging.** Vercel replaces the client's `x-forwarded-for` with the caller's
+  address, so every request of the run is one visitor to the per-visitor limits of `/verify` and `/share`. The test
+  that spends `/verify`'s budget to reach Too many attempts is `@local-only` (the limiter is proved on every PR's full
+  stack); left in, it made the next public-page tests read Too many attempts for a minute (issue 450).
+- **Writes are told apart from telemetry.** On staging the browser posts to PostHog and Sentry, so a test that asserts
+  "no writes" ignores those (tests/e2e/support/telemetry.ts) but still counts a Sentry envelope carrying an error
+  (N02.must.1, issue 450).
+- **Test data accumulates on staging.** `person()` makes `@test-mail.nutrivo.ai` accounts and their workspaces through the
   service role every night, and the specs leave their `app` rows behind: jobs, checks, findings, reports, shares and
   audit events. Staging is not production, so that is acceptable. Insert-only rows (docs/03) can never be removed, so
   a cleanup (due before the 7-night window of docs/21 item 1 starts counting) can only delete the accounts and the
@@ -54,8 +76,9 @@ in the task's PR, from that list.
   a reserved domain (RFC 2606 and 6761: `.test`, `.example`, `.invalid`, `.localhost`, `example.com`, `.net`, `.org`):
   each would be a hard bounce on the SES account staging and production share (D-16). It is a rejection, recorded as
   one (`ReservedRecipientError`): a delivery lists the person in `progress.rejected` and ends `partly_sent`, a
-  single-recipient email fails its job, and nothing reads as sent. So staging's nightly leaves some failed `notify`
-  jobs behind by design. Mailpit, locally and in CI, still receives them.
+  single-recipient email fails its job, and nothing reads as sent. The addresses whose mail a spec reads are at
+  `TEST_MAIL_DOMAIN` on staging, so only fixed addresses no spec reads (`no-seat@example.test`) still leave a failed
+  `notify` job behind, by design. Mailpit, locally and in CI, still receives them.
 - Test setup never writes to a hosted database: `sql()` and `readyForEmail()` refuse a `DATABASE_URL` whose host is not
   127.0.0.1 or localhost (`tests/e2e/support/sql.ts`, tested in `tests/e2e/guards.spec.ts`).
 

@@ -38,6 +38,7 @@ The same names and sources as staging (docs/23 §3), from the production account
 | `RENDER_WORKER_SERVICE_ID` | `nutrivo-worker-prod`'s `srv-…` |
 | `STRIPE_SECRET_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` | **Test mode until G8.** At G8 (T-705) a founder swaps in the live keys and the live webhook's signing secret, with Smart Retries off and the events docs/08 lists |
 | `SENTRY_DSN_FUNCTIONS` | The production `stripe-webhook` function's DSN (staging has its own) |
+| `VISITOR_KEY_SECRET` | A long random value (`openssl rand -hex 32`), its own for production, never staging's. The Infisical sync gives it to the web on Vercel and `scripts/deploy/function-secrets.sh` to the Supabase project, so `verify`, `share` and `supplier-upload` give each visitor of the web their own rate limit (docs/09); without it the release stops at the functions' secrets. Rotate by changing it in Infisical and releasing: for the minutes between the functions' and the web's update, visitors share the web server's limit |
 | `APP_BASE_URL` | The production web URL, https |
 | `SYNTHETIC_USER_EMAIL`, `SYNTHETIC_USER_PASSWORD` | A synthetic account on a business domain (D-27) |
 | `SYNTHETIC_VERIFY_REF` | Optional: a report of the synthetic workspace, once one exists (scripts/synthetic/check.py). Set in Vercel's production environment too, the home page's sample report shows its reference, issue date and ruleset once `verify` answers for it (T-1116); unset, it shows none |

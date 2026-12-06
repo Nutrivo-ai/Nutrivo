@@ -5,6 +5,7 @@ import { RENDER_ARGS } from "./tests/visual/render";
 // the production build on port 3000.
 export default defineConfig({
   testDir: "./tests/e2e",
+  testMatch: "**/*.spec.ts", // support/*.test.ts are vitest unit tests of the helpers (vitest.config.mts)
   // T-703: the fake Stripe for the local stack's billing tests, when scripts/ci/e2e.sh points STRIPE_API_BASE at it.
   // D-39: the fake PostHog, when it points NEXT_PUBLIC_POSTHOG_HOST at this machine, so posthog-js runs in every test.
   globalSetup: ["./tests/fake-stripe/global-setup.ts", "./tests/fake-posthog/global-setup.ts"],
