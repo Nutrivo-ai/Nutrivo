@@ -147,7 +147,10 @@ How it stays complete without being edited:
   per-visitor budget for each of /verify and /share. The spec that spends the /verify budget on purpose (S-WEB-007) is
   `@local-only`, so it never refuses pages in other workers; CI's full stack proves the limiter on every PR.
   Requests the page makes that are telemetry, not writes (PostHog, and Sentry envelopes with no error in them; staging
-  samples every transaction), are told apart by tests/e2e/support/telemetry.ts.
+  samples every transaction), are told apart by tests/e2e/support/telemetry.ts. With `BASE_URL` set,
+  playwright.config.ts waits 15 s for an assertion and 60 s for a test (5 s and 30 s locally): a server action there
+  crosses from the US runner to fra1, Supabase and real SMTP before its `router.refresh()` answers (#458). A test that
+  waits on the worker longer than that sets its own `test.setTimeout`, larger than every wait in it.
 - **Evidence.** Every e2e job uploads `apps/web/test-results` as the `e2e-test-results` artifact: the error context
   (with the page snapshot) and trace of each failed attempt, including one that passed on its retry. The nightly's
   staging run uploads only the error contexts and screenshots as `nightly-test-results` (7 days), never `trace.zip`,
