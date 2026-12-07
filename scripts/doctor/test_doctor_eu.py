@@ -254,9 +254,6 @@ class AnthropicOutsideDev(unittest.TestCase):
         self.assertIn("401 authentication_error", str(exc.exception))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 def quota(name, value, code="L-TEST"):
     return {"QuotaCode": code, "QuotaName": name, "Value": value}
@@ -326,6 +323,15 @@ class BedrockQuota(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "BEDROCK_MODEL_TRIAGE: no EU cross-Region tokens-per-minute quota"):
             run(doctor.c_bedrock_quota, FakeQuotas(), env)
 
+    def test_a_version_without_a_minor_does_not_match_a_later_minor(self):
+        env = {"BEDROCK_MODEL_JUDGEMENT": "eu.anthropic.claude-sonnet-4-20250514-v1:0"}
+        with self.assertRaisesRegex(AssertionError, "BEDROCK_MODEL_JUDGEMENT: no EU cross-Region"):
+            run(doctor.c_bedrock_quota, FakeQuotas(), env)
+
+    def test_in_region_ids_are_not_checked(self):
+        env = {"BEDROCK_MODEL_TRIAGE": "anthropic.claude-haiku-4-5-20251001-v1:0"}
+        self.assertIn("BEDROCK_MODEL_TRIAGE in-Region id, not checked", run(doctor.c_bedrock_quota, FakeQuotas(), env, "dev"))
+
     def test_access_denied_names_the_permission(self):
         with self.assertRaisesRegex(AssertionError, "servicequotas:ListServiceQuotas"):
             run(doctor.c_bedrock_quota, FakeQuotas(denied=True))
@@ -334,3 +340,7 @@ class BedrockQuota(unittest.TestCase):
         self.assertIn("bedrock-quota", doctor.CHECKS)
         for env, checks in doctor.REQUIRED.items():
             self.assertNotIn("bedrock-quota", checks, env)
+
+
+if __name__ == "__main__":
+    unittest.main()

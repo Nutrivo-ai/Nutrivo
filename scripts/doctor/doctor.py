@@ -295,8 +295,12 @@ def c_bedrock_quota(env):
            and "cross-region" in q.get("QuotaName", "").lower() and "global" not in q.get("QuotaName", "").lower()]
     found, problems = [], []
     for key in BEDROCK_MODEL_VARS:
+        if not E(key).startswith("eu."):
+            found.append(f"{key} in-Region id, not checked")
+            continue
         label = _quota_label(E(key))
-        hits = [q for q in tpm if label and re.search(rf"\b{re.escape(label)}\b", q["QuotaName"].lower())]
+        # (?![.\d]): "claude sonnet 4" must not match "Claude Sonnet 4.5"
+        hits = [q for q in tpm if label and re.search(rf"\b{re.escape(label)}(?![.\d])", q["QuotaName"].lower())]
         if not hits:
             problems.append(f"{key}: no EU cross-Region tokens-per-minute quota found for {E(key)}")
         for q in hits:
