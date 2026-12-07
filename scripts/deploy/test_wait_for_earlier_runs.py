@@ -16,6 +16,7 @@ case "$path" in
   */actions/runs/*) file="$FAKE_DIR/me.json";;
   */actions/workflows/*/runs\?*)
     n=$(grep -c 'workflows/' "$FAKE_DIR/calls.log"); file="$FAKE_DIR/runs-$n.json"
+    [ -f "$FAKE_DIR/fail-$n" ] && { echo "HTTP 502" >&2; exit 1; }
     [ -f "$file" ] || file="$(ls "$FAKE_DIR"/runs-*.json | sort -V | tail -1)";;
   *) echo "unexpected path $path" >&2; exit 2;;
 esac
@@ -86,6 +87,25 @@ class WaitForEarlierRuns(unittest.TestCase):
         self.assertIn("waiting for https://github.com/o/r/actions/runs/401\n", out.stdout)
         self.assertIn("no earlier deploy-staging.yml run queued or in progress", out.stdout)
         self.assertEqual(len(self.polls()), 3)
+
+    def test_a_failed_lookup_while_waiting_is_retried(self):
+        earlier = run_entry(400, "2026-12-07T14:58:00Z")
+        self.runs([earlier], [earlier], [earlier], [])
+        open(os.path.join(self.dir, "fail-2"), "w").close()
+        out = self.wait()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("::warning::lookup of deploy-staging.yml runs failed (1)", out.stdout)
+        self.assertIn("no earlier deploy-staging.yml run queued or in progress", out.stdout)
+        self.assertEqual(len(self.polls()), 4)
+
+    def test_five_failed_lookups_in_a_row_carry_on_with_a_warning(self):
+        self.runs([run_entry(400, "2026-12-07T14:58:00Z")])
+        for n in range(1, 6):
+            open(os.path.join(self.dir, f"fail-{n}"), "w").close()
+        out = self.wait()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("::warning::giving up after 5 failed lookups, carrying on", out.stdout)
+        self.assertEqual(len(self.polls()), 5)
 
     def test_a_later_run_is_not_waited_for_so_two_runs_never_wait_for_each_other(self):
         self.runs([run_entry(600, "2026-12-07T15:05:00Z")])

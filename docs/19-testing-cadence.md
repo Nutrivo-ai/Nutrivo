@@ -38,12 +38,13 @@ in the task's PR, from that list.
 
 ## The nightly acceptance run on staging
 - **Never during a staging deploy** (founder OK, 7 Dec 2026; #458). The first step of `staging-acceptance` and of
-  `staging-load` waits for any deploy-staging run, queued or running, whose attempt started before its own (at most 130 min: a running deploy and the one pending behind it), and the `deploy`
-  job's first steps wait the same way for an earlier nightly (at most 290 min). Whichever attempt started first goes
-  first (`run_started_at`, which a re-run resets), so the two never wait for each other; after the limit each carries
-  on with a warning (`scripts/deploy/wait-for-earlier-runs.sh`). Being steps, not jobs, a "re-run failed jobs" checks
-  again and a failed lookup skips nothing. No concurrency group: GitHub keeps one pending run per group and a newer one
-  cancels it.
+  `staging-load` waits for any deploy-staging run, queued or running, whose attempt started before its own (at most
+  130 min: a running deploy and the one pending behind it), and the `deploy` job waits the same way for an earlier
+  nightly (at most 290 min). Whichever attempt started first goes first (`run_started_at`, which a re-run resets; the
+  lower run id on a tie), so the two never wait for each other. After the limit, or after 5 failed lookups in a row,
+  each carries on with a warning (`scripts/deploy/wait-for-earlier-runs.sh`). Being steps, not jobs, a "re-run failed
+  jobs" checks again and a failed wait skips nothing. No concurrency group: GitHub keeps one pending run per group
+  and a newer one cancels it.
 - **So staging can trail main by up to about 5 h** while a nightly runs (it starts around 09:30–11:42 UTC). Every merge
   still deploys, only later; when several merges land meanwhile, the newest run replaces the pending one and deploys
   its own, newer commit, so intermediate commits are skipped rather than deployed one by one.
