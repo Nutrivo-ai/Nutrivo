@@ -36,9 +36,9 @@ channel is authorised); the four Edge Functions; and every Next.js route handler
 Afterwards a digest of everything A owns must be unchanged and no row, queue message or object outside A may carry
 one of A's ids. A new exposed table, RPC, bucket, published table or dynamic route is swept without editing the spec;
 one it cannot attribute to a tenant or aim at fails it until it is given a tenant column, a seed row or a commented
-`ALLOW` entry. Findings so far: none that exposes A's data. Two are recorded: `app.invite_member` stores
-`p_scope_family_ids` from another workspace (`app.change_member` refuses them; integrity only, pinned by a
-`test.fail` and listed in `KNOWN_FINDINGS` until fixed), and Realtime tells a subscriber with no select privilege
+`ALLOW` entry. Findings so far: none that exposes A's data. `app.invite_member` stored `p_scope_family_ids` from another
+workspace (integrity only); migration `20261206195818` fixed it, so the sweep now asserts the refusal. One is
+recorded and allowed: Realtime tells a subscriber with no select privilege
 (anon) that *some* change happened on `app.jobs`, as a 401 event with no row in it (timing only, no content).
 
 **Public verification (I04, T-406).** The `verify` Edge Function holds the anon key only, never the service role, so

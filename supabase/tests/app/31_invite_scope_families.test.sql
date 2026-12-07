@@ -1,9 +1,10 @@
 -- Tenant-isolation sweep finding (#470), fixed by 20261206195818: app.invite_member refuses a scoped family of another
 -- workspace, as app.change_member does, and still accepts its own families or no family scope (null = all families).
+-- Like change_member it also refuses an empty scope array and an unknown market.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(4);
+select plan(7);
 set local client_min_messages = warning;
 
 -- ─── Workspace A: Alice (admin), family A1. Workspace B: Bob (admin), family B1. ──────────────────────────
@@ -40,6 +41,22 @@ select lives_ok(
   $$ select app.invite_member('20000000-0000-4000-8131-00000000000b', 'own@x.test', 'viewer', false,
                               array['30000000-0000-4000-8131-0000000000b1']::uuid[]) $$,
   'B can scope an invitation to its own family');
+
+select throws_ok(
+  $$ select app.invite_member('20000000-0000-4000-8131-00000000000b', 'empty@x.test', 'viewer', false, '{}'::uuid[]) $$,
+  '22023', 'a scope lists at least one family or market; null means all of them',
+  'an empty family scope is refused (null means all families)');
+
+select throws_ok(
+  $$ select app.invite_member('20000000-0000-4000-8131-00000000000b', 'nomkt@x.test', 'viewer', false, null,
+                              array['XX-ZZ']::text[]) $$,
+  '22023', 'a scoped market is not a known jurisdiction',
+  'an unknown market is refused');
+
+select lives_ok(
+  $$ select app.invite_member('20000000-0000-4000-8131-00000000000b', 'mkt@x.test', 'viewer', false, null,
+                              array['EU-DE']::text[]) $$,
+  'a known market scope is accepted');
 
 reset role;
 select is((select count(*)::int from app.invitations
