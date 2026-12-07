@@ -2,6 +2,12 @@ name: nightly
 on:
   schedule: [{ cron: "0 2 * * *" }]
   workflow_dispatch:
+    inputs:
+      load_runner:
+        description: "Where staging-load runs: the LOAD_RUNNER variable's choice, the GitHub runner, or Render Frankfurt"
+        type: choice
+        options: [variable, github, render]
+        default: variable
 permissions: { contents: read, issues: write, actions: write }
 
 jobs:
@@ -9,10 +15,26 @@ jobs:
     if: vars.STAGING_DEPLOY_ENABLED == 'true'      # staging exists from T-010 (gate G7)
     environment: staging                            # the staging Infisical identity is an environment secret
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # Up to 135 min for the wait step, then the suite and its checks, each long step with its own limit as before (90).
+    timeout-minutes: 230
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+      # The nightly and a staging deploy never touch staging at the same time (founder OK in session, 7 Dec 2026; a
+      # deploy switching the Vercel alias mid-test failed the 6 Dec night, #458). Whichever attempt started first goes
+      # first: this waits for deploy-staging runs, queued or running, whose attempt started before this one, at most
+      # 130 min, then carries on with a warning: a deploy's own steps take at most 60 min once it is not waiting, and a
+      # running deploy plus the one pending behind it in its group both started before this run, so up to two in turn.
+      # deploy-staging waits the same way for an earlier nightly. Both staging jobs here start with this step, so a
+      # "re-run failed jobs" of either checks again, and a failed lookup skips nothing. In a normal night the load job's
+      # check finds nothing: an earlier deploy ended while acceptance waited, and a later one waits for this run.
+      - name: Wait for an earlier staging deploy
+        continue-on-error: true
+        timeout-minutes: 135
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/deploy/wait-for-earlier-runs.sh deploy-staging.yml 130
       - uses: ./.github/actions/infisical
+        timeout-minutes: 5
         with:
           client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -20,15 +42,21 @@ jobs:
           domain: ${{ vars.INFISICAL_DOMAIN || 'https://app.infisical.com' }}
           env-slug: staging
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        timeout-minutes: 5
         with: { version: 2.120.0 }
       - run: sudo apt-get update && sudo apt-get install -y ghostscript poppler-utils fonts-dejavu-core
+        timeout-minutes: 15
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        timeout-minutes: 5
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        timeout-minutes: 5
         with: { version: 10 }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
         with: { node-version: 22, cache: pnpm, cache-dependency-path: apps/web/pnpm-lock.yaml }
       # The same set-up as staging-load: the web's packages (Playwright) and the synthetic artworks the specs upload.
       - name: Web packages and synthetic fixtures
+        timeout-minutes: 15
         run: |
           pnpm --dir apps/web install --frozen-lockfile
           (cd worker && uv sync && uv run python ../fixtures/synth/generate.py --out ../fixtures/synth/out && touch ../fixtures/synth/out/.built)
@@ -40,32 +68,38 @@ jobs:
           TEST_MAIL_BUCKET: nutrivo-staging-test-mail
           TEST_MAIL_REGION: eu-west-1
           TEST_MAIL_DOMAIN: test-mail.nutrivo.ai
+        timeout-minutes: 60   # 29 min at most in recent runs
         run: make acceptance-staging
       # The checks below run whatever the suite's result: a failing test must not hide drift, a red doctor or a
       # vulnerable dependency (from 21 to 30 Nov 2026 none of them ran, as every night had a failing test).
       - name: Doctor for every environment
+        timeout-minutes: 10
         if: ${{ !cancelled() }}
         run: |
           uv run --no-project --with boto3 python scripts/doctor/doctor.py --env staging
       - name: Schema drift (staging must equal the migrations)
+        timeout-minutes: 10
         if: ${{ !cancelled() }}
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_REF" -p "$SUPABASE_DB_PASSWORD"
           diff="$(supabase db diff --linked -s app,ref,private,public)"   # a failed diff fails the step
           test -z "$(printf '%s\n' "$diff" | grep -v '^--' | grep -v '^$')"
       - name: Dependency audit
+        timeout-minutes: 10
         if: ${{ !cancelled() }}
         run: |
           (cd worker && uv export --frozen --no-hashes --no-emit-project --format requirements-txt > /tmp/worker-requirements.txt \
             && uvx pip-audit -r /tmp/worker-requirements.txt --disable-pip --no-deps)
           if [ -f apps/web/package.json ]; then pnpm --dir apps/web audit --prod --audit-level high; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
         if: always()
         with: { name: nightly-reports, path: reports/ }
       # docs/13 §Evidence: the error context (page snapshot) and screenshot of every failed attempt, so a staging-only
       # failure can be read instead of guessed (the nightlies of 25 to 30 Nov left none). Not trace.zip: a trace holds the
       # test user's session cookies, refresh token included, which could start a staging session. Kept 7 days.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
         if: always()
         with:
           name: nightly-test-results
@@ -75,9 +109,11 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Conformance on staging
+        timeout-minutes: 5
         if: always()
         run: uv run --no-project --with pyyaml python scripts/conformance/report.py --results 'reports/**/*.xml' --summary "$GITHUB_STEP_SUMMARY"
       - name: Issue for the autopilot
+        timeout-minutes: 3
         if: failure()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -105,50 +141,101 @@ jobs:
           env-slug: staging
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22 }
-      # The schedule is the workflow's; the margin covers both jobs' timeouts (90 + 120 min) and a late start.
+      # The schedule is the workflow's. The margin is measured to this job's start, which follows both jobs in turn. GitHub
+      # started the 02:00 schedule 7.5 to 9.7 h late (runs of 23 Nov to 5 Dec 2026 started 09:30 to 11:42 UTC); add the
+      # jobs' timeouts (230 + up to 290 min, each with up to 135 min for its wait step) and the latest night lands near
+      # 18 h 22 min at worst (in practice the load job's wait finds nothing). 19 h leaves headroom.
       - name: Check in to nightly-staging
         env:
           ACCEPTANCE: ${{ needs.staging-acceptance.result }}
           LOAD: ${{ needs.staging-load.result }}
         run: >
           SENTRY_DSN="$SENTRY_DSN_WEB" npx --yes @sentry/cli@3.8.0 monitors run -e staging
-          -s "0 2 * * *" --check-in-margin 300 --max-runtime 10 --failure-issue-threshold 1 --recovery-threshold 1
+          -s "0 2 * * *" --check-in-margin 1140 --max-runtime 10 --failure-issue-threshold 1 --recovery-threshold 1
           nightly-staging -- test "$ACCEPTANCE/$LOAD" = success/success
 
   # T-1105: every budget in spec/nfr.yaml under full load against staging (config/load/profiles.yaml, staging;
-  # docs/21 §3). Seeds its own "Load test staging <time>" workspace through the service role. Runs only here, never from
-  # a session or a laptop (scripts/load/run.sh refuses outside GitHub Actions).
+  # docs/21 §3). Seeds its own "Load test staging <time>" workspace through the service role. Runs only from here, never
+  # from a session or a laptop (scripts/load/run.sh refuses outside GitHub Actions and the Render job).
+  # Where it runs (founder decision in session, 6 Dec 2026): in Render's Frankfurt region, next to staging, when
+  # LOAD_RUNNER (repository variable, or this workflow's input) is render and RENDER_LOAD_SERVICE_ID names the cron job
+  # nutrivo-load-staging (render.yaml); otherwise on this GitHub runner, as before. Either way the report lands in
+  # reports/ (LOAD.md, load.xml, load/*.json), so the steps after it are the same.
   staging-load:
     # Staging exists from T-010 (gate G7). After the acceptance suite, not beside it, and whether or not it passed.
     if: ${{ !cancelled() && vars.STAGING_DEPLOY_ENABLED == 'true' }}
     needs: staging-acceptance
     environment: staging
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # Up to 135 min for the wait step (it finds nothing unless this is a re-run), then the load with its own limit as
+    # before: on Render a deploy (30 min at most), the run (100) and reading its logs (10).
+    timeout-minutes: 290
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+      - name: Wait for an earlier staging deploy   # as in staging-acceptance
+        continue-on-error: true
+        timeout-minutes: 135
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/deploy/wait-for-earlier-runs.sh deploy-staging.yml 130
+      - name: Where the load runs
+        timeout-minutes: 3
+        id: where
+        env:
+          CHOICE: ${{ (github.event_name == 'workflow_dispatch' && inputs.load_runner != 'variable') && inputs.load_runner || vars.LOAD_RUNNER }}
+          SERVICE: ${{ vars.RENDER_LOAD_SERVICE_ID }}
+        run: |
+          if [ "$CHOICE" = render ] && [ -n "$SERVICE" ]; then where=render; else where=github; fi
+          if [ "$CHOICE" = render ] && [ -z "$SERVICE" ]; then
+            echo "::warning::LOAD_RUNNER is render but the repository variable RENDER_LOAD_SERVICE_ID is unset: running on GitHub"
+          fi
+          echo "where=$where" >> "$GITHUB_OUTPUT"
+          echo "The load runs on $where" >> "$GITHUB_STEP_SUMMARY"
       - uses: ./.github/actions/infisical
+        timeout-minutes: 5
         with:
           client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
           project-id: ${{ vars.INFISICAL_PROJECT_ID }}
           domain: ${{ vars.INFISICAL_DOMAIN || 'https://app.infisical.com' }}
           env-slug: staging
-      - run: sudo apt-get update && sudo apt-get install -y ghostscript poppler-utils fonts-dejavu-core
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # On Render: RENDER_API_KEY from staging's Infisical (the one deploy-staging uses). The job's own variables come
+      # from the staging Infisical sync to nutrivo-load-staging; nothing secret is passed in its command.
+      - name: Every budget under load against staging, from Render Frankfurt
+        if: steps.where.outputs.where == 'render'
+        timeout-minutes: 140
+        env:
+          RENDER_LOAD_SERVICE_ID: ${{ vars.RENDER_LOAD_SERVICE_ID }}
+        run: >
+          python3 scripts/load/render_run.py run --service "$RENDER_LOAD_SERVICE_ID"
+          --nonce "gh-${{ github.run_id }}-${{ github.run_attempt }}" --out reports --summary "$GITHUB_STEP_SUMMARY"
+      - if: steps.where.outputs.where == 'github'
+        timeout-minutes: 15
+        run: sudo apt-get update && sudo apt-get install -y ghostscript poppler-utils fonts-dejavu-core
+      - if: steps.where.outputs.where == 'github'
+        timeout-minutes: 5
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - if: steps.where.outputs.where == 'github'
+        timeout-minutes: 5
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with: { version: 10 }
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: steps.where.outputs.where == 'github'
+        timeout-minutes: 5
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 22, cache: pnpm, cache-dependency-path: apps/web/pnpm-lock.yaml }
       - name: Every budget under load against staging
+        if: steps.where.outputs.where == 'github'
+        timeout-minutes: 140
         run: |
           pnpm --dir apps/web install --frozen-lockfile
           (cd worker && uv sync && uv run python ../fixtures/synth/generate.py --out ../fixtures/synth/out && touch ../fixtures/synth/out/.built)
           make load PROFILE=staging
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        timeout-minutes: 5
         if: always()
         with: { name: nightly-load, path: reports/ }
       - name: Issue for the autopilot
+        timeout-minutes: 3
         if: failure()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |

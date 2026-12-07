@@ -108,6 +108,7 @@ variable is `true`:
 | `STAGING_DEPLOY_ENABLED` | T-010, gate G7 (first staging deployment approved) | `deploy-staging` on every merge, the nightly staging run |
 | `PRODUCTION_DEPLOY_ENABLED` | T-1101, gate G7 | `release-production` on a `v*` tag |
 | `SYNTHETIC_ENABLED` | T-1102 | the 15-minute production smoke test |
+| `LOAD_RUNNER` = `render`, with `RENDER_LOAD_SERVICE_ID` (founder decision in session, 6 Dec 2026) | Once the Render cron job `nutrivo-load-staging` exists and has its staging sync (docs/23 §7) | the nightly `staging-load` from Render Frankfurt instead of the GitHub runner; `RENDER_LOAD_SERVICE_ID` is that cron job's `crn-…` ID, not a secret |
 
 Before setting `SYNTHETIC_ENABLED` (T-1102): production is deployed (a `v*` release has passed its smoke test),
 `APP_BASE_URL`, `SUPABASE_URL` and `SUPABASE_ANON_KEY` are in the prod Infisical environment (optionally
@@ -232,6 +233,9 @@ and pull requests with its GitHub tools, and `make next` and `make status` use t
 session has its own `claude/...` branch; docs/CONTRIBUTING.md has the rest.
 
 ## 6 · Costs and limits worth knowing
+- The nightly load test on Render (docs/23 §7): plan 2c-4g at $0.00197 a minute (render.com/pricing, cron jobs), about
+  $3.50 a month at an hour a night and $6 at the job's 100-minute limit, with Render's $1 monthly minimum per cron job;
+  its one nightly image build uses Render pipeline minutes (500 included on Hobby, 1,000 on Pro).
 - GitHub Team includes 3,000 Actions minutes a month for the organisation's private repositories. One pull request's CI is about 10
   job-minutes now and grows with the end-to-end suite; the autopilot and Claude review add their own. Watch
   organisation Settings → Billing and licensing from M1.

@@ -1,5 +1,5 @@
 // S-LGL-001…003 and the three documents Legal 2.0 adds (/legal/sub-processors, /legal/cookies, /legal/imprint, which
-// have no screen id yet: spec/screens.yaml needs an entry in a human-approved spec PR). The first three are built from
+// have no design frame, so spec/screens.yaml gives them no screen id; S-LGL-001 notes). The first three are built from
 // design/public/Nutrivo Legal - Terms, DPA, Privacy.dc.html. These screens have no acceptance IDs, so the titles name
 // the screen or the route.
 import { expect, test } from "@playwright/test";
@@ -48,7 +48,7 @@ for (const r of ROUTES) {
       expect(status).toBe(200);
       await expect(page).toHaveTitle(new RegExp(`^${r.title}`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(r.title);
-      await expect(page.getByTestId("legal-contact")).toContainText("Version 2.1 · 1 December 2026");
+      await expect(page.getByTestId("legal-contact")).toContainText("Version 2.2 · 6 December 2026");
       const nav = page.locator('nav[aria-label="Legal documents"] a');
       await expect(nav).toHaveText(ROUTES.map((x) => x.tab));
       const current = page.locator('nav[aria-label="Legal documents"] a[aria-current="page"]');

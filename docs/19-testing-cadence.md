@@ -37,6 +37,19 @@ in the task's PR, from that list.
 | Every 15 minutes after launch (once `SYNTHETIC_ENABLED`, T-1102) | Synthetic check of health, sign-in and verify (`scripts/synthetic/check.py`) inside the Sentry check-in `synthetic-smoke-prod` | Production | Alerts (docs/17) |
 
 ## The nightly acceptance run on staging
+- **Never during a staging deploy** (founder OK, 7 Dec 2026; #458). The first step of `staging-acceptance` and of
+  `staging-load` waits for any deploy-staging run, queued or running, whose attempt started before its own (at most
+  130 min: a running deploy and the one pending behind it), and the `deploy` job waits the same way for an earlier
+  nightly (at most 290 min). Whichever attempt started first goes first (`run_started_at`, which a re-run resets; the
+  lower run id on a tie), so the two never wait for each other. After the limit, or after 5 failed lookups in a row,
+  each carries on with a warning (`scripts/deploy/wait-for-earlier-runs.sh`). Being steps, not jobs, a "re-run failed
+  jobs" checks again and a failed wait skips nothing. A run with no start time yet counts from its creation. No
+  concurrency group: GitHub keeps one pending run per group and a newer one cancels it. The jobs' timeouts grew by the
+  wait (acceptance 230 min, load 290, deploy 380), so every step of those jobs carries its own `timeout-minutes`
+  (the rollback 15) and the work itself stays bounded as before.
+- **So staging can trail main by up to about 5 h** while a nightly runs (it starts around 09:30–11:42 UTC). Every merge
+  still deploys, only later; when several merges land meanwhile, the newest run replaces the pending one and deploys
+  its own, newer commit, so intermediate commits are skipped rather than deployed one by one.
 - `make acceptance-staging` maps staging's canonical `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the `NEXT_PUBLIC_*`
   names the specs read, so every spec gated only on `haveStack()` runs there (#343).
 - **Staging reads mail from the SES test inbox** (issue 85, decided 1 Dec 2026; resources in docs/23 §6). SES
@@ -81,6 +94,13 @@ in the task's PR, from that list.
   `notify` job behind, by design. Mailpit, locally and in CI, still receives them.
 - Test setup never writes to a hosted database: `sql()` and `readyForEmail()` refuse a `DATABASE_URL` whose host is not
   127.0.0.1 or localhost (`tests/e2e/support/sql.ts`, tested in `tests/e2e/guards.spec.ts`).
+
+## The nightly load run on staging
+`staging-load` runs after the acceptance suite, whether or not it passed. Since 6 Dec 2026 (founder decision in session)
+it runs from Frankfurt, next to staging, as a one-off job of the Render cron job `nutrivo-load-staging`, once the
+repository variables `LOAD_RUNNER=render` and `RENDER_LOAD_SERVICE_ID` are set; until then, or with the workflow's
+`load_runner` input set to `github`, it runs on the GitHub runner. The report comes back through the job's logs into
+reports/, so the budgets, the issue and the monitor read it the same way (docs/13 §Load test).
 
 ## Determinism
 - **Models.** CI runs in `MODELS_MODE=replay` against recorded responses in `worker/tests/cassettes/`. The nightly run

@@ -242,6 +242,9 @@ def c_bedrock_profiles(env):
     """D-02: every configured model routes only to the EU Regions, and requests leave from an EU Region."""
     regions = bedrock_regions()
     bad = [f"AWS_REGION is {E('AWS_REGION')}"] if E("AWS_REGION") not in EU_REGIONS else []
+    # D-02: staging and production call Bedrock only through the eu. geo profile. Dev may still use an in-Region id.
+    if env in ("staging", "prod"):
+        bad += [f"{key} is {E(key)}, not an eu. profile" for key in BEDROCK_MODEL_VARS if not E(key).startswith("eu.")]
     bad += [f"{key} routes to {', '.join(r or '(unreadable ARN)' for r in rs if r not in EU_REGIONS)}"
             for key, rs in regions.items() if any(r not in EU_REGIONS for r in rs)]
     assert not bad, "outside the EU Regions of D-02: " + "; ".join(bad)
@@ -265,6 +268,49 @@ def c_bedrock_retention(env):
     bad = [f"{r} is {m or 'unreadable'}" for r, m in modes.items() if m != "none"]
     assert not bad, "data retention is not none: " + ", ".join(bad) + " (D-11; a founder sets it per Region)"
     return f"retention none in {len(regions)} Regions ({', '.join(regions)})"
+
+
+def _quota_label(model_id):
+    """eu.anthropic.claude-haiku-4-5-20251001-v1:0 → "claude haiku 4.5", the words Service Quotas names it by."""
+    m = re.search(r"claude-([a-z]+)-(\d+)(?:-(\d))?(?:-\d{8}|-v\d|:|$)", model_id)
+    return f"claude {m.group(1)} {m.group(2)}" + (f".{m.group(3)}" if m.group(3) else "") if m else None
+
+
+def c_bedrock_quota(env):
+    """Each configured model has a non-zero tokens-per-minute quota for EU (geo) cross-Region inference in AWS_REGION.
+    A new model starts at 0 until AWS approves an increase, and then every call is throttled. Advisory: never required,
+    so any finding is a warning. Read only (servicequotas:ListServiceQuotas)."""
+    need("AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", *BEDROCK_MODEL_VARS)
+    import boto3
+    sq = boto3.client("service-quotas", region_name=E("AWS_REGION"))
+    try:
+        quotas = [q for page in sq.get_paginator("list_service_quotas").paginate(ServiceCode="bedrock")
+                  for q in page.get("Quotas") or []]
+    except Exception as exc:  # botocore's ClientError; boto3 is imported here only
+        if (getattr(exc, "response", None) or {}).get("Error", {}).get("Code") != "AccessDeniedException":
+            raise
+        raise AssertionError("this identity may not read quotas: allow servicequotas:ListServiceQuotas (read only) "
+                             "in its IAM policy") from None
+    tpm = [q for q in quotas if "tokens per minute" in q.get("QuotaName", "").lower()
+           and "cross-region" in q.get("QuotaName", "").lower() and "global" not in q.get("QuotaName", "").lower()]
+    found, problems = [], []
+    for key in BEDROCK_MODEL_VARS:
+        if not E(key).startswith("eu."):
+            found.append(f"{key} in-Region id, not checked")
+            continue
+        label = _quota_label(E(key))
+        # (?![.\d]): "claude sonnet 4" must not match "Claude Sonnet 4.5"
+        hits = [q for q in tpm if label and re.search(rf"\b{re.escape(label)}(?![.\d])", q["QuotaName"].lower())]
+        if not hits:
+            problems.append(f"{key}: no EU cross-Region tokens-per-minute quota found for {E(key)}")
+        for q in hits:
+            value = q.get("Value") or 0
+            found.append(f"{label} {int(value):,}")
+            if value <= 0:
+                problems.append(f"{key}: {q['QuotaName']} is 0 in {E('AWS_REGION')}; request an increase "
+                                "before switching to this model (docs/07)")
+    assert not problems, "; ".join(problems)
+    return "tokens per minute: " + ", ".join(dict.fromkeys(found))
 
 
 def c_ses(env):
@@ -496,7 +542,7 @@ def c_infisical_scope(env):
 CHECKS = {"supabase": c_supabase, "supabase-management": c_supabase_management, "pitr": c_pitr,
           "function-secrets": c_function_secrets, "postgres": c_postgres,
           "supabase-grants": c_supabase_grants, "bedrock": c_bedrock, "bedrock-profiles": c_bedrock_profiles,
-          "bedrock-retention": c_bedrock_retention, "ses": c_ses, "anthropic": c_anthropic, "stripe": c_stripe,
+          "bedrock-retention": c_bedrock_retention, "bedrock-quota": c_bedrock_quota, "ses": c_ses, "anthropic": c_anthropic, "stripe": c_stripe,
           "sentry": c_sentry, "langfuse": c_langfuse, "posthog": c_posthog, "vercel": c_vercel, "render": c_render, "app": c_app,
           "github": c_github, "infisical-scope": c_infisical_scope}
 

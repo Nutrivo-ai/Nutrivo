@@ -279,12 +279,10 @@ class Models:
         key = input_hash(purpose, prompt, model_class, inputs, schema)
         mode = self.settings.models_mode
         started = time.monotonic()
-        lf = obs.langfuse()
         with sentry_sdk.start_span(op="model.call", name=purpose), \
-                lf.start_as_current_observation(as_type="generation", name=purpose, input=inputs,
-                                                version=prompt_version,
-                                                metadata={"prompt_version": prompt_version, "input_hash": key,
-                                                          "model_class": model_class, "models_mode": mode}) as gen:
+                obs.model_observation(name=purpose, input=inputs, version=prompt_version,
+                                      metadata={"prompt_version": prompt_version, "input_hash": key,
+                                                "model_class": model_class, "models_mode": mode}) as gen:
             try:
                 if mode == "replay":
                     raw = self._replay(purpose, key)
