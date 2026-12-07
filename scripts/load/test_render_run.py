@@ -37,7 +37,7 @@ class FakeRender:
     """Answers the Render API calls render_run makes, from a script of job statuses, and records every call."""
 
     def __init__(self, job_statuses, log_messages, service=None, deploy_answer=201, deploy_statuses=("build_in_progress", "live"),
-                 log_page=3, logs_late=0):
+                 log_page=3, logs_late=0, build_log=None):
         self.calls: list[tuple[str, str, dict | None]] = []
         self.job_statuses = list(job_statuses)
         self.deploy_statuses = list(deploy_statuses)
@@ -45,6 +45,7 @@ class FakeRender:
         self.service = service or {"id": SID, "type": "cron_job", "name": "nutrivo-load-staging", "ownerId": OWNER,
                                    "suspended": "not_suspended", "serviceDetails": {"region": "frankfurt"}}
         self.deploy_answer, self.log_page, self.logs_late = deploy_answer, log_page, logs_late
+        self.build_log = build_log if build_log is not None else []
 
     def __call__(self, method, url, body):
         u = urllib.parse.urlparse(url)
@@ -58,7 +59,8 @@ class FakeRender:
             return 200, [{"deploy": {"id": DEP, "status": "created"}, "cursor": "c"}]
         if (method, path) == ("GET", f"/services/{SID}/deploys/{DEP}"):
             st = self.deploy_statuses.pop(0) if len(self.deploy_statuses) > 1 else self.deploy_statuses[0]
-            return 200, {"id": DEP, "status": st, "commit": {"id": "abc"}}
+            return 200, {"id": DEP, "status": st, "commit": {"id": "abc"}, "buildId": "bld-1",
+                         "createdAt": "2026-12-07T11:02:03Z", "finishedAt": "2026-12-07T11:02:40Z"}
         if (method, path) == ("POST", f"/services/{SID}/jobs"):
             return 201, {"id": JOB, "serviceId": SID, "startCommand": body["startCommand"], "planId": "plan-crn-007",
                          "status": "pending", "createdAt": "2026-12-06T02:30:00Z"}
@@ -67,6 +69,12 @@ class FakeRender:
             return 200, {"id": JOB, "status": st, "createdAt": "2026-12-06T02:30:00Z", "startedAt": "2026-12-06T02:31:00Z"}
         if (method, path) == ("POST", f"/services/{SID}/jobs/{JOB}/cancel"):
             return 200, {"id": JOB, "status": "canceled"}
+        if (method, path) == ("GET", "/logs") and q.get("type") == ["build"]:
+            assert q["ownerId"] == [OWNER] and q["resource"] == [SID] and q["build"] == ["bld-1"], q
+            assert q["startTime"] == ["2026-12-07T11:01:03Z"] and q["endTime"] == ["2026-12-07T11:03:40Z"], q
+            if self.build_log is None:
+                return 500, {"message": "logs unavailable"}
+            return 200, {"hasMore": False, "logs": [{"id": str(i), "message": m} for i, m in enumerate(self.build_log)]}
         if (method, path) == ("GET", "/logs"):
             assert q["ownerId"] == [OWNER] and q["resource"] == [JOB] and q["direction"] == ["forward"], q
             if self.logs_late:
@@ -197,15 +205,38 @@ class Run(unittest.TestCase):
         self.assertEqual(self.go(fake), 0)
         self.assertIn(("GET", f"/services/{SID}/deploys"), [(m, p) for m, p, _ in fake.calls])
         fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_in_progress", "build_failed"))
-        with self.assertRaisesRegex(rr.RenderError, "build_failed"):
-            self.go(fake)
+        self.assertEqual(self.go(fake), 1)
         self.assertNotIn(("POST", f"/services/{SID}/jobs"), [(m, p) for m, p, _ in fake.calls])
+
+    def test_a_failed_build_shows_its_build_log_and_writes_a_not_measured_report(self):
+        # Issue 479: the first Render run ended build_failed and the nightly showed no cause and no LOAD.md.
+        build = [f"#{i} step {i}" for i in range(250)] + ["", "ERROR: failed to solve: exit code: 1"]
+        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",), build_log=build)
+        summary = self.tmp / "summary.md"
+        self.assertEqual(self.go(fake, summary=str(summary)), 1)
+        self.assertIn("ERROR: failed to solve: exit code: 1", self.log)
+        self.assertNotIn("#0 step 0", self.log, "only the build log's tail is shown")
+        self.assertEqual(sum(1 for x in self.log if x.startswith("#")), rr.BUILD_LOG_TAIL - 1)
+        self.assertTrue(any(x.startswith("::group::Render build log of dep-1") for x in self.log))
+        self.assertIn("::error::render: deploy dep-1 ended build_failed", self.log)
+        report = (self.out / "LOAD.md").read_text()
+        self.assertIn("Not measured", report)
+        self.assertIn("deploy dep-1 ended build_failed", report)
+        self.assertIn("Not measured", summary.read_text())
+        self.assertNotIn(("POST", f"/services/{SID}/jobs"), [(m, p) for m, p, _ in fake.calls])
+
+    def test_a_failed_build_whose_log_cannot_be_read_still_fails_with_its_reason(self):
+        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",))
+        fake.build_log = None
+        self.assertEqual(self.go(fake), 1)
+        self.assertTrue(any(x.startswith("render: the build log could not be read") for x in self.log))
+        self.assertIn("deploy dep-1 ended build_failed", (self.out / "LOAD.md").read_text())
 
     def test_a_job_past_its_timeout_is_cancelled(self):
         fake = FakeRender(["running"], self.lines)
         self.assertEqual(self.go(fake, job_timeout=5), 1)
         self.assertIn(("POST", f"/services/{SID}/jobs/{JOB}/cancel"), [(m, p) for m, p, _ in fake.calls])
-        self.assertFalse((self.out / "LOAD.md").exists())
+        self.assertIn("Not measured", (self.out / "LOAD.md").read_text())
 
     def test_logs_that_arrive_late_are_waited_for_and_missing_ones_fail(self):
         fake = FakeRender(["succeeded"], self.lines, logs_late=2)
@@ -213,6 +244,7 @@ class Run(unittest.TestCase):
         fake = FakeRender(["succeeded"], ["the run crashed before its report"])
         self.assertEqual(self.go(fake, logs_timeout=3), 1)
         self.assertIn("the run crashed before its report", self.log)
+        self.assertIn("Not measured", (self.out / "LOAD.md").read_text())
 
     def test_only_the_frankfurt_load_cron_job_is_run(self):
         for service in (
