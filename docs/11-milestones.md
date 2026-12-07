@@ -217,7 +217,7 @@ security advisors clean; rate limits on RPCs and Edge Functions; dependency audi
 monitor on 'verify'; an accessibility pass to WCAG 2.2 AA (keyboard order, focus, how the four states read to a
 screen reader); a load test on a 300-recipe workspace; the production deploy pipeline (a v* tag created by the
 owner, once PRODUCTION_DEPLOY_ENABLED is true (docs/22 §4); migrations through GitHub Actions); point-in-time
-recovery and a restore drill; legal pages from design/ with counsel's edits; a pilot onboarding runbook in
+recovery and a restore drill; legal pages from design/, published true to the product (counsel reviews when available, D-20); a pilot onboarding runbook in
 docs/pilot-runbook.md.
 ```
 **Done when** SETUP.md Step 8 is fully ticked.
