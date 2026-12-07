@@ -38,7 +38,7 @@ in the task's PR, from that list.
 
 ## The nightly acceptance run on staging
 - **Never during a staging deploy** (founder OK, 7 Dec 2026; #458). The first step of `staging-acceptance` and of
-  `staging-load` waits for any deploy-staging run, queued or running, whose attempt started before its own (at most 70 min), and the `deploy`
+  `staging-load` waits for any deploy-staging run, queued or running, whose attempt started before its own (at most 130 min: a running deploy and the one pending behind it), and the `deploy`
   job's first steps wait the same way for an earlier nightly (at most 290 min). Whichever attempt started first goes
   first (`run_started_at`, which a re-run resets), so the two never wait for each other; after the limit each carries
   on with a warning (`scripts/deploy/wait-for-earlier-runs.sh`). Being steps, not jobs, a "re-run failed jobs" checks

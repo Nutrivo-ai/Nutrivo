@@ -75,6 +75,18 @@ class WaitForEarlierRuns(unittest.TestCase):
         self.assertEqual(out.stdout.count("waiting for https://github.com/o/r/actions/runs/400"), 2)
         self.assertEqual(len(self.polls()), 3)
 
+    def test_two_earlier_runs_in_turn_are_both_waited_for(self):
+        running = run_entry(400, "2026-12-07T14:50:00Z")
+        pending = run_entry(401, "2026-12-07T14:55:00Z", "pending")
+        self.runs([running, pending], [pending], [])
+        out = self.wait()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("waiting for https://github.com/o/r/actions/runs/400 https://github.com/o/r/actions/runs/401",
+                      out.stdout)
+        self.assertIn("waiting for https://github.com/o/r/actions/runs/401\n", out.stdout)
+        self.assertIn("no earlier deploy-staging.yml run queued or in progress", out.stdout)
+        self.assertEqual(len(self.polls()), 3)
+
     def test_a_later_run_is_not_waited_for_so_two_runs_never_wait_for_each_other(self):
         self.runs([run_entry(600, "2026-12-07T15:05:00Z")])
         out = self.wait()
