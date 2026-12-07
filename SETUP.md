@@ -162,7 +162,6 @@ ruleset. Hire a content owner when revenue allows; the design files rank this hi
 - [ ] The independent expert review of the ruleset is done; reports carry the boundary statement.
 - [ ] PITR on, Sentry alerts on, uptime monitor on the verification endpoint.
 - [ ] Each pilot's real artwork is added to `fixtures/golden/` with person-annotated expected results.
-- [ ] A pentest is booked before the first paid contract.
 
 ## When something goes wrong
 

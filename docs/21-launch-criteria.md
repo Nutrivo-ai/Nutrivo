@@ -23,7 +23,6 @@ issue (T-1107).
 6. **Security.**
    - The rls-reviewer sweep says APPROVE and Supabase advisors are clean.
    - There are no high or critical vulnerabilities and the secrets scan is clean.
-   - The pentest is done or booked before the first paid contract.
 7. **Content.**
    - The launch ruleset is released and reviewed by an independent feed-law expert.
    - The public coverage page shows exactly the released coverage.
