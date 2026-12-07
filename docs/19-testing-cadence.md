@@ -37,6 +37,11 @@ in the task's PR, from that list.
 | Every 15 minutes after launch (once `SYNTHETIC_ENABLED`, T-1102) | Synthetic check of health, sign-in and verify (`scripts/synthetic/check.py`) inside the Sentry check-in `synthetic-smoke-prod` | Production | Alerts (docs/17) |
 
 ## The nightly acceptance run on staging
+- **Never during a staging deploy** (founder OK, 7 Dec 2026; #458). The nightly's first job waits for any
+  deploy-staging run that began before it (at most 70 min), and deploy-staging's first job waits for any nightly that
+  began before it (at most 300 min); whichever started first goes first, so the two never wait for each other. After
+  the limit each carries on with a warning (`scripts/deploy/wait-for-earlier-runs.sh`). No concurrency group: GitHub
+  keeps one pending run per group and a newer one cancels it.
 - `make acceptance-staging` maps staging's canonical `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the `NEXT_PUBLIC_*`
   names the specs read, so every spec gated only on `haveStack()` runs there (#343).
 - **Staging reads mail from the SES test inbox** (issue 85, decided 1 Dec 2026; resources in docs/23 §6). SES

@@ -11,8 +11,25 @@ on:
 permissions: { contents: read, issues: write, actions: write }
 
 jobs:
+  # The nightly and a staging deploy never touch staging at the same time (founder OK in session, 7 Dec 2026; a deploy
+  # switching the Vercel alias mid-test failed the 6 Dec night, #458). Whichever started first goes first: this waits
+  # for deploy-staging runs that began before this run, at most 70 min (a deploy times out at 60), then carries on with
+  # a warning. deploy-staging waits the same way for a nightly that began before it.
+  wait-for-deploy:
+    if: vars.STAGING_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Wait for an earlier staging deploy
+        continue-on-error: true   # a failed lookup must not cost the night
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/deploy/wait-for-earlier-runs.sh deploy-staging.yml 70
+
   staging-acceptance:
     if: vars.STAGING_DEPLOY_ENABLED == 'true'      # staging exists from T-010 (gate G7)
+    needs: wait-for-deploy
     environment: staging                            # the staging Infisical identity is an environment secret
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -113,14 +130,15 @@ jobs:
         with: { node-version: 22 }
       # The schedule is the workflow's. The margin is measured to this job's start, which follows both jobs in turn. GitHub
       # started the 02:00 schedule 7.5 to 9.7 h late (runs of 23 Nov to 5 Dec 2026 started 09:30 to 11:42 UTC); add the
-      # jobs' timeouts (90 + up to 150 min) and the latest night lands near 13 h 42 min. 15 h leaves headroom.
+      # jobs' timeouts (90 + up to 150 min) and the latest night lands near 13 h 42 min; waiting for an earlier staging
+      # deploy (up to 70 min) makes it 14 h 52 min. 16 h leaves headroom.
       - name: Check in to nightly-staging
         env:
           ACCEPTANCE: ${{ needs.staging-acceptance.result }}
           LOAD: ${{ needs.staging-load.result }}
         run: >
           SENTRY_DSN="$SENTRY_DSN_WEB" npx --yes @sentry/cli@3.8.0 monitors run -e staging
-          -s "0 2 * * *" --check-in-margin 900 --max-runtime 10 --failure-issue-threshold 1 --recovery-threshold 1
+          -s "0 2 * * *" --check-in-margin 960 --max-runtime 10 --failure-issue-threshold 1 --recovery-threshold 1
           nightly-staging -- test "$ACCEPTANCE/$LOAD" = success/success
 
   # T-1105: every budget in spec/nfr.yaml under full load against staging (config/load/profiles.yaml, staging;

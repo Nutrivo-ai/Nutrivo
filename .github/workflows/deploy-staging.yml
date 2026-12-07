@@ -13,7 +13,25 @@ concurrency: { group: deploy-staging, cancel-in-progress: false }
 permissions: { contents: read, issues: write, actions: write }
 
 jobs:
+  # A deploy never switches staging under a running nightly (founder OK in session, 7 Dec 2026; #458): it waits for
+  # nightly runs that began before it, at most 300 min (the nightly's jobs time out at 75 + 90 + 150), then deploys with
+  # a warning. The nightly waits the same way for an earlier deploy, so the two never wait for each other.
+  wait-for-nightly:
+    if: >
+      vars.STAGING_DEPLOY_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 310
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Wait for an earlier nightly
+        continue-on-error: true   # a failed lookup must not hold a deploy
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/deploy/wait-for-earlier-runs.sh nightly.yml 300
+
   deploy:
+    needs: wait-for-nightly
     # Off until a founder sets the repository variable STAGING_DEPLOY_ENABLED=true when approving the first staging
     # deployment (gate G7). Until then a merge to main must not run migrations against nutrivo-staging. A ci run that
     # was not green on a push to main deploys nothing.
