@@ -9,8 +9,8 @@
 // - "Not because we are being careful with our liability, but because only the operator named on the label is
 //   entitled to." (regulation);
 // - "How this started" and "Who does this", with their story and people (placeholders; no named people, D-19);
-// - from "The company": "Governing law: Swedish law, Stockholm District Court" (no source: legal terms await counsel,
-//   D-20), "Data processed in: Ireland, European Union" (decision: hosting is Frankfurt, D-02) and "Security:
+// - from "The company": "Governing law: Swedish law, Stockholm District Court" (no source on record for it; the legal
+//   texts are the founders' own, D-20), "Data processed in: Ireland, European Union" (decision: hosting is Frankfurt, D-02) and "Security:
 //   security@nutrivo.ai · acknowledged within one working day" (no source on record for the address or the time).
 import { COMPANY_INFO } from "@/lib/public/company";
 
