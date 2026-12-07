@@ -78,7 +78,7 @@ Every failure is seen within minutes, every model call can be explained later, a
 - **Transport.** The worker uses the Langfuse Python SDK v4, which exports OpenTelemetry spans to
   `/api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`. Nothing uses the v3 ingestion API, which
   Langfuse Cloud retires on 2026-11-16, or the retired v3 trace reads. Langfuse's AI features stay off in the
-  organisation (issue #17).
+  organisation (T-1207).
 - **Traces.** One trace per job that calls a model (`job:<kind>:<id>`), or per unit of content work run from the CLI
   (`content:extract:<rule_key>:<source_id>`, docs/12), and one generation per model call: model id, prompt version,
   input hash, tokens, cost, latency. The trace id is derived from the job, so retries of a job share one trace. The

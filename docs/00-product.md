@@ -37,4 +37,4 @@ action. GA in 1.5 (docs/11 M12, docs/25).
 
 Signed certificates and signing grants (A08, I03) · search and saved views (F02) · user-started bulk re-check (F03) ·
 SSO (A09) · Partner tier (N01, N03) · US and APAC regions · GBP and USD catalogues · OCR for raster artwork (revisited
-for 1.5, D-15).
+for 1.5, D-15 and D-44).

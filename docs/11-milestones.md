@@ -20,7 +20,7 @@ worker gate tests. Each prompt assumes Claude Code has read CLAUDE.md. Paste it 
 | M9 | Change propagation | J03, J04, J05, I05 | 13–14 | — |
 | M10 | Product briefs | E01, E02, E04 | 14–15 | — |
 | M11 | Hardening and launch | — | 15–16 | TechArena (3–4 Feb 2027): paying pilots |
-| M12 | Assistant (beta), D-44 | L01–L03 (rewritten by T-1201), L04–L06 | hardening now; the assistant after G6 (T-208) | A beta for paying pilots after G9, behind `ff_assistant` (gate G10, T-1218); GA in 1.5 |
+| M12 | Assistant (beta), D-44 | L01–L03 and E03 (rewritten by T-1201); L04–L06 to be added by T-1201 | hardening now; the assistant after G6 (T-208) | A beta for paying pilots after G9, behind `ff_assistant` (gate G10, T-1218); GA in 1.5 |
 
 Event dates verified on 21 Oct 2026 (docs/14 §8): Slush 18–19 Nov 2026, Helsinki; TechArena 3–4 Feb 2027, Stockholm.
 Breakit's October event (22 Oct 2026) has passed and is not a target. Slush is the next demo: what is on the upload →
@@ -226,12 +226,13 @@ docs/pilot-runbook.md.
 ## M12 · Assistant (beta)
 D-44: the assistant is a second client of the same actions. It orchestrates and explains and never judges: every
 state it shows is a finding with its rule_key or gap_id, and the UI and the assistant call the same RPCs and reads
-under the member's own identity. The tasks are T-1201 to T-1218 in plan/tasks.yaml.
+under the member's own identity. The tasks are T-1201 to T-1218 in plan/tasks.yaml (T-1207 sits in M7, before Stripe live).
 - **Now** (they also harden the UI path and do not widen launch scope): artwork intake hardening (T-1202), the shared
-  read and readiness contract (T-1203), the audit channel (T-1204), and, once a founder answers on their issues, the
-  entitled-region gate (T-1205) and the panel-language correction (T-1206).
-- **Founders, any time:** the specs for L01–L06 and the assistant path of each cycle workflow (T-1201), and the
-  assistant ceilings, set before Stripe live mode (T-1207).
+  read and readiness contract (T-1203), the audit channel (T-1204), the panel-language correction (T-1206) once a founder answers
+  on its issue, and the entitled-region gate (T-1205) once a founder answers on its issue, after T-1203, T-1117 and
+  D-43's NO/CH data-model decision.
+- **Founders, any time:** the specs for L01–L06, E03 and the assistant path of each cycle workflow (T-1201).
+- **Founders, after T-1117 and before Stripe live:** the assistant ceilings (T-1207, held in M7; it blocks G8, T-705).
 - **After G6** (T-208): storage, `models.converse()`, the tool registry, server-side intake, WebP and GIF as
   rasterised, the eval set and harness, and the controls.
 - **After G9** (T-1107): the panel, which enters `spec/screens.yaml` only then (D-33), and the beta gate G10.
