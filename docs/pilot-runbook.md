@@ -10,7 +10,7 @@ screen offers today is that spec's Status line, which this runbook does not repe
 - **Commercial terms.** **Open (#84):** pilot price, discount, length and what happens at the end are not decided.
   Default: pilots pay list prices from `config/pricing.ts` through normal Checkout; anything else waits for a
   founder decision recorded in docs/02-decisions.md.
-- **Legal.** The customer accepts the terms, DPA and privacy policy that counsel reviewed (docs/21 §8), published
+- **Legal.** The customer accepts the terms, DPA and privacy policy in force (docs/21 §8; counsel review follows, D-20), published
   under `/legal`. This runbook adds nothing to them.
 - **Coverage.** Open the public coverage page (`/coverage`, from `public.coverage_snapshot`) with the customer and go
   through the markets and product types they sell. Anything not fully encoded comes back as Not assessed with a reason,

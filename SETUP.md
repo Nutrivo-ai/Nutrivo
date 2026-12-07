@@ -156,7 +156,9 @@ ruleset. Hire a content owner when revenue allows; the design files rank this hi
 - [ ] The marketing finding "1.9 mm, minimum 2.0 mm, 767/2009 Annex VI" is removed or correctly re-cited.
 - [ ] Plan names and prices match the Priced Ladder and the three-label allowance everywhere.
 - [ ] The DPA's sub-processor list matches what is deployed (docs/09-security.md).
-- [ ] Terms, DPA and privacy policy reviewed by a Swedish commercial lawyer; liability cap checked with an insurer.
+- [ ] Terms, DPA and privacy policy published and true to the product today; a DPA in place with every vendor on the
+      sub-processor list. A lawyer reviews the texts when one is available; that is not a launch gate (D-20).
+- [ ] Liability cap checked with an insurer (D-20, open).
 - [ ] The independent expert review of the ruleset is done; reports carry the boundary statement.
 - [ ] PITR on, Sentry alerts on, uptime monitor on the verification endpoint.
 - [ ] Each pilot's real artwork is added to `fixtures/golden/` with person-annotated expected results.
