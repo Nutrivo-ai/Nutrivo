@@ -156,3 +156,41 @@ export function linksFromForm(shape: string | null | undefined, form: { getAll(n
   }
   return { ok: true, links: null };
 }
+
+// ─── T-217 · a claim rule's labelled examples and min_confidence (#427) ───────────────────────────────────────────
+// The act prints a claim rule's question and criteria (extracted, T-213) but neither labelled examples nor a
+// confidence threshold: the accepting person enters both here (founder decision of 7 Dec 2026, option (a)), never a
+// model. min_confidence is prefilled with the founder-set default and can be changed per rule; below it the model's
+// answer is withheld, never passed. private.check_claim_judgement checks them again.
+export const DEFAULT_MIN_CONFIDENCE = 0.8;
+export const CLAIM_LABELS = ["permitted", "prohibited", "needs_evidence"] as const;
+
+export type ClaimExample = { lang: string; text: string; label: (typeof CLAIM_LABELS)[number] };
+export type Judgement = { min_confidence: number; examples: ClaimExample[] };
+
+/**
+ * The judgement params the person entered: `min_confidence`, and parallel `example_lang`, `example_text` and
+ * `example_label` rows (a fully empty row is ignored). Null for any shape but claim_judgement.
+ */
+export function judgementFromForm(shape: string | null | undefined, form: { getAll(name: string): FormDataEntryValue[] }):
+  { ok: true; judgement: Judgement | null } | { ok: false; message: string } {
+  if (shape !== "claim_judgement") return { ok: true, judgement: null };
+  const values = (name: string) => form.getAll(name).map((v) => (typeof v === "string" ? v : ""));
+  const raw = (values("min_confidence")[0] ?? "").trim();
+  const mc = Number(raw);
+  if (raw === "" || !Number.isFinite(mc) || mc <= 0 || mc > 1) {
+    return { ok: false, message: "Refused: min_confidence is a number above 0 and at most 1." };
+  }
+  const langs = values("example_lang"), texts = values("example_text"), labels = values("example_label");
+  const examples: ClaimExample[] = [];
+  for (let i = 0; i < Math.max(langs.length, texts.length, labels.length); i++) {
+    const lang = (langs[i] ?? "").trim(), text = (texts[i] ?? "").trim(), lbl = (labels[i] ?? "").trim();
+    if (!lang && !text && !lbl) continue;
+    if (!/^[a-z]{2}$/.test(lang) || !text || !(CLAIM_LABELS as readonly string[]).includes(lbl)) {
+      return { ok: false, message: `Refused: example ${i + 1} needs its printed language, the text as printed and a label.` };
+    }
+    examples.push({ lang, text, label: lbl as ClaimExample["label"] });
+  }
+  if (examples.length === 0) return { ok: false, message: "Refused: enter at least one labelled example." };
+  return { ok: true, judgement: { min_confidence: mc, examples } };
+}

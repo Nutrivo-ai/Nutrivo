@@ -205,3 +205,75 @@ def test_D04_fail_2_claim_judgement_with_no_provider_is_withheld_model_unavailab
     res, store = check(tmp_path, panel("sv", "Testkula"), FakeProvider(fail=99))
     assert res.withheld == [KEY] and res.passed == [] and res.label_state == "not_assessed"
     assert res.findings[0]["reason_code"] == "model_unavailable" and store.model_calls == []
+
+
+# ─── T-217: a person's examples and min_confidence (#427) ─────────────────────────────────────────────────────────
+# As T-213 extracts it, a claim rule holds only the act's question and criteria; a person adds the labelled examples
+# (per printed language) and min_confidence when accepting it in /admin. Synthetic test data only.
+EXTRACTED = {"question": PARAMS["question"], "criteria": PARAMS["criteria"]}
+
+
+@pytest.mark.parametrize("params", [
+    EXTRACTED,                                                   # accepted from the extraction alone
+    {**EXTRACTED, "min_confidence": 0.8},                        # no examples
+    {**EXTRACTED, "examples": PARAMS["examples"]},               # no min_confidence
+    {**EXTRACTED, "min_confidence": 0.8, "examples": []},
+    {**EXTRACTED, "min_confidence": 0.8, "examples": [{"text": "Blå testkula", "label": "prohibited"}]},
+], ids=["extraction-only", "no-examples", "no-min-confidence", "empty-examples", "example-without-language"])
+def test_D04_must_1_T217_a_version_without_a_persons_examples_and_min_confidence_is_withheld_never_clear(tmp_path,
+                                                                                                        params):
+    """[D04.must.1] No rule, no verdict: without both, the claim rule is withheld and no model is called, even with
+    a harness pass record."""
+    model = ScriptedModel({"Testkula": answer("permitted")})
+    res, store = check(tmp_path, panel("sv", "Testkula"), model, rules=[rule(params)])
+    assert res.withheld == [KEY] and res.passed == [] and res.label_state == "not_assessed"
+    assert res.findings[0]["provenance"] == "not_assessed" and res.findings[0]["reason_code"]
+    assert model.calls == [] and store.model_calls == []
+
+
+def test_D04_main_T217_with_a_persons_examples_and_min_confidence_the_claim_is_judged(tmp_path):
+    """[D04.main] With both, behind a harness pass record, the printed claim is judged and passes when permitted at
+    or above the person's min_confidence."""
+    params = {**EXTRACTED, "min_confidence": 0.8,
+              "examples": [{"lang": "sv", "text": "Blå testkula", "label": "prohibited"},
+                           {"lang": "sv", "text": "Rund testkula", "label": "permitted"}]}
+    model = ScriptedModel({"Testkula": answer("permitted", 0.85)})
+    res, store = check(tmp_path, panel("sv", "Testkula"), model, rules=[rule(params)])
+    assert res.passed == [KEY] and res.applied == [KEY] and len(store.model_calls) == 1
+
+
+def test_D04_must_3_T217_below_the_persons_min_confidence_is_withheld_never_passed(tmp_path):
+    """[D04.must.3] An answer below the min_confidence the person set (here 0.80, the /admin default) is recorded as
+    withheld model_abstained, never passed; at or above it, it counts."""
+    params = {**PARAMS, "min_confidence": 0.8}
+    low, _ = check(tmp_path, panel("sv", "Testkula"), ScriptedModel({"Testkula": answer("permitted", 0.79)}),
+                   rules=[rule(params)])
+    assert low.withheld == [KEY] and low.passed == [] and low.findings[0]["reason_code"] == "model_abstained"
+    high, _ = check(tmp_path, panel("sv", "Testkula"), ScriptedModel({"Testkula": answer("prohibited", 0.8)}),
+                    rules=[rule(params)])
+    assert high.label_state == "action"
+
+
+def test_D04_must_2_T217_a_panel_language_without_its_own_examples_is_not_judged(tmp_path):
+    """[D04.must.2] The examples are per printed language: a Swedish panel is never judged with only German
+    examples (that would show the model another language). Withheld claim_not_evaluated, no model call."""
+    params = {**PARAMS, "examples": [{"lang": "de", "text": "Blaue Testkugel", "label": "prohibited"}]}
+    model = ScriptedModel({"Testkula": answer("permitted")})
+    res, store = check(tmp_path, panel("sv", "Testkula"), model, rules=[rule(params)])
+    assert res.withheld == [KEY] and res.findings[0]["reason_code"] == CLAIM_NOT_EVALUATED
+    assert model.calls == [] and store.model_calls == []
+
+
+def test_D04_must_4_T217_a_judgement_under_the_persons_params_carries_model_provenance_and_the_rule_key(tmp_path):
+    """[D04.must.4] A failure judged with the person's examples and min_confidence is a model_judgement finding under
+    the rule's own key, with its confidence and model call."""
+    model = ScriptedModel({"Grön testkula": answer("prohibited", 0.9)})
+    res, _ = check(tmp_path, panel("sv", "Grön testkula"), model)
+    [f] = res.findings
+    assert (f["rule_key"], f["provenance"], f["confidence"]) == (KEY, "model_judgement", 0.9) and f["model_call_id"]
+
+
+def test_D04_fail_2_T217_model_unavailable_with_a_persons_params_is_withheld(tmp_path):
+    """[D04.fail.2] With complete params and no provider, the claim rule is withheld model_unavailable."""
+    res, _ = check(tmp_path, panel("sv", "Testkula"), FakeProvider(fail=99))
+    assert res.withheld == [KEY] and res.findings[0]["reason_code"] == "model_unavailable"

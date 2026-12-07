@@ -94,7 +94,12 @@ def recorder(api=None, send=True):
     return rec
 
 
-def spec(min_confidence=0.7, examples=(), synthetic=False, key="TEST.T501.CLAIMS"):
+# T-217: a person's labelled examples, one per language these tests use (synthetic text, never a case's text).
+EXAMPLES = tuple({"lang": lang, "text": f"Synthetic example ({lang})", "label": "permitted"}
+                 for lang in ("da", "de", "en", "fi", "sv"))
+
+
+def spec(min_confidence=0.7, examples=EXAMPLES, synthetic=False, key="TEST.T501.CLAIMS"):
     return claims.RuleSpec.from_params(key, 1, "candidate", {
         "question": "Q?", "criteria": ["c1"], "examples": list(examples), "min_confidence": min_confidence},
         synthetic=synthetic)
@@ -127,14 +132,14 @@ def test_the_printed_string_reaches_the_model_unchanged_in_its_own_language(tmp_
     provider = ScriptedModel({text: answer("needs_evidence")})
     s = spec(examples=[{"lang": "sv", "text": "Med lax", "label": "permitted"},
                        {"lang": "de", "text": "Mit Lachs", "label": "permitted"},
-                       {"text": "Any language", "label": "prohibited"}])
+                       {"lang": "sv", "text": "Blå bitar", "label": "prohibited"}])
     r = claims.judge(make_models(tmp_path, provider), s, case(1, "needs_evidence", text))
     assert (r.predicted, r.agrees, r.model_id) == ("needs_evidence", True, "eu.judge")
     user = provider.calls[0]["user"]
     assert f'<data name="claim_text">\n{text}\n</data>' in user
     assert '<data name="panel_language">\nsv\n</data>' in user
     examples = json.loads(re.search(r'<data name="examples">\n(.*?)\n</data>', user, re.DOTALL).group(1))
-    assert [e["text"] for e in examples] == ["Med lax", "Any language"]      # never the German example
+    assert [e["text"] for e in examples] == ["Med lax", "Blå bitar"]         # never the German example
     assert "Mit Lachs" not in user and "translation" not in user
 
 
@@ -193,6 +198,11 @@ def test_the_committed_synthetic_set_is_marked_synthetic_and_tests_no_law():
     ({"question": "Q?", "criteria": "c", "min_confidence": 0}, "min_confidence"),
     ({"question": "Q?", "criteria": "c", "min_confidence": True}, "min_confidence"),
     ({"question": "Q?", "criteria": "c", "min_confidence": 0.7, "examples": [{"text": "x"}]}, "examples"),
+    # T-217: a person enters the examples, each in its printed language; a version without them is never judged.
+    ({"question": "Q?", "criteria": "c", "min_confidence": 0.7}, "examples"),
+    ({"question": "Q?", "criteria": "c", "min_confidence": 0.7, "examples": []}, "examples"),
+    ({"question": "Q?", "criteria": "c", "min_confidence": 0.7,
+      "examples": [{"text": "x", "label": "permitted"}]}, "examples"),
 ])
 def test_a_rule_without_complete_claim_judgement_params_is_refused(params, match):
     with pytest.raises(claims.RuleSpecInvalid, match=match):
@@ -349,19 +359,33 @@ def test_each_case_is_a_trace_holding_the_models_generation(tmp_path):
 
 # ── The command line ────────────────────────────────────────────────────────────────────────────────
 def test_cli_runs_the_synthetic_harness_and_prints_the_report(tmp_path, monkeypatch, capsys):
-    sets = claims.load_sets(claims.SYNTHETIC_DIR, ["sv", "de"], synthetic=True)
+    sets = claims.load_sets(claims.SYNTHETIC_DIR, ["en"], synthetic=True)
     script = {c.text: answer(c.label) for cs in sets.values() for c in cs}
     provider = ScriptedModel(script)
     monkeypatch.setattr(cli.models, "configure", lambda settings: make_models(tmp_path, provider))
     out = tmp_path / "report.json"
-    code = cli.main(["evals", "claims", "--synthetic", "--lang", "sv", "--lang", "de", "--out", str(out)])
+    code = cli.main(["evals", "claims", "--synthetic", "--lang", "en", "--out", str(out)])
     report = json.loads(capsys.readouterr().out)
     assert code == 0 and json.loads(out.read_text()) == report
     assert report["synthetic"] and not report["passed"] and report["complete"]
-    assert [(r["lang"], r["n"], r["agreement"], r["reasons"], r["note"]) for r in report["languages"]] == [
-        ("de", 3, 1.0, ["synthetic_set", "too_few_cases"], "synthetic harness cases, not law"),
-        ("sv", 4, 1.0, ["synthetic_set", "too_few_cases"], "synthetic harness cases, not law")]
+    assert [(r["lang"], r["agreement"], r["reasons"], r["note"]) for r in report["languages"]] == [
+        ("en", 1.0, ["synthetic_set", "too_few_cases"], "synthetic harness cases, not law")]
+    assert report["languages"][0]["n"] > 0
     assert report["models"] == ["eu.judge"] and report["langfuse"] == {"sent": False, "failures": 0}
+
+
+def test_D04_must_2_T217_a_language_the_rule_has_no_examples_in_is_not_measured_and_fails(tmp_path, monkeypatch,
+                                                                                         capsys):
+    """[D04.must.2] The synthetic rule's examples are English only: its Swedish and German cases are never judged
+    with English examples. No model call, reason no_examples, and the run is incomplete (exit 1)."""
+    sets = claims.load_sets(claims.SYNTHETIC_DIR, ["sv", "de"], synthetic=True)
+    provider = ScriptedModel({c.text: answer(c.label) for cs in sets.values() for c in cs})
+    monkeypatch.setattr(cli.models, "configure", lambda settings: make_models(tmp_path, provider))
+    code = cli.main(["evals", "claims", "--synthetic", "--lang", "sv", "--lang", "de"])
+    report = json.loads(capsys.readouterr().out)
+    assert code == 1 and not report["passed"] and not report["complete"] and provider.calls == []
+    assert [(r["lang"], r["n"], r["reasons"][0], {e["reason"] for e in r["excluded"]}) for r in report["languages"]] == [
+        ("de", 0, "no_examples", {"no_examples"}), ("sv", 0, "no_examples", {"no_examples"})]
 
 
 def test_cli_refuses_a_missing_set_with_exit_2(monkeypatch, capsys):
@@ -391,6 +415,45 @@ def test_the_rule_version_is_read_from_ref_and_never_a_rejected_or_other_shape(m
             assert reader.claim_rule("TEST.T501.NONE", None) is None
             raise psycopg.Rollback()
         assert pg.execute("select count(*) as n from ref.rules where rule_key like 'TEST.T501.%'").fetchone()["n"] == 0
+    finally:
+        pg.close()
+
+
+def test_K02_main_T217_the_harness_reads_the_examples_and_min_confidence_a_person_entered_on_acceptance():
+    """[K02.main] A claim candidate as T-213 extracts it (question and criteria) is accepted by a person through
+    app.accept_candidate with their labelled examples and min_confidence (#427); the harness reads exactly those.
+    Synthetic test data only (TEST.T217.*), rolled back."""
+    pg = connect_or_skip(connect, DSN)
+    user, person, source, cand = ("00000000-0000-4000-8217-0000000000f1", "10000000-0000-4000-8217-0000000000f1",
+                                  "60000000-0000-4000-8217-0000000000f1", "70000000-0000-4000-8217-0000000000f1")
+    value = {"extraction": {"found": True, "params": {"question": "Synthetic question?", "criteria": ["c"]},
+                            "article_ref": "Synthetic Act Art. 7", "excerpt": "Synthetic excerpt."},
+             "verified": True, "prompt_version": "test.v4"}
+    judgement = {"min_confidence": 0.8, "examples": [{"lang": "sv", "text": "Syntetiskt påstående", "label": "permitted"},
+                                                     {"lang": "de", "text": "Synthetische Angabe", "label": "prohibited"}]}
+    try:
+        with pg.transaction():
+            pg.execute("insert into auth.users (id, email) values (%s, 'sam@staff.test')", (user,))
+            pg.execute("insert into app.people (id, user_id, display_name, email) values (%s, %s, 'sam',"
+                       " 'sam@staff.test')", (person, user))
+            pg.execute("insert into ref.sources (id, kind, celex, title, url, language, licence, sha256, storage_path)"
+                       " values (%s, 'eurlex', 'TEST-T217', 'Synthetic act', 'https://example.test/t217', 'sv',"
+                       " 'eu_reuse', 'aa', 'eurlex/TEST-T217/sv/aa.xhtml')", (source,))
+            pg.execute("insert into ref.rule_candidates (id, source_id, article, proposed_rule_key, first_value,"
+                       " second_value, agree, decision) values (%s, %s, 'Art. 7', 'TEST.T217.READ', %s, %s, true,"
+                       " 'needs_review')", (cand, source, json.dumps(value), json.dumps(value)))
+            pg.execute("select set_config('request.jwt.claims', %s, true)", (json.dumps(
+                {"sub": user, "role": "authenticated", "app_metadata": {"nutrivo_staff": True}}),))
+            pg.execute("set local role authenticated")
+            pg.execute("select app.accept_candidate(%s, 'first', 'Synthetic claim rule', 'claim_judgement',"
+                       " 'claims_wording', 'EU', '{\"all\": []}', 'new_obligation', null, null, null, %s)",
+                       (cand, json.dumps(judgement)))
+            pg.execute("reset role")
+            got = claims.PgRuleReader(pg).claim_rule("TEST.T217.READ", None)
+            assert (got.version, got.status, got.min_confidence) == (1, "accepted", 0.8)
+            assert got.examples_for("sv") == [judgement["examples"][0]]
+            assert got.examples_for("de") == [judgement["examples"][1]] and got.examples_for("da") == []
+            raise psycopg.Rollback()
     finally:
         pg.close()
 

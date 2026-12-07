@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extraction, fixtureSummary, releaseBlockers, supersededBy, type CandidateLink, type DraftMember } from "./model";
-import { currentLinks, hasLinks, isStaff, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
+import { DEFAULT_MIN_CONFIDENCE, currentLinks, hasLinks, isStaff, judgementFromForm, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
 
 describe("/admin staff check (T-205)", () => {
   it("is staff only when app_metadata.nutrivo_staff is exactly true", () => {
@@ -184,5 +184,44 @@ describe("[T-221] superseded rule candidates", () => {
       kind: "refused",
       message: "Refused: a newer extraction supersedes this candidate (T-221): T-221: candidate x is superseded by candidate y",
     });
+  });
+});
+
+describe("[T-217] a claim rule's examples and min_confidence come from the accepting person (#427)", () => {
+  const rows = (entries: [string, string][]) => ({
+    getAll: (name: string) => entries.filter(([k]) => k === name).map(([, v]) => v),
+  });
+  const example = (lang: string, text: string, lbl: string): [string, string][] => [
+    ["example_lang", lang], ["example_text", text], ["example_label", lbl],
+  ];
+
+  it("[D04.must.1] the prefilled default is 0.80", () => {
+    expect(DEFAULT_MIN_CONFIDENCE).toBe(0.8);
+  });
+
+  it("[K02.main] reads min_confidence and the labelled examples per printed language", () => {
+    const form = rows([["min_confidence", "0.85"], ...example("sv", " Syntetiskt påstående ", "permitted"),
+      ...example("", "", ""), ...example("de", "Synthetische Angabe", "needs_evidence")]);
+    expect(judgementFromForm("claim_judgement", form)).toEqual({
+      ok: true,
+      judgement: { min_confidence: 0.85, examples: [
+        { lang: "sv", text: "Syntetiskt påstående", label: "permitted" },
+        { lang: "de", text: "Synthetische Angabe", label: "needs_evidence" },
+      ] },
+    });
+  });
+
+  it("[D04.must.1] refuses without examples, an incomplete example or a min_confidence outside (0, 1]", () => {
+    expect(judgementFromForm("claim_judgement", rows([["min_confidence", "0.8"]])).ok).toBe(false);
+    expect(judgementFromForm("claim_judgement", rows([["min_confidence", "0.8"], ...example("", "x", "permitted")])).ok).toBe(false);
+    expect(judgementFromForm("claim_judgement", rows([["min_confidence", "0.8"], ...example("sv", "x", "allowed")])).ok).toBe(false);
+    for (const mc of ["", "0", "1.2", "abc"]) {
+      expect(judgementFromForm("claim_judgement", rows([["min_confidence", mc], ...example("sv", "x", "permitted")])).ok).toBe(false);
+    }
+  });
+
+  it("[K02.must.1] sends nothing for any other shape", () => {
+    expect(judgementFromForm("mandatory_particular", rows([["min_confidence", "0.8"], ...example("sv", "x", "permitted")])))
+      .toEqual({ ok: true, judgement: null });
   });
 });

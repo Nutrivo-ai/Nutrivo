@@ -197,11 +197,16 @@ target × source. It never writes a rule.
   articles: a criterion copied from another paragraph of a named article (say Art. 13(3)(b)) also verifies, so the
   person reviewing checks that each criterion belongs to the paragraphs named. At least one criterion is required.
   The schema has no labelled `examples` and no `min_confidence`: the act prints neither and the model never supplies
-  them. T-213 is scoped to `question` and `criteria` (founder decision on #417, 1 Dec 2026); how a person supplies
-  `examples` and `min_confidence` is T-217. Until it lands, a version accepted from the extraction alone is
-  refused (`RuleSpecInvalid`): the harness exits 2, and in a check the evaluator reads the params before the threshold,
-  so the rule is withheld `evaluator_error` (reported to Sentry), never Clear, with no model call. Once `examples` and
-  `min_confidence` are present it is withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
+  them. T-213 is scoped to `question` and `criteria` (founder decision on #417, 1 Dec 2026). **T-217** (founder
+  decision on #427, 7 Dec 2026, option (a)): the accepting person enters the labelled `examples`, each with the
+  language it is printed in, and `min_confidence` in /admin/rules; `app.accept_candidate` takes them as `p_judgement`,
+  requires them for a claim_judgement rule, refuses them for any other shape, and refuses an extraction that already
+  holds either. /admin prefills `min_confidence` with **0.80**, the founder-set default, which the person can change
+  per rule. The examples are kept apart from the evaluation sets in `worker/evals/claims/`, so the harness score stays
+  honest. A version without both (accepted before T-217) is refused (`RuleSpecInvalid`): the harness exits 2, and in a
+  check the rule is withheld `evaluator_error` (reported to Sentry), never Clear, with no model call. A panel language
+  with no example of its own is withheld `claim_not_evaluated` (and fails the harness with `no_examples`). With both, the
+  rule is still withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
 - **Additive rules (T-212).** An `additive_condition` target is extracted from its act's named units like any other,
   with its own prompts (`additive_extraction_primary.v1`, `additive_extraction_secondary.v1`) and a second data block:
   the distinct species strings of the `ref.feed_additives` rows written from the newest stored register pull (rows
@@ -331,7 +336,9 @@ called under the person's own session, so the database names them as the decider
 - **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above. Accepting asks
   for the extraction checked against the text plus what the extraction does not hold; applicability has no default.
   The term links (D-31, T-211) follow the rule's shape and are chosen from the accepted register, each term showing
-  the languages it has an accepted entry in. They are optional, and a rule without them is withheld. Below the queue,
+  the languages it has an accepted entry in. They are optional, and a rule without them is withheld. A
+  claim_judgement rule also asks for its labelled examples (printed language, text exactly as printed, label) and
+  `min_confidence`, prefilled with 0.80 (T-217); it is not accepted without them. Below the queue,
   **Accepted rules: term links** lists each rule's latest accepted version with its links. "Change the term links"
   saves a new editorial version through `app.relink_rule`, which then needs its own fixtures and takes effect from
   the next release. Refusals, P0048 included, show the database's reason. Below it, **Accepted rules: proposed

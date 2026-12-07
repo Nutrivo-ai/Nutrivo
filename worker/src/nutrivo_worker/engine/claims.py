@@ -30,7 +30,7 @@ from .core import DATA_MISSING, EVALUATOR_ERROR, RuleContext, RuleResult, TextLi
 
 log = get_logger(__name__)
 
-CLAIM_NOT_EVALUATED = "claim_not_evaluated"   # no harness threshold record for the rule version and language
+CLAIM_NOT_EVALUATED = "claim_not_evaluated"   # no harness threshold record, or no example, for the version and language
 MODEL_ABSTAINED = "model_abstained"
 FAILING = frozenset({"prohibited", "needs_evidence"})
 
@@ -108,6 +108,10 @@ def claim_judgement(ctx: RuleContext) -> RuleResult:
         return RuleResult("withheld", DATA_MISSING)
     if ctx.node.languages and lang not in ctx.node.languages:
         return RuleResult("not_applicable")          # a market's claims are judged on its own language panels
+    if not spec.examples_for(lang):
+        # T-217: no example printed in this language, so the model would be shown another language's (BE-22): not
+        # judged, and never Clear.
+        return RuleResult("withheld", CLAIM_NOT_EVALUATED)
     thresholds = ctx.claim_thresholds or NoThresholdRecords()
     if not thresholds.passed(rule.rule_key, rule.version, lang):
         return RuleResult("withheld", CLAIM_NOT_EVALUATED)
