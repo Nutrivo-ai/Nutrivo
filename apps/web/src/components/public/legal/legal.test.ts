@@ -28,6 +28,16 @@ describe("Legal 2.0 documents", () => {
     expect(LEGAL_DOCS[key].kicker).toContain(LEGAL_VERSION);
   });
 
+  it("names a transfer safeguard for every sub-processor in Annex III", () => {
+    const table = LEGAL_DOCS["sub-processors"].sections.find((s) => s.table)?.table;
+    expect(table?.head.at(-1)).toBe("Transfer safeguard");
+    expect(table?.rows.length).toBeGreaterThan(0);
+    for (const row of table?.rows ?? []) {
+      expect(row.length, row[0]).toBe(table?.head.length);
+      expect(row.at(-1)?.trim(), row[0]).toMatch(/Standard Contractual Clauses|Data Privacy Framework/);
+    }
+  });
+
   it.each(LEGAL_ORDER)("%s has no drafting marker, counsel question or note about draft 1.0", (key) => {
     const t = text(LEGAL_DOCS[key]);
     for (const marker of ["[OPEN", "OPEN:", "BUILD BEFORE LAUNCH", "Open points", "Questions for counsel", "Changed from draft", "draft 1.0", "Draft 1.0", "Draft for review", "counsel", "TODO"]) {
