@@ -33,7 +33,7 @@ specification's three rules on this exactly.
 
 ## Layout
 Desktop designs at 1600 px; document pages have a minimum width of 1120 px; phone layouts for reading results;
-tablet is the desktop layout reflowed. Interface in English.
+tablet is the desktop layout reflowed. Interface in English, German, French and Spanish (D-43).
 
 ## Component kit (milestone 1)
 StateBadge (four states with glyphs) · ProvenanceTag · CitationLink · GapLink · Panel · DataTable · ArtworkViewer

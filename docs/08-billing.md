@@ -30,9 +30,12 @@ Copied from the Priced Ladder on 3 Nov 2026. `config/pricing.ts` holds the same 
 | Standard | 30 | 5 | €4,990 | region €199 / €1,990 · recipe €12 / €120 · editor €50 / €500 |
 | Advanced | no limit | no seat check | from €9,990 | — |
 
-**Regions at launch (D-03, 3 Nov 2026).** Only the EU region exists. Every plan shows the EU; Standard and Advanced
-say that more regions are added as they launch (UK first, planned Q1 2027). The region add-on cannot be bought until a
-second region is released. Prices do not change.
+**Regions (D-43, 7 Dec 2026).** Each region is priced as one: EU + NO + CH and UK in 1.0, USA in 2.0, APAC in 3.0.
+The EU region is released first; until the UK is released, every plan shows the EU, Standard and Advanced say that more
+regions are added as they launch, and the region add-on cannot be bought. Once the UK is released the add-on is offered on
+Standard, and Advanced holds EU and UK (and USA from 2.0). Prices do not change; UK customers pay in EUR until a GBP
+catalogue is decided (D-43). Was (D-03, 3 Nov 2026): only the EU
+region, UK first, planned Q1 2027.
 
 ## Stripe mapping
 One product per plan; one price per currency and term (EUR at launch; GBP and USD later as separate catalogue rows,
