@@ -113,7 +113,7 @@ export const GROUPS: Group[] = [
   { n: "05", id: "trust", k: "Data, security and trust", qs: [
     // Omitted (decision): "In the European Union, in Ireland." Hosting is Frankfurt (D-02).
     // Omitted (no source): "The current list of sub-processors is published in our data processing agreement, and we
-    // give thirty days' notice before adding or replacing one." The DPA is a draft pending counsel (D-20).
+    // give thirty days' notice before adding or replacing one." Not yet re-added since the DPA was published (legal 2.x).
     { slug: "where-is-my-data-held", bar: C.accent, q: "Where is my data held?",
       a: "We do not move it outside the European Economic Area for hosting or for backup." },
     // Omitted (no source): "Your material is never used to train models for the benefit of other customers, and our

@@ -647,12 +647,13 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
 ### Legal 2.0 (founder, 1 Dec 2026)
 - **Decision.** Alex Baumann, 1 Dec 2026: "go live with clean versions of all [legal documents]. We will update them
   as we go." Both founders confirmed the liability cap. The texts are the founder's draft 2.0 of 1 Dec 2026, cleaned so
-  that they promise nothing the product does not do today. They have **not** been reviewed by counsel (docs/21 §8 still
-  asks for that before launch) and are updated as we go: a changed text gets a new version and date (`LEGAL_VERSION`
+  that they promise nothing the product does not do today. They have **not** been reviewed by counsel; since 6 Dec 2026 that
+  is no longer a launch gate (D-20, docs/21 §8), and they are updated as we go: a changed text gets a new version and date (`LEGAL_VERSION`
   in `apps/web/src/components/public/legal/types.ts`).
-- **Published.** Six documents, each "Version 2.1 · 1 December 2026" (2.1: the cookie notice, privacy policy and
+- **Published.** Six documents, each "Version 2.2 · 6 December 2026" (2.1: the cookie notice, privacy policy and
   sub-processor list say analytics and error monitoring store nothing on the device, D-39; the footer's Sub-processors
-  links /legal/sub-processors), in one legal nav: `/legal/terms` (Terms of
+  links /legal/sub-processors. 2.2: the sub-processor list names each vendor's contracting entity and transfer safeguard,
+  from the founder's vendor-DPA tracker of 6 Dec 2026, and DPA 6.5 and privacy 5.3 state how transfers are covered), in one legal nav: `/legal/terms` (Terms of
   Service), `/legal/dpa` (Data Processing Agreement with Annexes I–III), `/legal/privacy` (Privacy Policy),
   `/legal/sub-processors` (Sub-processor list, DPA Annex III), `/legal/cookies` (Cookie notice: only "What runs today")
   and `/legal/imprint` (Company information, read from `lib/public/company.ts`). The data modules sit in

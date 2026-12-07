@@ -36,9 +36,9 @@ channel is authorised); the four Edge Functions; and every Next.js route handler
 Afterwards a digest of everything A owns must be unchanged and no row, queue message or object outside A may carry
 one of A's ids. A new exposed table, RPC, bucket, published table or dynamic route is swept without editing the spec;
 one it cannot attribute to a tenant or aim at fails it until it is given a tenant column, a seed row or a commented
-`ALLOW` entry. Findings so far: none that exposes A's data. Two are recorded: `app.invite_member` stores
-`p_scope_family_ids` from another workspace (`app.change_member` refuses them; integrity only, pinned by a
-`test.fail` and listed in `KNOWN_FINDINGS` until fixed), and Realtime tells a subscriber with no select privilege
+`ALLOW` entry. Findings so far: none that exposes A's data. `app.invite_member` stored `p_scope_family_ids` from another
+workspace (integrity only); migration `20261206195818` fixed it, so the sweep now asserts the refusal. One is
+recorded and allowed: Realtime tells a subscriber with no select privilege
 (anon) that *some* change happened on `app.jobs`, as a 401 event with no row in it (timing only, no content).
 
 **Public verification (I04, T-406).** The `verify` Edge Function holds the anon key only, never the service role, so
@@ -187,10 +187,14 @@ Retention periods follow the Workspace Settings design.
 its policy link the privacy page). `privacy@nutrivo.ai` stays for privacy and legal requests. Its `Expires` is about a
 year ahead; the unit test fails 30 days before it passes, so it is moved forward in time.
 
-## Sub-processors as deployed (update the DPA draft)
-Supabase (AWS eu-central-1) · AWS Bedrock (EU Regions, through the EU geo profile; D-02) · AWS SES (eu-central-1) ·
-Stripe · Vercel (functions in Frankfurt) · Render (Frankfurt) · Sentry (EU, Frankfurt) · PostHog (EU, Frankfurt) ·
-Langfuse (EU, Ireland). Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
+## Sub-processors as deployed (DPA Annex III, /legal/sub-processors)
+Supabase, Supabase Pte. Ltd. (AWS eu-central-1) · AWS Bedrock, AWS EMEA SARL (EU Regions, through the EU geo profile;
+D-02) · AWS SES, AWS EMEA SARL (eu-central-1) · Stripe, Stripe Payments Europe, Ltd. · Vercel, Vercel Inc. (functions in
+Frankfurt) · Render, Render Services, Inc. (Frankfurt) · Sentry, Functional Software, Inc. (EU, Frankfurt) · PostHog,
+PostHog, Inc. (EU, Frankfurt) · Langfuse, ClickHouse, Inc. (EU, Ireland). Entities from the founder's vendor-DPA
+tracker, 6 Dec 2026 (D-17). Transfer safeguards, each from the vendor's own DPA (same tracker): EU SCCs only for
+Supabase, AWS and Vercel; the EU–US Data Privacy Framework with SCCs for Render (SCCs as fallback), Sentry, PostHog,
+Stripe and Langfuse (whose DPA is not yet signed). Published in Annex III, DPA 6.5 and privacy 5.3. Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
 do not use is a contractual problem.
 
 ## Before the first paid contract

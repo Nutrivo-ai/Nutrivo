@@ -70,12 +70,14 @@
 
   | Check | Proves | Required in |
   |---|---|---|
-  | `bedrock-profiles` | `AWS_REGION` and every Region each `BEDROCK_MODEL_*` profile lists (`GetInferenceProfile`) are among the six of D-02; an in-Region `anthropic.*` id counts as `AWS_REGION` | dev, staging, prod |
+  | `bedrock-profiles` | `AWS_REGION` and every Region each `BEDROCK_MODEL_*` profile lists (`GetInferenceProfile`) are among the six of D-02; an in-Region `anthropic.*` id counts as `AWS_REGION`. In staging and prod every `BEDROCK_MODEL_*` must be an `eu.` profile | dev, staging, prod |
   | `bedrock-retention` | Bedrock data retention (`GetAccountDataRetention`) is `none` in each of those Regions (D-11). It only reads; a founder sets the mode | staging, prod (a warning in dev) |
+  | `bedrock-quota` | Each configured `eu.` model's EU cross-Region tokens-per-minute quota (Service Quotas, `AWS_REGION`) is found and above 0; in-Region ids are not checked. Matched by name, so confirm on the first run that it lists the expected quotas (docs/07) | none: a warning in every env |
   | `supabase-grants` | Over `DATABASE_URL` in a read-only transaction: no INSERT, UPDATE, DELETE or TRUNCATE for anon or authenticated on any table or view in `app` or `ref`, none through default privileges on new tables, and no `pgmq_public` schema (D-26) | staging, prod |
   | `anthropic` | In staging and prod, `ANTHROPIC_API_KEY` and every `ANTHROPIC_MODEL_*` are unset (D-11); in dev, the key is valid | staging, prod |
 
-  The AWS identities need `bedrock:GetInferenceProfile` and `bedrock:GetAccountDataRetention` for these.
+  The AWS identities need `bedrock:GetInferenceProfile` and `bedrock:GetAccountDataRetention` for these, and
+  `servicequotas:ListServiceQuotas` (read only) for `bedrock-quota`; without it that check warns and names the permission.
 - The worker refuses to start (exit 2) when `NUTRIVO_ENV` is staging or prod and `ANTHROPIC_API_KEY` or any
   `ANTHROPIC_MODEL_*` is set (D-11). The error names the variable, never its value.
 - Stripe keys are test mode in dev and staging, and live only in prod after gate G8.
