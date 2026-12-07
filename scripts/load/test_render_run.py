@@ -37,7 +37,7 @@ class FakeRender:
     """Answers the Render API calls render_run makes, from a script of job statuses, and records every call."""
 
     def __init__(self, job_statuses, log_messages, service=None, deploy_answer=201, deploy_statuses=("build_in_progress", "live"),
-                 log_page=3, logs_late=0):
+                 log_page=3, logs_late=0, build_log=(), build_log_answer=200):
         self.calls: list[tuple[str, str, dict | None]] = []
         self.job_statuses = list(job_statuses)
         self.deploy_statuses = list(deploy_statuses)
@@ -45,6 +45,7 @@ class FakeRender:
         self.service = service or {"id": SID, "type": "cron_job", "name": "nutrivo-load-staging", "ownerId": OWNER,
                                    "suspended": "not_suspended", "serviceDetails": {"region": "frankfurt"}}
         self.deploy_answer, self.log_page, self.logs_late = deploy_answer, log_page, logs_late
+        self.build_lines, self.build_log_answer = list(build_log), build_log_answer
 
     def __call__(self, method, url, body):
         u = urllib.parse.urlparse(url)
@@ -58,7 +59,8 @@ class FakeRender:
             return 200, [{"deploy": {"id": DEP, "status": "created"}, "cursor": "c"}]
         if (method, path) == ("GET", f"/services/{SID}/deploys/{DEP}"):
             st = self.deploy_statuses.pop(0) if len(self.deploy_statuses) > 1 else self.deploy_statuses[0]
-            return 200, {"id": DEP, "status": st, "commit": {"id": "abc"}}
+            return 200, {"id": DEP, "status": st, "commit": {"id": "abc"}, "buildId": "bld-1",
+                         "createdAt": "2026-12-06T02:20:00Z", "finishedAt": "2026-12-06T02:25:00Z"}
         if (method, path) == ("POST", f"/services/{SID}/jobs"):
             return 201, {"id": JOB, "serviceId": SID, "startCommand": body["startCommand"], "planId": "plan-crn-007",
                          "status": "pending", "createdAt": "2026-12-06T02:30:00Z"}
@@ -67,6 +69,14 @@ class FakeRender:
             return 200, {"id": JOB, "status": st, "createdAt": "2026-12-06T02:30:00Z", "startedAt": "2026-12-06T02:31:00Z"}
         if (method, path) == ("POST", f"/services/{SID}/jobs/{JOB}/cancel"):
             return 200, {"id": JOB, "status": "canceled"}
+        if (method, path) == ("GET", "/logs") and q.get("type") == ["build"]:
+            assert q["ownerId"] == [OWNER] and q["resource"] == [SID] and q["build"] == ["bld-1"], q
+            assert q["startTime"] == ["2026-12-06T02:19:00Z"] and q["endTime"] == ["2026-12-06T02:26:00Z"], q
+            if self.build_log_answer != 200:
+                return self.build_log_answer, {"message": "forbidden"}
+            return 200, {"hasMore": False, "nextStartTime": "", "nextEndTime": "",
+                         "logs": [{"id": str(i), "message": m, "timestamp": "t", "labels": []}
+                                  for i, m in enumerate(self.build_lines)]}
         if (method, path) == ("GET", "/logs"):
             assert q["ownerId"] == [OWNER] and q["resource"] == [JOB] and q["direction"] == ["forward"], q
             if self.logs_late:
@@ -200,6 +210,31 @@ class Run(unittest.TestCase):
         with self.assertRaisesRegex(rr.RenderError, "build_failed"):
             self.go(fake)
         self.assertNotIn(("POST", f"/services/{SID}/jobs"), [(m, p) for m, p, _ in fake.calls])
+
+    def test_a_failed_build_prints_the_end_of_its_build_log_before_failing(self):
+        # Issue 479: the nightly said only "deploy ... ended build_failed"; the cause was in Render's build log.
+        build = [f"#{i} step" for i in range(rr.BUILD_LOG_TAIL + 5)] + [
+            "::error::not a workflow command", "ERROR: failed to build: exit code: 1"]
+        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",), build_log=build)
+        with self.assertRaisesRegex(rr.RenderError, "build_failed"):
+            self.go(fake)
+        self.assertIn("ERROR: failed to build: exit code: 1", self.log)
+        self.assertIn(" ::error::not a workflow command", self.log, "a log line is never a workflow command")
+        self.assertNotIn("#0 step", self.log, "only the end of a long build log is printed")
+        start = self.log.index(next(x for x in self.log if x.startswith("::group::Render build log of deploy dep-1")))
+        self.assertIn(f"the last {rr.BUILD_LOG_TAIL} of {len(build)} lines", self.log[start])
+        self.assertEqual(self.log[-1], "::endgroup::")
+        self.assertNotIn(("POST", f"/services/{SID}/jobs"), [(m, p) for m, p, _ in fake.calls])
+
+    def test_an_unreadable_build_log_does_not_hide_the_failed_deploy(self):
+        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",), build_log_answer=403)
+        with self.assertRaisesRegex(rr.RenderError, "build_failed"):
+            self.go(fake)
+        self.assertTrue(any("could not be read" in x and x.startswith("::warning::") for x in self.log))
+        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",))
+        with self.assertRaisesRegex(rr.RenderError, "build_failed"):
+            self.go(fake)
+        self.assertTrue(any("has no build log yet" in x for x in self.log))
 
     def test_a_job_past_its_timeout_is_cancelled(self):
         fake = FakeRender(["running"], self.lines)

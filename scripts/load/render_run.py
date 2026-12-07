@@ -24,8 +24,9 @@ https://api-docs.render.com/openapi/render-public-api-1.json:
                                             its environment (https://render.com/docs/one-off-jobs)
   GET  /services/{id}/jobs/{jobId}          retrieve-job: status pending | running | succeeded | failed | canceled
   POST /services/{id}/jobs/{jobId}/cancel   cancel-job
-  GET  /logs?ownerId&resource&direction&startTime&endTime&limit
-                                            list-logs: {hasMore, nextStartTime, nextEndTime, logs[{message, ...}]}
+  GET  /logs?ownerId&resource&direction&startTime&endTime&limit[&type=build&build=<buildId>]
+                                            list-logs: {hasMore, nextStartTime, nextEndTime, logs[{message, ...}]};
+                                            with type=build and the deploy's buildId, the build's own log
 A cron job's own run (POST /cron-jobs/{id}/runs) has no retrieve endpoint in the API, so its status could not be
 polled: the one-off job can, and its logs are filtered by its id (a log resource "is the id of a server, cronjob, job").
 """
@@ -60,10 +61,19 @@ ALLOWED = re.compile(r"^(LOAD\.md|load\.xml|load/[A-Za-z0-9_.-]+\.json)$")
 DEPLOY_OK = {"live"}
 DEPLOY_FAILED = {"deactivated", "build_failed", "update_failed", "canceled", "pre_deploy_failed"}
 JOB_DONE = {"succeeded", "failed", "canceled"}
+BUILD_LOG_TAIL = 200            # lines of a failed build's log printed in the nightly: the error is at its end
 
 
 class RenderError(RuntimeError):
     pass
+
+
+class DeployFailed(RenderError):
+    """A deploy that ended without going live; carries the deploy so its build log can be read back."""
+
+    def __init__(self, message: str, deploy: dict):
+        super().__init__(message)
+        self.deploy = deploy
 
 
 # --- emit (inside the Render job) -----------------------------------------------------------------------------------
@@ -222,7 +232,7 @@ class Render:
             if st in DEPLOY_OK:
                 return dep  # type: ignore[return-value]
             if st in DEPLOY_FAILED:
-                raise RenderError(f"deploy {dep_id} ended {st}")
+                raise DeployFailed(f"deploy {dep_id} ended {st}", dep if isinstance(dep, dict) else {"id": dep_id})
             if self.clock() - started > timeout_s:
                 raise RenderError(f"deploy {dep_id} was not live after {int(timeout_s)} s (last status {st})")
             self.sleep(every_s)
@@ -250,11 +260,12 @@ class Render:
                 raise TimeoutError(f"job {job_id} did not finish within {int(timeout_s)} s (last status {st})")
             self.sleep(every_s)
 
-    def logs(self, owner: str, resource: str, start: str, end: str, max_pages: int = 1000) -> list[str]:
+    def logs(self, owner: str, resource: str, start: str, end: str, max_pages: int = 1000,
+             filters: dict | None = None) -> list[str]:
         """Every log message of one resource between start and end, oldest first, following hasMore."""
         out: list[str] = []
         query = {"ownerId": owner, "resource": [resource], "direction": "forward", "startTime": start,
-                 "endTime": end, "limit": 100}
+                 "endTime": end, "limit": 100, **(filters or {})}
         for _ in range(max_pages):
             page = self.call("GET", "/logs", query=query)[1]
             assert isinstance(page, dict)
@@ -262,7 +273,18 @@ class Render:
             if not page.get("hasMore"):
                 return out
             query = {**query, "startTime": page["nextStartTime"], "endTime": page["nextEndTime"]}
-        raise RenderError(f"the job's logs ran past {max_pages} pages")
+        raise RenderError(f"the logs of {resource} ran past {max_pages} pages")
+
+    def build_log(self, owner: str, sid: str, dep: dict) -> list[str]:
+        """The build log of a deploy (list-logs, type=build, filtered by its buildId when Render gives one)."""
+        now = dt.datetime.now(dt.timezone.utc)
+        start = (parse_time(dep.get("createdAt")) or parse_time(dep.get("startedAt")) or now - dt.timedelta(hours=2))
+        end = parse_time(dep.get("finishedAt")) or now
+        filters: dict = {"type": ["build"]}
+        if dep.get("buildId"):
+            filters["build"] = [dep["buildId"]]
+        return self.logs(owner, sid, iso(start - dt.timedelta(minutes=1)), iso(end + dt.timedelta(minutes=1)),
+                         max_pages=200, filters=filters)
 
 
 def iso(t: dt.datetime) -> str:
@@ -279,6 +301,30 @@ def is_report_line(message: str) -> bool:
     return message.startswith((BEGIN, CHUNK, END))
 
 
+def plain(message: str) -> str:
+    """A Render log line as printed in the workflow log: never read as a workflow command (::error::, ::add-mask::)."""
+    return " " + message if message.lstrip().startswith("::") else message
+
+
+def show_build_log(render: "Render", owner: str, sid: str, err: DeployFailed, log: Callable[[str], None]) -> None:
+    """Print the end of a failed deploy's build log, so the nightly names the cause (issue 479: only build_failed)."""
+    dep_id = err.deploy.get("id")
+    try:
+        lines = render.build_log(owner, sid, err.deploy)
+    except RenderError as e:
+        log(f"::warning::render: the build log of deploy {dep_id} could not be read: {e}")
+        return
+    if not lines:
+        log(f"::warning::render: deploy {dep_id} has no build log yet; it is in the Render dashboard (Events)")
+        return
+    tail = lines[-BUILD_LOG_TAIL:]
+    cut = f", the last {len(tail)} of {len(lines)} lines" if len(lines) > len(tail) else ""
+    log(f"::group::Render build log of deploy {dep_id}{cut}")
+    for m in tail:
+        log(plain(m))
+    log("::endgroup::")
+
+
 def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = print) -> int:
     if not NONCE.match(a.nonce):
         raise ValueError(f"nonce {a.nonce!r} must match {NONCE.pattern}")
@@ -292,7 +338,11 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
         raise RenderError(f"{a.expect_name} is suspended")
     owner = svc["ownerId"]
     if a.deploy:
-        dep = render.deploy(a.service, a.deploy_timeout, a.poll, log)
+        try:
+            dep = render.deploy(a.service, a.deploy_timeout, a.poll, log)
+        except DeployFailed as err:
+            show_build_log(render, owner, a.service, err, log)
+            raise
         commit = (dep.get("commit") or {}).get("id") or ""
         log(f"render: deploy {dep.get('id')} live at commit {commit or 'unknown'}")
         if a.expect_commit and commit and commit != a.expect_commit:
@@ -336,7 +386,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
             if render.clock() > deadline:
                 for m in messages:
                     if not is_report_line(m):
-                        log(m)
+                        log(plain(m))
                 log(f"::error::render: {e}")
                 return 1
             render.sleep(a.poll)
@@ -344,7 +394,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
         log("::group::Render job output")
         for m in messages:
             if not is_report_line(m):
-                log(m)
+                log(plain(m))
         log("::endgroup::")
     out = Path(a.out)
     for stale in ("LOAD.md", "load.xml"):

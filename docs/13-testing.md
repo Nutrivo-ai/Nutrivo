@@ -85,6 +85,9 @@ floor p50 165 ms), so a budget measured the Atlantic, not Nutrivo. When the repo
 `scripts/load/render_run.py`, with the Render public API and staging's `RENDER_API_KEY`:
 1. checks the service is that cron job, in Frankfurt (never a worker, never production);
 2. deploys it (a cron job deploys its branch's latest commit: Render takes no commit id for one) and waits until live;
+   when the deploy fails (`build_failed` and the like) it prints the last 200 lines of that deploy's build log
+   (list-logs with `type=build` and the deploy's `buildId`) in a group of the job's log before failing, so the nightly
+   names the cause (issue 479 said only `build_failed`). Render's log lines never act as workflow commands (`::`).
 3. starts a one-off job of it, `scripts/load/render-job.sh <nonce>` (the nonce is the workflow run and attempt), which
    runs `run.sh staging` (allowed there by `LOAD_RUNNER=render` with Render's own `RENDER=true`) on the image
    `scripts/load/Dockerfile`: the official Playwright image at the lockfile's version, pinned by digest;

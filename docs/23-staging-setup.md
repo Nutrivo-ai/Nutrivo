@@ -125,4 +125,5 @@ the last step below is done, it keeps running on GitHub.
    schedule does. To go back to GitHub, set `LOAD_RUNNER` to anything else or run with `load_runner` = `github`.
 
 `staging-load` deploys the cron job's latest `main` commit, starts a one-off job of it with `RENDER_API_KEY` (§3), and
-reads the report back from the job's logs: no new secret, bucket or vendor.
+reads the report back from the job's logs: no new secret, bucket or vendor. If the image does not build, the
+`staging-load` log shows the end of Render's build log; the whole log is on the cron job's Events page in Render.
