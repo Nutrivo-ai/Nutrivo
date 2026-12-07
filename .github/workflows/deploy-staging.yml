@@ -30,10 +30,12 @@ jobs:
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       # docs/19: a failed staging deploy holds later deploys until it is fixed. A dispatch (a founder, by hand) may
       # deploy anyway, for example to try the fix before closing the issue.
       - name: No open staging incident
+        timeout-minutes: 3
         id: guard
         if: github.event_name == 'workflow_run'
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -44,7 +46,8 @@ jobs:
       # A deploy never switches staging under a running nightly (founder OK in session, 7 Dec 2026; #458): it waits for
       # nightly runs, queued or running, whose attempt started before this one, at most 290 min, then deploys with a
       # warning. 290 is enough: this step runs only once any earlier deploy in the group has finished, by when the
-      # nightly's own wait is over and at most about 90 + 150 + 10 min of it remain. The nightly waits the same way for
+      # nightly's own wait is over and, when no step hangs, at most about 95 + 155 + 10 min of it remain (a hung
+      # step there makes this one carry on with a warning). The nightly waits the same way for
       # an earlier deploy, so the two never wait for each other. Meanwhile a newer merge's run replaces any pending one
       # (one pending run per group), which is harmless: it deploys its own, newer commit.
       - name: Wait for an earlier nightly
@@ -53,6 +56,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: bash scripts/deploy/wait-for-earlier-runs.sh nightly.yml 290
       - uses: ./.github/actions/infisical
+        timeout-minutes: 5
         with:
           client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -60,11 +64,15 @@ jobs:
           domain: ${{ vars.INFISICAL_DOMAIN || 'https://app.infisical.com' }}
           env-slug: staging
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        timeout-minutes: 5
         with: { version: 2.120.0 }
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        timeout-minutes: 5
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        timeout-minutes: 5
         with: { version: 10 }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
         with: { node-version: 22 }
       - name: Database migrations (expand/contract only)
         id: database
@@ -112,6 +120,7 @@ jobs:
       # Only what went live is rolled back; the database never is (docs/18). A failed rollback fails this step. A
       # job that times out or is cancelled after a part went live is handled the same way.
       - name: Roll back
+        timeout-minutes: 15
         id: rollback
         if: (failure() || cancelled()) && (steps.worker.outcome == 'success' || steps.web.outcome == 'success')
         run: >
@@ -119,6 +128,7 @@ jobs:
           ${{ steps.web.outcome == 'success' && 'web' || '' }}
           ${{ steps.worker.outcome == 'success' && 'worker' || '' }}
       - name: Incident issue for the autopilot
+        timeout-minutes: 3
         # a deploy held back by an open incident is not a new incident; a failed dispatch while one is open adds to it
         if: (failure() || cancelled()) && steps.guard.outcome != 'failure'
         env: { GH_TOKEN: "${{ github.token }}" }

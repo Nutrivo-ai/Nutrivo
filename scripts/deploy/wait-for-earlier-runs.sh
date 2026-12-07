@@ -23,7 +23,7 @@ for attempt in 1 2 3 4 5; do
     break
   fi
   echo "::warning::lookup of this run failed ($attempt)"
-  sleep "$interval"
+  if [ "$attempt" -lt 5 ]; then sleep "$interval"; fi
 done
 if [ -z "$mine" ]; then echo "::warning::giving up after 5 failed lookups of this run, carrying on"; exit 0; fi
 deadline=$(( $(date +%s) + max_minutes * 60 ))
