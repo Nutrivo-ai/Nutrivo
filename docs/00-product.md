@@ -5,7 +5,7 @@ panel: what is compliant, what needs action, and what was not assessed and why. 
 citation and its provenance. Where no rule is held, the product says so instead of guessing.
 
 **Buyers.** Pet-food brands and manufacturers, co-packers and private-label owners; later, consultants managing
-several client workspaces (the Partner tier). Buyers work in English; checking happens in the printed language.
+several client workspaces (the Partner tier). Buyers work in English, German, French or Spanish (D-43); checking happens in the printed language.
 
 **What the designs promise, and the backend must keep** (Handoff §01 and §03):
 results per language panel; findings pinned to the artwork with measured character heights; registration modelled
@@ -21,8 +21,9 @@ The full table is in `docs/workflows/README.md`.
 
 | Area | At launch |
 |---|---|
-| Markets | EU region, with Sweden, Denmark, Finland and Germany as the first nodes (D-01). UK and US are not sold until encoded. |
-| Content | EU primary law (EUR-Lex) and the EU Register of Feed Additives only. FEDIAF and AAFCO material is not ingested (D-10). |
+| Markets | Two regions, each priced as one (D-43): EU + NO + CH (Sweden, Denmark, Finland and Germany first (D-01), then Norway and Switzerland) and UK (nodes UK-GB and UK-NI). A node is sold only once encoded. USA comes in 2.0 and APAC in 3.0. |
+| Content | EU primary law (EUR-Lex) and the EU Register of Feed Additives, plus the official primary law of UK-GB, UK-NI, NO and CH (D-43). FEDIAF and AAFCO material is not ingested (D-10). |
+| Interface | English, German, French and Spanish (D-43). Label panels are checked in en, sv, da, fi, de, nb, fr and it. |
 | Artwork | Vector print PDFs. Photos and flattened images are accepted but geometry on them is Not assessed. |
 | Checks | Mandatory particulars, composition and additives, prescribed wording, language, net-quantity figure height, registration state, general claims judgement (model, with abstention). |
 | Documents | Pinned PDF reports, share links, public verification. Signed certificates come after launch (database ready). |
@@ -31,4 +32,4 @@ The full table is in `docs/workflows/README.md`.
 ## After launch
 Signed certificates and signing grants (A08, I03) · the Compliance Worker (L01–L03, BE-43, deliberately after
 coverage is real) · search and saved views (F02) · user-started bulk re-check (F03) · SSO (A09) · Partner tier
-(N01, N03) · Worker proposals (E03) · UK and US regions · GBP and USD catalogues · OCR geometry for raster artwork.
+(N01, N03) · Worker proposals (E03) · US and APAC regions · GBP and USD catalogues · OCR geometry for raster artwork.
