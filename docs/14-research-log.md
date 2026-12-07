@@ -172,10 +172,11 @@ to Reg. 183/2005, which is not among the stored sources yet. The K02 term extrac
 these four; how they are detected is a founder decision (the T-214 issue). Only the English text was read here;
 each language's own text is read again when any detection is extracted.
 
-## Verified on 7 Dec 2026: sources for UK-GB, UK-NI, NO and CH (D-43)
+## Verified on 7 Dec 2026: sources for UK-GB, UK-NI, NO and CH
 Each identifier, title and URL below was fetched from the official publisher on 7 Dec 2026. This records where the
-law is published, not what it says; nothing here is a rule. The working notes, with every quote, are a comment on
-the PR that added this section. "Valid" is the publisher's latest point-in-time version.
+law is published, not what it says; nothing here is a rule. The working notes, with every quote, are in
+`content/research/2026-12-07-sources-uk-no-ch.md`. Mappings to the EU acts are the researcher's reading of titles and
+headings, to be confirmed in K02; applicability is not decided here. "Valid" is the publisher's latest point-in-time version.
 
 **UK-GB** (legislation.gov.uk; the UK version of EU-origin law, `eur`, kept with UK amendments since 31 Dec 2020)
 
@@ -195,8 +196,8 @@ and Enforcement); Wales WSI 2016/386 and 2016/387 (English and Welsh); Scotland 
 
 **UK-NI** (legislation.gov.uk). The Windsor Framework, Annex 2 ("Provisions of Union law referred to in Article
 5(4)"; `eut/withdrawal-agreement/attachment/1`), lists 767/2009, 2002/32, 1831/2003 and 183/2005 under heading 34
-"Feed – products and hygiene" and 76/211 under heading 13; s.7A of the EU (Withdrawal) Act 2018 gives it effect. So
-the EU versions (EUR-Lex, already stored) apply in NI. NI regulations: SR 2016/4 (Composition, Marketing and Use),
+"Feed – products and hygiene" and 76/211 under heading 13; s.7A of the EU (Withdrawal) Act 2018 gives it effect.
+Which acts apply in NI, and in which version, is for the content task (question 1). NI regulations: SR 2016/4 (Composition, Marketing and Use),
 SR 2016/5 (Hygiene, Sampling etc. and Enforcement), SR 2011/331 (Packaged Goods). 68/2013, 2017/2279 and 2020/354 are
 not named in the Annex as published there.
 
@@ -206,7 +207,7 @@ not named in the Annex as published there.
 |---|---|---|
 | 767/2009, 2017/2279, 68/2013, 2020/354 | FOR-2011-04-02-360, Forskrift om merking og omsetning av fôrvarer | 2025-03-19 |
 | 1831/2003 | FOR-2005-04-12-319, Forskrift om tilsetningsstoffer til bruk i fôrvarer | 2026-10-26 |
-| Dir 2002/32 (transposed in its § 6 and Vedlegg 1) | FOR-2002-11-07-1290, Forskrift om fôrvarer | 2026-11-12 |
+| Dir 2002/32 (by the researcher's reading, its § 6 and Vedlegg 1) | FOR-2002-11-07-1290, Forskrift om fôrvarer | 2026-11-12 |
 | 183/2005 | FOR-2010-01-14-39, Forskrift om fôrhygiene | 2016-03-14 |
 | Dir 76/211 | FOR-2021-06-16-2130, Forskrift om krav til nettoinnhold i ferdigpakninger | 2021-07-01 |
 
@@ -216,7 +217,7 @@ Norwegian (nb) only. Lovdata says its consolidations are not official; Norsk Lov
 
 | sources.yaml act | Swiss source | Consolidation in force |
 |---|---|---|
-| 767/2009, 1831/2003, 2002/32, 183/2005 (by chapter) | SR 916.307, Futtermittel-Verordnung (FMV) | 2025-01-01; next 2027-01-01 published |
+| 767/2009, 1831/2003, 2002/32, 183/2005 (by chapter heading, to be confirmed) | SR 916.307, Futtermittel-Verordnung (FMV) | 2025-01-01; next 2027-01-01 published |
 | Annex-level detail; references 68/2013, 2002/32, 1831/2003, 2020/354 by OJ citation | SR 916.307.1, Futtermittelbuch-Verordnung (FMBV) | 2026-06-01; next 2027-01-01 published |
 | Dir 76/211 | SR 941.204, Mengenangabeverordnung (MeAV), and SR 941.204.1 (MeAV-EJPD) | 2020-01-01; 2025-01-01 |
 
@@ -246,10 +247,12 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
 7. CH: whether excerpts next to findings in a paid product meet PublV Art. 49 ("veredelte Form", separation, the
    notice). Counsel.
 8. CH: ask the Federal Chancellery whether low-volume automated download from `/filestore/` is acceptable despite
-   robots.txt, or which channel is intended; until then CH is not fetched automatically. Founders.
+   robots.txt, or which channel is intended. Founders; their answer, and until then whether CH is fetched at all, goes
+   into docs/12.
 9. CH: FMBV refers to EU acts by OJ citation, so the referenced version is the law in CH (PublG Art. 15); which
    EUR-Lex text to store for CH. Counsel.
-10. The fetcher's User-Agent for legislation.gov.uk (the policy recommends contact details). Founders.
+10. The fetcher's User-Agent for legislation.gov.uk (the policy recommends contact details): a generic product contact
+    such as a role mailbox, never a person's details. Founders.
 
 ## Still to verify
 1. Counsel's confirmation that label checking is not a high-risk use (Annex III and Annex I).
