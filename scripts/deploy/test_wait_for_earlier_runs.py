@@ -14,7 +14,7 @@ path="$2"; expr="$4"
 echo "$path" >> "$FAKE_DIR/calls.log"
 case "$path" in
   */actions/runs/*) file="$FAKE_DIR/me.json";;
-  */actions/workflows/*/runs\?status=in_progress*)
+  */actions/workflows/*/runs\?*)
     n=$(grep -c 'workflows/' "$FAKE_DIR/calls.log"); file="$FAKE_DIR/runs-$n.json"
     [ -f "$file" ] || file="$(ls "$FAKE_DIR"/runs-*.json | sort -V | tail -1)";;
   *) echo "unexpected path $path" >&2; exit 2;;
@@ -22,11 +22,13 @@ esac
 jq -r "$expr" "$file"
 """
 
-ME = {"id": 500, "created_at": "2026-12-07T02:00:10Z"}
+# A re-run: created at 02:00, its current attempt started at 15:00.
+ME = {"id": 500, "created_at": "2026-12-07T02:00:10Z", "run_started_at": "2026-12-07T15:00:00Z"}
 
 
-def run_entry(run_id, created_at):
-    return {"id": run_id, "created_at": created_at, "html_url": f"https://github.com/o/r/actions/runs/{run_id}"}
+def run_entry(run_id, started_at, status="in_progress", created_at=None):
+    return {"id": run_id, "status": status, "run_started_at": started_at, "created_at": created_at or started_at,
+            "html_url": f"https://github.com/o/r/actions/runs/{run_id}"}
 
 
 class WaitForEarlierRuns(unittest.TestCase):
@@ -62,11 +64,11 @@ class WaitForEarlierRuns(unittest.TestCase):
         self.runs([])
         out = self.wait()
         self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertIn("no earlier deploy-staging.yml run in progress", out.stdout)
-        self.assertIn("/actions/workflows/deploy-staging.yml/runs?status=in_progress", self.polls()[0])
+        self.assertIn("no earlier deploy-staging.yml run queued or in progress", out.stdout)
+        self.assertIn("/actions/workflows/deploy-staging.yml/runs?per_page=50", self.polls()[0])
 
     def test_waits_for_an_earlier_run_until_it_ends(self):
-        earlier = run_entry(400, "2026-12-07T01:58:00Z")
+        earlier = run_entry(400, "2026-12-07T14:58:00Z")
         self.runs([earlier], [earlier], [])
         out = self.wait()
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -74,18 +76,37 @@ class WaitForEarlierRuns(unittest.TestCase):
         self.assertEqual(len(self.polls()), 3)
 
     def test_a_later_run_is_not_waited_for_so_two_runs_never_wait_for_each_other(self):
-        self.runs([run_entry(600, "2026-12-07T02:05:00Z")])
+        self.runs([run_entry(600, "2026-12-07T15:05:00Z")])
         out = self.wait()
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertNotIn("waiting", out.stdout)
         self.assertEqual(len(self.polls()), 1)
 
+    def test_queued_pending_and_waiting_runs_are_waited_for_and_completed_ones_are_not(self):
+        for status in ("queued", "pending", "waiting", "requested"):
+            with self.subTest(status=status):
+                self.runs([run_entry(400, "2026-12-07T14:58:00Z", status)], [])
+                self.assertIn("waiting for https://github.com/o/r/actions/runs/400", self.wait().stdout)
+                os.remove(os.path.join(self.dir, "calls.log"))
+        self.runs([run_entry(400, "2026-12-07T14:58:00Z", "completed")])
+        self.assertNotIn("waiting", self.wait().stdout)
+
+    def test_a_rerun_compares_attempt_start_times_not_creation(self):
+        # A deploy created at 14:30 is still running when this nightly, created at 02:00, is re-run at 15:00: it
+        # started first, so the re-run waits for it. By created_at it would look later and slip through.
+        self.runs([run_entry(400, "2026-12-07T14:30:00Z")], [])
+        self.assertIn("waiting for https://github.com/o/r/actions/runs/400", self.wait().stdout)
+        # And a run created before this one's first attempt but re-run after this attempt started is not waited for.
+        os.remove(os.path.join(self.dir, "calls.log"))
+        self.runs([run_entry(401, "2026-12-07T15:10:00Z", created_at="2026-12-07T01:00:00Z")])
+        self.assertNotIn("waiting", self.wait().stdout)
+
     def test_its_own_run_is_ignored(self):
-        self.runs([run_entry(500, "2026-12-07T01:00:00Z")])
+        self.runs([run_entry(500, "2026-12-07T14:00:00Z")])
         self.assertNotIn("waiting", self.wait().stdout)
 
     def test_after_the_limit_it_carries_on_with_a_warning_never_a_failure(self):
-        self.runs([run_entry(400, "2026-12-07T01:58:00Z")])
+        self.runs([run_entry(400, "2026-12-07T14:58:00Z")])
         out = self.wait(max_minutes="0")
         self.assertEqual(out.returncode, 0, out.stderr)
         self.assertIn("::warning::still in progress after 0 min, carrying on: https://github.com/o/r/actions/runs/400",

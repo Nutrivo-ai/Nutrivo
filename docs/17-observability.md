@@ -37,7 +37,7 @@ Every failure is seen within minutes, every model call can be explained later, a
   | `rate-counter-purge` | pg_cron `rate-counter-purge` → `rate_purge` job, deletes RPC rate counters older than two days (T-1103) | 02:53 daily | worker |
   | `alert-sweep` | pg_cron `alert-sweep` → `diff_fanout` sweep (J03, T-901) | 07:23 daily | worker |
   | `synthetic-smoke-prod` | workflow `synthetic.yml`, once `SYNTHETIC_ENABLED` (docs/22 §4) | every 15 min, margin 30 min; an issue after 2 missed or failed runs in a row, because GitHub often starts a `*/15` schedule 10–30 minutes late or drops a run | web |
-  | `nightly-staging` | workflow `nightly.yml`, its last job: ok only when the acceptance and load jobs passed; once `STAGING_DEPLOY_ENABLED` | 02:00 daily, margin 16 h (GitHub starts it 7.5–10 h late, then both jobs run in turn for up to 4 h); a failed night still reports at once, but a night that never runs surfaces only at 17:00 UTC | web |
+  | `nightly-staging` | workflow `nightly.yml`, its last job: ok only when the acceptance and load jobs passed; once `STAGING_DEPLOY_ENABLED` | 02:00 daily, margin 16 h (GitHub starts it 7.5–10 h late, then both jobs run in turn for up to about 5 h 10 min, including up to 70 min waiting for an earlier staging deploy); a failed night still reports at once, but a night that never runs surfaces only at 18:00 UTC | web |
   | `restore-drill-prod` | the restore drill (`restore-drill.yml`, T-1101), started by a founder; the workflow's own schedule (the 2nd) only opens a reminder issue | the 1st monthly, margin 14 days | web |
 
   A missed or error check-in opens an issue (category Cron), which the "Missed or failed cron" alert routes. Workflows

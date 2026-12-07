@@ -11,30 +11,22 @@ on:
 permissions: { contents: read, issues: write, actions: write }
 
 jobs:
-  # The nightly and a staging deploy never touch staging at the same time (founder OK in session, 7 Dec 2026; a deploy
-  # switching the Vercel alias mid-test failed the 6 Dec night, #458). Whichever started first goes first: this waits
-  # for deploy-staging runs that began before this run, at most 70 min (a deploy times out at 60), then carries on with
-  # a warning. deploy-staging waits the same way for a nightly that began before it.
-  wait-for-deploy:
-    if: vars.STAGING_DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    permissions: { contents: read, actions: read }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Wait for an earlier staging deploy
-        continue-on-error: true   # a failed lookup must not cost the night
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: bash scripts/deploy/wait-for-earlier-runs.sh deploy-staging.yml 70
-
   staging-acceptance:
     if: vars.STAGING_DEPLOY_ENABLED == 'true'      # staging exists from T-010 (gate G7)
-    needs: wait-for-deploy
     environment: staging                            # the staging Infisical identity is an environment secret
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 160   # up to 70 min waiting for an earlier deploy, then the suite (90)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The nightly and a staging deploy never touch staging at the same time (founder OK in session, 7 Dec 2026; a
+      # deploy switching the Vercel alias mid-test failed the 6 Dec night, #458). Whichever attempt started first goes
+      # first: this waits for deploy-staging runs, queued or running, whose attempt started before this one, at most
+      # 70 min (a deploy times out at 60), then carries on with a warning. deploy-staging waits the same way for an
+      # earlier nightly. A step, not a job, so "re-run failed jobs" checks again and a failed lookup skips nothing.
+      - name: Wait for an earlier staging deploy
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/deploy/wait-for-earlier-runs.sh deploy-staging.yml 70
       - uses: ./.github/actions/infisical
         with:
           client-id: ${{ secrets.INFISICAL_CLIENT_ID }}

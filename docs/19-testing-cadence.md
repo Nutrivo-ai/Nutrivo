@@ -37,11 +37,16 @@ in the task's PR, from that list.
 | Every 15 minutes after launch (once `SYNTHETIC_ENABLED`, T-1102) | Synthetic check of health, sign-in and verify (`scripts/synthetic/check.py`) inside the Sentry check-in `synthetic-smoke-prod` | Production | Alerts (docs/17) |
 
 ## The nightly acceptance run on staging
-- **Never during a staging deploy** (founder OK, 7 Dec 2026; #458). The nightly's first job waits for any
-  deploy-staging run that began before it (at most 70 min), and deploy-staging's first job waits for any nightly that
-  began before it (at most 300 min); whichever started first goes first, so the two never wait for each other. After
-  the limit each carries on with a warning (`scripts/deploy/wait-for-earlier-runs.sh`). No concurrency group: GitHub
-  keeps one pending run per group and a newer one cancels it.
+- **Never during a staging deploy** (founder OK, 7 Dec 2026; #458). The first step of `staging-acceptance` waits for
+  any deploy-staging run, queued or running, whose attempt started before its own (at most 70 min), and the `deploy`
+  job's first steps wait the same way for an earlier nightly (at most 290 min). Whichever attempt started first goes
+  first (`run_started_at`, which a re-run resets), so the two never wait for each other; after the limit each carries
+  on with a warning (`scripts/deploy/wait-for-earlier-runs.sh`). Being steps, not jobs, a "re-run failed jobs" checks
+  again and a failed lookup skips nothing. No concurrency group: GitHub keeps one pending run per group and a newer one
+  cancels it.
+- **So staging can trail main by up to about 5 h** while a nightly runs (it starts around 09:30–11:42 UTC). Every merge
+  still deploys, only later; when several merges land meanwhile, the newest run replaces the pending one and deploys
+  its own, newer commit, so intermediate commits are skipped rather than deployed one by one.
 - `make acceptance-staging` maps staging's canonical `SUPABASE_URL` and `SUPABASE_ANON_KEY` to the `NEXT_PUBLIC_*`
   names the specs read, so every spec gated only on `haveStack()` runs there (#343).
 - **Staging reads mail from the SES test inbox** (issue 85, decided 1 Dec 2026; resources in docs/23 §6). SES
