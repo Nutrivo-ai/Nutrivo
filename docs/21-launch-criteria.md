@@ -26,8 +26,9 @@ issue (T-1107).
 7. **Content.**
    - The launch ruleset is released and reviewed by an independent feed-law expert.
    - The public coverage page shows exactly the released coverage.
-8. **Legal.** Terms, DPA and privacy policy are reviewed by counsel, and the sub-processor list matches what is
-   deployed.
+8. **Legal.** Terms, DPA and privacy policy are published and true to the product today, and the sub-processor list
+   matches what is deployed, with a DPA in place with every vendor on it. Counsel review is not a launch gate (D-20,
+   founder, 6 Dec 2026); it follows when a lawyer is available.
 9. **Billing.**
    - Stripe live mode is proven with a real card and a refund.
    - Reverse charge and Swedish VAT invoices are verified.
