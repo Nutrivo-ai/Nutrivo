@@ -20,6 +20,8 @@ verify). New screens enter spec/screens.yaml only after G9, so the launch criter
 
 ## 1.1 · Interface in German, French and Spanish (D-38)
 
+Moved into 1.0 by D-43 (7 Dec 2026); see docs/11. Kept here for the record.
+
 | Item | What | Depends on |
 |---|---|---|
 | i18n | Strings extracted from the app, emails, report PDF chrome and public site; a language setting per person | G9 |
@@ -36,7 +38,7 @@ verify). New screens enter spec/screens.yaml only after G9, so the launch criter
 | Plan configurator | Markets, recipes and add-ons to a monthly price from config/pricing.ts | D-34 |
 | Nutrivo Expert: review | Send a report to the expert; staff queue; sign-off with name and date on the report and on /verify | D-35 accepted |
 | MCP server, read-only | Products, market state, findings, rule lookup; per-workspace tokens, rate limits, audit log, security review | D-36 |
-| UK | GB and NI as separate regimes, plus EEA and CH | accepted UK rules |
+| UK | GB and NI as separate regimes, plus EEA and CH | accepted UK rules (UK-GB, UK-NI, NO and CH moved into 1.0 by D-43; Iceland and Liechtenstein not decided) |
 
 ## 2.0 · US pet food (Q2 2027)
 

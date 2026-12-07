@@ -60,6 +60,8 @@ exactly this table, nothing more.
 EU core plus the language layers for Sweden, Denmark, Finland and Germany. Domains: mandatory particulars;
 composition and additives (the additive register); prescribed wording and general claims; language; net-quantity
 figure height; registration and establishment obligations for the four launch nodes (researched, dated, sourced).
+D-43 (7 Dec 2026) adds NO and CH to the EU region and the UK as its own region with the nodes UK-GB and UK-NI (NO, then UK, then CH), from their official sources (legislation.gov.uk, Lovdata,
+Fedlex) by the same method, with term layers in nb, fr and it. Each node is released once its rules are accepted.
 
 ## Fetching the official texts (T-201)
 `nutrivo sources fetch` (worker) reads `content/sources.yaml`, finds each act's latest consolidated version dated on or
@@ -156,10 +158,10 @@ target × source. It never writes a rule.
   param therefore supersedes every candidate of that shape on the next run.
   The run writes a new candidate row, with `first_value.supersedes` naming the old row's id (run metadata beside
   the model's `extraction`, never compared by K02), and reports
-  `supersedes:<old id>`. The old row is never edited and keeps its decision; an open one stays in the queue and **the reviewer rejects it**, and tells
-  it apart by its older `created_at`, its `first_value.prompt_version` and the newer row's `supersedes`.
-  `app.accept_candidate` does not yet refuse a superseded row; that guard is T-221 (decided on #419; db and web,
-  outside T-215's lanes). A run reads a key's newest row by `created_at`.
+  `supersedes:<old id>`. The old row is never edited and keeps its decision. An open one stays in the queue, where
+  /admin/rules marks it Superseded, links the newer candidate and offers no Accept; `app.accept_candidate` refuses
+  it with P0052 (T-221, decided on #419), so the reviewer has nothing to do with it and reviews the newer row.
+  A run reads a key's newest row by `created_at`.
   It keeps everything v4 and v3 added. v4 (T-213) adds claim_judgement (below). v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list

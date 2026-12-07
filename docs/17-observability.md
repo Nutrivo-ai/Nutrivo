@@ -37,7 +37,7 @@ Every failure is seen within minutes, every model call can be explained later, a
   | `rate-counter-purge` | pg_cron `rate-counter-purge` → `rate_purge` job, deletes RPC rate counters older than two days (T-1103) | 02:53 daily | worker |
   | `alert-sweep` | pg_cron `alert-sweep` → `diff_fanout` sweep (J03, T-901) | 07:23 daily | worker |
   | `synthetic-smoke-prod` | workflow `synthetic.yml`, once `SYNTHETIC_ENABLED` (docs/22 §4) | every 15 min, margin 30 min; an issue after 2 missed or failed runs in a row, because GitHub often starts a `*/15` schedule 10–30 minutes late or drops a run | web |
-  | `nightly-staging` | workflow `nightly.yml`, its last job: ok only when the acceptance and load jobs passed; once `STAGING_DEPLOY_ENABLED` | 02:00 daily, margin 5 h | web |
+  | `nightly-staging` | workflow `nightly.yml`, its last job: ok only when the acceptance and load jobs passed; once `STAGING_DEPLOY_ENABLED` | 02:00 daily, margin 19 h (GitHub starts it 7.5–10 h late, then both jobs run in turn for up to about 8 h 40 min at worst, each including up to 130 min waiting for earlier staging deploys); a failed night still reports at once, but a night that never runs surfaces only at 21:00 UTC | web |
   | `restore-drill-prod` | the restore drill (`restore-drill.yml`, T-1101), started by a founder; the workflow's own schedule (the 2nd) only opens a reminder issue | the 1st monthly, margin 14 days | web |
 
   A missed or error check-in opens an issue (category Cron), which the "Missed or failed cron" alert routes. Workflows
@@ -79,10 +79,26 @@ Every failure is seen within minutes, every model call can be explained later, a
   `/api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`. Nothing uses the v3 ingestion API, which
   Langfuse Cloud retires on 2026-11-16, or the retired v3 trace reads. Langfuse's AI features stay off in the
   organisation (issue #17).
-- **Traces.** One trace per job (`job:<kind>:<id>`), or per unit of content work run from the CLI
+- **Traces.** One trace per job that calls a model (`job:<kind>:<id>`), or per unit of content work run from the CLI
   (`content:extract:<rule_key>:<source_id>`, docs/12), and one generation per model call: model id, prompt version,
   input hash, tokens, cost, latency. The trace id is derived from the job, so retries of a job share one trace. The
   same ids go to `app.model_calls`.
+  - The job's span is opened by its first model call and ends with the job, so a job that calls no model (email,
+    export, report PDF, scan, billing, sweeps) sends nothing to Langfuse; Sentry still has its `job:<kind>`
+    transaction. A job that fails after a call marks its span `ERROR` with the exception type only.
+  - Only the SDK's own spans are exported (`should_export_span=is_langfuse_span`): spans from any other
+    OpenTelemetry instrumentation never reach Langfuse.
+- **Volume.** Langfuse counts traces, observations and scores as units, per organisation, so every environment's
+  keys draw on one quota (docs/14-research-log.md, Langfuse Cloud). A job that calls a model costs its trace, its job span and one
+  generation per call; a job that calls none costs nothing. `LANGFUSE_SAMPLE_RATE` (not a secret, 0.0 to 1.0,
+  default 1.0, config/secrets.yaml) keeps that share of the job loop's traces (`nutrivo work`); every other command (content operations, the source
+  watch, evaluations, fixtures) keeps every trace, because a person's acceptance is a score on its extraction generation. It is decided by trace id, so a job's retries and all
+  its generations are kept or dropped together. Production keeps 1.0: the worker refuses to start in prod with a lower
+  rate, so every model call is traced. A lower rate suits
+  an environment whose job volume is synthetic, such as staging under the nightly load run. `app.model_calls` keeps every
+  call whatever the rate. Set as of 6 Dec 2026 (founder): staging `LANGFUSE_SAMPLE_RATE=0.1` in Infisical
+  "Nutrivo staging"; dev and prod leave it unset (1.0). The Render syncs do not redeploy, so the staging worker reads
+  it at its next deploy.
 - **Scores.**
   - The accepting person's decision in the review queue is stored as a score on the extraction generation.
   - Claim-judgement evaluations run as Langfuse dataset runs (docs/07-ai.md, `nutrivo evals claims`).

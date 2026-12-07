@@ -1,4 +1,4 @@
-"""Sentry (errors, traces, cron check-ins) and Langfuse (one trace per job) for the worker (docs/17).
+"""Sentry (errors, traces, cron check-ins) and Langfuse (one trace per job that calls a model) for the worker (docs/17).
 
 Sentry never receives customer text: `send_default_pii` is off, local variables are not captured, and `scrub`
 redacts the message of every exception that is not a SafeError, plus emails and token-like strings anywhere.
@@ -7,8 +7,10 @@ Langfuse is reached only through its current Python SDK, which exports OpenTelem
 from __future__ import annotations
 
 import contextlib
+import contextvars
 import re
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Any
 
 import sentry_sdk
@@ -161,9 +163,14 @@ _langfuse: Any = None
 
 
 def init_langfuse(settings: Settings, **overrides: Any) -> Any:
-    """One client per process. Tracing is off unless both keys are set (CI and local runs without secrets)."""
+    """One client per process. Tracing is off unless both keys are set (CI and local runs without secrets).
+
+    Only the SDK's own spans are exported (`is_langfuse_span`): a span from any other OpenTelemetry instrumentation
+    never reaches Langfuse or counts as a unit. `sample_rate` keeps that share of traces, decided by trace id, so a
+    trace is kept or dropped whole. The SDK applies it only when it creates the process's tracer provider, so the
+    process's first client decides it (the worker makes one, in cli.main)."""
     global _langfuse
-    from langfuse import Langfuse
+    from langfuse import Langfuse, is_langfuse_span
 
     enabled = settings.langfuse_enabled or "span_exporter" in overrides
     _langfuse = Langfuse(
@@ -173,6 +180,8 @@ def init_langfuse(settings: Settings, **overrides: Any) -> Any:
         environment=settings.env,
         release=settings.release,
         tracing_enabled=enabled,
+        sample_rate=settings.langfuse_sample_rate,
+        should_export_span=is_langfuse_span,
         additional_headers={"x-langfuse-ingestion-version": "4"},  # as the doctor: readable at once, not in 10 min
         **overrides,
     )
@@ -193,17 +202,55 @@ def job_trace_id(kind: str, job_id: object) -> str:
     return Langfuse.create_trace_id(seed=f"job:{kind}:{job_id}")
 
 
+@dataclass
+class _JobTrace:
+    job: Any
+    span: Any = None      # the job's Langfuse span, opened by its first model call
+
+
+_job_trace: contextvars.ContextVar[_JobTrace | None] = contextvars.ContextVar("nutrivo_job_trace", default=None)
+
+
 @contextlib.contextmanager
-def job_observation(job: Any) -> Iterator[Any]:
-    """The Langfuse trace `job:<kind>:<id>` (docs/17); model calls inside become its generations."""
+def job_observation(job: Any) -> Iterator[None]:
+    """The Langfuse trace `job:<kind>:<id>` (docs/17), opened lazily: a job that never calls a model sends nothing to
+    Langfuse. Its first model call opens the job's span (`model_observation`), every call is a generation in it, and
+    the span ends with the job. A job runs in one thread, so the context variable reaches every call it makes."""
+    state = _JobTrace(job)
+    token = _job_trace.set(state)
+    try:
+        yield
+    except BaseException as exc:
+        if state.span is not None:
+            state.span.update(level="ERROR", status_message=type(exc).__name__)   # the type only: no customer text
+        raise
+    finally:
+        _job_trace.reset(token)
+        if state.span is not None:
+            state.span.end()
+
+
+@contextlib.contextmanager
+def model_observation(**generation: Any) -> Iterator[Any]:
+    """One generation per model call (nutrivo_worker.models). Inside a job it is a child of the job's span, which the
+    job's first call opens on the trace id derived from the job; elsewhere (content operations, evals) a child of the
+    current observation."""
     from langfuse import propagate_attributes
 
-    name = f"job:{job.kind}:{job.id}"
     lf = langfuse()
-    with lf.start_as_current_observation(trace_context={"trace_id": job_trace_id(job.kind, job.id)}, name=name,
-                                         as_type="span", metadata=job_tags(job)) as span, \
-            propagate_attributes(trace_name=name, metadata=job_tags(job)):
-        yield span
+    state = _job_trace.get()
+    if state is None:
+        with lf.start_as_current_observation(as_type="generation", **generation) as gen:
+            yield gen
+        return
+    job = state.job
+    name, tags = f"job:{job.kind}:{job.id}", job_tags(job)
+    with propagate_attributes(trace_name=name, metadata=tags):
+        if state.span is None:
+            state.span = lf.start_observation(trace_context={"trace_id": job_trace_id(job.kind, job.id)}, name=name,
+                                              as_type="span", metadata=tags)
+        with state.span.start_as_current_observation(as_type="generation", **generation) as gen:
+            yield gen
 
 
 @contextlib.contextmanager
@@ -213,10 +260,14 @@ def content_observation(name: str, metadata: dict[str, str]) -> Iterator[Any]:
     from langfuse import Langfuse, propagate_attributes
 
     lf = langfuse()
-    with lf.start_as_current_observation(trace_context={"trace_id": Langfuse.create_trace_id(seed=name)}, name=name,
-                                         as_type="span", metadata=metadata) as span, \
-            propagate_attributes(trace_name=name, metadata=metadata):
-        yield span
+    token = _job_trace.set(None)    # model calls inside belong to this trace, not to an enclosing job's
+    try:
+        with lf.start_as_current_observation(trace_context={"trace_id": Langfuse.create_trace_id(seed=name)},
+                                             name=name, as_type="span", metadata=metadata) as span, \
+                propagate_attributes(trace_name=name, metadata=metadata):
+            yield span
+    finally:
+        _job_trace.reset(token)
 
 
 def flush() -> None:

@@ -1,0 +1,11 @@
+# scripts/load/Dockerfile's context is the repository root; BuildKit reads this file for that Dockerfile only, so the
+# worker image's context is unchanged. Render builds from a fresh clone, which has none of these but .git.
+.git
+**/node_modules
+**/.venv
+**/.next
+reports
+fixtures/synth/out
+apps/web/test-results
+.env*
+**/.env*

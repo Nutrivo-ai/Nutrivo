@@ -31,7 +31,7 @@ class RepoFacts(unittest.TestCase):
                          "restore-drill-prod"} <= r.monitors)
         self.assertTrue({"pitr", "postgres"} <= r.doctor_checks)
         self.assertTrue({"incident", "needs-human", "autopilot", "restore-drill"} <= r.labels)
-        self.assertEqual({"nutrivo-worker-staging", "nutrivo-worker-prod"}, r.render_services)
+        self.assertEqual({"nutrivo-worker-staging", "nutrivo-worker-prod", "nutrivo-load-staging"}, r.render_services)
 
 
 class Checker(unittest.TestCase):

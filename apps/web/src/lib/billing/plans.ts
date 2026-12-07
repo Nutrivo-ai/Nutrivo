@@ -19,7 +19,7 @@ export const INTERVAL: Record<Term, Interval> = { monthly: "month", annual: "yea
 /** Regions released for sale (D-03). The region add-on is offered only once a second one exists. */
 export const RELEASED_REGIONS = ["EU"] as const;
 export const REGION_ADDON_ON_SALE = RELEASED_REGIONS.length > 1;
-export const NEXT_REGION_NOTE = "More regions are added as they launch; the UK is planned for Q1 2027.";
+export const NEXT_REGION_NOTE = "More regions are added as they launch.";
 
 /** app.live_billable_counts(workspace_id), read on every request (M02.must.1). */
 export type LiveCounts = {

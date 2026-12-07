@@ -449,6 +449,9 @@ test.describe("re-check a revision, and coverage per product", () => {
   });
 
   test("no dead controls on the coverage screens", async ({ page, context, baseURL }) => {
+    // Every link is fetched, one full page render each: against staging, from a US runner, the crawl alone outlasted
+    // the default 30 s on 1 and 6 Dec 2026 (#458).
+    test.setTimeout(120_000);
     await signIn(context, viewer, baseURL!);
     for (const url of [`/w/${ws}/library/coverage?product=${productId}`, `/w/${ws}/library/coverage/EU-DE`]) {
       const errors = watch(page);
@@ -458,10 +461,11 @@ test.describe("re-check a revision, and coverage per product", () => {
       await expect(screen.locator('[data-region="coverage"] tr[data-node], [data-region="domains"] [data-domain]').filter({ visible: true }).first()).toBeVisible();
       const hrefs = await screen.locator("a").filter({ visible: true }).evaluateAll((links) => links.map((a) => a.getAttribute("href")));
       expect(hrefs.length).toBeGreaterThan(0);
-      for (const href of new Set(hrefs)) {
-        expect(href, "every link stays on the site").toMatch(/^\//);
-        const response = await page.request.get(href!.split("#")[0], { maxRedirects: 0 });
-        expect(response.status(), href!).toBeLessThan(400);
+      for (const href of hrefs) expect(href, "every link stays on the site").toMatch(/^\//);
+      // A gap's anchor and its node's page are one page: each page is fetched once, whatever the fragment.
+      for (const target of new Set(hrefs.map((href) => href!.split("#")[0]))) {
+        const response = await page.request.get(target, { maxRedirects: 0 });
+        expect(response.status(), target).toBeLessThan(400);
       }
       await expect(screen.locator("button").filter({ visible: true })).toHaveCount(0);
       expect(errors).toEqual([]);
