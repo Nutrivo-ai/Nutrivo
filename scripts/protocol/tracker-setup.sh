@@ -31,13 +31,13 @@ lane:web|1d76db|Web lane
 lane:infra|1d76db|Infrastructure lane
 lane:content|1d76db|Content lane
 LABELS
-for m in M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11; do
+for m in M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12; do
   gh label create "ms:$m" --repo "$REPO" --color c5def5 --force >/dev/null 2>&1 || bad "label ms:$m"
 done
 
 echo "Milestones"
 if existing="$(gh api "repos/$REPO/milestones?state=all&per_page=100" --jq '.[].title' 2>&1)"; then
-  for m in M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11; do
+  for m in M0 M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12; do
     if echo "$existing" | grep -qx "$m"; then ok "$m"
     elif err=$(gh api "repos/$REPO/milestones" -f title="$m" 2>&1 >/dev/null); then ok "$m (created)"
     else bad "milestone $m: $err"; fi
