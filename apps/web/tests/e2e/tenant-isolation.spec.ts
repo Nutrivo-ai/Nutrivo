@@ -53,13 +53,7 @@ const ALLOW: Record<string, string> = {
  * Known findings of this sweep that are reported and not yet fixed, as "schema.table" → columns the cross-reference scan
  * skips. Each entry is a defect, not a design decision: remove it with the fix, and the sweep holds the fix.
  */
-const KNOWN_FINDINGS: Record<string, string[]> = {
-  // app.invite_member(p_ws => B, p_scope_family_ids => [A's family]) succeeds: it never checks that the scoped families
-  // belong to p_ws (app.change_member does: 22023 "a scoped family is not in this workspace"). B's invitation then
-  // stores A's family id. No data of A's is readable through it (can_see_product joins the product's own workspace), so
-  // it is an integrity defect, not a read leak. Reported 6 Dec 2026 by the tenant-isolation sweep; fix pending.
-  "app.invitations": ["scope_family_ids"],
-};
+const KNOWN_FINDINGS: Record<string, string[]> = {};
 
 /** Uuid parameters of RPCs and the table whose row of the tenant they name. "shared": a ref id, the same for everyone. */
 const PARAM_TABLE: Record<string, string> = {
@@ -608,10 +602,8 @@ test.describe("@local-only tenant isolation sweep", () => {
     test.info().annotations.push({ type: "probes", description: `${visited} route and page requests` });
   });
 
-  // KNOWN_FINDINGS app.invitations, pinned: marked as failing until invite_member checks the families' workspace. When
-  // the fix lands this test passes, Playwright reports it as an unexpected pass, and the KNOWN_FINDINGS entry goes.
-  test("tenant isolation: invite_member refuses a scope family of another workspace (known finding)", async () => {
-    test.fail(true, "known finding: app.invite_member does not check p_scope_family_ids belong to p_ws");
+  // Found by this sweep on 6 Dec 2026 and fixed by migration 20261206195818 (22023, as app.change_member).
+  test("tenant isolation: invite_member refuses a scope family of another workspace", async () => {
     const res = await asClient(bob.db).schema("app").rpc("invite_member", {
       p_ws: B.ws, p_email: `probe-${randomUUID().slice(0, 8)}@example.test`, p_role: "viewer",
       p_scope_family_ids: [String(aRows.families[0].id)],
