@@ -50,10 +50,10 @@ def with_aws(fake, env=None):
     return mock.patch.dict(os.environ, {**AWS, **(env or {})}), mock.patch.dict(sys.modules, {"boto3": module})
 
 
-def run(check, fake, env=None):
+def run(check, fake, env=None, target="staging"):
     a, b = with_aws(fake, env)
     with a, b:
-        return check("staging")
+        return check(target)
 
 
 class BedrockProfiles(unittest.TestCase):
@@ -82,10 +82,17 @@ class BedrockProfiles(unittest.TestCase):
     def test_in_region_id_runs_in_aws_region(self):
         fake = FakeBoto3()
         env = {"BEDROCK_MODEL_TRIAGE": "anthropic.claude-haiku-4-5-20251001-v1:0"}
-        run(doctor.c_bedrock_profiles, fake, env)
+        run(doctor.c_bedrock_profiles, fake, env, "dev")
         self.assertNotIn(env["BEDROCK_MODEL_TRIAGE"], [m for _, _, m in fake.calls])
         with self.assertRaisesRegex(AssertionError, "AWS_REGION is us-east-1"):
-            run(doctor.c_bedrock_profiles, FakeBoto3(), {**env, "AWS_REGION": "us-east-1"})
+            run(doctor.c_bedrock_profiles, FakeBoto3(), {**env, "AWS_REGION": "us-east-1"}, "dev")
+
+    def test_staging_and_prod_accept_only_eu_profiles(self):
+        env = {"BEDROCK_MODEL_TRIAGE": "anthropic.claude-haiku-4-5-20251001-v1:0"}
+        for target in ("staging", "prod"):
+            with self.assertRaisesRegex(AssertionError, "BEDROCK_MODEL_TRIAGE is anthropic.claude-haiku-4-5-20251001"
+                                                        "-v1:0, not an eu. profile"):
+                run(doctor.c_bedrock_profiles, FakeBoto3(), env, target)
 
     def test_non_eu_aws_region_fails(self):
         with self.assertRaisesRegex(AssertionError, "AWS_REGION is eu-west-2"):
@@ -249,3 +256,81 @@ class AnthropicOutsideDev(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def quota(name, value, code="L-TEST"):
+    return {"QuotaCode": code, "QuotaName": name, "Value": value}
+
+
+GEO = "Cross-region model inference tokens per minute for Anthropic {}"
+QUOTAS = [quota(GEO.format("Claude Haiku 4.5"), 2_000_000.0), quota(GEO.format("Claude Sonnet 4.6"), 4_000_000.0),
+          quota("Global cross-region model inference tokens per minute for Anthropic Claude Sonnet 4.6", 9.0),
+          quota("On-demand model inference requests per minute for Anthropic Claude Sonnet 4.6", 0.0),
+          quota(GEO.format("Claude Opus 5.5"), 0.0), quota(GEO.format("Claude Sonnet 5.5"), 0.0)]
+
+
+class FakeQuotas:
+    """boto3 with only a service-quotas client: ListServiceQuotas (paginated) and nothing else."""
+
+    def __init__(self, quotas=QUOTAS, denied=False):
+        self.quotas, self.denied, self.calls = quotas, denied, []
+
+    def client(self, service, region_name=None):
+        assert service == "service-quotas", service
+        fake = self
+
+        class Paginator:
+            def paginate(self, ServiceCode):
+                fake.calls.append((region_name, "ListServiceQuotas", ServiceCode))
+                if fake.denied:
+                    denied = Exception("denied")
+                    denied.response = {"Error": {"Code": "AccessDeniedException", "Message": "not authorized"}}
+                    raise denied
+                half = len(fake.quotas) // 2
+                return iter([{"Quotas": fake.quotas[:half]}, {"Quotas": fake.quotas[half:]}])
+
+        class Client:
+            def get_paginator(self, op):
+                assert op == "list_service_quotas", op
+                return Paginator()
+
+            def __getattr__(self, name):
+                raise AssertionError(f"the doctor called {name}, which it must never do")
+
+        return Client()
+
+
+class BedrockQuota(unittest.TestCase):
+    def test_model_ids_map_to_quota_names(self):
+        self.assertEqual(doctor._quota_label("eu.anthropic.claude-haiku-4-5-20251001-v1:0"), "claude haiku 4.5")
+        self.assertEqual(doctor._quota_label("eu.anthropic.claude-sonnet-4-6"), "claude sonnet 4.6")
+        self.assertEqual(doctor._quota_label("eu.anthropic.claude-opus-5-5"), "claude opus 5.5")
+        self.assertEqual(doctor._quota_label("eu.anthropic.claude-sonnet-4-20250514-v1:0"), "claude sonnet 4")
+        self.assertIsNone(doctor._quota_label("eu.amazon.nova-pro-v1:0"))
+
+    def test_non_zero_geo_quotas_pass_and_ignore_global_and_on_demand(self):
+        fake = FakeQuotas()
+        out = run(doctor.c_bedrock_quota, fake)
+        self.assertEqual(out, "tokens per minute: claude haiku 4.5 2,000,000, claude sonnet 4.6 4,000,000")
+        self.assertEqual(fake.calls, [("eu-central-1", "ListServiceQuotas", "bedrock")])
+
+    def test_zero_quota_for_a_configured_model_warns(self):
+        env = {"BEDROCK_MODEL_JUDGEMENT": "eu.anthropic.claude-sonnet-5-5",
+               "BEDROCK_MODEL_EXTRACTION": "eu.anthropic.claude-opus-5-5"}
+        with self.assertRaisesRegex(AssertionError, "BEDROCK_MODEL_JUDGEMENT: .*Claude Sonnet 5.5 is 0 in eu-central-1"
+                                                    ".*BEDROCK_MODEL_EXTRACTION: .*Claude Opus 5.5 is 0"):
+            run(doctor.c_bedrock_quota, FakeQuotas(), env)
+
+    def test_model_without_a_geo_quota_warns(self):
+        env = {"BEDROCK_MODEL_TRIAGE": "eu.anthropic.claude-haiku-5-5"}
+        with self.assertRaisesRegex(AssertionError, "BEDROCK_MODEL_TRIAGE: no EU cross-Region tokens-per-minute quota"):
+            run(doctor.c_bedrock_quota, FakeQuotas(), env)
+
+    def test_access_denied_names_the_permission(self):
+        with self.assertRaisesRegex(AssertionError, "servicequotas:ListServiceQuotas"):
+            run(doctor.c_bedrock_quota, FakeQuotas(denied=True))
+
+    def test_never_required_so_findings_only_warn(self):
+        self.assertIn("bedrock-quota", doctor.CHECKS)
+        for env, checks in doctor.REQUIRED.items():
+            self.assertNotIn("bedrock-quota", checks, env)
