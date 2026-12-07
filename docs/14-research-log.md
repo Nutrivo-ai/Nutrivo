@@ -172,6 +172,85 @@ to Reg. 183/2005, which is not among the stored sources yet. The K02 term extrac
 these four; how they are detected is a founder decision (the T-214 issue). Only the English text was read here;
 each language's own text is read again when any detection is extracted.
 
+## Verified on 7 Dec 2026: sources for UK-GB, UK-NI, NO and CH (D-43)
+Each identifier, title and URL below was fetched from the official publisher on 7 Dec 2026. This records where the
+law is published, not what it says; nothing here is a rule. The working notes, with every quote, are a comment on
+the PR that added this section. "Valid" is the publisher's latest point-in-time version.
+
+**UK-GB** (legislation.gov.uk; the UK version of EU-origin law, `eur`, kept with UK amendments since 31 Dec 2020)
+
+| sources.yaml act | GB source | Valid |
+|---|---|---|
+| 767/2009 (+ 2017/2279, folded in) | `eur/2009/767` (and `eur/2017/2279`) | 2025-11-13 |
+| 1831/2003 | `eur/2003/1831` | 2025-04-01 |
+| 68/2013 | `eur/2013/68` | 2025-11-13 |
+| 2020/354 | `eur/2020/354` | 2024-12-20 |
+| 183/2005 | `eur/2005/183` | 2025-02-27 |
+| Dir 2002/32 | not assimilated (`eudr/2002/32` is the EU text at exit): England SI 2015/255 Part 6, Wales WSI 2016/386 Part 6, Scotland SSI 2010/373 Part 4 | per instrument |
+| Dir 76/211 | SI 2006/659, The Weights and Measures (Packaged Goods) Regulations 2006 (reg 1(3): does not extend to NI) | 2022-12-31 |
+
+Per-nation regulations: England SI 2015/255 (Composition, Marketing and Use) and SI 2015/454 (Hygiene, Sampling etc.
+and Enforcement); Wales WSI 2016/386 and 2016/387 (English and Welsh); Scotland SSI 2010/373 (The Animal Feed
+(Scotland) Regulations 2010) and SSI 2005/608 (Feed (Hygiene and Enforcement)).
+
+**UK-NI** (legislation.gov.uk). The Windsor Framework, Annex 2 ("Provisions of Union law referred to in Article
+5(4)"; `eut/withdrawal-agreement/attachment/1`), lists 767/2009, 2002/32, 1831/2003 and 183/2005 under heading 34
+"Feed – products and hygiene" and 76/211 under heading 13; s.7A of the EU (Withdrawal) Act 2018 gives it effect. So
+the EU versions (EUR-Lex, already stored) apply in NI. NI regulations: SR 2016/4 (Composition, Marketing and Use),
+SR 2016/5 (Hygiene, Sampling etc. and Enforcement), SR 2011/331 (Packaged Goods). 68/2013, 2017/2279 and 2020/354 are
+not named in the Annex as published there.
+
+**NO** (Lovdata; each forskrift makes the EU act apply under the EEA Agreement, with the Norwegian text inside it)
+
+| sources.yaml act | Forskrift | Last change in force |
+|---|---|---|
+| 767/2009, 2017/2279, 68/2013, 2020/354 | FOR-2011-04-02-360, Forskrift om merking og omsetning av fôrvarer | 2025-03-19 |
+| 1831/2003 | FOR-2005-04-12-319, Forskrift om tilsetningsstoffer til bruk i fôrvarer | 2026-10-26 |
+| Dir 2002/32 (transposed in its § 6 and Vedlegg 1) | FOR-2002-11-07-1290, Forskrift om fôrvarer | 2026-11-12 |
+| 183/2005 | FOR-2010-01-14-39, Forskrift om fôrhygiene | 2016-03-14 |
+| Dir 76/211 | FOR-2021-06-16-2130, Forskrift om krav til nettoinnhold i ferdigpakninger | 2021-07-01 |
+
+Norwegian (nb) only. Lovdata says its consolidations are not official; Norsk Lovtidend is.
+
+**CH** (Fedlex; Switzerland has its own ordinances, matched to the EU acts by heading, in de, fr and it)
+
+| sources.yaml act | Swiss source | Consolidation in force |
+|---|---|---|
+| 767/2009, 1831/2003, 2002/32, 183/2005 (by chapter) | SR 916.307, Futtermittel-Verordnung (FMV) | 2025-01-01; next 2027-01-01 published |
+| Annex-level detail; references 68/2013, 2002/32, 1831/2003, 2020/354 by OJ citation | SR 916.307.1, Futtermittelbuch-Verordnung (FMBV) | 2026-06-01; next 2027-01-01 published |
+| Dir 76/211 | SR 941.204, Mengenangabeverordnung (MeAV), and SR 941.204.1 (MeAV-EJPD) | 2020-01-01; 2025-01-01 |
+
+No separate Swiss act for 68/2013, 2020/354, 2017/2279 or the additive authorisations. The SR consolidations are not
+authoritative: the AS publication is (PublG SR 170.512 Art. 15).
+
+**Access and reuse**
+
+| Publisher | Machine access | Point in time | Licence and conditions |
+|---|---|---|---|
+| legislation.gov.uk | `data.xml` (CLML), `data.akn`, Atom feeds | `/{type}/{year}/{n}/{yyyy-mm-dd}/data.xml` | Open Government Licence v3 (attribution). Fair-use policy: a named, non-anonymous User-Agent; at most 1,500 requests per 5 minutes |
+| Lovdata | `api.lovdata.no/v1/publicData` bulk sets, no key | current consolidation only in the free data | NLOD 2.0 (attribution). lovdata.no's robots.txt disallows all crawlers: fetch through the API only |
+| Fedlex | SPARQL (`fedlex.data.admin.ch/sparqlendpoint`), Akoma Ntoso XML per language | consolidations with applicability dates | Not copyrighted (URG Art. 5), but PublV SR 170.512.1 Art. 49: no change to the text, visual separation from commentary, the notice «Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei.», and paid redistribution only "in veredelter Form". `fedlex.data.admin.ch/robots.txt` disallows `/filestore/*`, where every file is stored |
+
+**Open questions** (for the content task and, where marked, the founders or counsel)
+1. UK-NI: whether 68/2013, 2017/2279 and 2020/354 apply in NI as amending or implementing acts (Windsor Framework
+   Art. 13(3)), and which version of Annex 2 to cite (the 2023 Joint Committee decisions). Counsel.
+2. legislation.gov.uk's extent metadata (`E+W+S+N.I.` on the `eur` items, and on SI 2006/659 despite its reg 1(3))
+   must not decide applicability.
+3. UK-GB: England, Wales and Scotland have their own enforcement and registration regulations: one UK-GB node, or
+   per-nation layers for those domains. Founders.
+4. UK-GB: the GB register of authorised feed additives (FSA, outside legislation.gov.uk) replaces the EU register,
+   which does not apply in GB; not yet researched.
+5. NO: store Lovdata's (unofficial) consolidations under NLOD 2.0, or also the Norsk Lovtidend announcements; the
+   free data has no past versions, so pinning means a nightly snapshot with sha256 and date.
+6. NO: whether the Norwegian 767/2009 text inside FOR-2011-04-02-360 includes the 2017/2279 annex changes.
+7. CH: whether excerpts next to findings in a paid product meet PublV Art. 49 ("veredelte Form", separation, the
+   notice). Counsel.
+8. CH: ask the Federal Chancellery whether low-volume automated download from `/filestore/` is acceptable despite
+   robots.txt, or which channel is intended; until then CH is not fetched automatically. Founders.
+9. CH: FMBV refers to EU acts by OJ citation, so the referenced version is the law in CH (PublG Art. 15); which
+   EUR-Lex text to store for CH. Counsel.
+10. The fetcher's User-Agent for legislation.gov.uk (the policy recommends contact details). Founders.
+
 ## Still to verify
 1. Counsel's confirmation that label checking is not a high-risk use (Annex III and Annex I).
 2. Bedrock per-token prices for the EU profiles; whether the retention setting `none` applies in every Region the EU
