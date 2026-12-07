@@ -22,7 +22,9 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     environment: staging
     runs-on: ubuntu-24.04
-    timeout-minutes: 350   # up to 290 min waiting for an earlier nightly, then the deploy (60)
+    # Up to 295 min for the wait step, then the deploy: each long step below has its own limit (about 60 min in all;
+    # every step took 2 min or less in recent runs), so a hang is still cut off as before.
+    timeout-minutes: 380
     env:
       # The commit ci tested (workflow_run), or the dispatched one. GITHUB_SHA on workflow_run is main's newest head.
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -47,6 +49,7 @@ jobs:
       # (one pending run per group), which is harmless: it deploys its own, newer commit.
       - name: Wait for an earlier nightly
         continue-on-error: true
+        timeout-minutes: 295
         env: { GH_TOKEN: "${{ github.token }}" }
         run: bash scripts/deploy/wait-for-earlier-runs.sh nightly.yml 290
       - uses: ./.github/actions/infisical
@@ -65,22 +68,28 @@ jobs:
         with: { node-version: 22 }
       - name: Database migrations (expand/contract only)
         id: database
+        timeout-minutes: 8
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" -p "$SUPABASE_DB_PASSWORD" && supabase db push -p "$SUPABASE_DB_PASSWORD"
       # The functions' secrets first, so a function never goes live without them (stripe-webhook refuses every event
       # without STRIPE_WEBHOOK_SECRET); values come from the staging Infisical project and are never printed.
       - name: Edge Function secrets
         id: function-secrets
+        timeout-minutes: 4
         run: bash scripts/deploy/function-secrets.sh staging "$DEPLOY_SHA"
       - name: Edge Functions
         id: functions
+        timeout-minutes: 8
         run: if [ -d supabase/functions ]; then supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF"; fi
       - name: Worker on Render
         id: worker
+        timeout-minutes: 18   # render.sh itself polls for at most 15 min
         run: bash scripts/deploy/render.sh "$RENDER_WORKER_SERVICE_ID" "$DEPLOY_SHA"
       - name: Web on Vercel
         id: web
+        timeout-minutes: 8
         run: if [ -f apps/web/package.json ]; then bash scripts/deploy/vercel.sh staging; fi
       - name: Smoke tests on the build just deployed
+        timeout-minutes: 8
         run: |
           pnpm --dir apps/web install --frozen-lockfile
           pnpm --dir apps/web exec playwright install --with-deps chromium
@@ -89,6 +98,7 @@ jobs:
           base="${STAGING_DOMAIN:+https://$STAGING_DOMAIN}"
           BASE_URL="${base:-${APP_BASE_URL:?STAGING_DOMAIN or APP_BASE_URL is required for the staging smoke}}" make smoke ENV=staging
       - name: Sentry release and deploy
+        timeout-minutes: 3
         run: |
           export SENTRY_URL="${SENTRY_URL:-https://de.sentry.io}"   # D-17: Sentry's EU region
           for p in "$SENTRY_PROJECT_WEB" "$SENTRY_PROJECT_WORKER"; do
@@ -97,6 +107,7 @@ jobs:
           npx --yes @sentry/cli@3.8.0 releases finalize "$DEPLOY_SHA"
           npx --yes @sentry/cli@3.8.0 releases deploys "$DEPLOY_SHA" new -e staging
       - name: Observability round-trip and doctor (strict)
+        timeout-minutes: 5
         run: uv run --no-project --with boto3 python scripts/doctor/doctor.py --env staging --strict
       # Only what went live is rolled back; the database never is (docs/18). A failed rollback fails this step. A
       # job that times out or is cancelled after a part went live is handled the same way.

@@ -43,8 +43,10 @@ in the task's PR, from that list.
   nightly (at most 290 min). Whichever attempt started first goes first (`run_started_at`, which a re-run resets; the
   lower run id on a tie), so the two never wait for each other. After the limit, or after 5 failed lookups in a row,
   each carries on with a warning (`scripts/deploy/wait-for-earlier-runs.sh`). Being steps, not jobs, a "re-run failed
-  jobs" checks again and a failed wait skips nothing. No concurrency group: GitHub keeps one pending run per group
-  and a newer one cancels it.
+  jobs" checks again and a failed wait skips nothing. A run with no start time yet counts from its creation. No
+  concurrency group: GitHub keeps one pending run per group and a newer one cancels it. The jobs' timeouts grew by the
+  wait (acceptance 230 min, load 290, deploy 380), so every long step carries its own `timeout-minutes` and the work
+  itself stays bounded as before.
 - **So staging can trail main by up to about 5 h** while a nightly runs (it starts around 09:30–11:42 UTC). Every merge
   still deploys, only later; when several merges land meanwhile, the newest run replaces the pending one and deploys
   its own, newer commit, so intermediate commits are skipped rather than deployed one by one.

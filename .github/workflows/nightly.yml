@@ -15,7 +15,8 @@ jobs:
     if: vars.STAGING_DEPLOY_ENABLED == 'true'      # staging exists from T-010 (gate G7)
     environment: staging                            # the staging Infisical identity is an environment secret
     runs-on: ubuntu-24.04
-    timeout-minutes: 220   # up to 130 min waiting for earlier deploys, then the suite (90)
+    # Up to 135 min for the wait step, then the suite and its checks, each long step with its own limit as before (90).
+    timeout-minutes: 230
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The nightly and a staging deploy never touch staging at the same time (founder OK in session, 7 Dec 2026; a
@@ -28,6 +29,7 @@ jobs:
       # check finds nothing: an earlier deploy ended while acceptance waited, and a later one waits for this run.
       - name: Wait for an earlier staging deploy
         continue-on-error: true
+        timeout-minutes: 135
         env: { GH_TOKEN: "${{ github.token }}" }
         run: bash scripts/deploy/wait-for-earlier-runs.sh deploy-staging.yml 130
       - uses: ./.github/actions/infisical
@@ -58,6 +60,7 @@ jobs:
           TEST_MAIL_BUCKET: nutrivo-staging-test-mail
           TEST_MAIL_REGION: eu-west-1
           TEST_MAIL_DOMAIN: test-mail.nutrivo.ai
+        timeout-minutes: 60   # 29 min at most in recent runs
         run: make acceptance-staging
       # The checks below run whatever the suite's result: a failing test must not hide drift, a red doctor or a
       # vulnerable dependency (from 21 to 30 Nov 2026 none of them ran, as every night had a failing test).
@@ -125,8 +128,8 @@ jobs:
         with: { node-version: 22 }
       # The schedule is the workflow's. The margin is measured to this job's start, which follows both jobs in turn. GitHub
       # started the 02:00 schedule 7.5 to 9.7 h late (runs of 23 Nov to 5 Dec 2026 started 09:30 to 11:42 UTC); add the
-      # jobs' timeouts (220 + up to 280 min, each with up to 130 min of waiting for earlier staging deploys) and the
-      # latest night lands near 18 h 02 min at worst (in practice the load job's wait finds nothing). 19 h leaves headroom.
+      # jobs' timeouts (230 + up to 290 min, each with up to 135 min for its wait step) and the latest night lands near
+      # 18 h 22 min at worst (in practice the load job's wait finds nothing). 19 h leaves headroom.
       - name: Check in to nightly-staging
         env:
           ACCEPTANCE: ${{ needs.staging-acceptance.result }}
@@ -149,13 +152,14 @@ jobs:
     needs: staging-acceptance
     environment: staging
     runs-on: ubuntu-24.04
-    # Up to 130 min waiting for earlier deploys (on a re-run), then on Render a deploy (30 min at most), the run (100)
-    # and reading its logs (10).
-    timeout-minutes: 280
+    # Up to 135 min for the wait step (it finds nothing unless this is a re-run), then the load with its own limit as
+    # before: on Render a deploy (30 min at most), the run (100) and reading its logs (10).
+    timeout-minutes: 290
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Wait for an earlier staging deploy   # as in staging-acceptance
         continue-on-error: true
+        timeout-minutes: 135
         env: { GH_TOKEN: "${{ github.token }}" }
         run: bash scripts/deploy/wait-for-earlier-runs.sh deploy-staging.yml 130
       - name: Where the load runs
@@ -181,6 +185,7 @@ jobs:
       # from the staging Infisical sync to nutrivo-load-staging; nothing secret is passed in its command.
       - name: Every budget under load against staging, from Render Frankfurt
         if: steps.where.outputs.where == 'render'
+        timeout-minutes: 140
         env:
           RENDER_LOAD_SERVICE_ID: ${{ vars.RENDER_LOAD_SERVICE_ID }}
         run: >
@@ -198,6 +203,7 @@ jobs:
         with: { node-version: 22, cache: pnpm, cache-dependency-path: apps/web/pnpm-lock.yaml }
       - name: Every budget under load against staging
         if: steps.where.outputs.where == 'github'
+        timeout-minutes: 140
         run: |
           pnpm --dir apps/web install --frozen-lockfile
           (cd worker && uv sync && uv run python ../fixtures/synth/generate.py --out ../fixtures/synth/out && touch ../fixtures/synth/out/.built)

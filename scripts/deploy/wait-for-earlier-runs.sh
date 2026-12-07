@@ -16,11 +16,24 @@ workflow="$1"
 max_minutes="$2"
 interval="${WAIT_INTERVAL_SECONDS:-60}"
 
-mine="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at)"
+# This attempt's start (its creation time while GitHub has not set one yet), retried like the lookups below.
+mine=""
+for attempt in 1 2 3 4 5; do
+  if mine="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.run_started_at // .created_at')"; then
+    break
+  fi
+  echo "::warning::lookup of this run failed ($attempt)"
+  sleep "$interval"
+done
+if [ -z "$mine" ]; then echo "::warning::giving up after 5 failed lookups of this run, carrying on"; exit 0; fi
 deadline=$(( $(date +%s) + max_minutes * 60 ))
 # Runs of $workflow that are not completed and whose current attempt started before this one (the lower id on a tie).
-filter="[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status != \"completed\"
-          and (.run_started_at < \"$mine\" or (.run_started_at == \"$mine\" and .id < $GITHUB_RUN_ID)))
+# A run GitHub has not given a start time yet counts from its creation, so every run has a place in the order.
+# per_page=50: only the 50 newest runs are seen; an unfinished run behind 50 newer ones of a main-only workflow with one
+# pending run per group does not happen.
+filter="[.workflow_runs[] | (.run_started_at // .created_at) as \$t
+         | select(.id != $GITHUB_RUN_ID and .status != \"completed\"
+                  and (\$t < \"$mine\" or (\$t == \"$mine\" and .id < $GITHUB_RUN_ID)))
          | .html_url] | join(\" \")"
 failures=0
 while :; do

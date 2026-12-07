@@ -13,7 +13,10 @@ FAKE_GH = r"""#!/usr/bin/env bash
 path="$2"; expr="$4"
 echo "$path" >> "$FAKE_DIR/calls.log"
 case "$path" in
-  */actions/runs/*) file="$FAKE_DIR/me.json";;
+  */actions/runs/*)
+    m=$(grep -c '/actions/runs/' "$FAKE_DIR/calls.log")
+    [ -f "$FAKE_DIR/fail-me-$m" ] && { echo "HTTP 502" >&2; exit 1; }
+    file="$FAKE_DIR/me.json";;
   */actions/workflows/*/runs\?*)
     n=$(grep -c 'workflows/' "$FAKE_DIR/calls.log"); file="$FAKE_DIR/runs-$n.json"
     [ -f "$FAKE_DIR/fail-$n" ] && { echo "HTTP 502" >&2; exit 1; }
@@ -141,9 +144,29 @@ class WaitForEarlierRuns(unittest.TestCase):
         self.runs([run_entry(600, same)])
         self.assertNotIn("waiting", self.wait().stdout)
 
-    def test_an_unfinished_run_with_no_start_time_yet_is_waited_for(self):
+    def test_a_run_with_no_start_time_yet_counts_from_its_creation(self):
         self.runs([run_entry(400, None, "queued", created_at="2026-12-07T14:00:00Z")], [])
         self.assertIn("waiting for https://github.com/o/r/actions/runs/400", self.wait().stdout)
+        # Created after this attempt started: later, so not waited for (no null-is-earliest loop).
+        os.remove(os.path.join(self.dir, "calls.log"))
+        self.runs([run_entry(401, None, "pending", created_at="2026-12-07T15:30:00Z")])
+        self.assertNotIn("waiting", self.wait().stdout)
+
+    def test_a_failed_lookup_of_this_run_is_retried(self):
+        self.runs([run_entry(400, "2026-12-07T14:58:00Z")], [])
+        open(os.path.join(self.dir, "fail-me-1"), "w").close()
+        out = self.wait()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("::warning::lookup of this run failed (1)", out.stdout)
+        self.assertIn("waiting for https://github.com/o/r/actions/runs/400", out.stdout)
+
+    def test_five_failed_lookups_of_this_run_carry_on_with_a_warning(self):
+        self.runs([run_entry(400, "2026-12-07T14:58:00Z")])
+        for n in range(1, 6):
+            open(os.path.join(self.dir, f"fail-me-{n}"), "w").close()
+        out = self.wait()
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("::warning::giving up after 5 failed lookups of this run, carrying on", out.stdout)
 
     def test_its_own_run_is_ignored(self):
         self.runs([run_entry(500, "2026-12-07T14:00:00Z")])
