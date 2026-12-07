@@ -229,7 +229,7 @@ saved views (F02) · user-started bulk re-check (F03) · SSO (A09) · Partner ti
 US and APAC regions · GBP and USD catalogues · OCR geometry for raster artwork.
 
 ## Added to 1.0 on 7 Dec 2026 (D-43)
-Interface in German, French and Spanish; the nodes NO and CH in the EU region and the GB region, with the label
+Interface in German, French and Spanish; the nodes NO and CH in the EU region and the GB region (GB and NI nodes), with the label
 languages nb, fr and it. Shipped in order (translations and NO, then GB, then CH), alongside M11; none is a launch gate. The tasks and
 their workflow specs are added to plan/tasks.yaml and docs/workflows/ before they are built:
 - i18n: strings extracted from the app, emails, report PDF chrome and public site; a language setting per person.

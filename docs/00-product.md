@@ -21,7 +21,7 @@ The full table is in `docs/workflows/README.md`.
 
 | Area | At launch |
 |---|---|
-| Markets | Two regions, each priced as one (D-43): EU + NO + CH (Sweden, Denmark, Finland and Germany first (D-01), then Norway and Switzerland) and GB. A node is sold only once encoded. USA comes in 2.0 and APAC in 3.0. |
+| Markets | Two regions, each priced as one (D-43): EU + NO + CH (Sweden, Denmark, Finland and Germany first (D-01), then Norway and Switzerland) and GB (with Northern Ireland as its own node). A node is sold only once encoded. USA comes in 2.0 and APAC in 3.0. |
 | Content | EU primary law (EUR-Lex) and the EU Register of Feed Additives, plus the official primary law of GB, NI, NO and CH (D-43). FEDIAF and AAFCO material is not ingested (D-10). |
 | Interface | English, German, French and Spanish (D-43). Label panels are checked in en, sv, da, fi, de, nb, fr and it. |
 | Artwork | Vector print PDFs. Photos and flattened images are accepted but geometry on them is Not assessed. |
