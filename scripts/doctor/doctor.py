@@ -365,6 +365,9 @@ def c_stripe(env):
     return "live mode" if live else "test mode"
 
 
+SENTRY_READ_SECONDS = 180
+
+
 def _sentry_roundtrip(env, dsn_var, project_var):
     dsn = urllib.parse.urlparse(E(dsn_var))
     key, host, project_id = dsn.username, dsn.hostname, dsn.path.strip("/")
@@ -380,7 +383,16 @@ def _sentry_roundtrip(env, dsn_var, project_var):
     assert s == 200, f"{dsn_var}: ingest returned {s}"
     api = E("SENTRY_URL") or ("https://de.sentry.io" if ".de.sentry.io" in host else "https://sentry.io")
     url = f"{api}/api/0/projects/{E('SENTRY_ORG')}/{E(project_var)}/events/{event_id}/"
-    assert poll(lambda: http("GET", url, bearer(E("SENTRY_AUTH_TOKEN")))[0] == 200), f"{dsn_var}: event not readable within 90 s"
+    last = []
+
+    def readable():
+        last.append(http("GET", url, bearer(E("SENTRY_AUTH_TOKEN")))[0])
+        return last[-1] == 200
+
+    # Sentry accepts the envelope at once but can take well over 90 s to make the event readable under ingestion
+    # load (#461: the worker project missed 90 s while the web project passed): wait longer, and say what the last read returned.
+    assert poll(readable, seconds=SENTRY_READ_SECONDS), (
+        f"{dsn_var}: event not readable within {SENTRY_READ_SECONDS} s (last read returned {last[-1] if last else 'nothing'})")
     return E(project_var)
 
 
