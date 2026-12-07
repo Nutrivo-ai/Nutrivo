@@ -22,16 +22,20 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
     environment: staging
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # Up to 295 min for the wait step, then the deploy: each long step below has its own limit (about 60 min in all;
+    # every step took 2 min or less in recent runs), so a hang is still cut off as before.
+    timeout-minutes: 380
     env:
       # The commit ci tested (workflow_run), or the dispatched one. GITHUB_SHA on workflow_run is main's newest head.
       DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
         with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       # docs/19: a failed staging deploy holds later deploys until it is fixed. A dispatch (a founder, by hand) may
       # deploy anyway, for example to try the fix before closing the issue.
       - name: No open staging incident
+        timeout-minutes: 3
         id: guard
         if: github.event_name == 'workflow_run'
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -39,7 +43,20 @@ jobs:
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label incident \
             --search 'in:title "Staging deploy failed"' --json number --jq '[.[].number] | join(" #")')
           if [ -n "$open" ]; then echo "::error::staging deploys wait until incident #$open is closed (docs/19)"; exit 1; fi
+      # A deploy never switches staging under a running nightly (founder OK in session, 7 Dec 2026; #458): it waits for
+      # nightly runs, queued or running, whose attempt started before this one, at most 290 min, then deploys with a
+      # warning. 290 is enough: this step runs only once any earlier deploy in the group has finished, by when the
+      # nightly's own wait is over and, when no step hangs, at most about 95 + 155 + 10 min of it remain (a hung
+      # step there makes this one carry on with a warning). The nightly waits the same way for
+      # an earlier deploy, so the two never wait for each other. Meanwhile a newer merge's run replaces any pending one
+      # (one pending run per group), which is harmless: it deploys its own, newer commit.
+      - name: Wait for an earlier nightly
+        continue-on-error: true
+        timeout-minutes: 295
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/deploy/wait-for-earlier-runs.sh nightly.yml 290
       - uses: ./.github/actions/infisical
+        timeout-minutes: 5
         with:
           client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
           client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
@@ -47,30 +64,40 @@ jobs:
           domain: ${{ vars.INFISICAL_DOMAIN || 'https://app.infisical.com' }}
           env-slug: staging
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        timeout-minutes: 5
         with: { version: 2.120.0 }
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        timeout-minutes: 5
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        timeout-minutes: 5
         with: { version: 10 }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        timeout-minutes: 5
         with: { node-version: 22 }
       - name: Database migrations (expand/contract only)
         id: database
+        timeout-minutes: 8
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF" -p "$SUPABASE_DB_PASSWORD" && supabase db push -p "$SUPABASE_DB_PASSWORD"
       # The functions' secrets first, so a function never goes live without them (stripe-webhook refuses every event
       # without STRIPE_WEBHOOK_SECRET); values come from the staging Infisical project and are never printed.
       - name: Edge Function secrets
         id: function-secrets
+        timeout-minutes: 4
         run: bash scripts/deploy/function-secrets.sh staging "$DEPLOY_SHA"
       - name: Edge Functions
         id: functions
+        timeout-minutes: 8
         run: if [ -d supabase/functions ]; then supabase functions deploy --project-ref "$SUPABASE_PROJECT_REF"; fi
       - name: Worker on Render
         id: worker
+        timeout-minutes: 18   # render.sh itself polls for at most 15 min
         run: bash scripts/deploy/render.sh "$RENDER_WORKER_SERVICE_ID" "$DEPLOY_SHA"
       - name: Web on Vercel
         id: web
+        timeout-minutes: 8
         run: if [ -f apps/web/package.json ]; then bash scripts/deploy/vercel.sh staging; fi
       - name: Smoke tests on the build just deployed
+        timeout-minutes: 8
         run: |
           pnpm --dir apps/web install --frozen-lockfile
           pnpm --dir apps/web exec playwright install --with-deps chromium
@@ -79,6 +106,7 @@ jobs:
           base="${STAGING_DOMAIN:+https://$STAGING_DOMAIN}"
           BASE_URL="${base:-${APP_BASE_URL:?STAGING_DOMAIN or APP_BASE_URL is required for the staging smoke}}" make smoke ENV=staging
       - name: Sentry release and deploy
+        timeout-minutes: 3
         run: |
           export SENTRY_URL="${SENTRY_URL:-https://de.sentry.io}"   # D-17: Sentry's EU region
           for p in "$SENTRY_PROJECT_WEB" "$SENTRY_PROJECT_WORKER"; do
@@ -87,10 +115,12 @@ jobs:
           npx --yes @sentry/cli@3.8.0 releases finalize "$DEPLOY_SHA"
           npx --yes @sentry/cli@3.8.0 releases deploys "$DEPLOY_SHA" new -e staging
       - name: Observability round-trip and doctor (strict)
+        timeout-minutes: 5
         run: uv run --no-project --with boto3 python scripts/doctor/doctor.py --env staging --strict
       # Only what went live is rolled back; the database never is (docs/18). A failed rollback fails this step. A
       # job that times out or is cancelled after a part went live is handled the same way.
       - name: Roll back
+        timeout-minutes: 15
         id: rollback
         if: (failure() || cancelled()) && (steps.worker.outcome == 'success' || steps.web.outcome == 'success')
         run: >
@@ -98,6 +128,7 @@ jobs:
           ${{ steps.web.outcome == 'success' && 'web' || '' }}
           ${{ steps.worker.outcome == 'success' && 'worker' || '' }}
       - name: Incident issue for the autopilot
+        timeout-minutes: 3
         # a deploy held back by an open incident is not a new incident; a failed dispatch while one is open adds to it
         if: (failure() || cancelled()) && steps.guard.outcome != 'failure'
         env: { GH_TOKEN: "${{ github.token }}" }
