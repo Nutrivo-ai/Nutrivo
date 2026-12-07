@@ -60,6 +60,8 @@ exactly this table, nothing more.
 EU core plus the language layers for Sweden, Denmark, Finland and Germany. Domains: mandatory particulars;
 composition and additives (the additive register); prescribed wording and general claims; language; net-quantity
 figure height; registration and establishment obligations for the four launch nodes (researched, dated, sourced).
+D-43 (7 Dec 2026) adds NO, GB, NI and CH in that order, from their official sources (legislation.gov.uk, Lovdata,
+Fedlex) by the same method, with term layers in nb, fr and it. Each node is released once its rules are accepted.
 
 ## Fetching the official texts (T-201)
 `nutrivo sources fetch` (worker) reads `content/sources.yaml`, finds each act's latest consolidated version dated on or

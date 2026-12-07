@@ -226,4 +226,15 @@ docs/pilot-runbook.md.
 The design direction of 19 Nov 2026 adds releases 1.1, 1.5 and 2.0 after launch: see docs/25 (D-33 to D-38).
 Certificates UI and signing grants (A08, I03) · the Compliance Worker (L01–L03) once coverage is real · search and
 saved views (F02) · user-started bulk re-check (F03) · SSO (A09) · Partner tier (N01, N03) · Worker proposals (E03) ·
-UK and US regions · GBP and USD catalogues · OCR geometry for raster artwork.
+US and APAC regions · GBP and USD catalogues · OCR geometry for raster artwork.
+
+## Added to 1.0 on 7 Dec 2026 (D-43)
+Interface in German, French and Spanish, and the nodes NO, GB, NI and CH with the label languages nb, fr and it.
+Shipped in order (translations and NO, then GB and NI, then CH), alongside M11; none is a launch gate. The tasks and
+their workflow specs are added to plan/tasks.yaml and docs/workflows/ before they are built:
+- i18n: strings extracted from the app, emails, report PDF chrome and public site; a language setting per person.
+- Translations: German, French and Spanish, reviewed by a native speaker; legal texts by counsel.
+- Sources: fetchers for legislation.gov.uk, Lovdata and Fedlex beside EUR-Lex (docs/12), with the sources recorded
+  in docs/14.
+- Content: extraction and acceptance per node, and the term register in nb, fr and it.
+- Coverage and public pages: each node appears once released.

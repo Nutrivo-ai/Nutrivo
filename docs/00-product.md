@@ -21,8 +21,9 @@ The full table is in `docs/workflows/README.md`.
 
 | Area | At launch |
 |---|---|
-| Markets | EU region, with Sweden, Denmark, Finland and Germany as the first nodes (D-01). UK and US are not sold until encoded. |
-| Content | EU primary law (EUR-Lex) and the EU Register of Feed Additives only. FEDIAF and AAFCO material is not ingested (D-10). |
+| Markets | One region: Sweden, Denmark, Finland and Germany as the first nodes (D-01), then Norway, Great Britain, Northern Ireland and Switzerland as their rules are accepted (D-43). A node is sold only once encoded. US and APAC come after 1.0. |
+| Content | EU primary law (EUR-Lex) and the EU Register of Feed Additives, plus the official primary law of GB, NI, NO and CH (D-43). FEDIAF and AAFCO material is not ingested (D-10). |
+| Interface | English, German, French and Spanish (D-43). Label panels are checked in en, sv, da, fi, de, nb, fr and it. |
 | Artwork | Vector print PDFs. Photos and flattened images are accepted but geometry on them is Not assessed. |
 | Checks | Mandatory particulars, composition and additives, prescribed wording, language, net-quantity figure height, registration state, general claims judgement (model, with abstention). |
 | Documents | Pinned PDF reports, share links, public verification. Signed certificates come after launch (database ready). |
@@ -31,4 +32,4 @@ The full table is in `docs/workflows/README.md`.
 ## After launch
 Signed certificates and signing grants (A08, I03) · the Compliance Worker (L01–L03, BE-43, deliberately after
 coverage is real) · search and saved views (F02) · user-started bulk re-check (F03) · SSO (A09) · Partner tier
-(N01, N03) · Worker proposals (E03) · UK and US regions · GBP and USD catalogues · OCR geometry for raster artwork.
+(N01, N03) · Worker proposals (E03) · US and APAC regions · GBP and USD catalogues · OCR geometry for raster artwork.
