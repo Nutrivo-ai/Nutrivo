@@ -3,8 +3,8 @@
 # staging deploy never touch staging at the same time (a deploy switching the Vercel alias mid-test failed the nightly
 # of 6 Dec 2026, #458). Whichever attempt started first goes first: this run waits only for runs of the other workflow
 # that are not completed (queued, waiting, pending or in progress) and whose current attempt started before this one
-# (run_started_at, which GitHub resets on a re-run; created_at keeps the first attempt's time). So two runs can never
-# wait for each other. After MAX_MINUTES it carries on with a warning rather than fail or wait forever.
+# (run_started_at, which GitHub resets on a re-run; created_at keeps the first attempt's time), the lower run id first
+# on a tie. So two runs can never wait for each other. After MAX_MINUTES it carries on with a warning rather than fail or wait forever.
 # A GitHub concurrency group is not used on purpose: it keeps one pending run per group, and a newer one cancels it.
 #
 # Usage: scripts/deploy/wait-for-earlier-runs.sh <workflow file, e.g. deploy-staging.yml> <max minutes>
@@ -19,7 +19,7 @@ deadline=$(( $(date +%s) + max_minutes * 60 ))
 while :; do
   # No status filter: GitHub's filter takes one status, and a queued or waiting run is as much in the way.
   earlier="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?per_page=50" \
-    --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status != \"completed\" and .run_started_at < \"$mine\")
+    --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID and .status != \"completed\" and (.run_started_at < \"$mine\" or (.run_started_at == \"$mine\" and .id < $GITHUB_RUN_ID)))
           | .html_url] | join(\" \")")"
   if [ -z "$earlier" ]; then
     echo "no earlier $workflow run queued or in progress"

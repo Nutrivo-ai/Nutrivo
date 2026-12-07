@@ -40,8 +40,9 @@ jobs:
             --search 'in:title "Staging deploy failed"' --json number --jq '[.[].number] | join(" #")')
           if [ -n "$open" ]; then echo "::error::staging deploys wait until incident #$open is closed (docs/19)"; exit 1; fi
       # A deploy never switches staging under a running nightly (founder OK in session, 7 Dec 2026; #458): it waits for
-      # nightly runs, queued or running, whose attempt started before this one, at most 290 min (the nightly's jobs time
-      # out at 160 + 150), then deploys with a warning. The nightly waits the same way for an earlier deploy, so the two
+      # nightly runs, queued or running, whose attempt started before this one, at most 290 min, then deploys with a
+      # warning. 290 is enough: this step runs only once any earlier deploy in the group has finished, by when the
+      # nightly's own wait is over and at most about 90 + 150 + 10 min of it remain. The nightly waits the same way for an earlier deploy, so the two
       # never wait for each other. Meanwhile a newer merge's run replaces any pending one (one pending run per group),
       # which is harmless: it deploys its own, newer commit.
       - name: Wait for an earlier nightly

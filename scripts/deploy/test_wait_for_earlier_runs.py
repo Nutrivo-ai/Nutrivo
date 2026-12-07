@@ -101,6 +101,18 @@ class WaitForEarlierRuns(unittest.TestCase):
         self.runs([run_entry(401, "2026-12-07T15:10:00Z", created_at="2026-12-07T01:00:00Z")])
         self.assertNotIn("waiting", self.wait().stdout)
 
+    def test_a_tie_in_start_time_goes_to_the_lower_run_id(self):
+        same = ME["run_started_at"]
+        self.runs([run_entry(400, same)], [])
+        self.assertIn("waiting for https://github.com/o/r/actions/runs/400", self.wait().stdout)
+        os.remove(os.path.join(self.dir, "calls.log"))
+        self.runs([run_entry(600, same)])
+        self.assertNotIn("waiting", self.wait().stdout)
+
+    def test_an_unfinished_run_with_no_start_time_yet_is_waited_for(self):
+        self.runs([run_entry(400, None, "queued", created_at="2026-12-07T14:00:00Z")], [])
+        self.assertIn("waiting for https://github.com/o/r/actions/runs/400", self.wait().stdout)
+
     def test_its_own_run_is_ignored(self):
         self.runs([run_entry(500, "2026-12-07T14:00:00Z")])
         self.assertNotIn("waiting", self.wait().stdout)

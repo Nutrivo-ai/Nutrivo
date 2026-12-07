@@ -21,8 +21,10 @@ jobs:
       # The nightly and a staging deploy never touch staging at the same time (founder OK in session, 7 Dec 2026; a
       # deploy switching the Vercel alias mid-test failed the 6 Dec night, #458). Whichever attempt started first goes
       # first: this waits for deploy-staging runs, queued or running, whose attempt started before this one, at most
-      # 70 min (a deploy times out at 60), then carries on with a warning. deploy-staging waits the same way for an
-      # earlier nightly. A step, not a job, so "re-run failed jobs" checks again and a failed lookup skips nothing.
+      # 70 min (a deploy's own steps take at most 60 once it is not waiting), then carries on with a warning.
+      # deploy-staging waits the same way for an earlier nightly. Both staging jobs here start with this step, so a
+      # "re-run failed jobs" of either checks again, and a failed lookup skips nothing. In a normal night the load job's
+      # check finds nothing: an earlier deploy ended while acceptance waited, and a later one waits for this run.
       - name: Wait for an earlier staging deploy
         continue-on-error: true
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -122,15 +124,15 @@ jobs:
         with: { node-version: 22 }
       # The schedule is the workflow's. The margin is measured to this job's start, which follows both jobs in turn. GitHub
       # started the 02:00 schedule 7.5 to 9.7 h late (runs of 23 Nov to 5 Dec 2026 started 09:30 to 11:42 UTC); add the
-      # jobs' timeouts (90 + up to 150 min) and the latest night lands near 13 h 42 min; waiting for an earlier staging
-      # deploy (up to 70 min) makes it 14 h 52 min. 16 h leaves headroom.
+      # jobs' timeouts (160 + up to 220 min, each with up to 70 min of waiting for an earlier staging deploy) and the
+      # latest night lands near 16 h 02 min at worst (in practice the load job's wait finds nothing). 17 h leaves headroom.
       - name: Check in to nightly-staging
         env:
           ACCEPTANCE: ${{ needs.staging-acceptance.result }}
           LOAD: ${{ needs.staging-load.result }}
         run: >
           SENTRY_DSN="$SENTRY_DSN_WEB" npx --yes @sentry/cli@3.8.0 monitors run -e staging
-          -s "0 2 * * *" --check-in-margin 960 --max-runtime 10 --failure-issue-threshold 1 --recovery-threshold 1
+          -s "0 2 * * *" --check-in-margin 1020 --max-runtime 10 --failure-issue-threshold 1 --recovery-threshold 1
           nightly-staging -- test "$ACCEPTANCE/$LOAD" = success/success
 
   # T-1105: every budget in spec/nfr.yaml under full load against staging (config/load/profiles.yaml, staging;
@@ -146,9 +148,15 @@ jobs:
     needs: staging-acceptance
     environment: staging
     runs-on: ubuntu-24.04
-    timeout-minutes: 150   # on Render: a deploy (30 min at most), the run (100) and reading its logs (10)
+    # Up to 70 min waiting for an earlier deploy (on a re-run), then on Render a deploy (30 min at most), the run (100)
+    # and reading its logs (10).
+    timeout-minutes: 220
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Wait for an earlier staging deploy   # as in staging-acceptance
+        continue-on-error: true
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/deploy/wait-for-earlier-runs.sh deploy-staging.yml 70
       - name: Where the load runs
         id: where
         env:
