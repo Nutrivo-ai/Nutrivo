@@ -9,10 +9,27 @@ One JSONL file per language, named by its two-letter code: `sv.jsonl`, `da.jsonl
 `en.jsonl`. One case per line:
 
 ```json
-{"id": "sv-0001", "rule_key": "EU.767.CLAIMS_GENERAL", "text": "<the claim exactly as printed>",
- "label": "permitted" | "prohibited" | "needs_evidence", "labelled_by": "<the person>",
+{"id": "sv-0001", "rule_key": "EU.767.CLAIMS_GENERAL", "lang": "sv", "text": "<the claim exactly as printed>",
+ "label": "permitted" | "prohibited" | "needs_evidence", "reason": "<the person's reason>",
+ "labelled_by": "<the person>", "labelled_on": "YYYY-MM-DD",
  "source": "<the stored official source or accepted content the label rests on>", "note": "<optional>"}
 ```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `id` | yes | Stable case id, `<lang>-NNNN`. |
+| `rule_key` | yes | The claim rule the case measures. |
+| `lang` | no | Must equal the file's language when present. |
+| `text` | yes | The printed claim, in the target language. |
+| `label` | yes | `permitted`, `prohibited` or `needs_evidence`, from a person. |
+| `reason` | no to the harness, yes from the sheet | The person's reason for the label. |
+| `labelled_by` | yes | The person who labelled it. Never a model or tool. |
+| `labelled_on` | no to the harness, yes from the sheet | The date of the label, `YYYY-MM-DD`; checked when present. |
+| `source` | yes | The source note: the stored official source or accepted content the label rests on. |
+| `note` | no | Anything else the labeller wants kept. |
+
+The harness refuses any other field. It reads `reason`, `labelled_on` and `note` for the record only: it never sends
+them to the model and never sends the labeller's name to Langfuse (docs/17).
 
 - Labels come from people only. `labelled_by` and `source` are required, or the harness refuses the whole file.
   Never label from memory (CLAUDE.md 7).
@@ -20,6 +37,17 @@ One JSONL file per language, named by its two-letter code: `sv.jsonl`, `da.jsonl
   id, so earlier runs stay comparable.
 - A case that repeats one of the rule's own `examples` is excluded from scoring.
 - No set has been labelled yet.
+
+### Kept apart from the rule's examples
+These sets measure the model; they are not the rule's labelled `examples`. Since the founder decision on #427, a rule's
+5–10 examples and its `min_confidence` are entered by a person in /admin when the rule is accepted (T-217), and they
+never come from these files. Do not copy a case into a rule's examples or the reverse: the same claim in the prompt and
+in the set would make the score look better than real performance. If one slips through anyway, the harness leaves it
+out of scoring (`example_overlap`).
+
+### The labelling kit (sv and de first, founder decision on #427)
+`labelling/` holds a sheet per language (`sv.csv`, `de.csv`) that a person fills in, and `sheet_to_jsonl.py`, which turns
+the person's labels into `<lang>.jsonl`. How to label: `labelling/README.md`.
 
 ## Synthetic harness cases
 `synthetic/` holds `rule.json` (`HARNESS.SYNTHETIC.COLOUR`, "does the text name a colour?") and a few cases per

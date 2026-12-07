@@ -48,6 +48,7 @@ WITHHELD = "withheld"
 MIN_CASES = 50
 MIN_KAPPA = 0.8
 _LANG = re.compile(r"^[a-z]{2}$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # Langfuse ids derived from names, so a rerun of the same case upserts instead of duplicating.
 _NAMESPACE = uuid.UUID("6f1c2a3e-5b0d-4e8a-9c71-2d5e0b9a4f10")
 
@@ -122,7 +123,7 @@ def load_cases(path: Path, *, synthetic: bool) -> list[Case]:
         if not isinstance(row, dict):
             raise EvalSetInvalid(f"{where}: not an object")
         unknown = set(row) - {"id", "text", "label", "rule_key", "labelled_by", "source", "synthetic", "lang",
-                              "note"}
+                              "note", "reason", "labelled_on"}
         if unknown:
             raise EvalSetInvalid(f"{where}: unknown fields {sorted(unknown)}")
         for key in ("id", "text", "label", "rule_key"):
@@ -139,6 +140,11 @@ def load_cases(path: Path, *, synthetic: bool) -> list[Case]:
             for key in ("labelled_by", "source"):
                 if not isinstance(row.get(key), str) or not row[key].strip():
                     raise EvalSetInvalid(f"{where}: a human-labelled case needs {key}")
+        for key in ("reason", "labelled_on", "note"):
+            if key in row and not isinstance(row[key], str):
+                raise EvalSetInvalid(f"{where}: {key} must be text")
+        if "labelled_on" in row and not _ISO_DATE.match(row["labelled_on"]):
+            raise EvalSetInvalid(f"{where}: labelled_on must be a date, YYYY-MM-DD")
         if row["id"] in seen_ids:
             raise EvalSetInvalid(f"{where}: duplicate id {row['id']}")
         if (row["rule_key"], _norm(row["text"])) in seen_texts:
