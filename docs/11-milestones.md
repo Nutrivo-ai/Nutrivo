@@ -244,4 +244,12 @@ their workflow specs are added to plan/tasks.yaml and docs/workflows/ before the
   invoice view) changes when NO or CH is released.
 - Coverage and public pages: each node appears once released.
 
+The tasks are T-1118 to T-1146 in M11 (plan PR of 7 Dec 2026), in that order: the workflow specs (T-1118, founders),
+i18n, the language setting, emails and report chrome, the public site and the three catalogues (T-1119 to T-1125, each
+catalogue reviewed by a native speaker), legal texts by counsel (T-1126); NO and CH in the data model (T-1127, founders),
+the wider source contract (T-1128), Lovdata, the NO/CH seed, NO extraction and acceptance and the region copy
+(T-1129 to T-1133); the UK decisions, fetcher, GB additive register, UK-GB layers, extraction and acceptance and the
+region add-on (T-1134 to T-1141); the CH access questions, Fedlex, its excerpts, extraction and acceptance (T-1142 to
+T-1146). Every human gate is a person's decision or acceptance; T-1107 depends on none of them.
+
 USA is release 2.0 and APAC 3.0 (D-43).
