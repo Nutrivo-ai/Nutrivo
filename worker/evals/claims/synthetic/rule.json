@@ -13,7 +13,13 @@
     "examples": [
       {"lang": "en", "text": "Green pieces", "label": "prohibited"},
       {"lang": "en", "text": "Crunchier than before", "label": "needs_evidence"},
-      {"lang": "en", "text": "With salmon", "label": "permitted"}
+      {"lang": "en", "text": "With salmon", "label": "permitted"},
+      {"lang": "da", "text": "Blå stykker", "label": "prohibited"},
+      {"lang": "da", "text": "Med kylling", "label": "permitted"},
+      {"lang": "de", "text": "Blaue Stücke", "label": "prohibited"},
+      {"lang": "de", "text": "Mit Lachs", "label": "permitted"},
+      {"lang": "sv", "text": "Blå bitar", "label": "prohibited"},
+      {"lang": "sv", "text": "Med lax", "label": "permitted"}
     ],
     "min_confidence": 0.7
   }
