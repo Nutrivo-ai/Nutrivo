@@ -94,6 +94,20 @@ class Payloads(unittest.TestCase):
                 self.assertEqual(body["environment"], "prod")
                 self.assertEqual(body["triggers"][0]["actions"][0]["targetIdentifier"], "42")
 
+    def test_metric_alerts_read_segment_spans_not_the_retired_transactions_dataset(self):
+        """#494: Sentry refuses the transactions dataset (410 since 3 Dec 2026) and sentry-sdk 3 streams spans."""
+        bodies = [b for kind, _, b in alerts.desired(CFG, 42, "7", ENV) if kind == "metric"]
+        self.assertTrue(bodies)
+        for body in bodies:
+            self.assertEqual((body["dataset"], body["eventTypes"], body["queryType"]),
+                             ("events_analytics_platform", ["trace_item_span"], 1))
+            self.assertTrue(body["query"].startswith("is_transaction:true"), body["query"])
+            self.assertNotIn("transaction.duration", body["aggregate"])
+            self.assertGreaterEqual(body["timeWindow"], 5)      # the spans dataset's shortest alert window
+        check = next(b for b in bodies if b["name"] == "p95 over budget: check job")
+        self.assertEqual((check["aggregate"], check["query"]),
+                         ("p95(span.duration)", 'is_transaction:true transaction:"job:check"'))
+
     def test_github_issue_without_the_integration_is_refused(self):
         with self.assertRaisesRegex(ValueError, "GitHub integration is not installed"):
             alerts.desired(CFG, 1, None, ENV)

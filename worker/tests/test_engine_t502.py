@@ -280,3 +280,35 @@ def test_the_runner_judges_character_height_fixtures():
 
     assert [(r.item, r.result) for r in fr.run_rule_fixtures(Store(), "t502")] == [
         ("tall", "matched"), ("short", "matched"), ("ocr", "matched"), ("outlined", "matched")]
+
+
+def test_units_are_compared_exactly_with_only_listed_spellings_alike():
+    """Audit finding 6 (founder decision on #38, 8 Dec 2026): mg and Mg are different units, so a limit in one never
+    judges an amount in the other; only the listed spellings of one unit (l/L, ml/mL, µ/μ) count as the same."""
+    from nutrivo_worker.engine.quantitative import _same_unit
+    p = panel("sv", line("x"))
+    r = additive_rule("within_max_content")
+    assert check(p, [r], facts=formula(10, "Mg/kg", max_content={"value": 25, "unit": "mg/kg"})) \
+        .findings[0]["reason_code"] == "data_missing"
+    assert _same_unit("ml", "mL") and _same_unit("l", "L") and _same_unit("µg", "μg") and _same_unit("mg ", "mg")
+    assert not _same_unit("mg", "Mg") and not _same_unit("m", "M") and not _same_unit("mg", "MG")
+
+
+def test_D04_must_1_a_malformed_band_limit_is_withheld_evaluator_error_never_an_open_end():
+    """[D04.must.1] Audit 30 Nov 2026: a band end that is present but not a number (the string "100", a bool) was read
+    as an open end, so a 50 g product matched a 100-200 g band and passed. Only an absent or null end is open; any
+    other non-number withholds the rule `evaluator_error`, never Clear."""
+    p = panel("sv", line("Testvikt 400 g", 2.5, 3.2))
+    fifty = {**FACTS, "quantity": {"value": 50, "unit": "g"}}
+    for bad in ("100", True, False, [100], {"value": 100}):
+        bands = [{"quantity_from": bad, "quantity_to": 200, "quantity_unit": "g", "min_height_mm": 2.0}]
+        res = check(p, [height_rule(bands=bands)], facts=fifty)
+        assert res.label_state != "clear" and res.passed == [] and res.withheld == ["TEST.T502.HEIGHT"]
+        assert res.findings[0]["reason_code"] == "evaluator_error"
+        hi = [{"quantity_from": None, "quantity_to": bad, "quantity_unit": "g", "min_height_mm": 2.0}]
+        assert _required(hi, 500, "g") == "evaluator_error"
+    # An absent or null end is still open: the 50 g product falls in a band with no lower end and passes.
+    for open_lo in ({"quantity_from": None}, {}):
+        bands = [{**open_lo, "quantity_to": 200, "quantity_unit": "g", "min_height_mm": 2.0},
+                 {"quantity_from": 200, "quantity_to": None, "quantity_unit": "g", "min_height_mm": 3.0}]
+        assert check(p, [height_rule(bands=bands)], facts=fifty).label_state == "clear"
