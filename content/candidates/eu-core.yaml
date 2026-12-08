@@ -122,8 +122,16 @@ targets:
   - key: EU.1831.ADDITIVE_AUTHORISED
     shape: additive_condition
     domain: composition
-    candidate_source: Reg. 1831/2003 and the EU Register of Feed Additives
-    extract: Authorisation for the target species, maximum contents and conditions per declared additive
+    candidate_source: Reg. (EC) No 1831/2003, Art. 3(1)(a) and (b), with the EU Register of Feed Additives
+    extract: >-
+      Points (a) and (b) of Art. 3(1) only, not (c): the authorisation of a declared additive for the target species,
+      read against the stored register's species strings
+    languages: [en]
+    note: >-
+      Units named by a founder on #426 (ar835, 7 Dec 2026): Art. 3(1)(a) and (b); (c) is left out. Species keys are dog
+      and cat only; any other species stays Not assessed (Q2). `en` only, because the register's species strings are
+      English (Q3). Maximum content and declaration checks come later; `within_max_content` stays withheld
+      data_missing (Q5). Values come from the extraction and the stored register pull, never from this file.
   - key: EU.76-211.FIGURE_HEIGHT
     shape: character_height
     domain: type_geometry

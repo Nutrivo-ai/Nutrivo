@@ -9,7 +9,8 @@ It does so only where a unit list puts it: at the start, or after a comma, semic
 After any other word ("the Annex to Reg. 68/2013", "the relevant Annex") it is prose and names nothing, and an annex
 numbered or lettered in any other way ("Annex 1", "Annex No 1", "Annex-1", "Annex (1)", "Annex A") is never read as
 that bare unit. A target names a unit; its values always come from the extraction, never from this
-file."""
+file. `languages` (optional) limits a target to the stored sources in those languages: EU.1831.ADDITIVE_AUTHORISED
+runs on `en` only, because the register's species strings are English (founder decision on #426, Q3)."""
 from __future__ import annotations
 
 import re
@@ -51,6 +52,7 @@ class Target:
     extract: str | None
     act: str | None            # the act's CELEX id, e.g. 32009R0767
     units: tuple[str, ...]     # "Art. 15", "Annex VII"
+    languages: tuple[str, ...] | None = None   # only these stored language versions; None: every language
 
     @property
     def skip_reason(self) -> str | None:
@@ -108,6 +110,11 @@ def load_targets(path: Path, listed_acts: set[str]) -> list[Target]:
         if not t.get("key") or not t.get("shape") or not t.get("candidate_source"):
             raise TargetError(f"target {str(t.get('key'))[:60]!r} lacks key, shape or candidate_source")
         act, units = resolve(str(t["candidate_source"]))
+        langs = t.get("languages")
+        if langs is not None and (not isinstance(langs, list) or not langs
+                                  or not all(isinstance(x, str) and re.fullmatch(r"[a-z]{2}", x) for x in langs)):
+            raise TargetError(f"target {str(t['key'])[:60]!r}: languages must be a non-empty list of language codes")
         out.append(Target(str(t["key"]), str(t["shape"]), str(t.get("domain") or ""), str(t["candidate_source"]),
-                          t.get("extract"), act if act in listed_acts else None, units))
+                          t.get("extract"), act if act in listed_acts else None, units,
+                          tuple(langs) if langs is not None else None))
     return out
