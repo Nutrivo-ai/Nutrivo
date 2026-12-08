@@ -302,7 +302,7 @@ test.describe("A01 sign up and create a workspace", () => {
     expect(errors).toEqual([]);
   });
 
-  test("[A01.must.1] [A01.must.2] a new workspace has exactly one admin membership and an allowance of 3 allowed, 0 used", async () => {
+  test("[A01.must.1] [A01.must.2] a new workspace has exactly one admin membership and an allowance of 1 recipe allowed, 0 used (D-34)", async () => {
     const who = await person("a01-must");
     const ws = await workspace(who, "Must Hold");
     const db = admin().schema("app");
