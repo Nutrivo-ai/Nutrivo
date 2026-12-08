@@ -30,8 +30,10 @@ A rule's params come from two places:
 **Terms are frozen at release (audit finding 4, founder decision on #38, 8 Dec 2026).** Releasing a ruleset snapshots
 every accepted term entry pinned to no ruleset into `ref.ruleset_terms` (marker `ref.ruleset_term_snapshots`, both
 insert-only), in the release's own transaction. A released ruleset reads the entries pinned to it, else its snapshot,
-never the live register, so a term accepted later never changes what it matches; drafts read the live accepted entries
-pinned to none (what their fixture run judges). A ruleset released before snapshots existed reads as before.
+never the live register, so an unpinned entry accepted later never changes what it matches (an entry pinned to a
+released ruleset is still read live; nothing creates pinned candidates today); drafts read the live accepted entries
+pinned to none (what their fixture run judges). A ruleset released before snapshots existed reads as before. Only the
+release's trigger writes the snapshot (no role holds insert), in one statement that reads the register once.
 
 Printed text is judged only through the linked register entries for the panel's own language. The engine does not
 read a flat `alternatives` list. A rule without its links is withheld `data_missing`. A node × domain cannot be

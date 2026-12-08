@@ -20,7 +20,7 @@ create table ref.ruleset_term_snapshots (         -- insert-only: one row per re
 );
 
 create table ref.ruleset_terms (                  -- insert-only: the term entries a released ruleset reads
-  ruleset_version text not null references ref.ruleset_term_snapshots(ruleset_version),
+  ruleset_version text not null references ref.ruleset_term_snapshots(ruleset_version) deferrable initially deferred,
   term_entry_id   uuid not null references ref.term_entries(id),
   primary key (ruleset_version, term_entry_id)
 );
@@ -31,7 +31,10 @@ create policy ruleset_term_snapshots_read on ref.ruleset_term_snapshots for sele
 create policy ruleset_terms_read on ref.ruleset_terms for select to authenticated using (true);
 revoke all on ref.ruleset_term_snapshots, ref.ruleset_terms from public, anon;
 grant select on ref.ruleset_term_snapshots, ref.ruleset_terms to authenticated;
-grant select, insert on ref.ruleset_term_snapshots, ref.ruleset_terms to service_role;
+-- Written only by the release's security-definer trigger, as the owner (as ref.ruleset_seals): no role may insert, so
+-- nobody can add terms to a released ruleset or a snapshot to one released before this migration.
+revoke all on ref.ruleset_term_snapshots, ref.ruleset_terms from service_role;
+grant select on ref.ruleset_term_snapshots, ref.ruleset_terms to service_role;
 
 do $$
 declare t text;
@@ -46,10 +49,13 @@ end $$;
 create function private.snapshot_ruleset_terms() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
-  insert into ref.ruleset_term_snapshots (ruleset_version, entries)
-  select new.id, count(*) from ref.term_entries e where e.status = 'accepted' and e.ruleset_version is null;
-  insert into ref.ruleset_terms (ruleset_version, term_entry_id)
-  select new.id, e.id from ref.term_entries e where e.status = 'accepted' and e.ruleset_version is null;
+  -- One statement reads the register once, so the marker's count is exactly the rows written even if a term decision
+  -- commits during the release (the foreign key to the marker is checked at commit).
+  with taken as (
+    insert into ref.ruleset_terms (ruleset_version, term_entry_id)
+    select new.id, e.id from ref.term_entries e where e.status = 'accepted' and e.ruleset_version is null
+    returning 1)
+  insert into ref.ruleset_term_snapshots (ruleset_version, entries) select new.id, count(*)::int from taken;
   return new;
 end $$;
 revoke all on function private.snapshot_ruleset_terms() from public, anon, authenticated;

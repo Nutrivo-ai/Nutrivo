@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(7);
+select plan(9);
 set local client_min_messages = warning;
 
 insert into ref.term_entries (id, term_key, language, term, kind, article_ref, status) values
@@ -23,6 +23,13 @@ select throws_ok($$ delete from ref.ruleset_terms where ruleset_version = 'TEST-
                  'the snapshot is insert-only');
 select throws_ok($$ update ref.ruleset_term_snapshots set entries = 0 where ruleset_version = 'TEST-T870-REL' $$,
                  'P0005', null, 'the snapshot marker is insert-only');
+
+set local role service_role;
+select throws_ok($$ insert into ref.ruleset_terms values ('TEST-T870-REL', '90000000-0000-4000-8870-000000000002') $$,
+                 '42501', null, 'the worker (service role) cannot add a term to a released ruleset');
+select throws_ok($$ insert into ref.ruleset_term_snapshots (ruleset_version, entries) values ('TEST-T870-REL', 0) $$,
+                 '42501', null, 'the worker (service role) cannot write a snapshot marker');
+reset role;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8870-000000000001","role":"authenticated"}', true);
 set local role authenticated;

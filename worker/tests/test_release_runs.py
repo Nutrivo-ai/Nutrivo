@@ -281,6 +281,21 @@ def test_pg_a_released_ruleset_reads_its_term_snapshot_never_terms_accepted_late
         raise psycopg.Rollback()
 
 
+def test_pg_a_ruleset_released_before_snapshots_reads_the_live_register(pg):
+    """Audit finding 4: a ruleset released before the snapshot migration has no marker and reads as before, the live
+    accepted entries pinned to no ruleset."""
+    with pg.transaction():
+        pg.execute("set local session_replication_role = replica")     # no snapshot trigger: an old release
+        pg.execute("insert into ref.ruleset_versions (id, notes) values ('TEST-T870-OLD', 'released before snapshots')")
+        pg.execute("set local session_replication_role = origin")
+        pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status)
+                      values ('test_t870_old', 'sv', 'Levande term', 'heading', 'synthetic', 'accepted')""")
+        assert not pg.execute("select 1 from ref.ruleset_term_snapshots where ruleset_version = 'TEST-T870-OLD'"
+                              ).fetchone()
+        assert fr.accepted_terms(pg, "TEST-T870-OLD")[("test_t870_old", "sv")] == ["Levande term"]
+        raise psycopg.Rollback()
+
+
 def test_pg_a_fixture_corrected_after_the_run_closes_the_gate(pg):
     with pg.transaction():
         _synthetic_draft(pg)
