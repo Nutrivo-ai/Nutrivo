@@ -187,7 +187,8 @@ def _run(store: Store, reg: Registry, msg: Message, job: Job, settings: Settings
         scope.set_tag("attempt", str(job.attempts))
         log.info("job started", extra=kv(attempt=job.attempts))
         try:
-            with sentry_sdk.start_transaction(op="job", name=f"job:{job.kind}"), obs.job_observation(job):
+            with obs.transaction("job", f"job:{job.kind}", **obs.job_tags(job), attempt=str(job.attempts)), \
+                    obs.job_observation(job):
                 registration.fn(job, JobContext(job, store, settings))
         except PermanentJobError as exc:
             return _fail(store, msg, job, exc, report=True)

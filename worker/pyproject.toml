@@ -16,7 +16,7 @@ dependencies = [
   "boto3>=1.43",                     # Apache-2.0: Bedrock (EU) and SES
   "weasyprint>=70.0",                # BSD: server-side report PDFs
   "langfuse>=4.17",                  # MIT: tracing, EU cloud
-  "sentry-sdk>=2.71",                # MIT
+  "sentry-sdk>=3.0.2",               # MIT
   "pyyaml>=6.0",                     # MIT: content/sources.yaml
 ]
 
