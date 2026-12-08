@@ -20,6 +20,12 @@ language sql immutable set search_path = '' as $$
   select array['min_confidence', 'examples']
 $$;
 
+-- An example's text without the whitespace (any kind, no-break space included) around it: blank means empty.
+create function private.claim_text_key(p_text text) returns text
+language sql immutable set search_path = '' as $$
+  select regexp_replace(p_text, '^[\s\u00a0]+|[\s\u00a0]+$', '', 'g')
+$$;
+
 create function private.check_claim_judgement(p_shape text, p_judgement jsonb) returns void
 language plpgsql immutable set search_path = '' as $$
 declare v_mc jsonb; v_examples jsonb; v_e jsonb; v_field text;
@@ -52,14 +58,14 @@ begin
     if jsonb_typeof(v_e) <> 'object'
        or (select array_agg(k order by k) from jsonb_object_keys(v_e) k) is distinct from array['label', 'lang', 'text']
        or jsonb_typeof(v_e -> 'lang') <> 'string' or (v_e ->> 'lang') !~ '^[a-z]{2}$'
-       or jsonb_typeof(v_e -> 'text') <> 'string' or btrim(v_e ->> 'text') = ''
+       or jsonb_typeof(v_e -> 'text') <> 'string' or private.claim_text_key(v_e ->> 'text') = ''
        or (v_e ->> 'label') is null or (v_e ->> 'label') not in ('permitted', 'prohibited', 'needs_evidence') then
       raise exception 'T-217: each example is {lang, text, label}: the printed language, the text as printed, and permitted, prohibited or needs_evidence'
         using errcode = '22023';
     end if;
   end loop;
   if (select count(*) from jsonb_array_elements(v_examples)) <>
-     (select count(distinct (e ->> 'lang', btrim(e ->> 'text'))) from jsonb_array_elements(v_examples) e) then
+     (select count(distinct (e ->> 'lang', private.claim_text_key(e ->> 'text'))) from jsonb_array_elements(v_examples) e) then
     raise exception 'T-217: an example is entered twice in the same language' using errcode = '22023';
   end if;
 end $$;
@@ -182,5 +188,5 @@ revoke all on function app.accept_candidate(uuid,text,text,text,text,text,jsonb,
   from public, anon;
 grant execute on function app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb,jsonb)
   to authenticated, service_role;
-revoke all on function private.claim_judgement_fields(), private.check_claim_judgement(text,jsonb)
+revoke all on function private.claim_judgement_fields(), private.claim_text_key(text), private.check_claim_judgement(text,jsonb)
   from public, anon, authenticated;

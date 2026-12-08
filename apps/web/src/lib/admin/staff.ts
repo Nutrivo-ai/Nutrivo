@@ -157,7 +157,7 @@ export function linksFromForm(shape: string | null | undefined, form: { getAll(n
   return { ok: true, links: null };
 }
 
-// ─── T-217 · a claim rule's labelled examples and min_confidence (#427) ───────────────────────────────────────────
+// ─── T-217 · a claim rule's labelled examples and min_confidence (issue 427) ───────────────────────────────────────────
 // The act prints a claim rule's question and criteria (extracted, T-213) but neither labelled examples nor a
 // confidence threshold: the accepting person enters both here (founder decision of 7 Dec 2026, option (a)), never a
 // model. min_confidence is prefilled with the founder-set default and can be changed per rule; below it the model's

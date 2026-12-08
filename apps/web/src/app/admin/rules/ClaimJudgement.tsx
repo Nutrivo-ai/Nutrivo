@@ -5,7 +5,7 @@ import { Button, cx } from "@/components/kit";
 import { LANGUAGES, languageName } from "@/lib/admin/language";
 import { CLAIM_LABELS, DEFAULT_MIN_CONFIDENCE, label } from "@/lib/admin/staff";
 
-// T-217 (#427, founder decision of 7 Dec 2026): the act prints a claim rule's question and criteria, not its labelled
+// T-217 (issue 427, founder decision of 7 Dec 2026): the act prints a claim rule's question and criteria, not its labelled
 // examples or confidence threshold. The accepting person enters both here, never a model; the fields are named as
 // judgementFromForm reads them, and private.check_claim_judgement checks them again.
 

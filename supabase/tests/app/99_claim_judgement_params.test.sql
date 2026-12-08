@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(21);
+select plan(25);
 set local client_min_messages = warning;
 
 -- ─── Staff (Sam), a synthetic stored source, and candidate rows ─────────────────────────────────
@@ -96,6 +96,21 @@ select throws_ok($$select pg_temp.accept('70000000-0000-4000-8217-0000000000a1',
                                                           {"lang": "sv", "text": " x ", "label": "prohibited"}]}')$$,
                  '22023', 'T-217: an example is entered twice in the same language',
                  '[D04.must.1] the same example twice in one language is refused');
+select throws_ok($$select pg_temp.accept('70000000-0000-4000-8217-0000000000a1', 'claim_judgement',
+                    (select jsonb_set(j, '{min_confidence}', '1.5') from judgement))$$,
+                 '22023', 'T-217: min_confidence is a number above 0 and at most 1',
+                 '[D04.must.1] min_confidence above 1 is refused');
+select throws_ok($$select pg_temp.accept('70000000-0000-4000-8217-0000000000a1', 'claim_judgement',
+                    (select j || '{"question": "Another question?"}' from judgement))$$,
+                 '22023', 'T-217: the judgement takes min_confidence and examples, not question',
+                 '[K02.must.1] the judgement never overrides the act''s question or criteria');
+select throws_ok($$select pg_temp.accept('70000000-0000-4000-8217-0000000000a1', 'claim_judgement',
+                    '{"min_confidence": 0.8, "examples": [{"lang": "SV", "text": "x", "label": "permitted"}]}')$$,
+                 '22023', null, '[D04.must.2] the language is a two-letter lower-case code');
+select throws_ok($$select pg_temp.accept('70000000-0000-4000-8217-0000000000a1', 'claim_judgement',
+                    jsonb_build_object('min_confidence', 0.8, 'examples', jsonb_build_array(
+                      jsonb_build_object('lang', 'sv', 'text', E'\t\n' || chr(160), 'label', 'permitted'))))$$,
+                 '22023', null, '[D04.must.1] an example of only whitespace (tab, newline, no-break space) is refused');
 select throws_ok($$select pg_temp.accept('70000000-0000-4000-8217-0000000000b1', 'mandatory_particular',
                     (select j from judgement))$$,
                  '22023', null, '[K02.must.1] examples and min_confidence belong to a claim_judgement rule only');
