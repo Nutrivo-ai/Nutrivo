@@ -65,7 +65,7 @@ def dirs(tmp_path):
 
 def test_without_evaluators_every_rule_fixture_is_withheld_and_the_run_does_not_pass(dirs):
     golden, _ = dirs
-    store = FakeStore([MEMBER], [fixture("passes", "passed"), fixture("withholds", "withheld")])
+    store = FakeStore([MEMBER], [fixture("passes", "passed"), fixture("withholds", "withheld", expected={"reason": "data_missing"})])
     report = fr.run(store, RULESET, golden, evaluators={})
     rule = [r for r in report.results if r.kind == "rule_fixture"]
     assert [r.result for r in rule] == ["withheld", "withheld"]
@@ -117,6 +117,22 @@ def test_a_withheld_reason_that_differs_is_differed(dirs):
     report = fr.run(store, RULESET, Path("/nonexistent"),
                     evaluators={"mandatory_particular": lambda f: fr.Evaluation("withheld", reason="panel_outlined")})
     assert report.results[0].result == "differed"
+
+
+def test_a_withheld_fixture_needs_its_reason_and_never_matches_not_applicable(dirs):
+    """Audit finding 3 (founder decision on #38, 8 Dec 2026): a withheld fixture with no reason proves nothing, so it
+    is withheld (fixture_reason_missing) and the run cannot pass; and a rule that does not apply never matches a
+    withheld fixture, whatever reason the fixture names."""
+    no_reason = FakeStore([MEMBER], [fixture("w", "withheld")])
+    report = fr.run(no_reason, RULESET, Path("/nonexistent"),
+                    evaluators={"mandatory_particular": lambda f: fr.Evaluation("withheld", reason="data_missing")})
+    assert (report.results[0].result, report.results[0].reason) == ("withheld", fr.FIXTURE_REASON_MISSING)
+    assert not report.passed
+    for named in ("data_missing", "not_applicable"):
+        store = FakeStore([MEMBER], [fixture("w", "withheld", expected={"reason": named})])
+        report = fr.run(store, RULESET, Path("/nonexistent"), evaluators={
+            "mandatory_particular": lambda f: fr.Evaluation("withheld", reason=fr.NOT_APPLICABLE)})
+        assert report.results[0].result == "differed", named
 
 
 def test_an_evaluator_error_is_withheld_never_passed(dirs):
