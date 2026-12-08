@@ -116,7 +116,10 @@ def test_I01_main_generate_a_report_end_to_end(conn):
     p = progress["progress"]
     assert (p["outcome"], p["ref"], p["report_id"], p["sha256"]) == ("generated", rep["ref"], str(rep["id"]),
                                                                       rep["pdf_sha256"])
-    assert "url" not in json.dumps(p).lower()
+    # No signed URL in progress (members can read their own jobs): no url-like key and no link value. A random report
+    # ref can contain the letters "url", so the check is on keys and values, never a substring of the whole object.
+    assert not any("url" in k.lower() for k in p)
+    assert not any(isinstance(v, str) and ("://" in v or "token=" in v.lower()) for v in p.values())
     audit = one(conn, "select ruleset_version, after from app.audit_events where kind = 'report.generated'"
                       " and object_id = %s", str(rep["id"]))
     assert audit["ruleset_version"] == sv["ruleset_version"] and audit["after"]["ref"] == rep["ref"]
