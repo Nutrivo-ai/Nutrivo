@@ -65,9 +65,9 @@ select ok(not has_function_privilege('authenticated', 'private.candidate_superse
           and not has_function_privilege('anon', 'private.candidate_superseded_by(uuid)', 'execute'),
           '[T-221] the supersession helper is never granted to clients');
 select ok(has_function_privilege('authenticated',
-            'app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb)', 'execute')
+            'app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb,jsonb)', 'execute')
           and not has_function_privilege('anon',
-            'app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb)', 'execute'),
+            'app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb,jsonb)', 'execute'),
           '[T-221] accept_candidate keeps its grants: authenticated (staff checked inside), never anon');
 
 -- ─── Which row supersedes which ─────────────────────────────────────────────────────────────────

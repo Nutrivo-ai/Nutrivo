@@ -595,6 +595,62 @@ test.describe("@local-only /admin content console", () => {
     expect(errors).toEqual([]);
   });
 
+  test("[K02.main] T-217: a claim rule is accepted with the person's examples and min_confidence (prefilled 0.80)", async ({ page, context, baseURL }) => {
+    test.setTimeout(120_000);
+    // Setup as the service role: a claim candidate as T-213 extracts it, the act's question and criteria only. Synthetic.
+    const KEY = `TEST.T217.${RUN}`;
+    const daSource = await source("da");
+    const params = { question: `TEST synthetic question ${run}?`, criteria: ["TEST synthetic criterion"] };
+    const value: Json = { verified: true, extraction: { found: true, article_ref: "TEST Art. 7(1)", excerpt: `TEST synthetic excerpt seven ${run}`, params } };
+    const cand = await admin().schema("ref").from("rule_candidates").insert({
+      source_id: daSource, article: "TEST Art. 7", proposed_rule_key: KEY, first_value: value, second_value: value, agree: true,
+      decision: "needs_review",
+    }).select("id").single();
+    if (cand.error) throw cand.error;
+
+    // [D04.must.1] The database refuses a claim rule without them, whatever a client sends.
+    const refused = await staff.db.schema("app").rpc("accept_candidate", {
+      p_candidate: cand.data.id, p_use: "first", p_title: "TEST", p_shape: "claim_judgement", p_domain: "claims_wording",
+      p_node: "EU-DK", p_applicability: { all: [] }, p_effect_type: "new_obligation",
+    });
+    expect(refused.error?.message).toContain("labelled examples and min_confidence");
+
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    await page.goto("/admin/rules");
+    const card = page.locator(`[data-candidate="${cand.data.id}"]`);
+    await expect(card.locator("[data-judgement]")).toHaveCount(0);
+    await card.getByLabel("First key").check();
+    await card.getByLabel("Title").fill(`TEST T-217 claim rule ${run}`);
+    await card.getByLabel("Shape").selectOption("claim_judgement");
+    await card.getByLabel("Domain").selectOption("claims_wording");
+    await card.getByLabel("Held on node").selectOption("EU-DK");
+    await card.getByLabel(/Applicability/).fill('{"all": []}');
+    await card.getByLabel(/Effect of the change/).selectOption("new_obligation");
+    const judgement = card.locator("[data-judgement]");
+    await expect(judgement.getByLabel("min_confidence")).toHaveValue("0.80");
+    await judgement.getByLabel("min_confidence").fill("0.85");
+    await expect(judgement.getByLabel("Example 1 · printed language")).toHaveValue("da");
+    await judgement.getByLabel(/Text exactly as printed/).fill(`TEST syntetisk påstand ${run}`);
+    await judgement.getByLabel("Label").selectOption("permitted");
+    await judgement.getByRole("button", { name: "Add an example" }).click();
+    await judgement.getByLabel("Example 2 · printed language").selectOption("sv");
+    await judgement.getByLabel(/Text exactly as printed/).nth(1).fill(`TEST syntetiskt påstående ${run}`);
+    await judgement.getByLabel("Label").nth(1).selectOption("prohibited");
+    await axe(page);
+    await card.getByRole("button", { name: "Accept this rule version" }).click();
+    await expect(page.locator('[data-said="rules"]')).toHaveText(`Accepted as ${KEY} v1, with your name and the time.`);
+    const v1 = await admin().schema("ref").from("rule_versions").select("params, accepted_by").eq("rule_key", KEY).eq("version", 1).single();
+    expect(v1.data?.params).toEqual({
+      ...params, min_confidence: 0.85, examples: [
+        { lang: "da", text: `TEST syntetisk påstand ${run}`, label: "permitted" },
+        { lang: "sv", text: `TEST syntetiskt påstående ${run}`, label: "prohibited" },
+      ],
+    });
+    expect(v1.data?.accepted_by).toBe(await personId(staff.userId));
+    expect(errors).toEqual([]);
+  });
+
   test("no dead controls on any /admin route", async ({ page, context, baseURL }) => {
     test.setTimeout(240_000);
     await signIn(context, staff, baseURL!);
