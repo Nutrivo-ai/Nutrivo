@@ -60,11 +60,20 @@ def issue_rule(rule, team_id, github=None, cfg=None):
             "filters": filters, "actions": actions}
 
 
+# Metric alerts read the spans dataset (EAP): Sentry refuses the transactions dataset through its API since 3 Dec 2026,
+# and sentry-sdk 3 (worker) streams spans, so there are no transaction events to alert on. A transaction is a segment
+# span (`is_transaction:true`); its duration is `span.duration` (#494).
+SPANS_DATASET = "events_analytics_platform"
+PERFORMANCE = 1            # SnubaQuery.Type.PERFORMANCE: the only query type the spans dataset takes
+SPAN_SEGMENTS = "is_transaction:true"
+
+
 def metric_rule(rule, team_id, project):
     """The body of POST /api/0/organizations/{org}/alert-rules/ for one metric alert (production only)."""
     threshold = rule["above_ms"] if "above_ms" in rule else rule["above"]
-    return {"name": rule["name"], "dataset": "transactions", "eventTypes": ["transaction"],
-            "aggregate": rule["aggregate"], "query": rule.get("query") or "", "timeWindow": int(rule["window_min"]),
+    query = " ".join(q for q in (SPAN_SEGMENTS, rule.get("query") or "") if q)
+    return {"name": rule["name"], "dataset": SPANS_DATASET, "queryType": PERFORMANCE, "eventTypes": ["trace_item_span"],
+            "aggregate": rule["aggregate"], "query": query, "timeWindow": int(rule["window_min"]),
             "thresholdType": 0, "resolveThreshold": None, "environment": "prod", "projects": [project],
             "triggers": [{"label": "critical", "alertThreshold": threshold,
                           "actions": [{"type": "email", "targetType": "team", "targetIdentifier": str(team_id)}]}]}

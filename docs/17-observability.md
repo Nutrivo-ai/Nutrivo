@@ -15,6 +15,9 @@ Every failure is seen within minutes, every model call can be explained later, a
     `SENTRY_AUTH_TOKEN` and marks deploys.
   - Trace sample rate: 1.0 in staging, 0.2 in production.
 - **Privacy.** `send_default_pii` is off, and a `before_send` scrubber removes label text, emails and tokens.
+  The worker's sentry-sdk 3 has no `send_default_pii`: `observability.DATA_COLLECTION` collects no more than
+  2.x did (no user info, bodies, cookies, URL query params, model prompts or outputs, query data or frame variables), and the same
+  scrubbing runs as `before_send_span` (span names and attributes; argv dropped) and `before_send_check_in`.
 - **Nothing on the device (D-39).** The browser SDK (@sentry/nextjs 11.17) runs without replay or feedback
   integrations; browser tracing links the previous trace in memory (its default `linkPreviousTrace: 'in-memory'`, never
   `'session-storage'`), so Sentry writes no cookie, localStorage or sessionStorage entry.
@@ -67,6 +70,9 @@ Every failure is seen within minutes, every model call can be explained later, a
   - a new issue in production (web, worker, functions) goes to the team by email, and to a GitHub issue through
     Sentry's GitHub integration;
   - an error-rate spike: more than 5% of production transactions failing over 15 minutes (web and worker);
+  - metric alerts read the spans dataset, where a transaction is a segment span (`is_transaction:true`, duration
+    `span.duration`): Sentry retired the transactions dataset from its API on 3 Dec 2026, and the worker's
+    sentry-sdk 3 streams spans (#494);
   - a missed or failed cron, in any environment, by email;
   - p95 latency over the budgets in spec/nfr.yaml: the `/verify/[ref]` page (`verify_endpoint_p95_ms`), the board
     (`board_300_recipes_p95_ms`) and the `job:check` transaction (`check_completion_p95_s`), each over 60 minutes in
@@ -78,7 +84,7 @@ Every failure is seen within minutes, every model call can be explained later, a
 - **Transport.** The worker uses the Langfuse Python SDK v4, which exports OpenTelemetry spans to
   `/api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`. Nothing uses the v3 ingestion API, which
   Langfuse Cloud retires on 2026-11-16, or the retired v3 trace reads. Langfuse's AI features stay off in the
-  organisation (issue #17).
+  organisation (D-17, D-25).
 - **Traces.** One trace per job that calls a model (`job:<kind>:<id>`), or per unit of content work run from the CLI
   (`content:extract:<rule_key>:<source_id>`, docs/12), and one generation per model call: model id, prompt version,
   input hash, tokens, cost, latency. The trace id is derived from the job, so retries of a job share one trace. The

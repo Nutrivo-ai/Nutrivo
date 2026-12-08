@@ -1972,6 +1972,52 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"ruleset_term_snapshots": {
+                  Row: {
+                    "entries": number,"ruleset_version": string,"taken_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "entries": number,"ruleset_version": string,"taken_at"?: string
+                  }
+                  Update: {
+                    "entries"?: number,"ruleset_version"?: string,"taken_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ruleset_term_snapshots_ruleset_version_fkey"
+      columns: ["ruleset_version"]
+isOneToOne: true
+      referencedRelation: "ruleset_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ruleset_terms": {
+                  Row: {
+                    "ruleset_version": string,"term_entry_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ruleset_version": string,"term_entry_id": string
+                  }
+                  Update: {
+                    "ruleset_version"?: string,"term_entry_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ruleset_terms_ruleset_version_fkey"
+      columns: ["ruleset_version"]
+isOneToOne: false
+      referencedRelation: "ruleset_term_snapshots"
+      referencedColumns: ["ruleset_version"]
+    },{
+      foreignKeyName: "ruleset_terms_term_entry_id_fkey"
+      columns: ["term_entry_id"]
+isOneToOne: false
+      referencedRelation: "term_entries"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"ruleset_versions": {
                   Row: {
                     "id": string,"notes": string,"released_at": string,"released_by": string | null
