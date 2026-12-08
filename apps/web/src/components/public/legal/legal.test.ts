@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { COMPANY_INFO } from "@/lib/public/company";
 import { PUBLIC_ROUTES } from "@/lib/public/links";
-import { FREE_ARTWORKS, addonAmount, amount, euros, inWords, plan } from "@/lib/public/pricing";
+import { FREE_RECIPES, addonAmount, amount, euros, inWords, plan } from "@/lib/public/pricing";
 import { LEGAL_DOCS, LEGAL_ORDER, LEGAL_VERSION, isLegalKey } from ".";
 import type { LegalDoc } from "./types";
 
@@ -22,8 +22,8 @@ describe("Legal 2.0 documents", () => {
     expect(isLegalKey("unknown")).toBe(false);
   });
 
-  it.each(LEGAL_ORDER)("%s carries version 2.2 of 6 December 2026", (key) => {
-    expect(LEGAL_VERSION).toBe("Version 2.2 · 6 December 2026");
+  it.each(LEGAL_ORDER)("%s carries version 2.3 of 8 December 2026", (key) => {
+    expect(LEGAL_VERSION).toBe("Version 2.3 · 8 December 2026");
     expect(LEGAL_DOCS[key].version).toBe(LEGAL_VERSION);
     expect(LEGAL_DOCS[key].kicker).toContain(LEGAL_VERSION);
   });
@@ -48,9 +48,9 @@ describe("Legal 2.0 documents", () => {
     expect(t).not.toMatch(/\d\.\d+[A-Z]/); // "11.1Our"
   });
 
-  it.each(LEGAL_ORDER)("%s promises nothing that is not built: no Starter, no one-product Free plan, no assistant, no dormancy, no 30-day export window", (key) => {
+  it.each(LEGAL_ORDER)("%s promises nothing that is not built: no three-artwork Free plan (D-34), no assistant, no dormancy, no 30-day export window", (key) => {
     const t = text(LEGAL_DOCS[key]);
-    for (const phrase of ["Starter", "one product", "Compliance Worker", "dormant", "dormancy", "for 30 days after termination", "logged", "the model reads the label text", "label photos"]) {
+    for (const phrase of ["three new label artworks", "one product", "Compliance Worker", "dormant", "dormancy", "for 30 days after termination", "logged", "the model reads the label text", "label photos"]) {
       expect(t, phrase).not.toContain(phrase);
     }
   });
@@ -72,12 +72,12 @@ describe("Legal 2.0 documents", () => {
     }
   });
 
-  it("states the plans and prices config/pricing.ts holds today (D-03 until T-1117)", () => {
+  it("[T-1117] states the plans and prices config/pricing.ts holds today (D-03 as revised by D-34)", () => {
     const section = LEGAL_DOCS.terms.sections.find((s) => s.n === "07")!;
     const rows = Object.fromEntries(section.table!.rows.map((r) => [r[0], r]));
-    expect(Object.keys(rows)).toEqual(["Free", "Basic", "Standard", "Advanced"]);
-    expect(rows.Free[2]).toBe(`${inWords(FREE_ARTWORKS)} new label artworks per workspace`);
-    for (const key of ["basic", "standard", "advanced"] as const) {
+    expect(Object.keys(rows)).toEqual(["Free", "Starter", "Basic", "Standard", "Advanced"]);
+    expect(rows.Free[2]).toBe(`${inWords(FREE_RECIPES)} recipe per workspace`);
+    for (const key of ["starter", "basic", "standard", "advanced"] as const) {
       const p = plan(key);
       const row = rows[p.name];
       expect(row[1]).toBe(`${p.from ? "from " : ""}${euros(amount(key, "month"))}/month`);
@@ -85,7 +85,8 @@ describe("Legal 2.0 documents", () => {
       expect(row[3]).toBe(p.editors === null ? "no limit" : String(p.editors));
       expect(row[4]).toBe(`${p.from ? "from " : ""}${euros(amount(key, "year"))}`);
     }
-    const addons = section.clauses.find((c) => c.v.startsWith("Add-ons:"))!.v;
+    const addons = section.clauses.find((c) => c.v.startsWith("Add-ons"))!.v;
+    expect(addons).toContain("Starter has none");
     const m = (k: "recipe" | "editor_seat" | "region", p: "basic" | "standard", i: "month" | "year") => euros(addonAmount(k, p, i)!);
     expect(addons).toContain(`Basic recipe ${m("recipe", "basic", "month")}/month (${m("recipe", "basic", "year")}/year)`);
     expect(addons).toContain(`Standard recipe ${m("recipe", "standard", "month")}/month (${m("recipe", "standard", "year")}/year)`);

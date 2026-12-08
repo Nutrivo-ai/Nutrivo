@@ -308,11 +308,12 @@ test.describe("A01 sign up and create a workspace", () => {
     const db = admin().schema("app");
     const { data: members } = await db.from("memberships").select("role, is_external, ended_at").eq("workspace_id", ws);
     expect(members).toEqual([{ role: "admin", is_external: false, ended_at: null }]);
-    const { data: allowance } = await db.from("allowances").select("labels_allowed, labels_used").eq("workspace_id", ws).single();
-    expect(allowance).toEqual({ labels_allowed: 3, labels_used: 0 });
+    // D-34 (T-1117): what Free enforces is one recipe; the label columns stay as a record (labels_allowed is not enforced).
+    const { data: allowance } = await db.from("allowances").select("labels_allowed, labels_used, recipes_allowed, recipes_used").eq("workspace_id", ws).single();
+    expect(allowance).toEqual({ labels_allowed: 3, labels_used: 0, recipes_allowed: 1, recipes_used: 0 });
     // The admin reads the same under their own session (RLS).
-    const own = await who.db.schema("app").from("allowances").select("labels_allowed, labels_used").eq("workspace_id", ws).single();
-    expect(own.data).toEqual({ labels_allowed: 3, labels_used: 0 });
+    const own = await who.db.schema("app").from("allowances").select("labels_allowed, labels_used, recipes_allowed, recipes_used").eq("workspace_id", ws).single();
+    expect(own.data).toEqual({ labels_allowed: 3, labels_used: 0, recipes_allowed: 1, recipes_used: 0 });
   });
 
   test("[A01.must.3] if any step of create_workspace fails, nothing persists: no person, workspace, membership, allowance or audit", async () => {

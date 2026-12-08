@@ -63,7 +63,7 @@ export const SEGMENT_CONTENT: Segment[] = [
     // "Start a brief": briefs are a later milestone, so it starts the free allowance like every other start (issue #60, Q10).
     cta: { label: "Start a brief", href: START },
     cta2: { label: "See a design envelope", href: `#${ANCHOR.flow}` },
-    ctaNote: "NO ARTWORK NEEDED · NO CARD · THREE LABELS FREE",
+    ctaNote: "NO ARTWORK NEEDED · NO CARD · ONE RECIPE FREE",
     heroCard: { kicker: "The distinction", title: "An envelope, not a verdict", body: "There is nothing to check yet. A verdict on an unfinished product would be a guess dressed up as an answer, so we give you the boundaries you have to design inside instead.", tone: "accent", bg: "var(--accent-100)" },
     problemTitle: "The compliance question arrives too late to be cheap",
     problems: [
@@ -99,7 +99,7 @@ export const SEGMENT_CONTENT: Segment[] = [
     sub: "One row per recipe, one column per market, and four states in each cell. The cell also carries the ruleset version it was judged against, so a stale answer cannot pass itself off as a current one in a slide.",
     cta: { label: START_LABEL, href: START },
     cta2: { label: "See the board", href: `#${ANCHOR.flow}` },
-    ctaNote: "THREE LABELS FREE · NO CARD · NO SALES CALL",
+    ctaNote: "ONE RECIPE FREE · NO CARD · NO SALES CALL",
     heroCard: { kicker: "The number that matters", title: "Not assessed is shown as prominently as clear", body: "A board where everything is green is either much better than it looks or hiding something. The count of things nobody has checked is on the screen at the same size as the count of things that passed.", tone: "none", bg: "var(--none-bg)" },
     problemTitle: "The portfolio view is a spreadsheet somebody maintains by hand",
     problems: [
@@ -219,13 +219,13 @@ export const SEGMENT_CONTENT: Segment[] = [
         { k: "Clients' recipes", v: "STAY THEIRS", tone: "ink" },
         { k: "Held apart", v: "BY THE SCHEMA", tone: "clear" },
         { k: "Operator on the label", v: "ONE PER BRAND", tone: "ink" },
-        { k: "Starting cost", v: "THREE LABELS FREE", tone: "clear" },
+        { k: "Starting cost", v: "ONE RECIPE FREE", tone: "clear" },
       ],
       foot: "Plenty of co-packers own labels of their own. Those are a normal workspace, entirely separate from the documents you upload for other people.",
     },
     closeTitle: "Answer the request in one action and go back to work",
     // omitted: "If a customer has sent you a link, open it and you are three minutes from done." (unbacked figure).
-    closeBody: "If you own brands as well, the product is the same one they are using, and your first three labels are free with no card.",
+    closeBody: "If you own brands as well, the product is the same one they are using, and your first recipe is free with no card.",
     nevers: ["Charge a brand for your access", "Ask you to create an account for one file", "Show you anything outside the request", "Share what you upload with another customer", "Chase you daily as a date approaches"],
     neverFoot: "A supplier is not a seat. That is a pricing rule, not a courtesy, and it is why the link exists at all.",
   },

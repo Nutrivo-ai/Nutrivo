@@ -650,18 +650,19 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   that they promise nothing the product does not do today. They have **not** been reviewed by counsel; since 6 Dec 2026 that
   is no longer a launch gate (D-20, docs/21 §8), and they are updated as we go: a changed text gets a new version and date (`LEGAL_VERSION`
   in `apps/web/src/components/public/legal/types.ts`).
-- **Published.** Six documents, each "Version 2.2 · 6 December 2026" (2.1: the cookie notice, privacy policy and
+- **Published.** Six documents, each "Version 2.3 · 8 December 2026" (2.1: the cookie notice, privacy policy and
   sub-processor list say analytics and error monitoring store nothing on the device, D-39; the footer's Sub-processors
   links /legal/sub-processors. 2.2: the sub-processor list names each vendor's contracting entity and transfer safeguard,
-  from the founder's vendor-DPA tracker of 6 Dec 2026, and DPA 6.5 and privacy 5.3 state how transfers are covered), in one legal nav: `/legal/terms` (Terms of
+  from the founder's vendor-DPA tracker of 6 Dec 2026, and DPA 6.5 and privacy 5.3 state how transfers are covered. 2.3: Terms 7.1 and 8.1 state the one-recipe Free plan
+  and Starter of D-34, applied in T-1117), in one legal nav: `/legal/terms` (Terms of
   Service), `/legal/dpa` (Data Processing Agreement with Annexes I–III), `/legal/privacy` (Privacy Policy),
   `/legal/sub-processors` (Sub-processor list, DPA Annex III), `/legal/cookies` (Cookie notice: only "What runs today")
   and `/legal/imprint` (Company information, read from `lib/public/company.ts`). The data modules sit in
   `apps/web/src/components/public/legal/`, one per document, in the design's shape; `legal.test.ts` keeps them free of
   drafting markers and checks the plan figures against `config/pricing.ts` and the company details against
   `COMPANY_INFO`.
-- **Cleaned to what is true now.** Plans are those of D-03 (`config/pricing.ts`): the three-artwork Free plan, Basic,
-  Standard, Advanced; Starter and the one-product Free plan of D-34 wait for T-1117. No dormancy, no 30-day export
+- **Cleaned to what is true now.** Plans are those of D-03 as revised by D-34 (`config/pricing.ts`, applied in T-1117):
+  the one-recipe Free plan, Starter, Basic, Standard, Advanced. No dormancy, no 30-day export
   window, no in-product assistant, photos are not read, claims are withheld, backups are kept 7 days, security reports
   go to security@nutrivo.ai. When T-1117 or any other change makes a statement untrue, change the text in the same PR.
 - **Departures from the design.** The "Draft for review by Swedish counsel" banner is gone and the pages are indexed

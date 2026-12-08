@@ -2,14 +2,17 @@
 
 Stripe Billing and Stripe Tax are the source of truth (D-18). Postgres mirrors what the product needs to decide.
 
-## Plans and dials (D-03)
-**D-34 accepted (30 Nov 2026).** Both founders accepted D-34, plans and prices revised: it replaces the Free row
-below and adds a Starter plan (docs/02). T-1117 applies it to `config/pricing.ts`, the Stripe test catalogue, the
-allowance and this page before Stripe live mode (T-705). Until T-1117 merges, the table below is what the product does.
+## Plans and dials (D-03, D-34)
+**D-34 applied (T-1117).** Both founders accepted D-34 on 30 Nov 2026: Free becomes one recipe and a Starter plan is
+added (docs/02, D-41 for Starter's details). T-1117 applies it to `config/pricing.ts`, the Stripe test catalogue, the
+allowance and this page before Stripe live mode (T-705), so the live catalogue is created once. The founder decisions
+on #371 (abnutrivo, 1 Dec 2026) settle how it counts; see "The free recipe and Starter" below. Was (D-03): Free is
+three new label artworks per workspace.
 
 | Plan | Price (net, per month) | Regions | Notes |
 |---|---|---|---|
-| Free | €0 | EU | Three new label artworks per workspace, the whole product, no card, no clock (BE-32) |
+| Free | €0 | EU | One recipe per workspace with any pack variants of it, every EU market, unlimited re-checks, the whole product, no card, no clock (BE-32) |
+| Starter | €99 | One, cannot add another | Up to five recipes, one editor seat, no add-ons and no overage: the sixth recipe offers Basic (D-41) |
 | Basic | €249 | One, cannot add another | Overage stops at €374, then the next plan is offered (BE-34) |
 | Standard | €499 | One plus one more at €199 (€698) | Overage stops at €749 |
 | Advanced | from €999 | All three | No seat check |
@@ -25,7 +28,8 @@ Copied from the Priced Ladder on 3 Nov 2026. `config/pricing.ts` holds the same 
 
 | Plan | Recipes | Editor seats | Yearly | Add-ons (month / year) |
 |---|---|---|---|---|
-| Free | no limit within the three-artwork allowance | no seat check (D-21) | — | — |
+| Free | one (the free recipe) | no seat check (D-21) | — | — |
+| Starter | 5 | 1 | €990 | none |
 | Basic | 10 | 3 | €2,490 | recipe €15 / €150 · editor €50 / €500 |
 | Standard | 30 | 5 | €4,990 | region €199 / €1,990 · recipe €12 / €120 · editor €50 / €500 |
 | Advanced | no limit | no seat check | from €9,990 | — |
@@ -36,6 +40,32 @@ regions are added as they launch, and the region add-on cannot be bought. Once t
 Standard, and Advanced holds EU and UK (and USA from 2.0). Prices do not change; UK customers pay in EUR until a GBP
 catalogue is decided (D-43). Was (D-03, 3 Nov 2026): only the EU
 region, UK first, planned Q1 2027.
+
+## The free recipe and Starter (D-34, T-1117)
+Decided on #371 (abnutrivo, 1 Dec 2026):
+1. Free's "one product" and Starter's "up to five products" count **recipes (families)**, as every other plan does.
+2. A Free workspace that already had artworks for two or three recipes under D-03 keeps everything and cannot start
+   another recipe. Nothing is deleted or blocked.
+3. Starter at its limit is refused with the next plan named (Basic). There is no overage: Starter has no add-ons.
+4. After a downgrade to Starter with more than five recipes, every recipe stays readable; only a new one is refused.
+5. On Free, artworks for one recipe are allowed (any pack variants of it); an artwork for a second recipe is refused
+   with P0032. Re-checks, extra markets and revisions never count (BE-32, gate 04).
+
+How the database holds it (migration `20261208082545_free_recipe_and_starter`):
+- **Counting.** `app.allowances.recipes_used` counts a recipe once, when the first artwork of any of its products is
+  registered (`private.consume_allowance`). `recipes_allowed` is 1. The migration backfilled `recipes_used` from the
+  recipes that already had an artwork, which is how decision 2 holds.
+- **The old counter.** `labels_used` still counts new artworks, for the record only, and nothing enforces it or
+  `labels_allowed` any more.
+- **Refusing.** On Free, `app.register_artwork` and `app.create_product_from_artwork` call
+  `private.require_free_recipe`. An artwork for a recipe that already has one is free. Otherwise there must be room,
+  and a product made from an artwork that is still waiting for its file holds its recipe. Without room it is P0032,
+  whose hint is `{plan: "free", recipes_allowed, recipes_used, next_plan: "starter"}`.
+- **The email.** The one `allowance_used` email (template 05) is queued when the free recipe gets its first artwork.
+  A refusal rolls back, so it cannot send anything.
+- **Starter.** Starter's five recipes reach `app.subscriptions.recipes_included` from the Stripe product's metadata,
+  like every plan's. `private.require_recipe_room` refuses the sixth with P0034 and `next_plan: "basic"`. It queues
+  no overage, because Starter's product has no `overage_cap`.
 
 ## Stripe mapping
 One product per plan; one price per currency and term (EUR at launch; GBP and USD later as separate catalogue rows,
@@ -50,8 +80,8 @@ if Stripe answers `livemode: true`, and never prints the key. Live mode is gate 
 
 | Stripe object | Identity | From config/pricing.ts |
 |---|---|---|
-| Product per paid plan | id `nutrivo_plan_<plan>` | Basic, Standard, Advanced; metadata: recipes, editors, regions included and max, overage cap (cents), `price_from` |
-| Product per add-on | id `nutrivo_addon_<addon>` | `region` (Standard), `recipe` (Basic, Standard), `editor_seat` (Basic, Standard) |
+| Product per paid plan | id `nutrivo_plan_<plan>` | Starter, Basic, Standard, Advanced; metadata: recipes, editors, regions included and max, overage cap (cents, `unlimited` where there is none), `price_from` |
+| Product per add-on | id `nutrivo_addon_<addon>` | `region` (Standard), `recipe` (Basic, Standard), `editor_seat` (Basic, Standard); Starter buys none |
 | Plan price | lookup key `nutrivo_plan_<plan>_<currency>_<interval>` | Monthly and yearly, net, `tax_behavior: exclusive` |
 | Add-on price | lookup key `nutrivo_addon_<addon>_<plan>_<currency>_<interval>` | One price per plan that may buy it, as a quantity item |
 
@@ -142,7 +172,7 @@ object is written to Postgres by the web: everything comes back through `stripe-
 2. **The customer.** The mirrored `stripe_customer_id` wins. Before the first subscription it is the Stripe customer
    whose `metadata.workspace_id` is the workspace (customer search), or one created with that metadata under the
    idempotency key `nutrivo-customer-<workspace>`. A customer whose metadata names another workspace is never used.
-3. **Plan picker (S-PLN-001).** `app.live_billable_counts` on every request (nothing is `"use cache"`); "checks run" is
+3. **Plan picker (S-PLN-001).** `app.live_billable_counts` (with `recipes_used` and `recipes_allowed` since T-1117) on every request (nothing is `"use cache"`); "checks run" is
    the number of `app.checks` rows the admin reads under RLS (decision 5 on #64). The recommended plan is the smallest
    whose list price plus capped overage covers the counts: recipes and editor seats beyond the plan's are add-ons up to
    1.5x list, and past that, or past the regions it holds, the next plan is offered (BE-34). Advanced is quoted ("Talk
@@ -157,8 +187,9 @@ object is written to Postgres by the web: everything comes back through `stripe-
    workspace (docs/18): a live subscription changes plan in the portal; a session paid in the last day that is not yet
    applied refuses a new one; an open session for the same order (`metadata.nutrivo_order`) is reused and any other
    open one expired; the create call's idempotency key is `nutrivo-checkout-<workspace>-<order>`.
-5. **Customer portal (M05).** One configuration, found by `metadata.nutrivo = portal-v1` or created once: address,
-   name, VAT number and email updates; invoice history; payment methods; plan switches between Basic and Standard,
+5. **Customer portal (M05).** One configuration, found by `metadata.nutrivo = portal-v2` (v2 since T-1117 adds
+   Starter) or created once: address,
+   name, VAT number and email updates; invoice history; payment methods; plan switches between Starter, Basic and Standard,
    with a downgrade or a shorter term waiting for the period's end; cancellation at the period's end with no reason
    asked. Plan and allowance opens it at `subscription_update` or `subscription_cancel`, Payment method at
    `payment_method_update`; it returns to the screen it came from.
@@ -185,8 +216,9 @@ of a larger invoice.
   - One more is allowed only for a paying subscription (`active`, `trialing`; never in dunning) on a monthly term,
     while `amount_per_period + extra × recipe_unit_amount ≤ overage_cap`.
     It then queues a `recipe_overage` job.
-  - Otherwise it is refused with P0034. The hint names the plan, the cap, the term and `next_plan` (Basic → Standard,
-    Standard → Advanced). The screen offers that plan.
+  - Otherwise it is refused with P0034. The hint names the plan, the cap, the term and `next_plan` (Starter → Basic,
+    Basic → Standard, Standard → Advanced). The screen offers that plan. Starter has no overage cap, so its sixth
+    recipe is always refused (T-1117).
 - **Where the amounts come from (D-18).** Every amount comes from Stripe, never from a copy of the price list. The
   worker's snapshot (billing_sync, billing_reconcile and recipe_overage alike) mirrors four fields onto
   `app.subscriptions`:

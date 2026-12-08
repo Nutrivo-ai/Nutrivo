@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { addonAmount, amount, euros, FREE_ARTWORKS, monthsFree, PARTNER, plans, priceLabel } from "./pricing";
+import { addonAmount, amount, euros, FREE_RECIPES, inWords, monthsFree, PARTNER, plan, plans, priceLabel } from "./pricing";
 
 const BILLING = fs.readFileSync(path.resolve(__dirname, "../../../../../docs/08-billing.md"), "utf8");
 
@@ -20,7 +20,17 @@ describe("pricing, from config/pricing.ts", () => {
       expect(table.get(p.name)!.startsWith(priceLabel(p.key, "month")), `${p.name}: ${table.get(p.name)}`).toBe(true);
     }
     expect(table.get(PARTNER.name)).toBe(`${euros(PARTNER.monthly)} per ${PARTNER.clientWorkspaces} client workspaces`);
-    expect(BILLING).toContain(`${["Zero", "One", "Two", "Three"][FREE_ARTWORKS]} new label artworks per workspace`);
+    const freeRow = BILLING.split("## Plans and dials")[1].split("\n").find((l) => l.startsWith("| Free |")) ?? "";
+    expect(freeRow.toLowerCase()).toContain(`${inWords(FREE_RECIPES)} recipe`);
+  });
+
+  it("[T-1117] Free is one recipe and Starter is EUR 99 for five recipes in one region (D-34, D-41)", () => {
+    expect(FREE_RECIPES).toBe(1);
+    const starter = plan("starter");
+    expect([starter.recipes, starter.regionsMax, starter.editors, starter.overageCap]).toEqual([5, 1, 1, null]);
+    expect(priceLabel("starter", "month")).toBe("€99");
+    expect(amount("starter", "year")).toBe(990_00);
+    expect(addonAmount("recipe", "starter" as never, "month")).toBeNull();
   });
 
   it("formats whole euros as the designs print them", () => {
@@ -32,7 +42,7 @@ describe("pricing, from config/pricing.ts", () => {
   });
 
   it("an annual term is ten months for twelve on every paid plan", () => {
-    for (const key of ["basic", "standard", "advanced"] as const) expect(monthsFree(key)).toBe(2);
+    for (const key of ["starter", "basic", "standard", "advanced"] as const) expect(monthsFree(key)).toBe(2);
   });
 
   it("add-ons only where the plan may buy them", () => {

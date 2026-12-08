@@ -350,3 +350,22 @@ begin
 end $$;
 revoke execute on function app.apply_subscription(uuid, jsonb, text, text) from public, anon, authenticated;
 grant execute on function app.apply_subscription(uuid, jsonb, text, text) to service_role;
+
+-- ─── M02: the live counts also carry the free recipe (keys added; the label keys stay for older readers) ───────────
+create or replace function app.live_billable_counts(p_ws uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when not private.is_member(p_ws) then null else jsonb_build_object(
+    'recipes', (select count(*) from app.families f where f.workspace_id = p_ws and f.discontinued_at is null
+                and exists (select 1 from app.products p where p.family_id = f.id and p.stage <> 'discontinued')),
+    'regions', (select coalesce(jsonb_agg(distinct j.parent_id), '[]'::jsonb) from app.product_nodes pn
+                join ref.jurisdictions j on j.id = pn.node_id
+                join app.products p on p.id = pn.product_id
+                where pn.workspace_id = p_ws and p.stage <> 'discontinued'),
+    'editor_seats', (select count(*) from app.memberships m where m.workspace_id = p_ws and m.ended_at is null
+                     and (m.access_ends_at is null or m.access_ends_at > now())
+                     and m.role in ('admin','portfolio_manager','editor')),
+    'labels_used', (select a.labels_used from app.allowances a where a.workspace_id = p_ws),
+    'labels_allowed', (select a.labels_allowed from app.allowances a where a.workspace_id = p_ws),
+    'recipes_used', (select a.recipes_used from app.allowances a where a.workspace_id = p_ws),
+    'recipes_allowed', (select a.recipes_allowed from app.allowances a where a.workspace_id = p_ws)) end
+$$;

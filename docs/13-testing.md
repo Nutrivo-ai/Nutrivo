@@ -32,7 +32,7 @@ The register's text says seven; its data tags thirteen. All thirteen are treated
 | BE-21 No rule, no verdict | 03_verdict |
 | BE-23 Applied, passed and withheld recorded per check | 02_record |
 | BE-28 Verification with no table access | 01_tenancy |
-| BE-32 The three-label allowance counter | 04_billing |
+| BE-32 The free allowance: one recipe on Free (D-34) | 04_billing |
 | BE-36 Dunning that never deletes | 04_billing |
 Also covered: BE-01, BE-03, BE-07, BE-15, BE-16, BE-18, BE-24, BE-29.
 

@@ -59,7 +59,8 @@ const EUR = new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR",
 const euros = (minor: number) => EUR.format(minor / 100);
 
 const BASIS: Record<PlanKey, string> = {
-  free: "Three labels, the whole product, sending included.",
+  free: "One recipe, every EU market, the whole product, sending included.",
+  starter: "Up to five recipes in one region, with one person who edits. Every pack size is free.",
   basic: "One region, priced for a single brand selling into one regime.",
   standard: `Thirty recipes and room for a second region, which is the reason most brands move here. ${NEXT_REGION_NOTE}`,
   advanced: `Unlimited recipes, people unlimited and free, and signed certificates. Every region as it launches.`,
@@ -71,7 +72,7 @@ export function buildPicker({ counts, checksRun, term, plan: currentPlan, subscr
   const interval = INTERVAL[term];
   const per = term === "annual" ? "PER YEAR · EXCL. VAT" : "PER MONTH · EXCL. VAT";
   const unit = term === "annual" ? "yr" : "mo";
-  const usedUp = counts.labelsUsed >= counts.labelsAllowed;
+  const usedUp = counts.recipesUsed >= counts.recipesAllowed;
   const regions = Math.max(1, counts.regions.length);
 
   const cardFor = (key: PaidPlanKey): Card => {
@@ -81,7 +82,7 @@ export function buildPicker({ counts, checksRun, term, plan: currentPlan, subscr
     const rows: Card["rows"] = [];
     rows.push({ k: "Recipes", v: p.recipes === null ? "UNLIMITED" : String(p.recipes), tone: fit.extraRecipes ? "action" : "clear" });
     rows.push(
-      key === "basic"
+      key === "basic" || key === "starter"
         ? { k: "Regions", v: "EU · fixed", tone: "action" }
         : key === "standard"
           ? { k: "Regions", v: "EU + 1 later", tone: "clear" }
@@ -95,8 +96,18 @@ export function buildPicker({ counts, checksRun, term, plan: currentPlan, subscr
     let verdictTone: Tone;
     const each = (addon: "recipe" | "editor_seat") => euros(addonAmount(addon, key, "month") ?? 0);
     const extras: string[] = [];
-    if (fit.extraRecipes) extras.push(`${Words(counts.recipes)} recipes: ${words(p.recipes ?? 0)} included and ${words(fit.extraRecipes)} at ${each("recipe")} each a month.`);
-    if (fit.extraEditors) extras.push(`${Words(counts.editorSeats)} editors: ${words(p.editors ?? 0)} included and ${words(fit.extraEditors)} at ${each("editor_seat")} each a month.`);
+    // A plan with no add-on for it (Starter, D-41) cannot hold one more than it includes: say so, never "at €0".
+    const sells = (addon: "recipe" | "editor_seat") => addonAmount(addon, key, "month") !== null;
+    if (fit.extraRecipes) {
+      extras.push(sells("recipe")
+        ? `${Words(counts.recipes)} recipes: ${words(p.recipes ?? 0)} included and ${words(fit.extraRecipes)} at ${each("recipe")} each a month.`
+        : `${Words(counts.recipes)} recipes: more than its ${words(p.recipes ?? 0)}.`);
+    }
+    if (fit.extraEditors) {
+      extras.push(sells("editor_seat")
+        ? `${Words(counts.editorSeats)} editors: ${words(p.editors ?? 0)} included and ${words(fit.extraEditors)} at ${each("editor_seat")} each a month.`
+        : `${Words(counts.editorSeats)} ${counts.editorSeats === 1 ? "person who edits" : "people who edit"}: more than its ${words(p.editors ?? 0)}.`);
+    }
     if (!fit.fits) {
       // BE-34: past the ceiling (or past the regions the plan holds) the next plan is offered, not more overage.
       const why: string[] = [];
@@ -116,9 +127,9 @@ export function buildPicker({ counts, checksRun, term, plan: currentPlan, subscr
       if (p.recipes !== null) spare.push(plural(p.recipes - counts.recipes, "recipe", "recipes"));
       if (p.editors !== null && p.editors > counts.editorSeats) spare.push(plural(p.editors - counts.editorSeats, "editor seat", "editor seats"));
       verdict = spare.length ? `Everything you have, with ${spare.join(" and ")} spare.` : "Everything you have, with room to grow.";
-      if (key === "basic") verdict += " One region only, with no add-on.";
+      if (key === "basic" || key === "starter") verdict += " One region only, with no add-on.";
       verdictTone = "clear";
-    } else if (key === "basic") {
+    } else if (key === "basic" || key === "starter") {
       verdict = `${Words(p.recipes ?? 0)} recipes fits. ${Words(p.editors ?? 0)} editors fits. One region only, with no add-on.`;
       verdictTone = "action";
     } else {
@@ -154,19 +165,19 @@ export function buildPicker({ counts, checksRun, term, plan: currentPlan, subscr
     tag: usedUp ? "USED UP" : currentPlan === "free" && !live ? "YOUR PLAN" : null,
     on: false,
     price: "€0",
-    per: "THREE LABELS · NO CARD, NO CLOCK",
-    basis: `${BASIS.free} ${usedUp ? "You have used all three." : counts.labelsUsed === 0 ? "You have used none yet." : `You have used ${words(counts.labelsUsed)}.`}`,
+    per: "ONE RECIPE · NO CARD, NO CLOCK",
+    basis: `${BASIS.free} ${usedUp ? "Your free recipe is in use." : "You have not started it yet."}`,
     rows: [
-      { k: "Labels", v: `${counts.labelsUsed} OF ${counts.labelsAllowed}`, tone: usedUp ? "blocked" : "n700" },
+      { k: "Recipes", v: `${counts.recipesUsed} OF ${counts.recipesAllowed}`, tone: usedUp ? "action" : "n700" },
       { k: "Regions", v: "EU", tone: "n700" },
       { k: "Editors", v: "NO SEAT CHECK", tone: "n700" },
       { k: "Sending", v: "INCLUDED", tone: "clear" },
     ],
     verdict: usedUp
-      ? "You are past it. A fourth label needs a plan."
-      : `${Words(counts.labelsAllowed - counts.labelsUsed)} of three free labels left.`,
-    verdictTone: usedUp ? "blocked" : "n700",
-    action: { kind: "none", label: live ? "Every plan includes it" : usedUp ? "All three used" : "Your plan now" },
+      ? "Its pack sizes, markets and re-checks stay free. A second recipe needs a plan."
+      : "One recipe, with every pack size, market and re-check free.",
+    verdictTone: usedUp ? "action" : "n700",
+    action: { kind: "none", label: live ? "Every plan includes it" : usedUp ? "Free recipe in use" : "Your plan now" },
   };
 
   const headline = live && currentPlan === best
@@ -205,7 +216,7 @@ export function buildPicker({ counts, checksRun, term, plan: currentPlan, subscr
       { k: "People who edit", n: String(counts.editorSeats), v: "People who only read cost nothing", tone: "ink" },
       { k: "Checks run", n: String(checksRun), v: "Since you started. None of them metered", tone: "clear" },
     ],
-    cards: [free, cardFor("basic"), cardFor("standard"), cardFor("advanced")],
+    cards: [free, cardFor("starter"), cardFor("basic"), cardFor("standard"), cardFor("advanced")],
     overage,
   };
 }

@@ -52,7 +52,7 @@ test.describe("pricing (P02)", () => {
   test("[P02.main] Pricing page: every plan with its price from config, the term toggle, and calls to action that go somewhere", async ({ page }) => {
     const { errors, status } = await open(page, "/pricing");
     expect(status).toBe(200);
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check three labels free. Then decide.");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check one recipe free. Then decide.");
     for (const p of plans) {
       await expect(page.getByTestId(`plan-${p.key}`).getByTestId("price")).toHaveText(priceLabel(p.key, "month"));
     }
@@ -68,7 +68,7 @@ test.describe("pricing (P02)", () => {
     await monthly.click();
     await expect(page.getByTestId("plan-basic").getByTestId("price")).toHaveText(priceLabel("basic", "month"));
 
-    await expect(page.getByRole("link", { name: "Check three labels", exact: true })).toHaveAttribute("href", START);
+    await expect(page.getByRole("link", { name: "Check your first recipe", exact: true })).toHaveAttribute("href", START);
     await expect(page.getByRole("link", { name: "Talk to us", exact: true })).toHaveAttribute("href", /^mailto:/);
     await page.getByRole("link", { name: "Choose Standard" }).click();
     await expect(page).toHaveURL(new RegExp(`${START}$`));
@@ -217,13 +217,13 @@ test.describe("coverage (P01)", () => {
 
 // The public home (S-WEB-001, 002; D-33; T-1116), which replaced the S-LND-001 page. Founder decisions of 30 Nov 2026
 // on issue #370: the hero is the engine's answer on the demo pack (apps/web/src/content/demo-snapshot.json, held to
-// the database by worker/tests/test_demo_snapshot_pg.py), the teaser is Free and Basic (D-03), the footer links only
+// the database by worker/tests/test_demo_snapshot_pg.py), the teaser is Free and Starter as drawn (D-34, T-1117), the footer links only
 // what exists.
 test.describe("public home (S-WEB-001, P01, P02)", () => {
   test("[P02.must.1] Plan names and prices on the home page's pricing teaser match docs/08-billing.md", async ({ page }) => {
     const table = billingTable();
     await open(page, "/");
-    for (const key of ["free", "basic"] as const) {
+    for (const key of ["free", "starter"] as const) {
       const p = plans.find((x) => x.key === key)!;
       const card = page.getByTestId(`teaser-${key}`);
       await expect(card.getByRole("heading", { level: 3 })).toHaveText(p.name);
@@ -231,8 +231,9 @@ test.describe("public home (S-WEB-001, P01, P02)", () => {
       expect(shown).toBe(priceLabel(key, "month"));
       expect(table.get(p.name)!.startsWith(shown), `${p.name}: page ${shown}, docs/08 ${table.get(p.name)}`).toBe(true);
     }
-    // D-34 (Starter) is open: until both founders accept it, the teaser shows no Starter plan.
-    await expect(page.getByTestId("pricing").getByText("Starter")).toHaveCount(0);
+    // D-34, applied in T-1117: Free is one recipe and Starter is the plan after it.
+    await expect(page.getByTestId("teaser-free")).toContainText("One recipe, every EU market, no card");
+    await expect(page.getByTestId("teaser-basic")).toHaveCount(0);
   });
 
   test("[P01.must.1] The public home shows only the engine's answer and released coverage: no invented numbers, no proof bar", async ({ page }) => {
@@ -290,7 +291,7 @@ test.describe("public home (S-WEB-001, P01, P02)", () => {
   // wording, "Join the pilot", so it is left out) and How it works. Not compared, because the founder's decisions on
   // #370 change them: the demo pack (the engine's Not assessed, not the file's Action and Label clear), the Not
   // assessed example (the snapshot's own gap), the sample report (no placeholders, no QR code), the teaser (Free and
-  // Basic) and the footer (no Status, no Imprint). Radii are Cobalt's 3 px where the file draws 8 and 12 px (docs/20 §7).
+  // Starter) and the footer (no Status, no Imprint). Radii are Cobalt's 3 px where the file draws 8 and 12 px (docs/20 §7).
   test("S-WEB-001 / matches its design baseline at 1600 px, region by region", async ({ page }) => {
     await open(page, "/");
     await likeDesign(page, "site-header", "S-WEB-001", { y: 0 });

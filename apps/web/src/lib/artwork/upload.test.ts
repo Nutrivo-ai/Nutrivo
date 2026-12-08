@@ -189,7 +189,7 @@ describe("uploading and registering", () => {
   });
 
   it.each([
-    ["P0032", "All free label artworks are used"],
+    ["P0032", "Your free recipe is in use"],
     ["P0036", "New artworks are paused until payment is resolved"],
     ["42501", "Your role cannot add artwork to this product"],
   ])("a refusal %s from register_artwork is shown as itself", async (code, title) => {

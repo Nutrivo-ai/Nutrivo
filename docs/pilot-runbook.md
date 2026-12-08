@@ -23,7 +23,7 @@ screen offers today is that spec's Status line, which this runbook does not repe
 1. The customer signs up at `/sign-in` with their work email and confirms it. Consumer email domains are refused at
    sign-up (docs/09).
 2. `/onboarding` creates the workspace (`app.create_workspace`): plan free, region EU, the customer as its admin, and an
-   allowance of three labels.
+   allowance of one recipe (D-34).
 3. Recommend TOTP for every admin at `/auth/mfa` (docs/09). It is required only for signing, which is not part of the
    launch.
 

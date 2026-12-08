@@ -147,7 +147,7 @@ test.describe("share a report (I02, S-NV2-026)", () => {
     await expect(s.getByText("Nobody", { exact: true })).toBeVisible();
     await expect(s.locator("[data-shares-empty]")).toBeVisible();
     await axe(page);
-    await expectLikeBaseline(page, s.getByRole("region", { name: "On your three free labels" }), "S-NV2-026", S_NV2_026.freePanel, maxDiffPixelRatio);
+    await expectLikeBaseline(page, s.getByRole("region", { name: "On your free recipe" }), "S-NV2-026", S_NV2_026.freePanel, maxDiffPixelRatio);
     await expectLikeBaseline(page, s.getByRole("heading", { name: "Send it" }).locator(".."), "S-NV2-026", S_NV2_026.sendHeading, maxDiffPixelRatio);
 
     // Share by link: the URL is shown once; only its SHA-256 is stored; the screen lists it.

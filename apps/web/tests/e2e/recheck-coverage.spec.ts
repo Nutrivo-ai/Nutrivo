@@ -1,7 +1,7 @@
 // T-505: re-check a new artwork version (D08) and view coverage for a product (D09). A product's first artwork is
 // seeded as the extract job writes it; the editor runs the check from Upload & scope ("Run the check", which calls
 // app.request_check), uploads a revision through the screen (signed upload, register_artwork, the worker's real
-// extraction) on a free workspace whose three labels are all used, and checks it again. A viewer then reads the
+// extraction) on a free workspace whose one free recipe is in use (D-34), and checks it again. A viewer then reads the
 // product's coverage from the report, down to a node and its gaps. Runs on the full local stack (scripts/ci/e2e.sh);
 // the local stack releases only 0000.00-empty, so every market is Not encoded and every result Not assessed.
 import { execFileSync } from "node:child_process";
@@ -140,7 +140,7 @@ async function versionsOf(productId: string) {
 }
 
 async function allowanceOf(ws: string) {
-  const a = await admin().schema("app").from("allowances").select("labels_used, labels_allowed").eq("workspace_id", ws).single();
+  const a = await admin().schema("app").from("allowances").select("recipes_used, recipes_allowed").eq("workspace_id", ws).single();
   if (a.error) throw a.error;
   return a.data;
 }
@@ -175,7 +175,7 @@ test.describe("re-check a revision, and coverage per product", () => {
   let editor: Person, viewer: Person;
   let ws: string, productId: string;
   let first: Awaited<ReturnType<typeof checksOf>>;
-  let allowanceBefore: { labels_used: number; labels_allowed: number };
+  let allowanceBefore: { recipes_used: number; recipes_allowed: number };
 
   test.beforeAll(async () => {
     [editor, viewer] = await Promise.all([person("t505-editor"), person("t505-viewer")]);
@@ -187,12 +187,12 @@ test.describe("re-check a revision, and coverage per product", () => {
     const grant = await service.schema("app").from("memberships").insert({ workspace_id: ws, person_id: v.id, role: "viewer" });
     if (grant.error) throw grant.error;
     productId = await seedProduct(ws, "Salmon & Rice Adult Dry", MARKETS);
-    // The free plan with every one of its new labels used: a new artwork would be refused (P0032), a revision is not.
-    const used = await service.schema("app").from("allowances").update({ labels_used: 3 }).eq("workspace_id", ws).select("labels_used");
+    // The free plan with its one recipe in use: an artwork for another recipe would be refused (P0032), a revision is not.
+    const used = await service.schema("app").from("allowances").update({ recipes_used: 1 }).eq("workspace_id", ws).select("recipes_used");
     if (used.error) throw used.error;
     expect(used.data).toHaveLength(1);
     allowanceBefore = await allowanceOf(ws);
-    expect(allowanceBefore.labels_used).toBeGreaterThanOrEqual(allowanceBefore.labels_allowed);
+    expect(allowanceBefore.recipes_used).toBeGreaterThanOrEqual(allowanceBefore.recipes_allowed);
   });
 
   test("[D08.main] Re-check a new artwork version: the main path works end to end", async ({ page, context, baseURL }) => {
@@ -219,7 +219,7 @@ test.describe("re-check a revision, and coverage per product", () => {
     const card = page.locator("[data-artwork-card]").filter({ visible: true });
     await expect(card).toHaveAttribute("data-artwork-card", "succeeded", { timeout: STEP_MS });
     await expect(card).toContainText("salmon-rice-12kg-v7.pdf");
-    await expect(page.getByText(/All free label artworks are used/)).toHaveCount(0);
+    await expect(page.getByText(/Your free recipe is in use/)).toHaveCount(0);
 
     // Check it: the bar now counts the revision's three printed languages, and the check runs again.
     await page.reload();
@@ -360,8 +360,8 @@ test.describe("re-check a revision, and coverage per product", () => {
   });
 
   test("Run the check: blocked until there is an artwork and a market, and a viewer cannot open it", async ({ page, context, baseURL }) => {
-    // A fresh free workspace: in the one above every label is used, so a product without artwork is a fourth label,
-    // and Upload & scope shows the plan card instead of the bar (S-PLN-005, T-401).
+    // A fresh free workspace: in the one above the free recipe is in use, so a product of another recipe without
+    // artwork would show the plan card instead of the bar (S-PLN-005, T-401, D-34).
     const fresh = await workspace(editor, "Halden Fresh Labels");
     const noArtwork = await seedProduct(fresh, "Puppy Chicken 2 kg", ["EU-DE"], false);
     const noMarkets = await seedProduct(fresh, "Senior Lamb 4 kg", []);

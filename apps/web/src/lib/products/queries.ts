@@ -152,13 +152,25 @@ async function readReasons(db: Db, workspaceId: string, productIds: string[]): P
 
 export async function readAllowance(db: Db, workspaceId: string): Promise<Allowance | null> {
   const [a, w] = await Promise.all([
-    db.schema("app").from("allowances").select("labels_used, labels_allowed").eq("workspace_id", workspaceId).maybeSingle(),
+    db.schema("app").from("allowances").select("recipes_used, recipes_allowed").eq("workspace_id", workspaceId).maybeSingle(),
     db.schema("app").from("workspaces").select("plan").eq("id", workspaceId).maybeSingle(),
   ]);
   if (a.error) throw new ShellReadError("the allowance", a.error);
   if (w.error) throw new ShellReadError("the workspace", w.error);
   if (!a.data || !w.data) return null;
-  return { plan: w.data.plan, used: a.data.labels_used, allowed: a.data.labels_allowed };
+  return { plan: w.data.plan, used: a.data.recipes_used, allowed: a.data.recipes_allowed };
+}
+
+/** Whether any product of this recipe (family) has an artwork: on Free a new artwork for it is then free (D-34). */
+export async function recipeHasArtwork(db: Db, familyId: string): Promise<boolean> {
+  const { data, error } = await db
+    .schema("app")
+    .from("artwork_versions")
+    .select("id, products!inner(family_id)")
+    .eq("products.family_id", familyId)
+    .limit(1);
+  if (error) throw new ShellReadError("the recipe's artworks", error);
+  return (data ?? []).length > 0;
 }
 
 export type ProductDetail = {

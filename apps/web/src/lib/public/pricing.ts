@@ -5,8 +5,8 @@ import { addons, plans, type AddonKey, type Interval, type PaidPlanKey, type Pla
 export { addons, plans };
 export type { Interval, PlanKey };
 
-/** The free allowance: three new label artworks per workspace (D-03, docs/08 "Plans and dials"); config has no field. */
-export const FREE_ARTWORKS = 3;
+/** The free allowance: one recipe (any pack variants of it), every EU market (D-34, docs/08 "Plans and dials"). */
+export const FREE_RECIPES = plans.find((p) => p.key === "free")?.recipes ?? 1;
 
 /** Partner, after launch (N01): €1,499 per 10 client workspaces (D-03, docs/08). Not in config: it is not catalogued. */
 export const PARTNER = { name: "Partner", monthly: 1_499_00, clientWorkspaces: 10 } as const;

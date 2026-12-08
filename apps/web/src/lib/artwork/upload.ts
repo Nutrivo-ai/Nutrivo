@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { REQUEST_ID_HEADER } from "@/lib/observability/request-id";
 import { asRpcError, isRateLimited, rateLimitMessage, type RpcErrorLike } from "@/lib/rate-limit";
+import { nextPlanFromHint } from "@/lib/products/rules";
 
 // D01 + C02 (T-303): an artwork reaches the product as
 //   1. a type and size check in the browser, before any byte leaves it (C02.fail.1);
@@ -142,8 +143,8 @@ export function registerFailure(input: string | RpcErrorLike | null | undefined)
     case "P0032":
       return {
         code,
-        title: "All free label artworks are used",
-        body: "This workspace has used its three free label artworks. Everything already checked stays readable, and re-checks stay free. A plan adds new artworks.",
+        title: "Your free recipe is in use",
+        body: `The free plan covers one recipe, and this product is another one. Pack sizes of your free recipe, everything already checked and every re-check stay free. A second recipe needs ${nextPlanFromHint(error?.hint, "Starter")}.`,
       };
     case "P0036":
       return {
