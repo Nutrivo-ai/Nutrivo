@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extraction, fixtureSummary, releaseBlockers, supersededBy, type CandidateLink, type DraftMember } from "./model";
-import { currentLinks, hasLinks, isStaff, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
+import { DEFAULT_MIN_CONFIDENCE, currentLinks, hasLinks, isStaff, judgementFromForm, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
 
 describe("/admin staff check (T-205)", () => {
   it("is staff only when app_metadata.nutrivo_staff is exactly true", () => {
@@ -184,5 +184,58 @@ describe("[T-221] superseded rule candidates", () => {
       kind: "refused",
       message: "Refused: a newer extraction supersedes this candidate (T-221): T-221: candidate x is superseded by candidate y",
     });
+  });
+});
+
+describe("[T-217] a claim rule's examples and min_confidence come from the accepting person (#427)", () => {
+  // A real FormData, as the browser submits it: a select left on its placeholder sends nothing at all.
+  const rows = (entries: [string, string][]) => {
+    const form = new FormData();
+    for (const [k, v] of entries) form.append(k, v);
+    return form;
+  };
+  let row = 0;
+  const example = (lang: string, text: string, lbl: string): [string, string][] => {
+    row += 1;
+    return ([["example_lang", lang], ["example_text", text], ["example_label", lbl]] as [string, string][])
+      .filter(([, v]) => v !== "").map(([k, v]) => [`${k}.${row}`, v]);
+  };
+
+  it("[D04.must.1] the prefilled default is 0.80", () => {
+    expect(DEFAULT_MIN_CONFIDENCE).toBe(0.8);
+  });
+
+  it("[K02.main] reads min_confidence and the labelled examples per printed language", () => {
+    const form = rows([["min_confidence", "0.85"], ...example("sv", " Syntetiskt påstående ", "permitted"),
+      ...example("sv", "", ""), ...example("de", "Synthetische Angabe", "needs_evidence")]);
+    expect(judgementFromForm("claim_judgement", form)).toEqual({
+      ok: true,
+      judgement: { min_confidence: 0.85, examples: [
+        { lang: "sv", text: "Syntetiskt påstående", label: "permitted" },
+        { lang: "de", text: "Synthetische Angabe", label: "needs_evidence" },
+      ] },
+    });
+  });
+
+  it("[D04.must.1] refuses without examples, an incomplete example or a min_confidence outside (0, 1]", () => {
+    expect(judgementFromForm("claim_judgement", rows([["min_confidence", "0.8"]])).ok).toBe(false);
+    expect(judgementFromForm("claim_judgement", rows([["min_confidence", "0.8"], ...example("", "x", "permitted")])).ok).toBe(false);
+    expect(judgementFromForm("claim_judgement", rows([["min_confidence", "0.8"], ...example("sv", "x", "allowed")])).ok).toBe(false);
+    for (const mc of ["", "0", "1.2", "abc"]) {
+      expect(judgementFromForm("claim_judgement", rows([["min_confidence", mc], ...example("sv", "x", "permitted")])).ok).toBe(false);
+    }
+  });
+
+  it("[D04.must.1] a label left on its placeholder never borrows the next row's label", () => {
+    // Row 1's label select submits nothing; row 2 is complete. Parallel lists would pair row 1 with "prohibited".
+    const form = rows([["min_confidence", "0.8"], ...example("sv", "Påstående ett", ""), ...example("sv", "Påstående två", "prohibited")]);
+    expect(judgementFromForm("claim_judgement", form)).toEqual({
+      ok: false, message: "Refused: example 1 needs its printed language, the text as printed and a label.",
+    });
+  });
+
+  it("[K02.must.1] sends nothing for any other shape", () => {
+    expect(judgementFromForm("mandatory_particular", rows([["min_confidence", "0.8"], ...example("sv", "x", "permitted")])))
+      .toEqual({ ok: true, judgement: null });
   });
 });

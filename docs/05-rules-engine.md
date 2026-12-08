@@ -17,7 +17,7 @@ one version of each member rule. **A rule of an existing shape needs no code. A 
 | threshold | `quantity`, `operator`, `value`, `unit`, `then` (what becomes required), `conditions` (the case and any proviso, verbatim source text, never read against a panel) | The condition holds and the consequence is missing |
 | character_height | `target`, `height_definition` (x_height, cap_height or figure_height), `bands` (quantity range to minimum mm) | Measured height below the band minimum |
 | additive_condition | `check` (authorised_for_species, within_max_content, declaration_required), register fields | The additive breaks its register conditions |
-| claim_judgement | `question`, `criteria`, labelled `examples`, `min_confidence` | The model judges the claim not permitted with confidence ≥ min_confidence |
+| claim_judgement | `question`, `criteria` (extracted); labelled `examples` (each `{lang, text, label}`) and `min_confidence` (entered by the accepting person, T-217) | The model judges the claim not permitted with confidence ≥ min_confidence |
 
 ### Extraction params and term links (D-31)
 A rule's params come from two places:
@@ -26,6 +26,21 @@ A rule's params come from two places:
 - **The links.** Keys of accepted `ref.term_entries` (`detect.term_keys`, `term_key`, `alternative_term_keys`) and the
   `scope` and `match` modes. The accepting person adds them when accepting a candidate, or later as a new `editorial`
   version. Neither an extraction nor a model ever supplies a link.
+
+**Whole words (audit finding 5, founder decision on #38, 8 Dec 2026).** A wording counts as printed only as whole
+words: the character before it and after it, where there is one, is not a letter or a digit, so a term inside a longer
+word (`futtermittel` in `Ergänzungsfuttermittel`) is not printed, while spaces, punctuation and hyphens are boundaries
+(`Ergänzungs-Futtermittel` prints `Futtermittel`). A wording is looked for in one text object, then across the panel's
+lines joined by one space; a word hyphenated across a line end is not re-joined, so it reads as not printed (the
+cautious side). This holds for `find_printed` and for the quantitative shapes' targets.
+
+**Terms are frozen at release (audit finding 4, founder decision on #38, 8 Dec 2026).** Releasing a ruleset snapshots
+every accepted term entry pinned to no ruleset into `ref.ruleset_terms` (marker `ref.ruleset_term_snapshots`, both
+insert-only), in the release's own transaction. A released ruleset reads the entries pinned to it, else its snapshot,
+never the live register, so an unpinned entry accepted later never changes what it matches (an entry pinned to a
+released ruleset is still read live; nothing creates pinned candidates today); drafts read the live accepted entries
+pinned to none (what their fixture run judges). A ruleset released before snapshots existed reads as before. Only the
+release's trigger writes the snapshot (no role holds insert), in one statement that reads the register once.
 
 Printed text is judged only through the linked register entries for the panel's own language. The engine does not
 read a flat `alternatives` list. A rule without its links is withheld `data_missing`. A node × domain cannot be
@@ -88,7 +103,9 @@ while the questions on #45 are open; each is the conservative option.
     - The rule is judged on panels in one of the node's languages, and every target text object is measured.
     - The band is the one whose range holds the product's quantity, among the bands in the quantity's own unit.
       A range is `[quantity_from, quantity_to)` unless the band says otherwise: `from_inclusive` (default true) and
-      `to_inclusive` (default false) state each end, as the official text words it (#325). A null end is open.
+      `to_inclusive` (default false) state each end, as the official text words it (#325). Only an absent or null
+      end is open. A present end that is not a number (a string such as `"100"`, a bool) is a params fault: the
+      rule is withheld `evaluator_error`, never read as open (D04.must.1, audit 30 Nov 2026).
     - A band has one `quantity_unit`. A text that bounds each band in two units (a mass or a volume) is stored as
       one band per unit, so a product declared in volume is judged on the volume bands. A unit with no band is
       never converted: the rule is withheld `data_missing`. So is a quantity that falls in no band or in two.
@@ -105,6 +122,9 @@ while the questions on #45 are open; each is the conservative option.
   - **threshold** reads `quantity`, `operator`, `value`, `unit` and `detect.term_keys` (what the consequence prints
     as).
     - The quantity is the product's `{value, unit}` under that name. A unit is never converted.
+    - Units are compared exactly, case included (`mg` is not `Mg`). Only the spellings listed in
+      `engine/quantitative.py` `UNIT_SPELLINGS` (l/L/ℓ, ml/mL, cl/cL, dl/dL, µg/μg) count as one unit; any other
+      mismatch is withheld (audit finding 6, founder decision on #38, 8 Dec 2026).
     - A condition that does not hold makes the rule not applicable.
     - When it holds, the rule passes if the consequence is printed on the panel and fails if not.
     - **Tiers (T-215).** A text that sets one level per case (Reg. 767/2009 Annex I point 6) is one rule key per
@@ -143,6 +163,8 @@ while the questions on #45 are open; each is the conservative option.
   - Each text object is judged as printed, in the panel's language and never translated. The call goes through
     `nutrivo_worker.models` with `claim_judgement.v1` and the rule version's `question`, `criteria`, `examples` (in
     that language) and `min_confidence`: exactly what the harness measured. A string printed twice is judged once.
+    A panel language the rule has no example in is withheld `claim_not_evaluated`, never shown another language's
+    examples (T-217).
   - `prohibited` or `needs_evidence` at confidence ≥ `min_confidence` fails the rule. The `action` finding has
     provenance `model_judgement`, its `confidence` and `model_call_id`, and is pinned to the text object.
   - An abstention or a lower confidence withholds `model_abstained`, and a model error keeps its own reason. Withheld
@@ -304,8 +326,12 @@ It reports each item, per language panel for labels, as one of:
   - `no_fixtures`: a member has none;
   - `fixture_invalid`;
   - `evaluator_error:<type>`.
+  - `fixture_reason_missing`: a fixture that expects `withheld` names no `expected.reason`.
 
-A runner-level withhold never counts as a match, even for a fixture that expects `withheld`. The run passes (exit 0)
+A runner-level withhold never counts as a match, even for a fixture that expects `withheld`. A fixture that expects
+`withheld` must name its `reason` and matches only that reason; a rule that does not apply (`not_applicable`) never
+matches it, so a wrong applicability condition cannot pass the release gate (audit finding 3, founder decision on #38,
+8 Dec 2026). Fixtures confirmed without a reason show as `fixture_reason_missing` and need a reason before release. The run passes (exit 0)
 only when every item matched and at least one rule fixture was evaluated. Exit 1 means something differed or was
 withheld. Exit 2 means an unknown ruleset or draft, a released draft, or missing configuration. With `--format json`, stdout carries the report
 alone (logs go to stderr). The report holds `ruleset_version`, `passed`, a summary per kind and every result with

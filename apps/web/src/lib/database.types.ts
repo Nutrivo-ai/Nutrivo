@@ -45,10 +45,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "alerts_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "alerts_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -71,10 +71,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "allowance_consumptions_artwork_version_id_fkey"
-      columns: ["artwork_version_id"]
-isOneToOne: true
+      columns: ["workspace_id","artwork_version_id"]
+isOneToOne: false
       referencedRelation: "artwork_versions"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "allowance_consumptions_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -117,22 +117,22 @@ isOneToOne: true
                   Relationships: [
                     {
       foreignKeyName: "artwork_panels_artwork_version_id_fkey"
-      columns: ["artwork_version_id"]
+      columns: ["workspace_id","artwork_version_id"]
 isOneToOne: false
       referencedRelation: "artwork_versions"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "artwork_panels_extraction_run_id_fkey"
-      columns: ["extraction_run_id"]
+      columns: ["workspace_id","extraction_run_id"]
 isOneToOne: false
       referencedRelation: "extraction_runs"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "artwork_panels_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "artwork_panels_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -155,10 +155,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "artwork_versions_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "artwork_versions_uploaded_by_fkey"
       columns: ["uploaded_by"]
@@ -233,22 +233,22 @@ isOneToOne: true
                   Relationships: [
                     {
       foreignKeyName: "certificates_grant_id_fkey"
-      columns: ["grant_id"]
+      columns: ["workspace_id","grant_id"]
 isOneToOne: false
       referencedRelation: "signing_grants"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "certificates_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "certificates_report_id_fkey"
-      columns: ["report_id"]
+      columns: ["workspace_id","report_id"]
 isOneToOne: false
       referencedRelation: "reports"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "certificates_signer_id_fkey"
       columns: ["signer_id"]
@@ -277,28 +277,28 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "check_findings_check_id_fkey"
-      columns: ["check_id"]
+      columns: ["workspace_id","check_id"]
 isOneToOne: false
       referencedRelation: "checks"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "check_findings_panel_id_fkey"
-      columns: ["panel_id"]
+      columns: ["workspace_id","panel_id"]
 isOneToOne: false
       referencedRelation: "artwork_panels"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "check_findings_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "check_findings_text_object_id_fkey"
-      columns: ["text_object_id"]
+      columns: ["workspace_id","text_object_id"]
 isOneToOne: false
       referencedRelation: "text_objects"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "check_findings_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -327,34 +327,34 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "checks_artwork_version_id_fkey"
-      columns: ["artwork_version_id"]
+      columns: ["workspace_id","artwork_version_id"]
 isOneToOne: false
       referencedRelation: "artwork_versions"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "checks_classification_id_fkey"
-      columns: ["classification_id"]
+      columns: ["workspace_id","classification_id"]
 isOneToOne: false
       referencedRelation: "classifications"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "checks_job_id_fkey"
-      columns: ["job_id"]
+      columns: ["workspace_id","job_id"]
 isOneToOne: false
       referencedRelation: "jobs"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "checks_panel_id_fkey"
-      columns: ["panel_id"]
+      columns: ["workspace_id","panel_id"]
 isOneToOne: false
       referencedRelation: "artwork_panels"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "checks_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "checks_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -383,10 +383,10 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "classifications_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "classifications_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -415,22 +415,22 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "document_requests_document_id_fkey"
-      columns: ["document_id"]
+      columns: ["workspace_id","document_id"]
 isOneToOne: false
       referencedRelation: "supplier_documents"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "document_requests_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "document_requests_supplier_id_fkey"
-      columns: ["supplier_id"]
+      columns: ["workspace_id","supplier_id"]
 isOneToOne: false
       referencedRelation: "suppliers"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "document_requests_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -473,16 +473,16 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "envelope_items_envelope_id_fkey"
-      columns: ["envelope_id"]
+      columns: ["workspace_id","envelope_id"]
 isOneToOne: false
       referencedRelation: "envelopes"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "envelope_items_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "envelope_items_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -505,16 +505,16 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "envelope_nodes_envelope_id_fkey"
-      columns: ["envelope_id"]
+      columns: ["workspace_id","envelope_id"]
 isOneToOne: false
       referencedRelation: "envelopes"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "envelope_nodes_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "envelope_nodes_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -537,16 +537,16 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "envelopes_job_id_fkey"
-      columns: ["job_id"]
+      columns: ["workspace_id","job_id"]
 isOneToOne: false
       referencedRelation: "jobs"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "envelopes_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "envelopes_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -569,16 +569,16 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "extraction_runs_artwork_version_id_fkey"
-      columns: ["artwork_version_id"]
+      columns: ["workspace_id","artwork_version_id"]
 isOneToOne: false
       referencedRelation: "artwork_versions"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "extraction_runs_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "extraction_runs_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -627,10 +627,10 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "formula_lines_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "formula_lines_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -653,10 +653,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "intended_claims_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "intended_claims_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -709,6 +709,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "products"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "jobs_product_id_ws_fkey"
+      columns: ["workspace_id","product_id"]
+isOneToOne: false
+      referencedRelation: "products"
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "jobs_requested_by_fkey"
       columns: ["requested_by"]
@@ -863,10 +869,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "product_nodes_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "product_nodes_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -889,10 +895,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "products_family_id_fkey"
-      columns: ["family_id"]
+      columns: ["workspace_id","family_id"]
 isOneToOne: false
       referencedRelation: "families"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "products_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -915,10 +921,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "registration_packs_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "registration_packs_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -941,10 +947,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "registrations_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "registrations_recorded_by_fkey"
       columns: ["recorded_by"]
@@ -979,16 +985,16 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reports_job_id_fkey"
-      columns: ["job_id"]
+      columns: ["workspace_id","job_id"]
 isOneToOne: false
       referencedRelation: "jobs"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "reports_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "reports_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -1037,10 +1043,10 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "share_access_log_share_id_fkey"
-      columns: ["share_id"]
+      columns: ["workspace_id","share_id"]
 isOneToOne: false
       referencedRelation: "shares"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "share_access_log_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -1069,16 +1075,16 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "shares_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "shares_report_id_fkey"
-      columns: ["report_id"]
+      columns: ["workspace_id","report_id"]
 isOneToOne: false
       referencedRelation: "reports"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "shares_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -1159,10 +1165,10 @@ isOneToOne: true
                   Relationships: [
                     {
       foreignKeyName: "supersessions_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "supersessions_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -1185,28 +1191,28 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "supplier_documents_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "supplier_documents_promoted_from_fkey"
-      columns: ["promoted_from"]
+      columns: ["workspace_id","promoted_from"]
 isOneToOne: false
       referencedRelation: "supplier_documents"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "supplier_documents_request_id_fkey"
-      columns: ["request_id"]
+      columns: ["workspace_id","request_id"]
 isOneToOne: false
       referencedRelation: "document_requests"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "supplier_documents_supplier_id_fkey"
-      columns: ["supplier_id"]
+      columns: ["workspace_id","supplier_id"]
 isOneToOne: false
       referencedRelation: "suppliers"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "supplier_documents_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -1249,16 +1255,16 @@ isOneToOne: false
                   Relationships: [
                     {
       foreignKeyName: "text_objects_panel_id_fkey"
-      columns: ["panel_id"]
+      columns: ["workspace_id","panel_id"]
 isOneToOne: false
       referencedRelation: "artwork_panels"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "text_objects_product_id_fkey"
-      columns: ["product_id"]
+      columns: ["workspace_id","product_id"]
 isOneToOne: false
       referencedRelation: "products"
-      referencedColumns: ["id"]
+      referencedColumns: ["workspace_id","id"]
     },{
       foreignKeyName: "text_objects_workspace_id_fkey"
       columns: ["workspace_id"]
@@ -1294,7 +1300,7 @@ isOneToOne: false
           }
           Functions: {
             "accept_candidate":
-{ Args: { "p_applicability": Json,"p_candidate": string,"p_domain": string,"p_effect_type": string,"p_effective_from"?: string,"p_links"?: Json,"p_node": string,"p_sell_through_until"?: string,"p_shape": string,"p_title": string,"p_use": string }; Returns: Json
+{ Args: { "p_applicability": Json,"p_candidate": string,"p_domain": string,"p_effect_type": string,"p_effective_from"?: string,"p_judgement"?: Json,"p_links"?: Json,"p_node": string,"p_sell_through_until"?: string,"p_shape": string,"p_title": string,"p_use": string }; Returns: Json
                            },
 "accept_invitation":
 { Args: { "p_token": string }; Returns: string
@@ -1403,6 +1409,9 @@ isOneToOne: false
                            },
 "record_stripe_event":
 { Args: { "p_event": Json }; Returns: Json
+                           },
+"refresh_expired_registrations":
+{ Args: { "p_ref": string }; Returns: Json
                            },
 "register_artwork":
 { Args: { "p_file_name"?: string,"p_mime"?: string,"p_product": string,"p_sha256": string,"p_storage_path": string }; Returns: string
@@ -1963,6 +1972,52 @@ isOneToOne: false
       columns: ["ruleset_version"]
 isOneToOne: true
       referencedRelation: "ruleset_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ruleset_term_snapshots": {
+                  Row: {
+                    "entries": number,"ruleset_version": string,"taken_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "entries": number,"ruleset_version": string,"taken_at"?: string
+                  }
+                  Update: {
+                    "entries"?: number,"ruleset_version"?: string,"taken_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ruleset_term_snapshots_ruleset_version_fkey"
+      columns: ["ruleset_version"]
+isOneToOne: true
+      referencedRelation: "ruleset_versions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ruleset_terms": {
+                  Row: {
+                    "ruleset_version": string,"term_entry_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ruleset_version": string,"term_entry_id": string
+                  }
+                  Update: {
+                    "ruleset_version"?: string,"term_entry_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ruleset_terms_ruleset_version_fkey"
+      columns: ["ruleset_version"]
+isOneToOne: false
+      referencedRelation: "ruleset_term_snapshots"
+      referencedColumns: ["ruleset_version"]
+    },{
+      foreignKeyName: "ruleset_terms_term_entry_id_fkey"
+      columns: ["term_entry_id"]
+isOneToOne: false
+      referencedRelation: "term_entries"
       referencedColumns: ["id"]
     }
                   ]

@@ -18,7 +18,9 @@ EU Register of Feed Additives beside the act: `check` comes from the act's units
 strings of the latest imported register pull (ref.feed_additives), each of which must be one of those strings
 exactly or the result is withheld (`species_not_in_register`). Without an imported register nothing is extracted
 (`register_not_imported`). The candidate pins the pull (source_id, sha256 and the strings read), a resumed second key
-reads those pinned strings, and the candidate always goes to a person.
+reads those pinned strings, and the candidate always goes to a person. A target with `languages` runs on those stored
+language versions only (EU.1831.ADDITIVE_AUTHORISED: `en`, #426 Q3); when the run's languages leave none of them, it is
+skipped `language_not_in_run`.
 
 Idempotent per (source_id, rule key): a candidate with both values is `unchanged`, one with the first value only
 resumes at the second, and a decided one is never touched. Every pair ends in a visible state with a reason code."""
@@ -507,6 +509,10 @@ def run(targets: Iterable[Target], reader: SourceReader, store: CandidateStore |
         if target.skip_reason:
             results.append(Result(target.key, "skipped", reason=target.skip_reason))
             continue
+        wanted = target_languages(target, languages)
+        if wanted == []:
+            results.append(Result(target.key, "skipped", reason="language_not_in_run"))
+            continue
         if target.shape in REGISTER:
             if not snapshot_read:
                 try:
@@ -519,7 +525,7 @@ def run(targets: Iterable[Target], reader: SourceReader, store: CandidateStore |
                 results.append(Result(target.key, "withheld", reason="register_not_imported"))
                 continue
         try:
-            rows = reader.sources(target.act or "", languages)
+            rows = reader.sources(target.act or "", wanted)
         except Exception as exc:  # noqa: BLE001  visible, reported, the run goes on
             results.append(_failed(Result(target.key, "failed"), exc))
             continue
@@ -534,6 +540,13 @@ def run(targets: Iterable[Target], reader: SourceReader, store: CandidateStore |
                 results.append(_failed(Result(target.key, "failed", source_id=row.id, celex=row.celex,
                                               language=row.language), exc))
     return results
+
+
+def target_languages(target: Target, languages: list[str] | None) -> list[str] | None:
+    """The languages a target runs in: the run's, narrowed to the target's own where it names them (None: all)."""
+    if target.languages is None:
+        return languages
+    return [x for x in target.languages if languages is None or x in languages]
 
 
 def _failed(result: Result, exc: Exception) -> Result:

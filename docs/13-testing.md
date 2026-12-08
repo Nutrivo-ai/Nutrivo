@@ -57,7 +57,7 @@ fails when a budget has none.
 | `performance.verify_endpoint_p95_ms` | p95 of the `verify` Edge Function for an issued reference, paced under its per-instance limit; 429s counted apart. Each call sends `x-region: eu-central-1`, as the app does (src/lib/public/region.ts), so the function runs next to the database wherever the load client is. The detail adds the p50, `edge_regions` (the `x-sb-edge-region` each answer came from), the `network_floor` and `rate_limited_latency`: a 429 takes the same path and stops before the database call, so it is the call's cost without `verify_reference` | tests/load/1-performance |
 | `performance.public_pages_lcp_s` | p95 of Largest Contentful Paint over the public pages and a verification page, each in a fresh browser context (1366 × 768, no throttling) | tests/load/1-performance |
 | `availability.*_monthly_percent` | Stand-in: the load run's own success ratio per service. The monthly figure needs 30 days of the synthetic monitor (#83 Q5) | tests/load/2-operations |
-| `cost.model_cost_per_check_eur_p95` | Sum of `app.model_calls.cost_eur` per check job of the run; withheld while `cost_eur` is unpriced (#17) | tests/load/2-operations |
+| `cost.model_cost_per_check_eur_p95` | Sum of `app.model_calls.cost_eur` per check job of the run; withheld while `cost_eur` is unpriced (T-1207) | tests/load/2-operations |
 | `quality.*`, `security.*` | What the repository enforces: thresholds read from nfr, no quarantine tag, conformance `--enforce`, gitleaks, the nightly audit at level high | scripts/load/test_budgets.py |
 | `reliability.*` | The worker's Settings and job loop against each value; `job_visibility_timeout_s` is a strict expected failure until #83 Q1 is decided | worker/tests/test_nfr_reliability.py, scripts/load/test_budgets.py |
 
@@ -94,6 +94,12 @@ floor p50 165 ms), so a budget measured the Atlantic, not Nutrivo. When the repo
    one gzipped tar, base64 in lines of 120 characters between begin and end markers with the nonce and a SHA-256.
    Only those paths are accepted. They land in reports/ where run.sh writes them on a runner, so the artifact, the
    conformance report, the issue and the `nightly-staging` check-in are unchanged.
+When the run ends without a report (any Render failure: a deploy that failed or never went live, an API refusal, the job
+timing out, or its logs holding no complete report), `render_run.py` writes a reports/LOAD.md that says no budget was
+measured and why: "the load did not run on Render" before the job started, "no report came back from Render" after.
+A deploy that fails also prints the last 200 lines of its Render build log (`/logs` with `type=build` and the deploy's
+`buildId`) in the job log, so the nightly's issue names the cause without the Render dashboard (#479). Render's lines
+are printed between `::stop-commands::<random token>` and `::<token>::`, so none runs as a workflow command.
 The job's variables come from a second Infisical Render sync of the staging project (docs/23 §2). Without
 `LOAD_RUNNER=render` or without the service id, `staging-load` runs on the GitHub runner as before. The cron job's
 own schedule (yearly) starts the image with no nonce, which does nothing. Tests: `scripts/load/test_render_run.py`,

@@ -1,6 +1,7 @@
 """Sentry (errors, traces, cron check-ins) and Langfuse (one trace per job that calls a model) for the worker (docs/17).
 
-Sentry never receives customer text: `send_default_pii` is off, local variables are not captured, and `scrub`
+Sentry never receives customer text: `DATA_COLLECTION` collects no user info, bodies, cookies, model prompts or outputs
+or frame variables (sentry-sdk 3 has no `send_default_pii`), and `scrub`
 redacts the message of every exception that is not a SafeError, plus emails and token-like strings anywhere.
 Langfuse is reached only through its current Python SDK, which exports OpenTelemetry spans to
 /api/public/otel/v1/traces; nothing here calls the retired v3 ingestion or trace endpoints."""
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import logging
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -15,6 +17,8 @@ from typing import Any
 
 import sentry_sdk
 from sentry_sdk import crons
+from sentry_sdk.integrations.logging import LoggingIntegration
+from sentry_sdk.integrations.unraisablehook import UnraisablehookIntegration
 
 from .config import Settings
 from .errors import SafeError
@@ -51,6 +55,12 @@ RATE_PURGE_MONITOR = "rate-counter-purge"
 RATE_PURGE_CONFIG = {"schedule": {"type": "crontab", "value": "53 2 * * *"}, "checkin_margin": 60,
                      "max_runtime": 60, "failure_issue_threshold": 1, "timezone": "UTC"}
 
+# Audit finding 1 (#38): pg_cron queues one registration_refresh job a day at 05:47 UTC, so an expired registration
+# never stays registered (non-negotiable 8); a missed or failed day alerts (docs/17).
+REGISTRATION_REFRESH_MONITOR = "registration-refresh"
+REGISTRATION_REFRESH_CONFIG = {"schedule": {"type": "crontab", "value": "47 5 * * *"}, "checkin_margin": 60,
+                               "max_runtime": 60, "failure_issue_threshold": 1, "timezone": "UTC"}
+
 # T-901: pg_cron queues one diff_fanout sweep a day at 07:23 UTC (J03); a missed or failed day alerts (docs/17).
 ALERT_SWEEP_MONITOR = "alert-sweep"
 ALERT_SWEEP_CONFIG = {"schedule": {"type": "crontab", "value": "23 7 * * *"}, "checkin_margin": 60,
@@ -65,6 +75,8 @@ _PATTERNS = [
     re.compile(r"\b[A-Za-z0-9_-]{40,}={0,2}"),                                    # long opaque tokens (not UUIDs)
 ]
 _UNSCRUBBED = {"release", "environment", "event_id", "timestamp", "start_timestamp", "platform", "sdk", "contexts"}
+# 3.x puts sys.argv on every root span; 2.x put it in `extra`, which scrub drops. CLI arguments can name files.
+_SPAN_DROPPED = {"process.command_args"}
 _SAFE_EXTRA = {"job_id", "job_kind", "attempt", "workspace", "request_id", "ruleset_version", "reason"}
 
 
@@ -112,6 +124,38 @@ def scrub(event: dict[str, Any], hint: dict[str, Any] | None) -> dict[str, Any]:
     return {k: (v if k in _UNSCRUBBED else _scrub(v)) for k, v in event.items()}
 
 
+def scrub_span(span: dict[str, Any], hint: dict[str, Any] | None) -> dict[str, Any]:
+    """Sentry before_send_span (3.x streams spans; it replaces before_send_transaction): the span name and every
+    string attribute pass through scrub_text, as the transaction's strings did. A span cannot be dropped here."""
+    span["name"] = scrub_text(span.get("name") or "")
+    span["attributes"] = {k: _scrub(v) for k, v in (span.get("attributes") or {}).items() if k not in _SPAN_DROPPED}
+    return span
+
+
+def scrub_check_in(event: dict[str, Any], hint: dict[str, Any] | None) -> dict[str, Any]:
+    """Sentry before_send_check_in: check-ins carry slugs, statuses and schedules only; strings are still scrubbed."""
+    return {k: (v if k in _UNSCRUBBED else _scrub(v)) for k, v in event.items()}
+
+
+# sentry-sdk 3 replaced send_default_pii and include_local_variables with data_collection, whose defaults collect
+# more (user identity, HTTP bodies, cookies, model prompts and outputs, frame variables). This collects no more than
+# 2.x did with send_default_pii=False and no local variables: cookies and query params off, not a denylist
+# (docs/09, docs/17). tests/test_observability.py proves it on a real Anthropic call.
+DATA_COLLECTION: dict[str, Any] = {
+    "user_info": False,
+    "http_bodies": [],
+    "graphql": {"document": False, "variables": False},
+    "gen_ai": {"inputs": False, "outputs": False},
+    "mcp": {"inputs": False, "outputs": False},
+    "database_query_data": False,
+    "queues": False,
+    "http_headers": {"request": {"mode": "denylist", "terms": ["forwarded", "-ip", "remote-", "via", "-user"]}},
+    "cookies": {"mode": "off"},             # 2.x sent no cookies with send_default_pii=False
+    "url_query_params": {"mode": "off"},
+    "stack_frame_variables": False,
+}
+
+
 def init_sentry(settings: Settings, **overrides: Any) -> bool:
     if not settings.sentry_dsn:
         log.info("sentry disabled: SENTRY_DSN_WORKER not set")
@@ -121,14 +165,28 @@ def init_sentry(settings: Settings, **overrides: Any) -> bool:
         environment=settings.env,
         release=settings.release,
         traces_sample_rate=settings.traces_sample_rate,
-        send_default_pii=False,
-        include_local_variables=False,
+        data_collection=DATA_COLLECTION,
+        attach_stacktrace=False,          # 3.x default is True; 2.x sent messages without a stack
         max_request_body_size="never",
+        # 2.x enabled logging by default: INFO breadcrumbs, ERROR events, no Sentry logs. 3.x does not.
+        integrations=[LoggingIntegration(level=None, event_level=logging.ERROR, breadcrumb_level=logging.INFO)],
+        disabled_integrations=[UnraisablehookIntegration],   # new default in 3.x; 2.x did not report unraisable errors
         before_send=scrub,
-        before_send_transaction=scrub,
+        before_send_span=scrub_span,
+        before_send_check_in=scrub_check_in,
         **overrides,
     )
     return True
+
+
+def transaction(op: str, name: str, **attributes: Any) -> Any:
+    """A root span (2.x: a transaction). Attributes replace transaction tags."""
+    return sentry_sdk.start_span(name=name, attributes={"sentry.op": op, **attributes}, parent_span=None)
+
+
+def span(op: str, name: str) -> Any:
+    """A child of the current span (2.x: start_span(op=, name=))."""
+    return sentry_sdk.start_span(name=name, attributes={"sentry.op": op})
 
 
 def job_tags(job: Any) -> dict[str, str]:
@@ -160,6 +218,28 @@ def reaper_checkin() -> contextlib.AbstractContextManager[None]:
 
 # ── Langfuse ────────────────────────────────────────────────────────────────────────────────────────
 _langfuse: Any = None
+# Founder, 8 Dec 2026 (sub-processor list): Langfuse receives ids, model, prompt version, input hash, token counts,
+# latency and size, never a call's input or output. models.py sends none; this strips them again at export, so no
+# span from any code path (a job, content operations, an evaluation, a future change) can carry them.
+CONTENT_ATTRIBUTES = ("langfuse.observation.input", "langfuse.observation.output",
+                      "langfuse.trace.input", "langfuse.trace.output")
+CONTENT_PREFIXES = ("gen_ai.prompt", "gen_ai.completion", "gen_ai.input", "gen_ai.output")
+
+
+def is_content_attribute(key: str) -> bool:
+    return key in CONTENT_ATTRIBUTES or key.startswith(CONTENT_PREFIXES)
+
+
+def strip_content(*, params: Any) -> Any:
+    """The export-stage mask (`mask_otel_spans`): deletes every input and output attribute from each span."""
+    from langfuse.types import MaskOtelSpansResult, OtelSpanPatch
+
+    patches = {}
+    for identifier, span in params.spans.items():
+        drop = tuple(k for k in (span.attributes or {}) if is_content_attribute(k))
+        if drop:
+            patches[identifier] = OtelSpanPatch(delete_attributes=drop, set_attributes={"nutrivo.content_stripped": True})
+    return MaskOtelSpansResult(span_patches=patches)
 
 
 def init_langfuse(settings: Settings, **overrides: Any) -> Any:
@@ -168,7 +248,8 @@ def init_langfuse(settings: Settings, **overrides: Any) -> Any:
     Only the SDK's own spans are exported (`is_langfuse_span`): a span from any other OpenTelemetry instrumentation
     never reaches Langfuse or counts as a unit. `sample_rate` keeps that share of traces, decided by trace id, so a
     trace is kept or dropped whole. The SDK applies it only when it creates the process's tracer provider, so the
-    process's first client decides it (the worker makes one, in cli.main)."""
+    process's first client decides it (the worker makes one, in cli.main). `strip_content` removes any input or
+    output from every span before export."""
     global _langfuse
     from langfuse import Langfuse, is_langfuse_span
 
@@ -182,6 +263,7 @@ def init_langfuse(settings: Settings, **overrides: Any) -> Any:
         tracing_enabled=enabled,
         sample_rate=settings.langfuse_sample_rate,
         should_export_span=is_langfuse_span,
+        mask_otel_spans=strip_content,
         additional_headers={"x-langfuse-ingestion-version": "4"},  # as the doctor: readable at once, not in 10 min
         **overrides,
     )

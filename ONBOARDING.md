@@ -28,7 +28,7 @@ Claude Code writes the software inside the guardrails in this repository; the tw
 2. CLAUDE.md: the twelve non-negotiables. Claude follows them; so do we.
 3. docs/CONTRIBUTING.md: how a task goes from issue to merged.
 4. docs/02-decisions.md: what is already settled. Disagree there, in a pull request, before code depends on it.
-5. docs/11-milestones.md: M0 to M11 and what each one demos.
+5. docs/11-milestones.md: M0 to M12 and what each one demos.
 
 ## What you approve
 | Gate | You |
@@ -37,6 +37,7 @@ Claude Code writes the software inside the guardrails in this repository; the tw
 | G6 Content | Accept or reject candidate rules in /admin beside the official text (docs/12-content-ops.md), from M2. |
 | G7 Deployments | Agree the first staging and production deployments; an organisation owner sets the switches in docs/22 §4. |
 | G4, G8, G9 | Target freeze, Stripe live, launch review: together with the other founder. |
+| G10 Assistant beta | Sign the assistant beta gate (T-1218, D-44) after G9, together with the other founder. |
 
 ## Picking up work
 Open issues labelled `status:ready`, or ask Claude: "Claim the next ready task in the worker lane and implement it."

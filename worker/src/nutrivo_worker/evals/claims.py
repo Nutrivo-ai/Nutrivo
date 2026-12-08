@@ -14,7 +14,8 @@ labels at Cohen's kappa >= 0.8 on at least 50 cases and no prohibited case is ju
   code): its own category, which never agrees with a human label and is never counted as passed.
 - Each run is a Langfuse dataset run (docs/17): one dataset per rule and language, one item per case, one trace per
   case holding the model's generation, a score per case and scores for the run. Without Langfuse keys nothing is
-  sent; the report is the same."""
+  sent; the report is the same. A dataset item holds the case's id, language and hash, never its text (founder,
+  8 Dec 2026): the text lives only in worker/evals/claims/, and rerunning a case overwrites an older item that held it."""
 from __future__ import annotations
 
 import contextlib
@@ -48,6 +49,9 @@ WITHHELD = "withheld"
 MIN_CASES = 50
 MIN_KAPPA = 0.8
 _LANG = re.compile(r"^[a-z]{2}$")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Optional provenance of a case's text (labelling kit, #427). Whether drafted texts count toward the threshold is open.
+TEXT_ORIGINS = ("printed_on_pack", "written_by_person", "model_drafted_candidate")
 # Langfuse ids derived from names, so a rerun of the same case upserts instead of duplicating.
 _NAMESPACE = uuid.UUID("6f1c2a3e-5b0d-4e8a-9c71-2d5e0b9a4f10")
 
@@ -122,7 +126,7 @@ def load_cases(path: Path, *, synthetic: bool) -> list[Case]:
         if not isinstance(row, dict):
             raise EvalSetInvalid(f"{where}: not an object")
         unknown = set(row) - {"id", "text", "label", "rule_key", "labelled_by", "source", "synthetic", "lang",
-                              "note"}
+                              "note", "reason", "labelled_on", "text_origin"}
         if unknown:
             raise EvalSetInvalid(f"{where}: unknown fields {sorted(unknown)}")
         for key in ("id", "text", "label", "rule_key"):
@@ -139,6 +143,13 @@ def load_cases(path: Path, *, synthetic: bool) -> list[Case]:
             for key in ("labelled_by", "source"):
                 if not isinstance(row.get(key), str) or not row[key].strip():
                     raise EvalSetInvalid(f"{where}: a human-labelled case needs {key}")
+        if row.get("text_origin", "model_drafted_candidate") not in TEXT_ORIGINS:
+            raise EvalSetInvalid(f"{where}: text_origin must be one of {', '.join(TEXT_ORIGINS)}")
+        for key in ("reason", "labelled_on", "note"):
+            if key in row and not isinstance(row[key], str):
+                raise EvalSetInvalid(f"{where}: {key} must be text")
+        if "labelled_on" in row and not _ISO_DATE.match(row["labelled_on"]):
+            raise EvalSetInvalid(f"{where}: labelled_on must be a date, YYYY-MM-DD")
         if row["id"] in seen_ids:
             raise EvalSetInvalid(f"{where}: duplicate id {row['id']}")
         if (row["rule_key"], _norm(row["text"])) in seen_texts:
@@ -174,17 +185,21 @@ class RuleSpec:
         mc = params.get("min_confidence")
         if isinstance(mc, bool) or not isinstance(mc, int | float) or not 0.0 < mc <= 1.0:
             raise RuleSpecInvalid(f"{rule_key} v{version}: params.min_confidence must be in (0, 1]")
-        examples = params.get("examples") or []
-        if not isinstance(examples, list) or not all(
-                isinstance(e, dict) and isinstance(e.get("text"), str) and e.get("label") in LABELS
-                for e in examples):
-            raise RuleSpecInvalid(f"{rule_key} v{version}: params.examples must be labelled texts")
+        # T-217: a person enters the labelled examples, each in the language it is printed in, when accepting the
+        # rule (#427). A version without them (accepted from the extraction alone) is never judged.
+        examples = params.get("examples")
+        if not examples or not isinstance(examples, list):
+            raise RuleSpecInvalid(f"{rule_key} v{version}: params.examples is missing (a person enters them, T-217)")
+        if not all(isinstance(e, dict) and isinstance(e.get("text"), str) and e["text"].strip()
+                   and e.get("label") in LABELS and isinstance(e.get("lang"), str) and e["lang"]
+                   for e in examples):
+            raise RuleSpecInvalid(f"{rule_key} v{version}: params.examples must be labelled texts with their language")
         return cls(rule_key, version, status, question, criteria, tuple(examples), float(mc), synthetic)
 
     def examples_for(self, lang: str) -> list[dict[str, Any]]:
-        """Examples printed in this language, or with no language given: the model is shown the target language,
-        never a translation."""
-        return [e for e in self.examples if e.get("lang", lang) == lang]
+        """Examples printed in this language only: the model is shown the target language, never a translation. None
+        means the language is not judged (BE-22)."""
+        return [e for e in self.examples if e["lang"] == lang]
 
 
 def load_synthetic_rule(directory: Path = SYNTHETIC_DIR) -> RuleSpec:
@@ -360,7 +375,7 @@ class LangfuseRecorder:
 
     def upsert_item(self, dataset: str, item_id: str, case: Case, metadata: dict[str, Any]) -> None:
         self._api("dataset item", lambda **kw: self.client.api.dataset_items.create(**kw), dataset_name=dataset,
-                  id=item_id, input={"claim_text": case.text, "panel_language": case.lang},
+                  id=item_id, input={"case_id": case.id, "panel_language": case.lang, "case_sha256": case.sha256},
                   expected_output={"label": case.label}, metadata=metadata)
 
     @contextlib.contextmanager
@@ -411,6 +426,10 @@ def run_language(models: Any, spec: RuleSpec, cases: list[Case], lang: str, reco
     shown = {_norm(e["text"]) for e in spec.examples_for(lang)}
     excluded = [{"id": c.id, "reason": "example_overlap"} for c in mine if _norm(c.text) in shown]
     scored = [c for c in mine if _norm(c.text) not in shown]
+    if not shown:
+        # T-217: a check never judges a language the rule has no examples in (withheld claim_not_evaluated), so the
+        # harness does not measure it either: no model call, and the language fails with no_examples.
+        excluded, scored = [{"id": c.id, "reason": "no_examples"} for c in mine], []
     recorder.ensure_dataset(dataset, {"rule_key": spec.rule_key, "lang": lang, "synthetic": spec.synthetic})
     run_meta = {"rule_key": spec.rule_key, "rule_version": spec.version, "rule_status": spec.status, "lang": lang,
                 "prompt_version": f"{PURPOSE}.{prompt_version}", "min_confidence": spec.min_confidence,
@@ -437,6 +456,8 @@ def run_language(models: Any, spec: RuleSpec, cases: list[Case], lang: str, reco
                                                predicted=result.predicted, agrees=result.agrees,
                                                input_hash=result.input_hash))
     agreement, kappa, withheld, pjp, passed, reasons = gate(results, synthetic=spec.synthetic)
+    if not shown:
+        reasons, passed = ["no_examples", *reasons], False
     if run_id:
         run_scores: list[tuple[str, float, str]] = [
             ("n", float(len(results)), "NUMERIC"), ("withheld", float(withheld), "NUMERIC"),

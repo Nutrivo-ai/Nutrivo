@@ -11,6 +11,13 @@ migration.
 | `private` | Helpers and guard triggers; `consumer_email_domains` and `before_user_created_hook` (D-27, T-109); `rate_limits` and `rate_counters`, the RPC rate limiter (T-1103, service role only) | The read helpers RLS and storage policies call (`is_member`, `has_role`, `can_see_product`, `node_in_scope`, `can_edit_product`, `can_upload_artwork` and the like) are executable by authenticated; the write helpers (`enqueue`, `write_audit`, `consume_allowance`) and `require_*` by service_role only (#179 X2); never exposed through the API. The free-mail list and its hook are for `supabase_auth_admin` only (service_role may read the list), versioned by `list_version` and extended only by a new migration |
 | `public` | `verify_reference(ref)`, `coverage_snapshot()` | anon may execute these two functions only |
 
+Parents share their child's workspace (incident #8 X1): every key from one workspace-scoped `app` table to another
+is composite, `(workspace_id, <col>) → parent (workspace_id, id)`, keeping the single-column key's name, so even the
+service role cannot file a row in workspace A against B's product, check, artwork or other parent (23503). `app.jobs`
+keeps its single-column `product_id` key beside the composite because its `workspace_id` may be null. A report's
+`check_ids` must be checks of its own workspace and product (`private.report_checks_guard`, 22023). Tested in
+`supabase/tests/app/99_tenancy_composite_fks.test.sql`, which also fails when a new key lacks its composite twin.
+
 ## Table groups (app)
 Tenancy: people, workspaces, memberships, invitations, signing_grants · Products: families, products, product_nodes,
 formula_lines, intended_claims · Artwork: artwork_versions, extraction_runs, artwork_panels, text_objects,
@@ -22,7 +29,8 @@ audit_events.
 
 **Insert-only:** checks, check_findings, reports, certificates, supersessions, supplier_documents, audit_events,
 payment_events, dunning_steps, allowance_consumptions, classifications, model_calls, share_access_log, ref.ruleset_versions,
-ref.ruleset_members, ref.term_decisions, ref.fixture_runs, ref.ruleset_seals, envelopes, envelope_items,
+ref.ruleset_members, ref.term_decisions, ref.fixture_runs, ref.ruleset_seals, ref.ruleset_term_snapshots,
+ref.ruleset_terms, envelopes, envelope_items,
 envelope_nodes, private.alert_sweeps. Privileges are revoked and a trigger rejects UPDATE, DELETE and TRUNCATE,
 including for the table owner (BE-05). Accepted `ref.rule_versions` rows are permanent (BE-08). Products have no
 delete (BE-13).

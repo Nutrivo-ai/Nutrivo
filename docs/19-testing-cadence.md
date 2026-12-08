@@ -100,7 +100,10 @@ in the task's PR, from that list.
 it runs from Frankfurt, next to staging, as a one-off job of the Render cron job `nutrivo-load-staging`, once the
 repository variables `LOAD_RUNNER=render` and `RENDER_LOAD_SERVICE_ID` are set; until then, or with the workflow's
 `load_runner` input set to `github`, it runs on the GitHub runner. The report comes back through the job's logs into
-reports/, so the budgets, the issue and the monitor read it the same way (docs/13 §Load test).
+reports/, so the budgets, the issue and the monitor read it the same way (docs/13 §Load test). When the Render side
+fails before a report comes back (the image does not build, the deploy never goes live, the API refuses),
+reports/LOAD.md says "Not measured" and why, and a failed build's last 200 log lines are in the `staging-load` job log
+(#479).
 
 ## Determinism
 - **Models.** CI runs in `MODELS_MODE=replay` against recorded responses in `worker/tests/cassettes/`. The nightly run
