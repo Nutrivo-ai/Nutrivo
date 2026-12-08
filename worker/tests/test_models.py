@@ -200,40 +200,63 @@ def test_model_calls_are_generations_inside_the_job_trace(prompts, tmp_path):
         obs.init_langfuse(Settings())
 
 
-def test_customer_content_never_reaches_langfuse_only_its_shape(prompts, tmp_path):
-    """Founder, 8 Dec 2026 (Langfuse/ClickHouse DPA review): a generation for a call that carries customer content
-    (classification, claim_judgement) holds ids, model, prompt version, input hash, tokens and latency, never the label
-    text or the model's answer; app.model_calls (Frankfurt) keeps the full output."""
-    (prompts / "claim_judgement.v1.md").write_text(
-        "purpose: claim_judgement\nmodel class: judgement\nowner: test\n---\nJudge.\n")
+SECRETS = ("SECRET-LABEL-TEXT", "SECRET-ANSWER", "SECRET-OFFICIAL-TEXT")
+
+
+def _exported_text(exporter) -> tuple[list[str], str]:
+    spans = exporter.get_finished_spans()
+    keys = [k for sp in spans for k in sp.attributes]
+    return keys, " ".join(f"{k}={v}" for sp in spans for k, v in sp.attributes.items())
+
+
+@pytest.mark.parametrize("purpose", ["claim_judgement", "classification", "extraction_primary", "triage"])
+def test_no_langfuse_generation_or_trace_contains_input_or_output_text(prompts, tmp_path, purpose):
+    """Founder, 8 Dec 2026 (sub-processor list): Langfuse receives ids, model, prompt version, input hash, token counts,
+    latency and size per model call, never the panel or label text, the model's output, names or emails, for every
+    purpose (official texts too); app.model_calls in Frankfurt keeps the full output. Fails if any exported span of
+    the job's trace carries an input or output attribute or any of the call's text."""
+    (prompts / f"{purpose}.v1.md").write_text(f"purpose: {purpose}\nmodel class: x\nowner: test\n---\nAnswer.\n")
     exporter = InMemorySpanExporter()
-    obs.init_langfuse(Settings(langfuse_public_key="pk-lf-masking", langfuse_secret_key="sk-lf-masking"),
+    obs.init_langfuse(Settings(langfuse_public_key=f"pk-lf-nocontent-{purpose}", langfuse_secret_key="sk-lf-x"),
                       span_exporter=exporter)
     try:
         m = make(prompts, tmp_path, providers=[FakeProvider(text='{"answer": "SECRET-ANSWER"}')])
         store = FakeStore()
         msg = store.add("j10", kind="check")
         reg = Registry()
-        label = "Kattmat SECRET-LABEL-TEXT hjälper mot njursjukdom"
-        reg.register("check")(lambda job, ctx: m.call("claim_judgement", "v1", {"claim": label}, Answer,
-                                                      store=ctx.store))
+        inputs = {"claim": "Kattmat SECRET-LABEL-TEXT hjälper", "source": "SECRET-OFFICIAL-TEXT",
+                  "person": "anna@example.com"}
+        reg.register("check")(lambda job, ctx: m.call(purpose, "v1", inputs, Answer, store=ctx.store))
         assert process_message(store, reg, msg, Settings()) == "succeeded"
         obs.langfuse().flush()
-        gen = next(s for s in exporter.get_finished_spans() if "eu.judge" in " ".join(map(str, s.attributes.values())))
-        values = " ".join(str(v) for v in gen.attributes.values())
-        assert "SECRET-LABEL-TEXT" not in values and "SECRET-ANSWER" not in values     # neither the input nor the answer
-        assert "customer content" in values and "eu.judge" in values         # the shape and the model remain
-        assert store.model_calls[0]["output"] == {"answer": "SECRET-ANSWER"}            # the full output stays in the database
+        keys, text = _exported_text(exporter)
+        assert keys, "the job's trace was exported"
+        assert not [k for k in keys if obs.is_content_attribute(k)]               # no input or output attribute
+        assert not [x for x in (*SECRETS, "anna@example.com", "Kattmat") if x in text]
+        call = store.model_calls[0]
+        for kept in (call["model_id"], call["input_hash"], "input_chars", "output_chars"):
+            assert kept in text                                                    # model, hash and size remain
+        assert call["output"] == {"answer": "SECRET-ANSWER"}                        # the full output stays in Frankfurt
     finally:
         obs.init_langfuse(Settings())
 
 
-def test_only_official_text_purposes_show_content_in_langfuse():
-    """Founder, 8 Dec 2026: masking is the default, so a purpose added later never sends customer content."""
-    from nutrivo_worker.models import PURPOSES, TRACE_CONTENT_PURPOSES, _trace_input, _trace_output
-    assert TRACE_CONTENT_PURPOSES <= set(PURPOSES)
-    assert {"classification", "claim_judgement"}.isdisjoint(TRACE_CONTENT_PURPOSES)
-    assert _trace_input("a_new_purpose", {"text": "label"}) == {"masked": "customer content", "blocks": ["text"],
-                                                                "chars": 7}
-    assert _trace_output("a_new_purpose", {"ok": "x"}) == {"masked": "customer content", "fields": ["ok"]}
-    assert _trace_input("triage", {"celex": "32009R0767"}) == {"celex": "32009R0767"}
+def test_the_export_mask_strips_input_and_output_from_any_span():
+    """A span from any other code path (an evaluation, content operations, a later change) that sets input or output
+    still reaches Langfuse without them: the client strips them at export."""
+    exporter = InMemorySpanExporter()
+    lf = obs.init_langfuse(Settings(langfuse_public_key="pk-lf-strip", langfuse_secret_key="sk-lf-strip"),
+                           span_exporter=exporter)
+    try:
+        with lf.start_as_current_observation(name="any", as_type="span", input={"t": "SECRET-LABEL-TEXT"}) as span:
+            with span.start_as_current_observation(name="gen", as_type="generation",
+                                                   input="SECRET-LABEL-TEXT") as gen:
+                gen.update(output="SECRET-ANSWER")
+            span.update(output="SECRET-ANSWER")
+        lf.flush()
+        keys, text = _exported_text(exporter)
+        assert {"any", "gen"} <= {sp.name for sp in exporter.get_finished_spans()}
+        assert not [k for k in keys if obs.is_content_attribute(k)]
+        assert "SECRET" not in text and "nutrivo.content_stripped=True" in text
+    finally:
+        obs.init_langfuse(Settings())
