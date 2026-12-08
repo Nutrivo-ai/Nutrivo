@@ -73,8 +73,28 @@ def _measure(value: Any) -> dict[str, Any] | None:
     return {"value": v, "unit": unit} if v is not None and isinstance(unit, str) and unit else None
 
 
+# Spellings that name the same unit (audit finding 6, founder decision on #38, 8 Dec 2026). Units are compared exactly,
+# case included, so "mg" and "Mg" (and "m" and "M" prefixes) never match; only these typographic variants do. A
+# spelling not listed matches only itself, and a mismatch is withheld, never converted (#325).
+UNIT_SPELLINGS: tuple[frozenset[str], ...] = (
+    frozenset({"l", "L", "ℓ"}),
+    frozenset({"ml", "mL"}),
+    frozenset({"cl", "cL"}),
+    frozenset({"dl", "dL"}),
+    frozenset({"µg", "μg"}),            # micro sign U+00B5 and Greek mu U+03BC
+)
+
+
+def _unit_key(unit: str) -> str:
+    u = " ".join(unit.split())
+    for group in UNIT_SPELLINGS:
+        if u in group:
+            return min(group)
+    return u
+
+
 def _same_unit(a: str, b: str) -> bool:
-    return normalise(a) == normalise(b)
+    return _unit_key(a) == _unit_key(b)
 
 
 def _band(bands: Any, quantity: dict[str, Any] | None) -> dict[str, Any] | None:

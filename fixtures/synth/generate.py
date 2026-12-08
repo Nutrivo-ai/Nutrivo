@@ -10,13 +10,14 @@ Needs:  reportlab, fonttools, pypdf (worker dev deps); ghostscript (gs) and popp
 """
 from __future__ import annotations
 
-import argparse, json, shutil, subprocess, sys, tempfile
+import argparse, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.ttLib import TTFont as FTFont
 from pypdf import PdfReader, PdfWriter
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
@@ -109,7 +110,7 @@ def grid(cols: int, rows: int, pw: float, ph: float, gutter: float = 6.0):
 
 
 def render(path: Path, m: Metrics, size: tuple[float, float], panels: list[dict], only: int | None = None) -> list[dict]:
-    c = canvas.Canvas(str(path), pagesize=(size[0] * mm, size[1] * mm))
+    c = canvas.Canvas(str(path), pagesize=(size[0] * mm, size[1] * mm), invariant=1)
     truth = []
     for p in panels:
         if only is None or p["index"] == only:
@@ -119,15 +120,22 @@ def render(path: Path, m: Metrics, size: tuple[float, float], panels: list[dict]
 
 
 def outline(src: Path, dst: Path):
-    subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-dNoOutputFonts",
-                    f"-sOutputFile={dst}", str(src)], check=True)
+    # Byte-deterministic output (DB-15): SOURCE_DATE_EPOCH pins CreationDate/ModDate/XMP dates, and gs hashes the
+    # output path into the trailer /ID, so it writes a fixed relative name in its own temp dir before the copy.
+    with tempfile.TemporaryDirectory() as td:
+        shutil.copy(src, Path(td) / "in.pdf")
+        subprocess.run(["gs", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=pdfwrite", "-dNoOutputFonts",
+                        "-sOutputFile=out.pdf", "in.pdf"], check=True, cwd=td,
+                       env={**os.environ, "SOURCE_DATE_EPOCH": "0"})
+        shutil.copy(Path(td) / "out.pdf", dst)
 
 
 def rasterise(src: Path, dst: Path, size: tuple[float, float]):
     with tempfile.TemporaryDirectory() as td:
         subprocess.run(["pdftoppm", "-r", "300", "-png", "-singlefile", str(src), f"{td}/page"], check=True)
-        c = canvas.Canvas(str(dst), pagesize=(size[0] * mm, size[1] * mm))
-        c.drawImage(f"{td}/page.png", 0, 0, size[0] * mm, size[1] * mm); c.showPage(); c.save()
+        c = canvas.Canvas(str(dst), pagesize=(size[0] * mm, size[1] * mm), invariant=1)
+        # An ImageReader names the XObject by pixel digest; a filename would leak the random temp path.
+        c.drawImage(ImageReader(f"{td}/page.png"), 0, 0, size[0] * mm, size[1] * mm); c.showPage(); c.save()
 
 
 FIXTURES = [

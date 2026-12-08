@@ -34,6 +34,14 @@ word (`futtermittel` in `Ergänzungsfuttermittel`) is not printed, while spaces,
 lines joined by one space; a word hyphenated across a line end is not re-joined, so it reads as not printed (the
 cautious side). This holds for `find_printed` and for the quantitative shapes' targets.
 
+**Terms are frozen at release (audit finding 4, founder decision on #38, 8 Dec 2026).** Releasing a ruleset snapshots
+every accepted term entry pinned to no ruleset into `ref.ruleset_terms` (marker `ref.ruleset_term_snapshots`, both
+insert-only), in the release's own transaction. A released ruleset reads the entries pinned to it, else its snapshot,
+never the live register, so an unpinned entry accepted later never changes what it matches (an entry pinned to a
+released ruleset is still read live; nothing creates pinned candidates today); drafts read the live accepted entries
+pinned to none (what their fixture run judges). A ruleset released before snapshots existed reads as before. Only the
+release's trigger writes the snapshot (no role holds insert), in one statement that reads the register once.
+
 Printed text is judged only through the linked register entries for the panel's own language. The engine does not
 read a flat `alternatives` list. A rule without its links is withheld `data_missing`. A node × domain cannot be
 Complete while a member's linked key has no accepted entry in one of the node's languages (P0048). The engine (T-210)
@@ -114,6 +122,9 @@ while the questions on #45 are open; each is the conservative option.
   - **threshold** reads `quantity`, `operator`, `value`, `unit` and `detect.term_keys` (what the consequence prints
     as).
     - The quantity is the product's `{value, unit}` under that name. A unit is never converted.
+    - Units are compared exactly, case included (`mg` is not `Mg`). Only the spellings listed in
+      `engine/quantitative.py` `UNIT_SPELLINGS` (l/L/ℓ, ml/mL, cl/cL, dl/dL, µg/μg) count as one unit; any other
+      mismatch is withheld (audit finding 6, founder decision on #38, 8 Dec 2026).
     - A condition that does not hold makes the rule not applicable.
     - When it holds, the rule passes if the consequence is printed on the panel and fails if not.
     - **Tiers (T-215).** A text that sets one level per case (Reg. 767/2009 Annex I point 6) is one rule key per

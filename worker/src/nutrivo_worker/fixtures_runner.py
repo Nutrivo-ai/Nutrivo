@@ -235,15 +235,23 @@ class DraftFixtureStore:
 
 
 def accepted_terms(conn: Any, ruleset_version: str) -> dict[tuple[str, str], list[str]]:
-    """The accepted term register for a ruleset: entries pinned to it, else those pinned to none (#45)."""
+    """The accepted term register for a ruleset: entries pinned to it, else those pinned to none (#45). A ruleset
+    released with a term snapshot (audit finding 4, #38) reads its snapshot instead of the live register, so a term
+    accepted after its release never changes what it matches; drafts, and rulesets released before snapshots, read
+    the live entries pinned to none."""
     rows = conn.execute(
-        """select distinct on (term_key, language, term) term_key, language, term
+        """with snap as (select exists (select 1 from ref.ruleset_term_snapshots s where s.ruleset_version = %s) as taken)
+           select distinct on (term_key, language, term) term_key, language, term
              from ref.term_entries
             where status = 'accepted' and (ruleset_version = %s or ruleset_version is null)
               and not (ruleset_version is null and exists (
                     select 1 from ref.term_entries p where p.status = 'accepted' and p.ruleset_version = %s
                        and p.term_key = term_entries.term_key and p.language = term_entries.language))
-            order by term_key, language, term""", (ruleset_version, ruleset_version)).fetchall()
+              and (ruleset_version is not null or not (select taken from snap) or exists (
+                    select 1 from ref.ruleset_terms rt
+                     where rt.ruleset_version = %s and rt.term_entry_id = term_entries.id))
+            order by term_key, language, term""",
+        (ruleset_version, ruleset_version, ruleset_version, ruleset_version)).fetchall()
     out: dict[tuple[str, str], list[str]] = {}
     for r in rows:
         out.setdefault((r["term_key"], r["language"]), []).append(r["term"])
