@@ -38,6 +38,7 @@ Every failure is seen within minutes, every model call can be explained later, a
   | `dunning` | pg_cron `dunning` (T-704) | 07:41 daily | worker |
   | `expiry-reminders` | pg_cron `expiry-reminders` (T-803) | 06:23 daily | worker |
   | `rate-counter-purge` | pg_cron `rate-counter-purge` → `rate_purge` job, deletes RPC rate counters older than two days (T-1103) | 02:53 daily | worker |
+  | `registration-refresh` | pg_cron `registration-refresh` → `registration_refresh` job: marks registrations whose expiry date has passed as expired, so they never display Clear (audit finding 1, #38) | 05:47 daily | worker |
   | `alert-sweep` | pg_cron `alert-sweep` → `diff_fanout` sweep (J03, T-901) | 07:23 daily | worker |
   | `synthetic-smoke-prod` | workflow `synthetic.yml`, once `SYNTHETIC_ENABLED` (docs/22 §4) | every 15 min, margin 30 min; an issue after 2 missed or failed runs in a row, because GitHub often starts a `*/15` schedule 10–30 minutes late or drops a run | web |
   | `nightly-staging` | workflow `nightly.yml`, its last job: ok only when the acceptance and load jobs passed; once `STAGING_DEPLOY_ENABLED` | 02:00 daily, margin 19 h (GitHub starts it 7.5–10 h late, then both jobs run in turn for up to about 8 h 40 min at worst, each including up to 130 min waiting for earlier staging deploys); a failed night still reports at once, but a night that never runs surfaces only at 21:00 UTC | web |
@@ -113,14 +114,32 @@ Every failure is seen within minutes, every model call can be explained later, a
   - The accepting person's decision in the review queue is stored as a score on the extraction generation.
   - Claim-judgement evaluations run as Langfuse dataset runs (docs/07-ai.md, `nutrivo evals claims`).
     - Each case is a trace with the model's generation, linked to its dataset item, and scored `agreement`
-      (boolean) and `outcome` (categorical).
+      (boolean) and `outcome` (categorical). The generation has no input or output, like every call (8 Dec 2026),
+      so the answer is read from the `outcome` score. A dataset item holds the case id, language and hash, never the
+      case's text, which lives only in `worker/evals/claims/`; rerunning a case overwrites an older item that held it.
     - Each run is scored `n`, `withheld`, `prohibited_judged_permitted`, `threshold_passed`, `kappa` and
       `agreement`.
     - Datasets, run items and scores go to the REST endpoints of the v4 SDK's API client, never the v3 ingestion
       API. Without keys nothing is sent.
-- **Prompts.** worker/prompts/ is the source of truth. The worker never fetches prompts at runtime; they are mirrored
-  to Langfuse prompt management with their version for comparison.
-- **Data.** Panel text is sent (Langfuse EU is a listed sub-processor); names and emails never are.
+- **Prompts.** worker/prompts/ is the only copy, versioned in git; the worker never fetches prompts at runtime, and
+  they are not mirrored to Langfuse prompt management (8 Dec 2026: no mirror was built, and none is to be). A
+  generation names its prompt version, which is the file `worker/prompts/<purpose>.<version>.md`.
+- **Data.** Ids, model, prompt version, input hash, token counts, latency and size per model call (`input_chars`,
+  `output_chars`) only (founder, 8 Dec 2026, sub-processor list). No generation or trace carries an input or output,
+  for any purpose: no panel or label text, no model output, no names or emails. `models.py` sends none, and the
+  client's export mask (`observability.strip_content`) deletes any input or output attribute from every span
+  whatever code path made it; `test_no_langfuse_generation_or_trace_contains_input_or_output_text` and
+  `test_the_export_mask_strips_input_and_output_from_any_span` fail if either breaks. The full input and output stay
+  in `app.model_calls` (Frankfurt). Langfuse is hosted in the EU (Langfuse EU Cloud, `cloud.langfuse.com`), but its
+  DPA (§6.1) allows processing outside that region where reasonably necessary, so it is never described as EU-only.
+- **Host.** `LANGFUSE_BASE_URL` is `https://cloud.langfuse.com` (the EU cloud; `us.cloud.langfuse.com` is the US
+  region). Staging and prod workers refuse to start with any other host, and `make doctor` fails on one.
+- **Retention.** A Langfuse project setting (Settings → Data retention), not code. `make doctor` reports it from
+  `/api/public/projects` (`retentionDays`). As read on 8 Dec 2026: the dev project has none set, so it keeps data
+  indefinitely; staging and prod are read by the doctor in CI only. Setting a value is a founder decision (Langfuse
+  plan dependent); traces sent before this change may hold the input and output of earlier calls and stay until
+  that retention removes them or they are deleted in Langfuse.
+- **Evaluations.** Eval runs use synthetic or published cases only.
 
 ## PostHog: product analytics and kill switches
 - **Events:** `workspace_created`, `artwork_uploaded`, `check_completed`, `report_shared`, `checkout_started`,

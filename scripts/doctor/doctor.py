@@ -23,6 +23,7 @@ EU_REGIONS = ("eu-central-1", "eu-north-1", "eu-south-1", "eu-south-2", "eu-west
 # 10), so a DSN or host anywhere else fails there instead of being used.
 SENTRY_EU_SUFFIX = ".de.sentry.io"
 POSTHOG_EU_HOSTS = ("eu.i.posthog.com", "eu.posthog.com")
+LANGFUSE_EU_HOST = "cloud.langfuse.com"  # Langfuse EU cloud (D-17); us.cloud.langfuse.com is the US region
 
 
 def _read(rel):
@@ -276,10 +277,28 @@ def _quota_label(model_id):
     return f"claude {m.group(1)} {m.group(2)}" + (f".{m.group(3)}" if m.group(3) else "") if m else None
 
 
+def _iam_name():
+    """The calling IAM user or role by name (sts:GetCallerIdentity needs no permission), never the account id or a key,
+    so a founder knows which identity's policy to change."""
+    import boto3
+    try:
+        arn = boto3.client("sts", region_name=E("AWS_REGION")).get_caller_identity()["Arn"]
+    except AssertionError:
+        raise   # a test fake refusing a call must still fail the test
+    except Exception:  # noqa: BLE001 - botocore's errors; only a label
+        return "this identity"
+    kind, _, rest = arn.split(":", 5)[-1].partition("/")
+    name = rest.split("/")[0] if kind == "assumed-role" else rest.split("/")[-1]
+    if not name:
+        return "this identity"   # root or an unexpected ARN
+    return f"IAM {'role' if kind in ('role', 'assumed-role') else kind} '{name}'"
+
+
 def c_bedrock_quota(env):
     """Each configured model has a non-zero tokens-per-minute quota for EU (geo) cross-Region inference in AWS_REGION.
     A new model starts at 0 until AWS approves an increase, and then every call is throttled. Advisory: never required,
-    so any finding is a warning. Read only (servicequotas:ListServiceQuotas)."""
+    so any finding is a warning. Read only (servicequotas:ListServiceQuotas; when that is denied, sts:GetCallerIdentity,
+    which needs no permission, to name the identity)."""
     need("AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", *BEDROCK_MODEL_VARS)
     import boto3
     sq = boto3.client("service-quotas", region_name=E("AWS_REGION"))
@@ -289,7 +308,7 @@ def c_bedrock_quota(env):
     except Exception as exc:  # botocore's ClientError; boto3 is imported here only
         if (getattr(exc, "response", None) or {}).get("Error", {}).get("Code") != "AccessDeniedException":
             raise
-        raise AssertionError("this identity may not read quotas: allow servicequotas:ListServiceQuotas (read only) "
+        raise AssertionError(f"{_iam_name()} may not read quotas: allow servicequotas:ListServiceQuotas (read only) "
                              "in its IAM policy") from None
     tpm = [q for q in quotas if "tokens per minute" in q.get("QuotaName", "").lower()
            and "cross-region" in q.get("QuotaName", "").lower() and "global" not in q.get("QuotaName", "").lower()]
@@ -422,6 +441,9 @@ def c_langfuse(env):
     # for new projects (#13): write through its OpenTelemetry endpoint, read back through v2 observations.
     need("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")
     base = E("LANGFUSE_BASE_URL").rstrip("/")
+    if env in ("staging", "prod"):
+        assert urllib.parse.urlparse(base).hostname == LANGFUSE_EU_HOST, \
+            f"LANGFUSE_BASE_URL is not Langfuse's EU cloud ({LANGFUSE_EU_HOST}, D-17)"
     auth = {"Authorization": "Basic " + base64.b64encode(f"{E('LANGFUSE_PUBLIC_KEY')}:{E('LANGFUSE_SECRET_KEY')}".encode()).decode(),
             "x-langfuse-ingestion-version": "4"}  # without it, OTLP data can take up to 10 minutes to become readable
     trace_id, span_id, start = uuid.uuid4().hex, uuid.uuid4().hex[:16], time.time_ns()
@@ -438,7 +460,11 @@ def c_langfuse(env):
         return s == 200 and any(o.get("id") == span_id for o in json.loads(b).get("data") or [])
 
     assert poll(readable, seconds=120), "span not readable through /api/public/v2/observations within 120 s"
-    return "round-trip ok (OTLP write, v2 observations read)"
+    # docs/17: the project's data retention, reported so the setting is visible (no value means kept indefinitely).
+    s, b = http("GET", f"{base}/api/public/projects", auth)
+    days = [p.get("retentionDays") for p in (json.loads(b or b"{}").get("data") or [])] if s == 200 else []
+    retention = f"{days[0]} days" if days and days[0] else "not set (kept indefinitely)" if days else "unreadable"
+    return f"round-trip ok (OTLP write, v2 observations read); EU cloud; retention {retention}"
 
 
 def c_posthog(env):

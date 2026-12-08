@@ -59,7 +59,7 @@ What the restore does not change:
    matches the restored schema. Jobs that were queued or running at the restore point run again: handlers are
    idempotent (docs/18), and the reaper (monitor `job-reaper`) requeues any left in `running`.
 2. **Scheduled runs:** pg_cron is in the restored database and resumes by itself. Watch monitors `stripe-reconcile`,
-   `dunning`, `expiry-reminders`, `alert-sweep` and `rate-counter-purge` check in on their next run.
+   `dunning`, `expiry-reminders`, `alert-sweep`, `rate-counter-purge` and `registration-refresh` check in on their next run.
 3. **Prove it:**
    - Actions → `doctor` with env `prod`: every check green, including doctor check `pitr` (point-in-time recovery is
      still on after the restore) and doctor check `postgres`.

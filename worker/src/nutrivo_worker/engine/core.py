@@ -16,6 +16,7 @@ Evaluators judge the printed text of the panel in its own language only (BE-22):
 they look for are the accepted term register entries for that language."""
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -164,18 +165,29 @@ def normalise(text: str, *, fold: bool = True) -> str:
     return out.casefold() if fold else out
 
 
+def contains_term(text: str, wording: str) -> bool:
+    """Whether `wording` occurs in `text` as whole words (audit finding 5, founder decision on #38, 8 Dec 2026): the
+    character before it and the one after it, where there is one, is not a letter or a digit. So a term inside a
+    longer word ("futtermittel" in "Ergänzungsfuttermittel") is not printed; hyphens, punctuation and spaces are
+    boundaries. Both are already normalised."""
+    if not wording:
+        return False
+    return re.search(rf"(?<![^\W_]){re.escape(wording)}(?![^\W_])", text) is not None
+
+
 def find_printed(panel: Panel, wordings: list[str], *, fold: bool = True) -> tuple[bool, TextLine | None]:
-    """Whether one of the wordings is printed on the panel: in one text object (returned, for its pin), or across
-    the panel's lines in reading order."""
+    """Whether one of the wordings is printed on the panel as whole words: in one text object (returned, for its
+    pin), or across the panel's lines in reading order, joined by one space (a word hyphenated across a line end is
+    not re-joined, so it reads as not printed: the cautious side)."""
     wanted = [normalise(w, fold=fold) for w in wordings if w and w.strip()]
     if not wanted:
         return False, None
     for line in panel.lines:
         got = normalise(line.text, fold=fold)
-        if any(w in got for w in wanted):
+        if any(contains_term(got, w) for w in wanted):
             return True, line
     joined = normalise(" ".join(line.text for line in panel.lines), fold=fold)
-    return any(w in joined for w in wanted), None
+    return any(contains_term(joined, w) for w in wanted), None
 
 
 def facts_for(base: dict[str, Any], node: Node, panel: Panel) -> dict[str, Any]:
