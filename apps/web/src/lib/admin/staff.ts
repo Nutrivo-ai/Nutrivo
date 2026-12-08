@@ -169,25 +169,32 @@ export type ClaimExample = { lang: string; text: string; label: (typeof CLAIM_LA
 export type Judgement = { min_confidence: number; examples: ClaimExample[] };
 
 /**
- * The judgement params the person entered: `min_confidence`, and parallel `example_lang`, `example_text` and
- * `example_label` rows (a row with no text and no label is ignored). Null for any shape but claim_judgement.
+ * The judgement params the person entered: `min_confidence`, and each example row's `example_lang.<row>`,
+ * `example_text.<row>` and `example_label.<row>`. Named per row, so a select left on its placeholder (which submits
+ * nothing) can never shift another row's value into this one. A row with no text and no label is ignored (its
+ * language is prefilled). Null for any shape but claim_judgement.
  */
-export function judgementFromForm(shape: string | null | undefined, form: { getAll(name: string): FormDataEntryValue[] }):
+export function judgementFromForm(shape: string | null | undefined,
+  form: { getAll(name: string): FormDataEntryValue[]; keys(): Iterable<string> }):
   { ok: true; judgement: Judgement | null } | { ok: false; message: string } {
   if (shape !== "claim_judgement") return { ok: true, judgement: null };
-  const values = (name: string) => form.getAll(name).map((v) => (typeof v === "string" ? v : ""));
-  const raw = (values("min_confidence")[0] ?? "").trim();
+  const value = (name: string) => { const v = form.getAll(name)[0]; return typeof v === "string" ? v.trim() : ""; };
+  const raw = value("min_confidence");
   const mc = Number(raw);
   if (raw === "" || !Number.isFinite(mc) || mc <= 0 || mc > 1) {
     return { ok: false, message: "Refused: min_confidence is a number above 0 and at most 1." };
   }
-  const langs = values("example_lang"), texts = values("example_text"), labels = values("example_label");
+  const rows: string[] = [];
+  for (const key of form.keys()) {
+    const m = /^example_(?:lang|text|label)\.([0-9]+)$/.exec(key);
+    if (m && !rows.includes(m[1])) rows.push(m[1]);
+  }
   const examples: ClaimExample[] = [];
-  for (let i = 0; i < Math.max(langs.length, texts.length, labels.length); i++) {
-    const lang = (langs[i] ?? "").trim(), text = (texts[i] ?? "").trim(), lbl = (labels[i] ?? "").trim();
+  for (const [n, row] of rows.entries()) {
+    const lang = value(`example_lang.${row}`), text = value(`example_text.${row}`), lbl = value(`example_label.${row}`);
     if (!text && !lbl) continue; // an added row left as it was (its language is prefilled)
     if (!/^[a-z]{2}$/.test(lang) || !text || !(CLAIM_LABELS as readonly string[]).includes(lbl)) {
-      return { ok: false, message: `Refused: example ${i + 1} needs its printed language, the text as printed and a label.` };
+      return { ok: false, message: `Refused: example ${n + 1} needs its printed language, the text as printed and a label.` };
     }
     examples.push({ lang, text, label: lbl as ClaimExample["label"] });
   }

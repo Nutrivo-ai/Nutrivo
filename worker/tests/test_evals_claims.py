@@ -359,32 +359,30 @@ def test_each_case_is_a_trace_holding_the_models_generation(tmp_path):
 
 # ── The command line ────────────────────────────────────────────────────────────────────────────────
 def test_cli_runs_the_synthetic_harness_and_prints_the_report(tmp_path, monkeypatch, capsys):
-    sets = claims.load_sets(claims.SYNTHETIC_DIR, ["en"], synthetic=True)
+    sets = claims.load_sets(claims.SYNTHETIC_DIR, ["sv", "de"], synthetic=True)
     script = {c.text: answer(c.label) for cs in sets.values() for c in cs}
     provider = ScriptedModel(script)
     monkeypatch.setattr(cli.models, "configure", lambda settings: make_models(tmp_path, provider))
     out = tmp_path / "report.json"
-    code = cli.main(["evals", "claims", "--synthetic", "--lang", "en", "--out", str(out)])
+    code = cli.main(["evals", "claims", "--synthetic", "--lang", "sv", "--lang", "de", "--out", str(out)])
     report = json.loads(capsys.readouterr().out)
     assert code == 0 and json.loads(out.read_text()) == report
     assert report["synthetic"] and not report["passed"] and report["complete"]
-    assert [(r["lang"], r["agreement"], r["reasons"], r["note"]) for r in report["languages"]] == [
-        ("en", 1.0, ["synthetic_set", "too_few_cases"], "synthetic harness cases, not law")]
-    assert report["languages"][0]["n"] > 0
+    assert [(r["lang"], r["n"], r["agreement"], r["reasons"], r["note"]) for r in report["languages"]] == [
+        ("de", 3, 1.0, ["synthetic_set", "too_few_cases"], "synthetic harness cases, not law"),
+        ("sv", 4, 1.0, ["synthetic_set", "too_few_cases"], "synthetic harness cases, not law")]
     assert report["models"] == ["eu.judge"] and report["langfuse"] == {"sent": False, "failures": 0}
 
 
-def test_D04_must_2_T217_a_language_the_rule_has_no_examples_in_is_not_measured_and_fails(tmp_path, monkeypatch,
-                                                                                         capsys):
-    """[D04.must.2] The synthetic rule's examples are English only: its Swedish and German cases are never judged
-    with English examples. No model call, reason no_examples, and the run is incomplete (exit 1)."""
-    sets = claims.load_sets(claims.SYNTHETIC_DIR, ["sv", "de"], synthetic=True)
-    provider = ScriptedModel({c.text: answer(c.label) for cs in sets.values() for c in cs})
-    monkeypatch.setattr(cli.models, "configure", lambda settings: make_models(tmp_path, provider))
-    code = cli.main(["evals", "claims", "--synthetic", "--lang", "sv", "--lang", "de"])
-    report = json.loads(capsys.readouterr().out)
-    assert code == 1 and not report["passed"] and not report["complete"] and provider.calls == []
-    assert [(r["lang"], r["n"], r["reasons"][0], {e["reason"] for e in r["excluded"]}) for r in report["languages"]] == [
+def test_D04_must_2_T217_a_language_the_rule_has_no_examples_in_is_not_measured_and_fails(tmp_path):
+    """[D04.must.2] A rule whose examples are English only is never measured on Swedish or German cases with English
+    examples: no model call, reason no_examples, and the run is incomplete."""
+    en_only = [{"lang": "en", "text": "Synthetic example (en)", "label": "permitted"}]
+    provider = ScriptedModel({})
+    report = claims.run(make_models(tmp_path, provider), spec(examples=en_only),
+                        {"sv": [case(1)], "de": [case(2, lang="de", text="Angabe 2")]}, recorder(send=False), now=NOW)
+    assert not report.passed and not report.complete and provider.calls == []
+    assert [(r.lang, r.n, r.reasons[0], {e["reason"] for e in r.excluded}) for r in report.languages] == [
         ("de", 0, "no_examples", {"no_examples"}), ("sv", 0, "no_examples", {"no_examples"})]
 
 
