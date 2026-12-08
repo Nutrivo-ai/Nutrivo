@@ -332,19 +332,19 @@ def send_document_expiring(job: Job, ctx: JobContext, store: NotifyStore, mailer
 
 # ── Template 05 · allowance_used (B02) ─────────────────────────────────────────────────────────────────
 def send_allowance_used(job: Job, ctx: JobContext, store: NotifyStore, mailer: mail.Mailer | None = None) -> None:
-    """Once, when the workspace's last free label is used, to its creator while they are still a member."""
+    """Once, when the free plan's recipe is in use (D-34), to the workspace's creator while they are still a member."""
     if store.job_progress(job.id).get("email") == "sent":
         return _done(ctx, "already_sent")
     ws = _same_workspace(job, job.workspace_id, "the job")
     a = store.allowance_for_notice(ws)
     if a is None:
         raise PermanentJobError("the workspace has no allowance")
-    if a["labels_used"] < a["labels_allowed"]:
+    if a["recipes_used"] < a["recipes_allowed"]:
         return _done(ctx, "skipped_not_used_up")
     if a["creator_person_id"] is None:
         return _done(ctx, "skipped_no_recipient")
     url = f"{ctx.settings.require_app_base_url()}/w/{ws}/billing/plans"
-    email = email_templates.allowance_used(to=a["creator_email"], labels=a["labels_allowed"], checks=a["checks"],
+    email = email_templates.allowance_used(to=a["creator_email"], recipes=a["recipes_allowed"], checks=a["checks"],
                                            url=url)
     who = Recipient(a["creator_person_id"], a["creator_email"], a["creator_person_id"], {"workspace_id": ws})
     deliver(job, ctx, store, Delivery("allowance_used", [who], lambda r: email), mailer)

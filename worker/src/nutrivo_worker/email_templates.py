@@ -357,7 +357,8 @@ class PlanPrice:
     year_cents: int
 
 
-PRICED_PLANS = (PlanPrice("Basic", 10, 1, 249_00, 2_490_00), PlanPrice("Standard", 30, 1, 499_00, 4_990_00))
+PRICED_PLANS = (PlanPrice("Starter", 5, 1, 99_00, 990_00), PlanPrice("Basic", 10, 1, 249_00, 2_490_00),
+                PlanPrice("Standard", 30, 1, 499_00, 4_990_00))
 
 
 def _region(n: int) -> str:
@@ -365,30 +366,35 @@ def _region(n: int) -> str:
 
 
 def price_paragraph(plans: tuple[PlanPrice, ...] = PRICED_PLANS) -> str:
-    basic, standard = plans
+    first, *rest = plans
     months = {p.year_cents // p.month_cents for p in plans if p.year_cents % p.month_cents == 0}
-    if len(months) != 1:
+    if len(months) != 1 or any(p.year_cents % p.month_cents for p in plans):
         raise ValueError("the annual term is not a whole number of months on every plan")
-    return (f"{basic.name} is {euro(basic.month_cents, whole=True)} a month and covers "
-            f"{number_word(basic.recipes)} recipes {_region(basic.regions)}. {standard.name} is "
-            f"{euro(standard.month_cents, whole=True)} and covers {number_word(standard.recipes)} "
-            f"{_region(standard.regions)}. Both exclude VAT, and an annual term is {number_word(months.pop())} months "
-            "for twelve.")
+    sentences = [(f"{first.name} is {euro(first.month_cents, whole=True)} a month and covers "
+                  f"{number_word(first.recipes)} recipes {_region(first.regions)}.")]
+    sentences += [(f"{p.name} is {euro(p.month_cents, whole=True)} and covers {number_word(p.recipes)} "
+                   f"{_region(p.regions)}.") for p in rest]
+    every = "Both" if len(plans) == 2 else "All"
+    return " ".join(sentences) + (f" {every} exclude VAT, and an annual term is {number_word(months.pop())} months "
+                                  "for twelve.")
 
 
-def allowance_used(*, to: str, labels: int, checks: int, url: str) -> Email:
-    """Template 05, count-based: free has no card and no clock (D-03, docs/08). As settled on #59 it has no panel, no
-    trial footer, no "you choose which recipe stays open" and no Blocked-market paragraph; the prices come from
-    config/pricing.ts. Sent once, to the workspace's creator."""
+def allowance_used(*, to: str, recipes: int, checks: int, url: str) -> Email:
+    """Template 05: the free plan holds one recipe (D-34, decisions on #371). Sent once, to the workspace's creator,
+    when that recipe gets its first artwork, because a refused second recipe rolls back and cannot send anything. It
+    says what stays free (pack variants, markets, re-checks) and what needs a plan; the prices come from
+    config/pricing.ts. As settled on #59 it has no panel, no trial footer and no Blocked-market paragraph."""
+    held = "one recipe" if recipes == 1 else f"{number_word(recipes)} recipes"
     return render(Layout(
         template="allowance_used", to=to,
-        subject=f"That was your {ordinal(labels)} free label",
-        preheader=f"Nothing is taken away. A {ordinal(labels + 1)} label needs a plan.",
-        heading=f"You have used all {number_word(labels)} free labels",
-        body=[(f"Nothing is deleted and nothing is taken away. All {number_word(labels)} labels stay, the {checks} "
-               f"{'check you have run stays' if checks == 1 else 'checks you have run stay'}, every answer stays "
-               f"readable, and the reports you sent stay verifiable. What stops is adding a {ordinal(labels + 1)} "
-               "label."),
+        subject="Your free recipe is in use" if recipes == 1 else f"Your {held} on the free plan are in use",
+        preheader=f"Its pack sizes, markets and re-checks stay free. A {ordinal(recipes + 1)} recipe needs a plan.",
+        heading=f"Your free plan covers {held}",
+        body=[(f"Every pack size and artwork version of {'it' if recipes == 1 else 'them'}, every EU market and every "
+               "re-check stay free, with no clock. Nothing is deleted or taken away: the "
+               f"{checks} {'check you have run stays' if checks == 1 else 'checks you have run stay'}, every answer "
+               "stays readable, and the reports you sent stay verifiable. What needs a plan is starting a "
+               f"{ordinal(recipes + 1)} recipe."),
               price_paragraph()],
         cta="See your plan", cta_url=url,
     ))

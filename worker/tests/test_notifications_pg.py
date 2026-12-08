@@ -254,11 +254,11 @@ def test_a_document_notice_fails_visibly_while_no_display_name_is_stored(world):
 
 
 def test_the_allowance_email_reads_the_real_schema(world):
-    world.conn.execute("update app.allowances set labels_used = 3 where workspace_id = %s", (world.ws,))
+    world.conn.execute("update app.allowances set recipes_used = 1 where workspace_id = %s", (world.ws,))
     outcome, row = world.run(world.enqueue(f"allowance:{world.ws}", {"template": "allowance_used"}))
     assert outcome == "succeeded", row
     [e] = world.emails_to(world.anna)
-    assert e["Subject"] == "That was your third free label"
+    assert e["Subject"] == "Your free recipe is in use"
     assert "the 2 checks you have run stay" in e["Text"]
     assert [r["kind"] for r in world.notifications()] == ["allowance_used"]
 

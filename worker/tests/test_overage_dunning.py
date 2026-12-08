@@ -46,6 +46,14 @@ def test_T704_annual_terms_and_unlimited_plans_carry_no_cap_and_unknown_amounts_
     assert unknown["amount_per_period"] is None
 
 
+def test_T1117_a_starter_subscription_is_nutrivos_with_five_recipes_one_seat_and_no_overage():
+    stripe = FakeStripe()
+    snap = snapshot(subscription(plan="starter", amounts=True), stripe.product, stripe.price_by_lookup)
+    assert (snap["plan"], snap["plan_recipes"], snap["recipes_included"], snap["editor_seats"]) == ("starter", 5, 5, 1)
+    assert snap["amount_per_period"] == 9900
+    assert (snap["recipe_unit_amount"], snap["overage_cap"]) == (None, None)
+
+
 # ── The Stripe client's writes ──────────────────────────────────────────────────────────────────────────────────
 class _Transport:
     def __init__(self, answers):

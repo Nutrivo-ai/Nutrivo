@@ -19,7 +19,7 @@ from typing import Any
 
 from ..errors import SafeError
 
-PLANS = ("basic", "standard", "advanced")
+PLANS = ("starter", "basic", "standard", "advanced")
 TERMS = {"month": "monthly", "year": "annual"}
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 
