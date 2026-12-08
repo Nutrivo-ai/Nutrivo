@@ -267,14 +267,25 @@ QUOTAS = [quota(GEO.format("Claude Haiku 4.5"), 2_000_000.0), quota(GEO.format("
 
 
 class FakeQuotas:
-    """boto3 with only a service-quotas client: ListServiceQuotas (paginated) and nothing else."""
+    """boto3 with a service-quotas client (ListServiceQuotas, paginated) and an sts client (GetCallerIdentity, which
+    the denied path reads to name the identity), and nothing else."""
 
     def __init__(self, quotas=QUOTAS, denied=False):
         self.quotas, self.denied, self.calls = quotas, denied, []
 
     def client(self, service, region_name=None):
-        assert service == "service-quotas", service
+        assert service in ("service-quotas", "sts"), service
         fake = self
+        if service == "sts":
+            class Sts:
+                def get_caller_identity(self):
+                    fake.calls.append((region_name, "GetCallerIdentity"))
+                    return {"Arn": "arn:aws:iam::123456789012:user/nutrivo-worker-staging"}
+
+                def __getattr__(self, name):
+                    raise AssertionError(f"the doctor called sts {name}, which it must never do")
+
+            return Sts()
 
         class Paginator:
             def paginate(self, ServiceCode):
@@ -332,9 +343,15 @@ class BedrockQuota(unittest.TestCase):
         env = {"BEDROCK_MODEL_TRIAGE": "anthropic.claude-haiku-4-5-20251001-v1:0"}
         self.assertIn("BEDROCK_MODEL_TRIAGE in-Region id, not checked", run(doctor.c_bedrock_quota, FakeQuotas(), env, "dev"))
 
-    def test_access_denied_names_the_permission(self):
-        with self.assertRaisesRegex(AssertionError, "servicequotas:ListServiceQuotas"):
-            run(doctor.c_bedrock_quota, FakeQuotas(denied=True))
+    def test_access_denied_names_the_permission_and_the_identity(self):
+        fake = FakeQuotas(denied=True)
+        with self.assertRaises(AssertionError) as caught:
+            run(doctor.c_bedrock_quota, fake)
+        msg = str(caught.exception)
+        self.assertIn("IAM user 'nutrivo-worker-staging' may not read quotas", msg)
+        self.assertIn("servicequotas:ListServiceQuotas", msg)
+        self.assertNotIn("123456789012", msg)
+        self.assertEqual(fake.calls[-1], ("eu-central-1", "GetCallerIdentity"))
 
     def test_never_required_so_findings_only_warn(self):
         self.assertIn("bedrock-quota", doctor.CHECKS)

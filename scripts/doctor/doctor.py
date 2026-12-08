@@ -282,17 +282,22 @@ def _iam_name():
     import boto3
     try:
         arn = boto3.client("sts", region_name=E("AWS_REGION")).get_caller_identity()["Arn"]
+    except AssertionError:
+        raise   # a test fake refusing a call must still fail the test
     except Exception:  # noqa: BLE001 - botocore's errors; only a label
         return "this identity"
     kind, _, rest = arn.split(":", 5)[-1].partition("/")
     name = rest.split("/")[0] if kind == "assumed-role" else rest.split("/")[-1]
+    if not name:
+        return "this identity"   # root or an unexpected ARN
     return f"IAM {'role' if kind in ('role', 'assumed-role') else kind} '{name}'"
 
 
 def c_bedrock_quota(env):
     """Each configured model has a non-zero tokens-per-minute quota for EU (geo) cross-Region inference in AWS_REGION.
     A new model starts at 0 until AWS approves an increase, and then every call is throttled. Advisory: never required,
-    so any finding is a warning. Read only (servicequotas:ListServiceQuotas)."""
+    so any finding is a warning. Read only (servicequotas:ListServiceQuotas; when that is denied, sts:GetCallerIdentity,
+    which needs no permission, to name the identity)."""
     need("AWS_REGION", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", *BEDROCK_MODEL_VARS)
     import boto3
     sq = boto3.client("service-quotas", region_name=E("AWS_REGION"))
