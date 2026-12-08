@@ -53,6 +53,8 @@ ENGINE_UNAVAILABLE = "engine_unavailable"   # labels need extraction and the rul
 NO_FIXTURES = "no_fixtures"                 # a member rule version has no fixture at all
 FIXTURE_INVALID = "fixture_invalid"         # a fixture file or row the runner cannot read
 EVALUATOR_ERROR = "evaluator_error"         # an evaluator raised: withheld, never passed
+FIXTURE_REASON_MISSING = "fixture_reason_missing"   # a withheld fixture that names no reason proves nothing (#38)
+NOT_APPLICABLE = "not_applicable"           # the engine's reason when a rule does not apply to the input
 
 
 class UnknownRuleset(SafeError):
@@ -260,7 +262,9 @@ def _compare(expected_outcome: Outcome, expected: dict[str, Any] | None, actual:
     if actual.outcome != expected_outcome:
         return "differed"
     expected = expected or {}
-    if actual.outcome == "withheld" and expected.get("reason") and expected["reason"] != actual.reason:
+    # Audit finding 3 (founder decision on #38, 8 Dec 2026): a withheld fixture matches only its own reason, and never
+    # a rule that simply does not apply, so a wrong applicability condition cannot pass the release gate.
+    if actual.outcome == "withheld" and (actual.reason == NOT_APPLICABLE or expected.get("reason") != actual.reason):
         return "differed"
     want = expected.get("findings")
     if want is not None:
@@ -284,6 +288,10 @@ def run_rule_fixtures(store: FixtureStore, ruleset_version: str,
     for f in fixtures:
         lang = _panel_language(f.input)
         expected = {"outcome": f.expected_outcome, **({"expected": f.expected} if f.expected else {})}
+        if f.expected_outcome == "withheld" and not (f.expected or {}).get("reason"):
+            results.append(ItemResult("rule_fixture", f.name, None, lang, "withheld", expected, None,
+                                      FIXTURE_REASON_MISSING, f.rule_key, f.version))
+            continue
         evaluator = evaluators.get(f.shape)
         if evaluator is None:
             results.append(ItemResult("rule_fixture", f.name, None, lang, "withheld", expected, None,
