@@ -9,8 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import sentry_sdk
-
+from .. import observability as obs
 from ..engine.envelope import NodeEnvelope, build_node
 from ..engine.envelope_store import PgEnvelopeStore
 from ..errors import PermanentJobError
@@ -47,7 +46,7 @@ def run_envelope(job: Job, ctx: JobContext, store: PgEnvelopeStore) -> list[Node
         return []
     results: list[NodeEnvelope] = []
     for n in inputs.nodes:
-        with sentry_sdk.start_span(op="envelope.node", name=n.node.id):
+        with obs.span("envelope.node", n.node.id):
             results.append(build_node(n.node, n.rules, n.coverage, inputs.terms, inputs.facts))
     outcome = store.write(job.id, inputs, results)
     counts = {s: sum(1 for r in results if r.state == s) for s in ("clear", "action", "not_assessed")}
