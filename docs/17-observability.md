@@ -15,8 +15,8 @@ Every failure is seen within minutes, every model call can be explained later, a
     `SENTRY_AUTH_TOKEN` and marks deploys.
   - Trace sample rate: 1.0 in staging, 0.2 in production.
 - **Privacy.** `send_default_pii` is off, and a `before_send` scrubber removes label text, emails and tokens.
-  The worker's sentry-sdk 3 has no `send_default_pii`: `observability.DATA_COLLECTION` sets its documented
-  equivalent (no user info, bodies, model prompts or outputs, query data or frame variables), and the same
+  The worker's sentry-sdk 3 has no `send_default_pii`: `observability.DATA_COLLECTION` collects no more than
+  2.x did (no user info, bodies, cookies, URL query params, model prompts or outputs, query data or frame variables), and the same
   scrubbing runs as `before_send_span` (span names and attributes; argv dropped) and `before_send_check_in`.
 - **Nothing on the device (D-39).** The browser SDK (@sentry/nextjs 11.17) runs without replay or feedback
   integrations; browser tracing links the previous trace in memory (its default `linkPreviousTrace: 'in-memory'`, never

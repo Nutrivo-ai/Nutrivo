@@ -83,7 +83,6 @@ def cmd_reap(settings: Settings) -> int:
 
 def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when the re-rendered document hashes to app.reports.pdf_sha256 and its check events still match."""
-
     from .db import connect
     from .logs import log_context
     from .reporting.service import ReportNotFound, rerender
@@ -108,7 +107,6 @@ def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
 
 def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every document is stored, unchanged or (dry run) fetched; 1 when any failed."""
-
     from .logs import log_context
     from .sources import fetch
     from .sources.http import PoliteClient, RecordingTransport, ReplayTransport, Transport, UrllibTransport
@@ -312,7 +310,6 @@ def cmd_horizon_record(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every pair is stored, updated, unchanged, extracted (dry run), skipped or withheld; 1 when any
     failed. Withheld and skipped are visible states with a reason, not failures: a person reads them in the output."""
-
     from .content import extract, targets
     from .content.store import PgCandidateStore, PgRegisterReader, PgSourceReader
     from .db import connect
@@ -352,7 +349,6 @@ def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_content_terms(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every term is stored, unchanged, extracted (dry run), skipped or withheld; 1 when any failed.
     Writes candidate ref.term_entries only; a person accepts each language in /admin/terms (K03)."""
-
     from .content import terms
     from .content.store import PgSourceReader, PgTermStore
     from .db import connect
@@ -390,7 +386,6 @@ def cmd_content_terms(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_evals_claims(settings: Settings, args: argparse.Namespace) -> int:
     """Read only. Exit 0 when every language meets the threshold (a synthetic run: when every case ran and was
     recorded), 1 when not, 2 when the set or the rule cannot be read. stdout carries the report alone."""
-
     from .evals import claims
     from .logs import log_context
 
@@ -447,7 +442,6 @@ def cmd_fixtures_run(settings: Settings, args: argparse.Namespace) -> int:
     """Everything is read in one repeatable-read, read-only transaction. A draft's run is then recorded in its own
     short transaction, with the digest read in that same snapshot; a released ruleset's run writes nothing. stdout
     carries the report alone, so --format json stays machine-readable."""
-
     from . import engine  # noqa: F401  registers the evaluators in fixtures_runner.EVALUATORS
     from . import fixtures_runner as fr
     from .db import connect
@@ -493,7 +487,6 @@ def cmd_fixtures_run(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_fixtures_draft(settings: Settings, args: argparse.Namespace) -> int:
     """Each version is its own transaction (lock, reads, inserts). stdout carries one JSON line per fixture and the
     summary alone; logs go to stderr."""
-
     from . import fixtures_draft as fd
     from .db import connect
     from .logs import log_context

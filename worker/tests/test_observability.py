@@ -126,6 +126,54 @@ def test_an_error_log_still_becomes_a_scrubbed_event(sentry):
     assert "bob@example.com" not in str(event)
 
 
+def test_label_text_in_a_model_call_never_reaches_a_sentry_span(sentry):
+    """Sentry's Anthropic integration is on (auto-enabled when `anthropic` is installed) and records gen_ai spans;
+    with data_collection.gen_ai off, neither the prompt nor the output text leaves the worker (docs/17)."""
+    import anthropic
+    import httpx2 as httpx
+
+    assert "anthropic" in sentry_sdk.get_client().integrations
+    label, answer = "Grain-free salmon feast for adult cats", "Complete feed for adult cats, Lachs 26 %"
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={
+            "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-test",
+            "content": [{"type": "text", "text": answer}], "stop_reason": "end_turn", "stop_sequence": None,
+            "usage": {"input_tokens": 12, "output_tokens": 9}})
+
+    client = anthropic.Anthropic(api_key="sk-ant-test", max_retries=0,
+                                 http_client=httpx.Client(transport=httpx.MockTransport(reply)))
+    with obs.transaction("job", "job:check"):
+        r = client.messages.create(model="claude-test", max_tokens=64, system="Judge the claim.",
+                                   messages=[{"role": "user", "content": f"<label>{label}</label>"}])
+    assert r.content[0].text == answer
+    sentry_sdk.flush()
+    spans = sentry.spans()
+    gen_ai = [s for s in spans if str(s["attributes"].get("sentry.op", {}).get("value", "")).startswith("gen_ai")]
+    assert gen_ai, "the Anthropic integration recorded no gen_ai span"
+    sent = str([e.serialize() for e in sentry.envelopes])
+    assert label not in sent and "salmon" not in sent and answer not in sent and "Lachs" not in sent
+    assert "Judge the claim" not in sent
+    for key in ("gen_ai.request.messages", "gen_ai.response.text", "gen_ai.system_instructions",
+                "gen_ai.input.messages", "gen_ai.output.messages"):
+        assert all(key not in s["attributes"] for s in gen_ai), key
+
+
+def test_cookies_and_query_params_are_never_collected(sentry):
+    """2.x with send_default_pii=False sent no cookies; 3.x's mode 'off' keeps that, not a denylist."""
+    dc = sentry_sdk.get_client().options["data_collection"]
+    assert dc["cookies"]["mode"] == "off" and dc["url_query_params"]["mode"] == "off"
+
+
+def test_check_ins_pass_through_the_scrubber(sentry):
+    assert sentry_sdk.get_client().options["before_send_check_in"] is obs.scrub_check_in
+    with obs.cron_checkin("bob@example.com-nightly"):
+        pass
+    sentry_sdk.flush()
+    sent = str([e.serialize() for e in sentry.envelopes])
+    assert "bob@example.com" not in sent and obs.REDACTED in sent
+
+
 def test_heartbeat_and_reaper_check_ins(sentry):
     obs.heartbeat()
     with obs.reaper_checkin():

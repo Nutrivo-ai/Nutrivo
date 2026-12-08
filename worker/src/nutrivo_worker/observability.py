@@ -131,8 +131,9 @@ def scrub_check_in(event: dict[str, Any], hint: dict[str, Any] | None) -> dict[s
 
 
 # sentry-sdk 3 replaced send_default_pii and include_local_variables with data_collection, whose defaults collect
-# more (user identity, HTTP bodies, model prompts and outputs, frame variables). This is the SDK's documented
-# equivalent of send_default_pii=False, plus no local variables (docs/09, docs/17).
+# more (user identity, HTTP bodies, cookies, model prompts and outputs, frame variables). This collects no more than
+# 2.x did with send_default_pii=False and no local variables: cookies and query params off, not a denylist
+# (docs/09, docs/17). tests/test_observability.py proves it on a real Anthropic call.
 DATA_COLLECTION: dict[str, Any] = {
     "user_info": False,
     "http_bodies": [],
@@ -142,8 +143,8 @@ DATA_COLLECTION: dict[str, Any] = {
     "database_query_data": False,
     "queues": False,
     "http_headers": {"request": {"mode": "denylist", "terms": ["forwarded", "-ip", "remote-", "via", "-user"]}},
-    "cookies": {"mode": "denylist", "terms": ["forwarded", "-ip", "remote-", "via", "-user"]},
-    "url_query_params": {"mode": "denylist", "terms": ["forwarded", "-ip", "remote-", "via", "-user"]},
+    "cookies": {"mode": "off"},             # 2.x sent no cookies with send_default_pii=False
+    "url_query_params": {"mode": "off"},
     "stack_frame_variables": False,
 }
 
