@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(21);
+select plan(22);
 set local client_min_messages = warning;
 
 -- A: Ed (editor, unrestricted), Fay (scoped to family A2), Sid (scoped to EU-DE), Rae (scoped to the region EU),
@@ -45,8 +45,8 @@ from (values
   ('40000000-0000-4000-8479-0000000000b1','20000000-0000-4000-8479-00000000000b','30000000-0000-4000-8479-00000000000b','Q')
 ) v(id, ws, fam, name);
 
--- Markets, including one row whose workspace (B) is not its product's (A): no write path makes one, no constraint
--- forbids it, so the fast path must not show it to anyone the old expression would not.
+-- Markets. A row whose workspace (B) is not its product's (A) is refused since incident #8 X1 (composite key
+-- product_nodes_product_id_fkey), so it is asserted refused below instead of seeded.
 insert into app.product_nodes (product_id, node_id, workspace_id, label_state, registration_state)
 select p::uuid, n, w::uuid, 'not_assessed', 'not_required' from (values
   ('40000000-0000-4000-8479-0000000000a1','EU-DE','20000000-0000-4000-8479-00000000000a'),
@@ -55,9 +55,11 @@ select p::uuid, n, w::uuid, 'not_assessed', 'not_required' from (values
   ('40000000-0000-4000-8479-0000000000a1','US-TX','20000000-0000-4000-8479-00000000000a'),
   ('40000000-0000-4000-8479-0000000000a2','EU-DE','20000000-0000-4000-8479-00000000000a'),
   ('40000000-0000-4000-8479-0000000000a2','UK-GB','20000000-0000-4000-8479-00000000000a'),
-  ('40000000-0000-4000-8479-0000000000b1','EU-DE','20000000-0000-4000-8479-00000000000b'),
-  ('40000000-0000-4000-8479-0000000000a2','EU-NL','20000000-0000-4000-8479-00000000000b')
+  ('40000000-0000-4000-8479-0000000000b1','EU-DE','20000000-0000-4000-8479-00000000000b')
 ) v(p, n, w);
+select throws_ok($$insert into app.product_nodes (product_id, node_id, workspace_id)
+                   values ('40000000-0000-4000-8479-0000000000a2', 'EU-NL', '20000000-0000-4000-8479-00000000000b')$$,
+                 '23503', null, '[BE-02] a market filed under B for A''s product is refused (incident #8 X1)');
 
 create function pg_temp.as_user(p_sub text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', '00000000-0000-4000-8479-0000000000' || p_sub,
@@ -176,7 +178,7 @@ set local role authenticated;
 select is(array(select pg_temp.seen_products()), (select rows from expected where sub = 'f1' and kind = 'products'),
           '[BE-02] unrestricted in two workspaces: products as before');
 select is(array(select pg_temp.seen_nodes()), (select rows from expected where sub = 'f1' and kind = 'nodes'),
-          '[BE-02] unrestricted in two workspaces: markets as before, including the mismatched row both helpers allow');
+          '[BE-02] unrestricted in two workspaces: markets as before');
 reset role;
 
 select * from finish();
