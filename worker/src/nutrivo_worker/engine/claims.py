@@ -30,7 +30,7 @@ from .core import DATA_MISSING, EVALUATOR_ERROR, RuleContext, RuleResult, TextLi
 
 log = get_logger(__name__)
 
-CLAIM_NOT_EVALUATED = "claim_not_evaluated"   # no harness threshold record for the rule version and language
+CLAIM_NOT_EVALUATED = "claim_not_evaluated"   # no harness threshold record, or no example, for the version and language
 MODEL_ABSTAINED = "model_abstained"
 FAILING = frozenset({"prohibited", "needs_evidence"})
 
@@ -103,11 +103,20 @@ def _judge(ctx: RuleContext, spec: RuleSpec, line: TextLine, lang: str) -> _Judg
 def claim_judgement(ctx: RuleContext) -> RuleResult:
     rule, lang = ctx.rule, ctx.panel.language
     # RuleSpecInvalid propagates: the engine withholds it as evaluator_error and reports it, never passes it.
-    spec = RuleSpec.from_params(rule.rule_key, rule.version, "member", rule.params)
+    params = rule.params or {}
+    if not params.get("examples") or params.get("min_confidence") is None:
+        # T-217: a person has not entered the examples and min_confidence (a version accepted before T-217, from the
+        # extraction alone). A known state, not a fault: withheld claim_not_evaluated, never Clear, no model call.
+        return RuleResult("withheld", CLAIM_NOT_EVALUATED)
+    spec = RuleSpec.from_params(rule.rule_key, rule.version, "member", params)
     if not lang:
         return RuleResult("withheld", DATA_MISSING)
     if ctx.node.languages and lang not in ctx.node.languages:
         return RuleResult("not_applicable")          # a market's claims are judged on its own language panels
+    if not spec.examples_for(lang):
+        # T-217: no example printed in this language, so the model would be shown another language's (BE-22): not
+        # judged, and never Clear.
+        return RuleResult("withheld", CLAIM_NOT_EVALUATED)
     thresholds = ctx.claim_thresholds or NoThresholdRecords()
     if not thresholds.passed(rule.rule_key, rule.version, lang):
         return RuleResult("withheld", CLAIM_NOT_EVALUATED)
