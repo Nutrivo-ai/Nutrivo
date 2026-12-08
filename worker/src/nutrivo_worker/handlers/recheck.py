@@ -22,9 +22,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-import sentry_sdk
-
 from .. import models
+from .. import observability as obs
 from ..engine.core import CheckResult, Coverage, Node, Panel, Rule, coverage_incomplete, evaluate_check, label_state
 from ..engine.store import CheckRow, PgCheckStore
 from ..errors import PermanentJobError
@@ -262,7 +261,7 @@ def run_recheck(job: Job, ctx: JobContext, store: PgRecheckStore, model_client: 
         evaluated.update(r.rule_key for r in plan.changed)
         bases[node_id] = plan.base_latest_id
         digests[node_id] = plan.formula_digest
-        with sentry_sdk.start_span(op="recheck.node", name=node_id):
+        with obs.span("recheck.node", node_id):
             for base in plan.checks:
                 fresh = evaluate_check(plan.node, base.panel, plan.panels, plan.changed, plan.coverage, target_terms,
                                        plan.facts, models=model_client, workspace_id=job.workspace_id,
