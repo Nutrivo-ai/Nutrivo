@@ -92,5 +92,26 @@ class LangfuseRoundTrip(unittest.TestCase):
                 doctor.c_langfuse("dev")
 
 
+class QuotaIdentity(unittest.TestCase):
+    """bedrock-quota names the IAM identity whose policy lacks servicequotas:ListServiceQuotas, never the account id."""
+
+    def name_for(self, arn):
+        sts = mock.Mock(get_caller_identity=mock.Mock(return_value={"Arn": arn}))
+        with mock.patch.dict("sys.modules", {"boto3": mock.Mock(client=mock.Mock(return_value=sts))}):
+            return doctor._iam_name()
+
+    def test_names_a_user_or_role_without_the_account(self):
+        self.assertEqual(self.name_for("arn:aws:iam::123456789012:user/nutrivo-worker-staging"),
+                         "IAM user 'nutrivo-worker-staging'")
+        self.assertEqual(self.name_for("arn:aws:sts::123456789012:assumed-role/nutrivo-prod/s1"), "IAM role 'nutrivo-prod'")
+        self.assertNotIn("123456789012", self.name_for("arn:aws:iam::123456789012:user/a/b/bob"))
+        self.assertEqual(self.name_for("arn:aws:iam::123456789012:root"), "this identity")
+
+    def test_falls_back_when_sts_fails(self):
+        boom = mock.Mock(client=mock.Mock(side_effect=RuntimeError("no network")))
+        with mock.patch.dict("sys.modules", {"boto3": boom}):
+            self.assertEqual(doctor._iam_name(), "this identity")
+
+
 if __name__ == "__main__":
     unittest.main()

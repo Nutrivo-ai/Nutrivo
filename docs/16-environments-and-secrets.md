@@ -77,7 +77,8 @@
   | `anthropic` | In staging and prod, `ANTHROPIC_API_KEY` and every `ANTHROPIC_MODEL_*` are unset (D-11); in dev, the key is valid | staging, prod |
 
   The AWS identities need `bedrock:GetInferenceProfile` and `bedrock:GetAccountDataRetention` for these, and
-  `servicequotas:ListServiceQuotas` (read only) for `bedrock-quota`; without it that check warns and names the permission.
+  `servicequotas:ListServiceQuotas` (read only) for `bedrock-quota`; without it that check warns and names the permission
+  and the IAM user or role to give it to (from `sts:GetCallerIdentity`, which needs no permission; never the account id).
 - The worker refuses to start (exit 2) when `NUTRIVO_ENV` is staging or prod and `ANTHROPIC_API_KEY` or any
   `ANTHROPIC_MODEL_*` is set (D-11). The error names the variable, never its value.
 - Stripe keys are test mode in dev and staging, and live only in prod after gate G8.
