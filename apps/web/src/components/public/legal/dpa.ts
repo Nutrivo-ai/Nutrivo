@@ -41,7 +41,7 @@ export const DPA: LegalDoc = {
       { n: "6.1", v: "Customer data is hosted in Frankfurt, Germany (database, storage, web functions and processing worker)." },
       { n: "6.2", v: "Model inference runs on AWS Bedrock in AWS EU Regions under the EU cross-Region inference profile; our worker refuses non-EU inference profiles. The profile may process a request in eu-central-1 (Frankfurt), eu-north-1 (Stockholm), eu-south-1 (Milan), eu-south-2 (Spain), eu-west-1 (Ireland) or eu-west-3 (Paris)." },
       { n: "6.3", v: "Two server functions (supplier upload and the payment webhook) are not yet pinned to Frankfurt and may run in the region nearest the caller." },
-      { n: "6.4", v: "We will tell you before we move hosting out of Frankfurt." },
+      { n: "6.4", v: "We will tell you before we move hosting out of Frankfurt. Hosting is where data is stored; some sub-processors may, under their own terms, process data outside their hosting region where reasonably necessary, and Annex III says so for each of them." },
       { n: "6.5", v: "Several sub-processors are, or belong to, companies outside the European Economic Area. Any transfer of customer data to them is covered by the EU Standard Contractual Clauses (Commission Decision (EU) 2021/914), the EU–US Data Privacy Framework where the provider is certified, or both, as Annex III states for each sub-processor." },
     ]),
     sec("07", "Assistance", null, [

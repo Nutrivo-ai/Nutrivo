@@ -198,3 +198,42 @@ def test_model_calls_are_generations_inside_the_job_trace(prompts, tmp_path):
         assert len(store.model_calls) == 1
     finally:
         obs.init_langfuse(Settings())
+
+
+def test_customer_content_never_reaches_langfuse_only_its_shape(prompts, tmp_path):
+    """Founder, 8 Dec 2026 (Langfuse/ClickHouse DPA review): a generation for a call that carries customer content
+    (classification, claim_judgement) holds ids, model, prompt version, input hash, tokens and latency, never the label
+    text or the model's answer; app.model_calls (Frankfurt) keeps the full output."""
+    (prompts / "claim_judgement.v1.md").write_text(
+        "purpose: claim_judgement\nmodel class: judgement\nowner: test\n---\nJudge.\n")
+    exporter = InMemorySpanExporter()
+    obs.init_langfuse(Settings(langfuse_public_key="pk-lf-masking", langfuse_secret_key="sk-lf-masking"),
+                      span_exporter=exporter)
+    try:
+        m = make(prompts, tmp_path, providers=[FakeProvider(text='{"answer": "SECRET-ANSWER"}')])
+        store = FakeStore()
+        msg = store.add("j10", kind="check")
+        reg = Registry()
+        label = "Kattmat SECRET-LABEL-TEXT hjälper mot njursjukdom"
+        reg.register("check")(lambda job, ctx: m.call("claim_judgement", "v1", {"claim": label}, Answer,
+                                                      store=ctx.store))
+        assert process_message(store, reg, msg, Settings()) == "succeeded"
+        obs.langfuse().flush()
+        gen = next(s for s in exporter.get_finished_spans() if "eu.judge" in " ".join(map(str, s.attributes.values())))
+        values = " ".join(str(v) for v in gen.attributes.values())
+        assert "SECRET-LABEL-TEXT" not in values and "SECRET-ANSWER" not in values     # neither the input nor the answer
+        assert "customer content" in values and "eu.judge" in values         # the shape and the model remain
+        assert store.model_calls[0]["output"] == {"answer": "SECRET-ANSWER"}            # the full output stays in the database
+    finally:
+        obs.init_langfuse(Settings())
+
+
+def test_only_official_text_purposes_show_content_in_langfuse():
+    """Founder, 8 Dec 2026: masking is the default, so a purpose added later never sends customer content."""
+    from nutrivo_worker.models import PURPOSES, TRACE_CONTENT_PURPOSES, _trace_input, _trace_output
+    assert TRACE_CONTENT_PURPOSES <= set(PURPOSES)
+    assert {"classification", "claim_judgement"}.isdisjoint(TRACE_CONTENT_PURPOSES)
+    assert _trace_input("a_new_purpose", {"text": "label"}) == {"masked": "customer content", "blocks": ["text"],
+                                                                "chars": 7}
+    assert _trace_output("a_new_purpose", {"ok": "x"}) == {"masked": "customer content", "fields": ["ok"]}
+    assert _trace_input("triage", {"celex": "32009R0767"}) == {"celex": "32009R0767"}
