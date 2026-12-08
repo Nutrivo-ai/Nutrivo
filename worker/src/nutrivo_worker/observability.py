@@ -55,6 +55,12 @@ RATE_PURGE_MONITOR = "rate-counter-purge"
 RATE_PURGE_CONFIG = {"schedule": {"type": "crontab", "value": "53 2 * * *"}, "checkin_margin": 60,
                      "max_runtime": 60, "failure_issue_threshold": 1, "timezone": "UTC"}
 
+# Audit finding 1 (#38): pg_cron queues one registration_refresh job a day at 05:47 UTC, so an expired registration
+# never stays registered (non-negotiable 8); a missed or failed day alerts (docs/17).
+REGISTRATION_REFRESH_MONITOR = "registration-refresh"
+REGISTRATION_REFRESH_CONFIG = {"schedule": {"type": "crontab", "value": "47 5 * * *"}, "checkin_margin": 60,
+                               "max_runtime": 60, "failure_issue_threshold": 1, "timezone": "UTC"}
+
 # T-901: pg_cron queues one diff_fanout sweep a day at 07:23 UTC (J03); a missed or failed day alerts (docs/17).
 ALERT_SWEEP_MONITOR = "alert-sweep"
 ALERT_SWEEP_CONFIG = {"schedule": {"type": "crontab", "value": "23 7 * * *"}, "checkin_margin": 60,
@@ -212,6 +218,28 @@ def reaper_checkin() -> contextlib.AbstractContextManager[None]:
 
 # ── Langfuse ────────────────────────────────────────────────────────────────────────────────────────
 _langfuse: Any = None
+# Founder, 8 Dec 2026 (sub-processor list): Langfuse receives ids, model, prompt version, input hash, token counts,
+# latency and size, never a call's input or output. models.py sends none; this strips them again at export, so no
+# span from any code path (a job, content operations, an evaluation, a future change) can carry them.
+CONTENT_ATTRIBUTES = ("langfuse.observation.input", "langfuse.observation.output",
+                      "langfuse.trace.input", "langfuse.trace.output")
+CONTENT_PREFIXES = ("gen_ai.prompt", "gen_ai.completion", "gen_ai.input", "gen_ai.output")
+
+
+def is_content_attribute(key: str) -> bool:
+    return key in CONTENT_ATTRIBUTES or key.startswith(CONTENT_PREFIXES)
+
+
+def strip_content(*, params: Any) -> Any:
+    """The export-stage mask (`mask_otel_spans`): deletes every input and output attribute from each span."""
+    from langfuse.types import MaskOtelSpansResult, OtelSpanPatch
+
+    patches = {}
+    for identifier, span in params.spans.items():
+        drop = tuple(k for k in (span.attributes or {}) if is_content_attribute(k))
+        if drop:
+            patches[identifier] = OtelSpanPatch(delete_attributes=drop, set_attributes={"nutrivo.content_stripped": True})
+    return MaskOtelSpansResult(span_patches=patches)
 
 
 def init_langfuse(settings: Settings, **overrides: Any) -> Any:
@@ -220,7 +248,8 @@ def init_langfuse(settings: Settings, **overrides: Any) -> Any:
     Only the SDK's own spans are exported (`is_langfuse_span`): a span from any other OpenTelemetry instrumentation
     never reaches Langfuse or counts as a unit. `sample_rate` keeps that share of traces, decided by trace id, so a
     trace is kept or dropped whole. The SDK applies it only when it creates the process's tracer provider, so the
-    process's first client decides it (the worker makes one, in cli.main)."""
+    process's first client decides it (the worker makes one, in cli.main). `strip_content` removes any input or
+    output from every span before export."""
     global _langfuse
     from langfuse import Langfuse, is_langfuse_span
 
@@ -234,6 +263,7 @@ def init_langfuse(settings: Settings, **overrides: Any) -> Any:
         tracing_enabled=enabled,
         sample_rate=settings.langfuse_sample_rate,
         should_export_span=is_langfuse_span,
+        mask_otel_spans=strip_content,
         additional_headers={"x-langfuse-ingestion-version": "4"},  # as the doctor: readable at once, not in 10 min
         **overrides,
     )

@@ -27,6 +27,13 @@ A rule's params come from two places:
   `scope` and `match` modes. The accepting person adds them when accepting a candidate, or later as a new `editorial`
   version. Neither an extraction nor a model ever supplies a link.
 
+**Whole words (audit finding 5, founder decision on #38, 8 Dec 2026).** A wording counts as printed only as whole
+words: the character before it and after it, where there is one, is not a letter or a digit, so a term inside a longer
+word (`futtermittel` in `Ergänzungsfuttermittel`) is not printed, while spaces, punctuation and hyphens are boundaries
+(`Ergänzungs-Futtermittel` prints `Futtermittel`). A wording is looked for in one text object, then across the panel's
+lines joined by one space; a word hyphenated across a line end is not re-joined, so it reads as not printed (the
+cautious side). This holds for `find_printed` and for the quantitative shapes' targets.
+
 **Terms are frozen at release (audit finding 4, founder decision on #38, 8 Dec 2026).** Releasing a ruleset snapshots
 every accepted term entry pinned to no ruleset into `ref.ruleset_terms` (marker `ref.ruleset_term_snapshots`, both
 insert-only), in the release's own transaction. A released ruleset reads the entries pinned to it, else its snapshot,
