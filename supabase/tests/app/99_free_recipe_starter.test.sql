@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(23);
+select plan(31);
 set local client_min_messages = warning;
 
 -- ─── G: Free with artworks for three recipes before D-34 (Gina, admin). E: Free and empty (Elle, admin).
@@ -47,8 +47,12 @@ insert into app.artwork_versions (workspace_id, product_id, version, file_sha256
 select '20000000-0000-4000-8117-00000000000a', ('40000000-0000-4000-8117-00000000000' || n)::uuid, 1,
        repeat(n::text, 64), 'g/' || n || '.pdf', true
 from generate_series(1, 3) n;
-update app.allowances set labels_used = 3, recipes_used = 3
+-- The migration's backfill statement, run again over this workspace: it sets recipes_used from the recipes with an
+-- artwork, here three, whatever the counter held before.
+update app.allowances set labels_used = 3, recipes_used = 0
 where workspace_id = '20000000-0000-4000-8117-00000000000a';
+update app.allowances a set recipes_used = private.recipes_with_artwork(a.workspace_id)
+where a.workspace_id = '20000000-0000-4000-8117-00000000000a';
 
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true) $$;
@@ -67,12 +71,19 @@ grant execute on all functions in schema pg_temp to service_role, authenticated;
 
 -- ─── Grants and shape ───────────────────────────────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('authenticated', 'private.require_free_recipe(uuid,uuid,int)', 'execute')
-          and not has_function_privilege('anon', 'private.require_free_recipe(uuid,uuid,int)', 'execute'),
+          and not has_function_privilege('anon', 'private.require_free_recipe(uuid,uuid,int)', 'execute')
+          and not has_function_privilege('authenticated', 'private.free_recipes_waiting(uuid,uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'private.recipes_with_artwork(uuid)', 'execute'),
           '[T-1117] the free-recipe check runs only inside the RPCs');
 select is((select recipes_allowed from app.allowances where workspace_id = '20000000-0000-4000-8117-00000000000e'), 1,
           '[T-1117][B02.main] a new workspace''s free allowance is one recipe');
 select lives_ok($$update app.workspaces set plan = 'starter' where id = '20000000-0000-4000-8117-00000000000b'$$,
                 '[T-1117] starter is a plan a workspace can hold');
+
+select is((select recipes_used from app.allowances where workspace_id = '20000000-0000-4000-8117-00000000000a'), 3,
+          '[T-1117][B02.main] the backfill counts each recipe with an artwork once (three recipes, four products)');
+select is(private.recipes_with_artwork('20000000-0000-4000-8117-00000000000e'), 0,
+          '[T-1117][B02.must.2] and a workspace with no artwork counts none');
 
 -- ─── Decision 2: a Free workspace with several recipes keeps them ────────────────────────────────────────────────
 select pg_temp.as_user('00000000-0000-4000-8117-0000000000a1');
@@ -102,6 +113,12 @@ select throws_ok($$select app.create_product_from_artwork('20000000-0000-4000-81
 select lives_ok($$select app.create_product_from_artwork('20000000-0000-4000-8117-00000000000e', 'variant.pdf',
                                                           (select id from t_e where k = 'fam'))$$,
                 '[T-1117][C02.must.1] a variant of the waiting recipe is still made');
+-- Review bug 3: a product made in a form, in another recipe, cannot take the recipe the waiting product holds.
+insert into t_e values ('form', app.create_product('20000000-0000-4000-8117-00000000000e', 'E form', null, 'E other recipe'));
+select throws_ok($$select app.register_artwork((select id from t_e where k = 'form'), 'e/f.pdf', repeat('f', 64))$$,
+                 'P0032', null, '[T-1117][C02.must.1] a first artwork for another recipe is refused while a recipe waits for its file');
+select is((select count(*)::int from app.artwork_versions where product_id = (select id from t_e where k = 'form')), 0,
+          '[T-1117][C02.must.1] and nothing of it is registered');
 select lives_ok($$select app.register_artwork((select id from t_e where k = 'p1'), 'e/1.pdf', repeat('d', 64))$$,
                 '[T-1117][B02.main] the first artwork of the free recipe is accepted');
 reset role;
@@ -141,6 +158,30 @@ select is(app.apply_subscription('20000000-0000-4000-8117-00000000000b',
 reset role;
 select is((select plan from app.workspaces where id = '20000000-0000-4000-8117-00000000000b'), 'starter',
           '[T-1117] and the workspace is on Starter');
+-- Review item 2 (founder decision pending): a Basic subscription switched to Starter in the portal keeps the add-on
+-- items Stripe holds, and the mirror applies Stripe's quantities as they are: five plus two recipes, one plus one seat.
+select pg_temp.as_service();
+set local role service_role;
+select is(app.apply_subscription('20000000-0000-4000-8117-00000000000b',
+            '{"customer_id":"cus_S","subscription_id":"sub_S","plan":"starter","term":"monthly","status":"active",
+              "editor_seats":2,"recipes_included":7,"plan_recipes":5,"amount_per_period":24900,
+              "current_period_end":"2027-01-01T00:00:00Z"}', 'webhook', 'evt_t1117_addons') in ('applied', 'unchanged'),
+          true, '[T-1117] a Starter subscription that still carries Basic add-ons is applied');
+reset role;
+select is((select (recipes_included, editor_seats, plan_recipes, overage_cap)::text from app.subscriptions
+           where workspace_id = '20000000-0000-4000-8117-00000000000b'), '(7,2,5,)',
+          '[T-1117] with Stripe''s quantities as they stand and no overage cap (item 2 waits for a founder)');
+select pg_temp.as_service();
+set local role service_role;
+select is(app.apply_subscription('20000000-0000-4000-8117-00000000000b',
+            '{"customer_id":"cus_S","subscription_id":"sub_S","plan":"starter","term":"annual","status":"active",
+              "editor_seats":1,"recipes_included":5,"plan_recipes":5,"amount_per_period":99000,
+              "current_period_end":"2027-12-01T00:00:00Z"}', 'webhook', 'evt_t1117_plain') in ('applied', 'unchanged'),
+          true, '[T-1117] and back to Starter''s own five recipes and one seat');
+reset role;
+select is((select (recipes_included, editor_seats)::text from app.subscriptions
+           where workspace_id = '20000000-0000-4000-8117-00000000000b'), '(5,1)',
+          '[T-1117] the mirror follows Stripe back to five recipes and one seat');
 -- Three more recipes made while the workspace was on Basic.
 insert into app.families (id, workspace_id, name)
 select ('30000000-0000-4000-8117-0000000000b' || n)::uuid, '20000000-0000-4000-8117-00000000000b', 'S old ' || n

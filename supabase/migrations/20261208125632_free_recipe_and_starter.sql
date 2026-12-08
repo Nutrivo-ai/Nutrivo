@@ -30,10 +30,35 @@ comment on column app.allowances.recipes_used is 'BE-32 (D-34): recipes that hav
 comment on column app.allowances.labels_used is 'New artworks counted once each; a record only since T-1117 (D-34)';
 comment on column app.allowances.labels_allowed is 'Superseded by recipes_allowed (D-34, T-1117); not enforced';
 
-update app.allowances a set recipes_used = coalesce((
+-- The recipes a workspace has had artworks for: what recipes_used counts. The backfill below uses it once, and
+-- pgTAP calls it to prove the backfill (99_free_recipe_starter).
+create function private.recipes_with_artwork(ws uuid) returns int
+language sql stable security definer set search_path = '' as $$
   select count(distinct pr.family_id)::int
   from app.artwork_versions av join app.products pr on pr.id = av.product_id
-  where av.workspace_id = a.workspace_id), 0);
+  where av.workspace_id = ws
+$$;
+revoke all on function private.recipes_with_artwork(uuid) from public, anon, authenticated;
+grant execute on function private.recipes_with_artwork(uuid) to service_role;
+
+update app.allowances a set recipes_used = private.recipes_with_artwork(a.workspace_id);
+
+-- Recipes a product made from an artwork (C02) is still waiting to start: families other than p_family whose
+-- from-artwork product has no artwork yet anywhere in the family. Both app.create_product_from_artwork and
+-- app.register_artwork count them against what Free has left, so a waiting product's upload is never refused after
+-- its product was made (T-1117 review, bug 3).
+create function private.free_recipes_waiting(ws uuid, p_family uuid) returns int
+language sql stable security definer set search_path = '' as $$
+  select count(distinct pr.family_id)::int from app.products pr
+  where pr.workspace_id = ws
+    and pr.family_id is distinct from p_family
+    and not exists (select 1 from app.artwork_versions av join app.products p2 on p2.id = av.product_id
+                    where p2.family_id = pr.family_id)
+    and exists (select 1 from app.audit_events e where e.workspace_id = ws and e.kind = 'product.created'
+                and e.object_id = pr.id::text and e.after ->> 'source' = 'artwork')
+$$;
+revoke all on function private.free_recipes_waiting(uuid, uuid) from public, anon, authenticated;
+grant execute on function private.free_recipes_waiting(uuid, uuid) to service_role;
 
 -- Room for the recipe of p_family on Free. A family that already has an artwork is that recipe again and always fits;
 -- otherwise the recipes used plus p_pending (recipes a product made from an artwork is still waiting to start) must
@@ -63,7 +88,7 @@ grant execute on function private.require_free_recipe(uuid, uuid, int) to servic
 create or replace function app.register_artwork(p_product uuid, p_storage_path text, p_sha256 text,
                                                 p_file_name text default null, p_mime text default null) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare v_ws uuid; v_status text; v_plan text; v_new boolean; v_version int; v_av uuid; v_path text;
+declare v_ws uuid; v_status text; v_plan text; v_new boolean; v_version int; v_av uuid; v_path text; v_family uuid;
 begin
   if not private.can_edit_product(p_product) then raise exception 'not permitted' using errcode = '42501'; end if;
   select pr.workspace_id into v_ws from app.products pr where pr.id = p_product;
@@ -90,7 +115,10 @@ begin
       using errcode = 'P0036';
   end if;
   if v_new and v_plan = 'free' then
-    perform private.require_free_recipe(v_ws, (select pr.family_id from app.products pr where pr.id = p_product), 0);
+    -- Serialised with create_product_from_artwork, and recipes still waiting for their file hold their place.
+    perform pg_advisory_xact_lock(hashtextextended('nutrivo.allowance:' || v_ws::text, 0));
+    select pr.family_id into v_family from app.products pr where pr.id = p_product;
+    perform private.require_free_recipe(v_ws, v_family, private.free_recipes_waiting(v_ws, v_family));
   end if;
 
   select coalesce(max(av.version), 0) + 1 into v_version from app.artwork_versions av where av.product_id = p_product;
@@ -127,13 +155,7 @@ begin
     if p_family is not null and not exists (select 1 from app.families f where f.id = p_family and f.workspace_id = p_ws) then
       raise exception 'that family is not in this workspace' using errcode = '22023';
     end if;
-    select count(distinct pr.family_id)::int into v_pending from app.products pr
-    where pr.workspace_id = p_ws
-      and pr.family_id is distinct from p_family
-      and not exists (select 1 from app.artwork_versions av join app.products p2 on p2.id = av.product_id
-                      where p2.family_id = pr.family_id)
-      and exists (select 1 from app.audit_events e where e.workspace_id = p_ws and e.kind = 'product.created'
-                  and e.object_id = pr.id::text and e.after ->> 'source' = 'artwork');
+    v_pending := private.free_recipes_waiting(p_ws, p_family);
     if p_family is null or not exists (
          select 1 from app.products pr where pr.family_id = p_family
            and (exists (select 1 from app.artwork_versions av where av.product_id = pr.id)
@@ -172,7 +194,9 @@ begin
   on conflict do nothing;
   get diagnostics v_rows = row_count;
   if v_rows = 1 then
-    -- The recipe's first artwork: no other artwork of any product in the family.
+    -- The recipe's first artwork: no other artwork of any product in the family. On a paid plan no lock is taken
+    -- here, so two concurrent first artworks in one family can both count: a cosmetic drift, since the counter is
+    -- enforced only on Free, where any value of one or more already blocks a new recipe (T-1117 review, bug 4).
     v_new_recipe := not exists (
       select 1 from app.artwork_versions av join app.products pr on pr.id = av.product_id
       where pr.family_id = v_family and av.id <> p_artwork);
