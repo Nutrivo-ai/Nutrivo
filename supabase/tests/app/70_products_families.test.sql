@@ -1,10 +1,10 @@
--- T-401 · C01, C02, C03, C04, B02: products, families, variants, stages and the free label allowance.
+-- T-401, T-1117 · C01, C02, C03, C04, B02: products, families, variants, stages and the free recipe (D-34).
 -- Writes go only through app.create_product, app.create_product_from_artwork, app.add_product_markets,
 -- app.set_product_stage and app.register_artwork; reads stay under RLS.
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(83);
+select plan(84);
 set local client_min_messages = warning;
 
 -- ─── A: free, Alice (admin), Carl (editor), Vera (viewer), Sid (editor scoped to EU-DE), Ezra (external editor).
@@ -38,6 +38,16 @@ insert into app.memberships (workspace_id, person_id, role, is_external, scope_n
 create temp table t_ids (name text primary key, id uuid);
 grant all on t_ids to authenticated;
 create function pg_temp.id(p text) returns uuid language sql as $$ select id from t_ids where name = p $$;
+create function pg_temp.err_hint(p_sql text) returns jsonb language plpgsql as $$
+declare v text;
+begin
+  execute p_sql;
+  return null;
+exception when others then
+  get stacked diagnostics v = pg_exception_hint;
+  return nullif(v, '')::jsonb;
+end $$;
+grant execute on function pg_temp.err_hint(text) to authenticated;
 create function pg_temp.as_user(p text) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p, 'role', 'authenticated')::text, true) $$;
 
@@ -296,12 +306,16 @@ select ok((select is_new_artwork and version = 1 from app.artwork_versions where
 select is((select count(*)::int from app.jobs where kind = 'extract' and idempotency_key = 'extract:' || pg_temp.id('av1')), 1,
           '[C02.main] and extraction is enqueued once');
 
--- ─── B02.main: the free allowance counts new artworks; the last one sends one email ─────────────────────────────
-select is((select labels_used from app.allowances where workspace_id = '20000000-0000-4000-8401-00000000000a'), 1,
-          '[B02.main] the first new artwork uses one free label');
-select ok((select after = '{"labels_used":1,"labels_allowed":3}'::jsonb from app.audit_events
+-- ─── B02.main: Free holds one recipe (D-34, #371 decision 5); its first artwork sends the one email ─────────────
+select is((select (labels_used, recipes_used) from app.allowances where workspace_id = '20000000-0000-4000-8401-00000000000a'),
+          (1, 1), '[B02.main] the first new artwork starts the one free recipe');
+select ok((select after = '{"labels_used":1,"recipes_used":1,"recipes_allowed":1,"new_recipe":true}'::jsonb from app.audit_events
            where kind = 'allowance.consumed' and object_id = pg_temp.id('av1')::text),
           '[B02.main] audited allowance.consumed with the count');
+select ok((select count(*) = 1 and bool_and(idempotency_key = 'allowance:20000000-0000-4000-8401-00000000000a'
+                                            and payload = '{"template":"allowance_used"}'::jsonb)
+           from app.jobs where kind = 'notify' and workspace_id = '20000000-0000-4000-8401-00000000000a'),
+          '[B02.main] the free recipe in use queues one allowance_used email, ids only');
 select pg_temp.as_user('00000000-0000-4000-8401-0000000000c1');
 set local role authenticated;
 -- B02.must.1: a revised version of the same product never counts
@@ -311,7 +325,7 @@ insert into t_ids values ('av1r', app.register_artwork(pg_temp.id('fromart'),
 select is(app.add_product_markets(pg_temp.id('fromart'), '{EU-DE,EU-NL}'), 2, '[B02.must.1] markets are added to the product');
 select is(app.add_product_markets(pg_temp.id('fromart'), '{EU-DE}'), 0, '[B02.must.1] adding a market twice adds nothing');
 reset role;
-select is((select labels_used from app.allowances where workspace_id = '20000000-0000-4000-8401-00000000000a'), 1,
+select is((select recipes_used from app.allowances where workspace_id = '20000000-0000-4000-8401-00000000000a'), 1,
           '[B02.must.1] a revised version and further markets never count');
 select ok((select not is_new_artwork from app.artwork_versions where id = pg_temp.id('av1r')),
           '[B02.must.1] the revision is recorded as not new');
@@ -321,38 +335,33 @@ select throws_ok(format($$select app.add_product_markets(%L, '{EU-FR}')$$, pg_te
                  '42501', null, '[B02.must.1] a member scoped to EU-DE cannot add another market');
 reset role;
 
+-- B02.main: a pack variant of the free recipe is free, whatever its artwork
+insert into t_ids values ('puppy', (select family_id from app.products where id = pg_temp.id('fromart')));
 select pg_temp.as_user('00000000-0000-4000-8401-0000000000c1');
 set local role authenticated;
-insert into t_ids values ('p2', app.create_product_from_artwork('20000000-0000-4000-8401-00000000000a', 'second.pdf'));
-select app.register_artwork(pg_temp.id('p2'), 'x/' || repeat('3', 64) || '.pdf', repeat('3', 64));
-insert into t_ids values ('p3', app.create_product_from_artwork('20000000-0000-4000-8401-00000000000a', 'third.pdf'));
-select throws_ok($$select app.create_product_from_artwork('20000000-0000-4000-8401-00000000000a', 'another.pdf')$$,
-                 'P0032', null, '[C02.must.1] a product made from an artwork still waiting for its file holds the last free label');
+insert into t_ids values ('p2', app.create_product_from_artwork('20000000-0000-4000-8401-00000000000a', 'second.pdf', pg_temp.id('puppy')));
+insert into t_ids values ('av2', app.register_artwork(pg_temp.id('p2'), 'x/' || repeat('3', 64) || '.pdf', repeat('3', 64)));
 reset role;
-select is((select count(*)::int from app.jobs where kind = 'notify' and workspace_id = '20000000-0000-4000-8401-00000000000a'), 0,
-          '[B02.main] no email before the third free label is used');
-select pg_temp.as_user('00000000-0000-4000-8401-0000000000c1');
-set local role authenticated;
-insert into t_ids values ('av3', app.register_artwork(pg_temp.id('p3'), 'x/' || repeat('4', 64) || '.pdf', repeat('4', 64)));
-reset role;
-select ok((select labels_used = 3 from app.allowances where workspace_id = '20000000-0000-4000-8401-00000000000a'),
-          '[B02.main] three new artworks use the three free labels');
-select ok((select count(*) = 1 and bool_and(idempotency_key = 'allowance:20000000-0000-4000-8401-00000000000a'
-                                            and payload = '{"template":"allowance_used"}'::jsonb)
-           from app.jobs where kind = 'notify' and workspace_id = '20000000-0000-4000-8401-00000000000a'),
-          '[B02.main] the third queues one allowance_used email, ids only');
+select ok((select is_new_artwork from app.artwork_versions where id = pg_temp.id('av2')),
+          '[B02.main] a pack variant''s first artwork is a new artwork');
+select is((select (labels_used, recipes_used) from app.allowances where workspace_id = '20000000-0000-4000-8401-00000000000a'),
+          (2, 1), '[B02.main] and it stays within the one free recipe');
+select is((select count(*)::int from app.jobs where kind = 'notify' and workspace_id = '20000000-0000-4000-8401-00000000000a'), 1,
+          '[B02.main] a variant sends no second email');
 
--- ─── B02.fail.1: allowance used: P0032 and the upsell; everything checked stays readable, re-checks stay free ───
+-- ─── B02.fail.1: a second recipe: P0032 naming Starter; everything checked stays readable, re-checks stay free ──
 select pg_temp.as_user('00000000-0000-4000-8401-0000000000c1');
 set local role authenticated;
 select throws_ok($$select app.create_product_from_artwork('20000000-0000-4000-8401-00000000000a', 'fourth.pdf')$$,
-                 'P0032', null, '[B02.fail.1] a fourth label is refused with P0032 before any product is made');
+                 'P0032', null, '[B02.fail.1] a label for a second recipe is refused with P0032 before any product is made');
+select is(pg_temp.err_hint($$select app.create_product_from_artwork('20000000-0000-4000-8401-00000000000a', 'fourth.pdf')$$) ->> 'next_plan',
+          'starter', '[B02.fail.1] the refusal names the next plan, Starter');
 select throws_ok(format($$select app.register_artwork(%L, 'x/' || repeat('5', 64) || '.pdf', repeat('5', 64))$$,
                         (select id from t_ids where name = 'salmon12')),
-                 'P0032', null, '[B02.fail.1] a first artwork for an existing product is refused with P0032');
-select is(app.register_artwork(pg_temp.id('p3'), 'x/' || repeat('6', 64) || '.pdf', repeat('6', 64)) is not null, true,
+                 'P0032', null, '[B02.fail.1] a first artwork for a product of another recipe is refused with P0032');
+select is(app.register_artwork(pg_temp.id('p2'), 'x/' || repeat('6', 64) || '.pdf', repeat('6', 64)) is not null, true,
           '[B02.fail.1] a revised version of a checked label is still accepted, free');
-select is((select count(*)::int from app.artwork_versions where workspace_id = '20000000-0000-4000-8401-00000000000a'), 5,
+select is((select count(*)::int from app.artwork_versions where workspace_id = '20000000-0000-4000-8401-00000000000a'), 4,
           '[B02.fail.1] every artwork already checked stays readable');
 reset role;
 select is((select count(*)::int from app.products where workspace_id = '20000000-0000-4000-8401-00000000000a' and name = 'fourth'), 0,
@@ -366,7 +375,7 @@ select throws_ok($$select app.create_product_from_artwork('20000000-0000-4000-84
 reset role;
 
 -- ─── B02.must.2: enforced per workspace ─────────────────────────────────────────────────────────────────────────
-select is((select labels_used from app.allowances where workspace_id = '20000000-0000-4000-8401-00000000000d'), 0,
+select is((select recipes_used from app.allowances where workspace_id = '20000000-0000-4000-8401-00000000000d'), 0,
           '[B02.must.2] another workspace''s allowance is untouched');
 select pg_temp.as_user('00000000-0000-4000-8401-0000000000b1');
 set local role authenticated;
