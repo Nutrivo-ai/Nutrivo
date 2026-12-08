@@ -88,7 +88,9 @@ while the questions on #45 are open; each is the conservative option.
     - The rule is judged on panels in one of the node's languages, and every target text object is measured.
     - The band is the one whose range holds the product's quantity, among the bands in the quantity's own unit.
       A range is `[quantity_from, quantity_to)` unless the band says otherwise: `from_inclusive` (default true) and
-      `to_inclusive` (default false) state each end, as the official text words it (#325). A null end is open.
+      `to_inclusive` (default false) state each end, as the official text words it (#325). Only an absent or null
+      end is open. A present end that is not a number (a string such as `"100"`, a bool) is a params fault: the
+      rule is withheld `evaluator_error`, never read as open (D04.must.1, audit 30 Nov 2026).
     - A band has one `quantity_unit`. A text that bounds each band in two units (a mass or a volume) is stored as
       one band per unit, so a product declared in volume is judged on the volume bands. A unit with no band is
       never converted: the rule is withheld `data_missing`. So is a quantity that falls in no band or in two.
