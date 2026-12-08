@@ -37,7 +37,7 @@ class FakeRender:
     """Answers the Render API calls render_run makes, from a script of job statuses, and records every call."""
 
     def __init__(self, job_statuses, log_messages, service=None, deploy_answer=201, deploy_statuses=("build_in_progress", "live"),
-                 log_page=3, logs_late=0, build_log=None):
+                 log_page=3, logs_late=0, build_log=None, build_log_status=200):
         self.calls: list[tuple[str, str, dict | None]] = []
         self.job_statuses = list(job_statuses)
         self.deploy_statuses = list(deploy_statuses)
@@ -46,6 +46,7 @@ class FakeRender:
                                    "suspended": "not_suspended", "serviceDetails": {"region": "frankfurt"}}
         self.deploy_answer, self.log_page, self.logs_late = deploy_answer, log_page, logs_late
         self.build_log = build_log if build_log is not None else []
+        self.build_log_status = build_log_status
 
     def __call__(self, method, url, body):
         u = urllib.parse.urlparse(url)
@@ -72,8 +73,8 @@ class FakeRender:
         if (method, path) == ("GET", "/logs") and q.get("type") == ["build"]:
             assert q["ownerId"] == [OWNER] and q["resource"] == [SID] and q["build"] == ["bld-1"], q
             assert q["startTime"] == ["2026-12-07T11:01:03Z"] and q["endTime"] == ["2026-12-07T11:03:40Z"], q
-            if self.build_log is None:
-                return 500, {"message": "logs unavailable"}
+            if self.build_log_status != 200:
+                return self.build_log_status, {"message": "logs unavailable"}
             return 200, {"hasMore": False, "logs": [{"id": str(i), "message": m} for i, m in enumerate(self.build_log)]}
         if (method, path) == ("GET", "/logs"):
             assert q["ownerId"] == [OWNER] and q["resource"] == [JOB] and q["direction"] == ["forward"], q
@@ -192,7 +193,7 @@ class Run(unittest.TestCase):
         self.assertEqual(job_body, {"startCommand": f"/repo/scripts/load/render-job.sh {NONCE}"})
         deploy_body = [b for m, p, b in fake.calls if p == f"/services/{SID}/deploys" and m == "POST"][0]
         self.assertNotIn("commitId", deploy_body, "Render does not take a commit for a cron job")
-        self.assertIn("Running 7 tests using 1 worker", self.log, "the job's own output is shown in the nightly")
+        self.assertIn("  Running 7 tests using 1 worker", self.log, "the job's own output is shown in the nightly")
         self.assertFalse(any(x.startswith(rr.CHUNK) for x in self.log), "the encoded report is not echoed")
 
     def test_a_failed_job_still_writes_its_report_and_fails(self):
@@ -214,9 +215,9 @@ class Run(unittest.TestCase):
         fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",), build_log=build)
         summary = self.tmp / "summary.md"
         self.assertEqual(self.go(fake, summary=str(summary)), 1)
-        self.assertIn("ERROR: failed to solve: exit code: 1", self.log)
-        self.assertNotIn("#0 step 0", self.log, "only the build log's tail is shown")
-        self.assertEqual(sum(1 for x in self.log if x.startswith("#")), rr.BUILD_LOG_TAIL - 1)
+        self.assertIn("  ERROR: failed to solve: exit code: 1", self.log)
+        self.assertNotIn("  #0 step 0", self.log, "only the build log's tail is shown")
+        self.assertEqual(sum(1 for x in self.log if x.startswith("  #")), rr.BUILD_LOG_TAIL - 1)
         self.assertTrue(any(x.startswith("::group::Render build log of dep-1") for x in self.log))
         self.assertIn("::error::render: deploy dep-1 ended build_failed", self.log)
         report = (self.out / "LOAD.md").read_text()
@@ -226,11 +227,22 @@ class Run(unittest.TestCase):
         self.assertNotIn(("POST", f"/services/{SID}/jobs"), [(m, p) for m, p, _ in fake.calls])
 
     def test_a_failed_build_whose_log_cannot_be_read_still_fails_with_its_reason(self):
-        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",))
-        fake.build_log = None
+        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",), build_log_status=500)
         self.assertEqual(self.go(fake), 1)
         self.assertTrue(any(x.startswith("render: the build log could not be read") for x in self.log))
         self.assertIn("deploy dep-1 ended build_failed", (self.out / "LOAD.md").read_text())
+
+    def test_any_other_render_failure_still_writes_a_not_measured_report(self):
+        # The review of #486: a deploy that never goes live, or the wrong service, ends with LOAD.md too.
+        clock = Clock()
+        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_in_progress",))
+        render = rr.Render(fake, "https://api.render.test/v1", sleep=clock.sleep, clock=clock)
+        self.assertEqual(rr.run_reported(args(self.out, deploy_timeout=5), render, self.log.append), 1)
+        self.assertTrue(any(x.startswith("::error::render: deploy dep-1 was not live") for x in self.log))
+        report = (self.out / "LOAD.md").read_text()
+        self.assertIn("the load did not run on Render", report)
+        self.assertIn("was not live after 5 s", report)
+        self.assertNotIn(("POST", f"/services/{SID}/jobs"), [(m, p) for m, p, _ in fake.calls])
 
     def test_a_job_past_its_timeout_is_cancelled(self):
         fake = FakeRender(["running"], self.lines)
@@ -243,7 +255,8 @@ class Run(unittest.TestCase):
         self.assertEqual(self.go(fake), 0)
         fake = FakeRender(["succeeded"], ["the run crashed before its report"])
         self.assertEqual(self.go(fake, logs_timeout=3), 1)
-        self.assertIn("the run crashed before its report", self.log)
+        self.assertIn("  the run crashed before its report", self.log)
+        self.assertIn("no report came back from Render", (self.out / "LOAD.md").read_text())
         self.assertIn("Not measured", (self.out / "LOAD.md").read_text())
 
     def test_only_the_frankfurt_load_cron_job_is_run(self):

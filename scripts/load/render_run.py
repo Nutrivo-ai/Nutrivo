@@ -275,7 +275,7 @@ class Render:
             if not page.get("hasMore"):
                 return out
             query = {**query, "startTime": page["nextStartTime"], "endTime": page["nextEndTime"]}
-        raise RenderError(f"the job's logs ran past {max_pages} pages")
+        raise RenderError(f"the logs ran past {max_pages} pages")
 
 
     def build_log(self, owner: str, sid: str, dep: dict, max_pages: int = 50) -> list[str]:
@@ -288,12 +288,18 @@ class Render:
                          max_pages=max_pages, **filters)
 
 
-def not_measured(out: Path, summary: str | None, reason: str) -> None:
+def shown(message: str) -> str:
+    """A Render log line as printed in the nightly: indented, so a line starting with :: is never read as a workflow
+    command by the Actions runner."""
+    return "  " + message
+
+
+def not_measured(out: Path, summary: str | None, reason: str, headline: str = "no report came back from Render") -> None:
     """reports/LOAD.md when the load never produced one: no budget was measured, and why (docs/18: a visible terminal
     state). The nightly's artifact and issue point at this file, so it is never left missing."""
     out.mkdir(parents=True, exist_ok=True)
     text = ("# Budgets: spec/nfr.yaml, profile `staging`\n\n"
-            "**Not measured: the load did not run on Render, so no budget was measured in this run.**\n\n"
+            f"**Not measured: {headline}, so no budget was measured in this run.**\n\n"
             f"Reason: {reason}\n")
     (out / "LOAD.md").write_text(text)
     if summary:
@@ -338,7 +344,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
                 lines = [m for m in render.build_log(owner, a.service, e.deploy) if m.strip()]
                 log(f"::group::Render build log of {e.deploy.get('id')} (last {min(len(lines), BUILD_LOG_TAIL)} of {len(lines)} lines)")
                 for m in lines[-BUILD_LOG_TAIL:]:
-                    log(m)
+                    log(shown(m))
                 log("::endgroup::")
                 if not lines:
                     log("render: Render returned no build log for this deploy")
@@ -346,7 +352,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
                 log(f"render: the build log could not be read: {le}")
             log(f"::error::render: {e}")
             not_measured(out, a.summary, f"render: {e}. The build log is in the nightly's staging-load job log, "
-                         "in the group \"Render build log\".")
+                         "in the group \"Render build log\".", headline="the load did not run on Render")
             return 1
         commit = (dep.get("commit") or {}).get("id") or ""
         log(f"render: deploy {dep.get('id')} live at commit {commit or 'unknown'}")
@@ -392,7 +398,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
             if render.clock() > deadline:
                 for m in messages:
                     if not is_report_line(m):
-                        log(m)
+                        log(shown(m))
                 log(f"::error::render: {e}")
                 not_measured(out, a.summary, f"render: job {job_id} ended {status} and {e}. Its output is in the "
                              "nightly's staging-load job log.")
@@ -402,7 +408,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
         log("::group::Render job output")
         for m in messages:
             if not is_report_line(m):
-                log(m)
+                log(shown(m))
         log("::endgroup::")
     for stale in ("LOAD.md", "load.xml"):
         (out / stale).unlink(missing_ok=True)
@@ -415,6 +421,18 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
         log(f"::error::render: job {job_id} ended {status}; reports/LOAD.md names each budget exceeded or not measured")
         return 1
     return 0
+
+
+def run_reported(a: argparse.Namespace, render: Render, log: Callable[[str], None] = print) -> int:
+    """run(), and on any other Render failure (a deploy never live, a queued deploy never found, an API refusal, the
+    wrong service) an ::error:: and still a LOAD.md that says so: the nightly never ends with an empty reports/."""
+    try:
+        return run(a, render, log)
+    except RenderError as err:
+        log(f"::error::render: {err}")
+        if not (Path(a.out) / "LOAD.md").exists():
+            not_measured(Path(a.out), a.summary, f"render: {err}", headline="the load did not run on Render")
+        return 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -451,11 +469,8 @@ def main(argv: list[str] | None = None) -> int:
     if not token:
         print("RENDER_API_KEY is not set (staging Infisical)", file=sys.stderr)
         return 2
-    try:
-        return run(a, Render(urllib_transport(token), os.environ.get("RENDER_API", API)), lambda s: print(s, flush=True))
-    except RenderError as err:
-        print(f"::error::render: {err}", flush=True)
-        return 1
+    return run_reported(a, Render(urllib_transport(token), os.environ.get("RENDER_API", API)),
+                        lambda s: print(s, flush=True))
 
 
 if __name__ == "__main__":
