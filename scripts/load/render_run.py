@@ -433,14 +433,28 @@ def run_reported(a: argparse.Namespace, render: Render, log: Callable[[str], Non
     """run(), and on any other Render failure (a deploy never live, a queued deploy never found, an API refusal, the
     wrong service) an ::error:: and still a LOAD.md that says so: the nightly never ends with an empty reports/."""
     a.job_started = False
-    try:
-        return run(a, render, log)
-    except Exception as err:  # noqa: BLE001 - an unexpected answer must still end in a visible LOAD.md (not ^C/exit)
-        log(f"::error::render: {err!r}" if not isinstance(err, RenderError) else f"::error::render: {err}")
+
+    def report(err: BaseException) -> None:
         if not (Path(a.out) / "LOAD.md").exists():
             headline = "no report came back from Render" if a.job_started else "the load did not run on Render"
-            not_measured(Path(a.out), a.summary, f"render: {err}", headline=headline)
+            not_measured(Path(a.out), a.summary, f"render: {what(err)}", headline=headline)
+
+    try:
+        return run(a, render, log)
+    except KeyboardInterrupt as err:
+        # The step's own timeout signals the process and the step then fails, so the nightly opens its issue: LOAD.md
+        # must exist then too. On a real cancel it is harmless (a cancelled run opens no issue).
+        report(err if str(err) else KeyboardInterrupt("interrupted: the step timed out or the workflow was cancelled"))
+        raise
+    except Exception as err:  # noqa: BLE001 - an unexpected answer must still end in a visible LOAD.md
+        log(f"::error::render: {what(err)}")
+        report(err)
         return 1
+
+
+def what(err: BaseException) -> str:
+    """A RenderError's own message; any other exception with its type (KeyError('ownerId'), not just 'ownerId')."""
+    return str(err) if isinstance(err, RenderError) else repr(err)
 
 
 def main(argv: list[str] | None = None) -> int:

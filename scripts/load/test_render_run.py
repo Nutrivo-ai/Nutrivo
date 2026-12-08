@@ -278,6 +278,26 @@ class Run(unittest.TestCase):
         self.assertEqual(rr.run_reported(args(self.out), render, self.log.append), 1)
         self.assertTrue(any(x.startswith("::error::render: KeyError") for x in self.log))
         self.assertIn("the load did not run on Render", (self.out / "LOAD.md").read_text())
+        self.assertIn("KeyError('ownerId')", (self.out / "LOAD.md").read_text())
+
+    def test_a_step_timeout_while_the_job_runs_still_writes_a_not_measured_report_and_stops(self):
+        # The third review of #486: the step's timeout-minutes signals the process (KeyboardInterrupt) and the step
+        # fails, so the issue opens; LOAD.md must be there, the job is cancelled and the interrupt still propagates.
+        clock = Clock()
+        fake = FakeRender(["running"], self.lines)
+        real = fake.__call__
+
+        def interrupt_on_poll(method, url, body):
+            if method == "GET" and url.endswith(f"/jobs/{JOB}"):
+                raise KeyboardInterrupt
+            return real(method, url, body)
+        render = rr.Render(interrupt_on_poll, "https://api.render.test/v1", sleep=clock.sleep, clock=clock)
+        with self.assertRaises(KeyboardInterrupt):
+            rr.run_reported(args(self.out), render, self.log.append)
+        self.assertIn(("POST", f"/services/{SID}/jobs/{JOB}/cancel"), [(m, p) for m, p, _ in fake.calls])
+        report = (self.out / "LOAD.md").read_text()
+        self.assertIn("no report came back from Render", report)
+        self.assertIn("timed out or the workflow was cancelled", report)
 
     def test_a_failure_after_the_job_started_says_its_report_did_not_come_back(self):
         clock = Clock()
