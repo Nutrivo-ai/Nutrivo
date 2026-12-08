@@ -23,6 +23,7 @@ EU_REGIONS = ("eu-central-1", "eu-north-1", "eu-south-1", "eu-south-2", "eu-west
 # 10), so a DSN or host anywhere else fails there instead of being used.
 SENTRY_EU_SUFFIX = ".de.sentry.io"
 POSTHOG_EU_HOSTS = ("eu.i.posthog.com", "eu.posthog.com")
+LANGFUSE_EU_HOST = "cloud.langfuse.com"  # Langfuse EU cloud (D-17); us.cloud.langfuse.com is the US region
 
 
 def _read(rel):
@@ -422,6 +423,9 @@ def c_langfuse(env):
     # for new projects (#13): write through its OpenTelemetry endpoint, read back through v2 observations.
     need("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY", "LANGFUSE_BASE_URL")
     base = E("LANGFUSE_BASE_URL").rstrip("/")
+    if env in ("staging", "prod"):
+        assert urllib.parse.urlparse(base).hostname == LANGFUSE_EU_HOST, \
+            f"LANGFUSE_BASE_URL is not Langfuse's EU cloud ({LANGFUSE_EU_HOST}, D-17)"
     auth = {"Authorization": "Basic " + base64.b64encode(f"{E('LANGFUSE_PUBLIC_KEY')}:{E('LANGFUSE_SECRET_KEY')}".encode()).decode(),
             "x-langfuse-ingestion-version": "4"}  # without it, OTLP data can take up to 10 minutes to become readable
     trace_id, span_id, start = uuid.uuid4().hex, uuid.uuid4().hex[:16], time.time_ns()
@@ -438,7 +442,11 @@ def c_langfuse(env):
         return s == 200 and any(o.get("id") == span_id for o in json.loads(b).get("data") or [])
 
     assert poll(readable, seconds=120), "span not readable through /api/public/v2/observations within 120 s"
-    return "round-trip ok (OTLP write, v2 observations read)"
+    # docs/17: the project's data retention, reported so the setting is visible (no value means kept indefinitely).
+    s, b = http("GET", f"{base}/api/public/projects", auth)
+    days = [p.get("retentionDays") for p in (json.loads(b or b"{}").get("data") or [])] if s == 200 else []
+    retention = f"{days[0]} days" if days and days[0] else "not set (kept indefinitely)" if days else "unreadable"
+    return f"round-trip ok (OTLP write, v2 observations read); EU cloud; retention {retention}"
 
 
 def c_posthog(env):

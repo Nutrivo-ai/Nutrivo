@@ -4,6 +4,7 @@ line never shows them."""
 from __future__ import annotations
 
 import os
+import urllib.parse
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Literal
@@ -19,6 +20,9 @@ EmailMode = Literal["ses", "mailpit"]
 ScanMode = Literal["clamav", "eicar_only"]
 
 DEPLOYED: tuple[Env, ...] = ("staging", "prod")
+
+
+LANGFUSE_EU_HOST = "cloud.langfuse.com"
 
 
 class ConfigError(ValueError):
@@ -52,7 +56,7 @@ class Settings(BaseModel):
     # Sentry (docs/17)
     sentry_dsn: SecretStr | None = None
 
-    # Langfuse EU (docs/17, D-17): OTLP export through the Langfuse Python SDK.
+    # Langfuse EU (docs/17, D-17): OTLP export through the Langfuse Python SDK. Staging and prod refuse any other host.
     langfuse_public_key: SecretStr | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: str = "https://cloud.langfuse.com"
@@ -118,6 +122,15 @@ class Settings(BaseModel):
         if self.env == "prod" and self.langfuse_sample_rate < 1.0:
             raise ConfigError(f"LANGFUSE_SAMPLE_RATE={self.langfuse_sample_rate} is refused in prod: every production "
                               f"model call is traced (docs/17)")
+        return self
+
+    @model_validator(mode="after")
+    def _langfuse_eu_cloud_when_deployed(self) -> Settings:
+        # D-17: deployed workers trace only to Langfuse's EU cloud, never its US or another region.
+        url = urllib.parse.urlparse(self.langfuse_base_url)
+        if self.env in ("staging", "prod") and (url.scheme != "https" or url.hostname != LANGFUSE_EU_HOST):
+            raise ConfigError(f"LANGFUSE_BASE_URL is refused in {self.env}: it must be https://{LANGFUSE_EU_HOST} "
+                              f"(Langfuse EU cloud, D-17)")
         return self
 
     @model_validator(mode="after")
