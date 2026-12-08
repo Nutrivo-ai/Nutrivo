@@ -15,16 +15,32 @@ def nfr():
         return yaml.safe_load(fh)
 
 
+ORG = "organizations/nutrivo/"
+PROJECT_IDS = {"nutrivo-web": "11", "nutrivo-worker": "12", "nutrivo-functions": "13"}
+STREAMS = [{"id": str(100 + int(pid)), "type": "issue_stream", "projectId": pid, "name": "Issue Stream"}
+           for pid in PROJECT_IDS.values()]
+
+
 class FakeApi(alerts.Api):
-    def __init__(self, existing=None, answer=201):
+    """Sentry's Monitors API: workflows (alerts) and detectors (monitors), by listing, POST and PUT."""
+    def __init__(self, alerts_=(), monitors=(), answer=201):
         super().__init__("https://de.sentry.io", "nutrivo", "token")
-        self.existing, self.answer, self.calls = existing or {}, answer, []
+        self.alerts, self.monitors, self.answer, self.calls = list(alerts_), STREAMS + list(monitors), answer, []
 
     def call(self, method, path, body=None):
         self.calls.append((method, path, body))
         if method == "GET":
-            return 200, self.existing.get(path, [])
-        return self.answer, {}
+            if path.startswith(f"{ORG}workflows/"):
+                return 200, self.alerts
+            if path.startswith(f"{ORG}detectors/"):
+                return 200, self.monitors
+            if path.startswith("projects/nutrivo/"):
+                return 200, {"id": PROJECT_IDS[path.split("/")[2]]}
+            return 404, None
+        return self.answer, {"id": f"new-{len(self.calls)}"}
+
+    def writes(self):
+        return [(m, p, b) for m, p, b in self.calls if m != "GET"]
 
 
 class Config(unittest.TestCase):
@@ -67,36 +83,72 @@ class Config(unittest.TestCase):
             self.assertIn(text, docs)
 
     def test_names_are_unique(self):
-        names = [r["name"] for r in CFG["issue_alerts"] + CFG["metric_alerts"]]
+        names = [r["name"] for r in CFG["issue_alerts"] + CFG["metric_alerts"]]     # sync matches by name
         self.assertEqual(len(names), len(set(names)))
+
+
+def by_name(rules, name):
+    return next(r for r in rules if r["name"] == name)
 
 
 class Payloads(unittest.TestCase):
     def test_issue_alert_payload(self):
-        rules = alerts.desired(CFG, "42", "7", ENV)
-        new = [(p, b) for k, p, b in rules if b["name"] == "New issue in production"]
-        self.assertEqual([p for p, _ in new], ["nutrivo-web", "nutrivo-worker", "nutrivo-functions"])
-        body = new[0][1]
-        self.assertEqual(body["conditions"], [{"id": alerts.FIRST_SEEN}])
-        self.assertEqual(body["actions"][0], {"id": alerts.EMAIL_ACTION, "targetType": "Team", "targetIdentifier": 42,
-                                              "fallthroughType": "ActiveMembers"})
-        self.assertEqual(body["actions"][1]["repo"], "Nutrivo-ai/Nutrivo")
-        self.assertEqual(body["actions"][1]["integration"], "7")
+        rule = by_name(alerts.desired(CFG, "42", "7", ENV), "New issue in production")
+        self.assertEqual(rule["projects"], ["nutrivo-web", "nutrivo-worker", "nutrivo-functions"])
+        body = rule["alert"]
+        self.assertEqual((body["environment"], body["config"]), ("prod", {"frequency": 30}))
+        self.assertEqual(body["triggers"]["conditions"],
+                         [{"type": "first_seen_event", "comparison": True, "conditionResult": True}])
+        email, github = body["actionFilters"][0]["actions"]
+        self.assertEqual(email, {"type": "email", "integrationId": None, "data": {},
+                                 "config": {"targetType": "team", "targetIdentifier": "42"}})
+        self.assertEqual((github["type"], github["integrationId"]), ("github", "7"))
+        self.assertEqual(github["data"]["additional_fields"]["repo"], "Nutrivo-ai/Nutrivo")
 
-    def test_cron_alert_filters_on_the_cron_category_in_every_environment(self):
-        body = next(b for _, _, b in alerts.desired(CFG, 1, "7", ENV) if b["name"] == "Missed or failed cron")
-        self.assertEqual(body["filters"], [{"id": alerts.CATEGORY_FILTER, "value": "4"}])
+    def test_cron_alert_filters_on_the_outage_category_in_every_environment(self):
+        body = by_name(alerts.desired(CFG, 1, "7", ENV), "Missed or failed cron")["alert"]
+        self.assertEqual(body["actionFilters"][0]["conditions"],
+                         [{"type": "issue_category", "comparison": {"value": 10}, "conditionResult": True}])
         self.assertIsNone(body["environment"])
 
     def test_metric_alerts_are_production_only_and_email_the_team(self):
-        for kind, _, body in alerts.desired(CFG, 42, "7", ENV):
-            if kind == "metric":
-                self.assertEqual(body["environment"], "prod")
-                self.assertEqual(body["triggers"][0]["actions"][0]["targetIdentifier"], "42")
+        for rule in alerts.desired(CFG, 42, "7", ENV):
+            if rule["kind"] == "metric":
+                self.assertEqual(rule["alert"]["environment"], "prod")
+                self.assertEqual(rule["monitor"]["dataSources"][0]["environment"], "prod")
+                self.assertEqual(rule["alert"]["actionFilters"][0]["actions"], [alerts.email_team(42)])
+                self.assertEqual(rule["monitor"]["owner"], "team:42")
+
+    def test_metric_monitor_opens_a_high_issue_above_the_threshold_and_resolves_at_or_below(self):
+        rule = by_name(alerts.desired(CFG, 42, "7", ENV), "p95 over budget: verify page")["monitor"]
+        self.assertEqual((rule["type"], rule["config"]), ("metric_issue", {"detectionType": "static"}))
+        self.assertEqual(rule["conditionGroup"]["conditions"],
+                         [{"type": "gt", "comparison": 300, "conditionResult": 75},
+                          {"type": "lte", "comparison": 300, "conditionResult": 0}])
+        self.assertEqual(rule["dataSources"][0]["timeWindow"], 3600)          # the Monitors API takes seconds
+
+    def test_metric_alerts_read_segment_spans_not_the_retired_transactions_dataset(self):
+        """#494: Sentry refuses the transactions dataset (410 since 3 Dec 2026) and sentry-sdk 3 streams spans."""
+        sources = [r["monitor"]["dataSources"][0] for r in alerts.desired(CFG, 42, "7", ENV) if r["kind"] == "metric"]
+        self.assertTrue(sources)
+        for source in sources:
+            self.assertEqual((source["dataset"], source["eventTypes"], source["queryType"]),
+                             ("events_analytics_platform", ["trace_item_span"], 1))
+            self.assertTrue(source["query"].startswith("is_transaction:true"), source["query"])
+            self.assertNotIn("transaction.duration", source["aggregate"])
+            self.assertGreaterEqual(source["timeWindow"], 300)      # the spans dataset's shortest window
+        check = by_name(alerts.desired(CFG, 42, "7", ENV), "p95 over budget: check job")["monitor"]["dataSources"][0]
+        self.assertEqual((check["aggregate"], check["query"]),
+                         ("p95(span.duration)", 'is_transaction:true transaction:"job:check"'))
 
     def test_github_issue_without_the_integration_is_refused(self):
         with self.assertRaisesRegex(ValueError, "GitHub integration is not installed"):
             alerts.desired(CFG, 1, None, ENV)
+
+    def test_a_frequency_sentry_does_not_take_is_refused(self):
+        rule = {**CFG["issue_alerts"][0], "frequency_min": 7}
+        with self.assertRaisesRegex(ValueError, "frequency_min"):
+            alerts.issue_alert(rule, 1, "7", CFG)
 
     def test_a_missing_project_variable_stops(self):
         with self.assertRaises(SystemExit):
@@ -107,38 +159,76 @@ class Sync(unittest.TestCase):
     def rules(self):
         return alerts.desired(CFG, 42, "7", ENV)
 
-    def test_check_reports_missing_rules_and_writes_nothing(self):
+    def objects(self):
+        return sum(2 if r["kind"] == "metric" else 1 for r in self.rules())
+
+    def test_check_reports_missing_alerts_and_monitors_and_writes_nothing(self):
         api, lines = FakeApi(), []
         drift = alerts.sync(api, self.rules(), apply=False, out=lines.append)
-        self.assertEqual(drift, len(self.rules()))
-        self.assertTrue(all(m == "GET" for m, _, _ in api.calls))
-        self.assertTrue(all(l.endswith(": missing") for l in lines))
+        self.assertEqual(drift, self.objects())
+        self.assertEqual(api.writes(), [])
+        self.assertTrue(all(l.endswith(": missing") for l in lines), lines)
+        self.assertFalse(any("alert-rules" in p or p.endswith("/rules/") for _, p, _ in api.calls))
 
-    def test_apply_creates_missing_and_updates_different_rules_by_name(self):
+    def test_apply_creates_the_alert_first_and_connects_its_monitor(self):
+        api = FakeApi()
+        alerts.sync(api, self.rules(), apply=True, out=lambda _: None)
+        writes = api.writes()
+        self.assertEqual(len(writes), self.objects())
+        self.assertTrue(all(m == "POST" for m, _, _ in writes))
+        i = next(i for i, (_, _, b) in enumerate(writes) if b["name"] == "p95 over budget: check job")
+        (_, alert_path, alert), (_, monitor_path, monitor) = writes[i], writes[i + 1]
+        self.assertEqual(alert_path, f"{ORG}workflows/")
+        self.assertEqual(monitor_path, f"{ORG}projects/nutrivo-worker/detectors/")
+        self.assertEqual(monitor["workflowIds"], [f"new-{api.calls.index(writes[i]) + 1}"])
+
+    def test_issue_alert_connects_each_named_projects_issue_stream(self):
+        api = FakeApi()
+        alerts.sync(api, self.rules(), apply=True, out=lambda _: None)
+        body = next(b for _, _, b in api.writes() if b["name"] == "New issue in production")
+        self.assertEqual(body["detectorIds"], ["111", "112", "113"])
+
+    def test_a_project_without_an_issue_stream_stops(self):
+        api = FakeApi()
+        api.monitors = STREAMS[:1]
+        with self.assertRaisesRegex(SystemExit, "no Issue Stream monitor"):
+            alerts.sync(api, self.rules(), apply=False, out=lambda _: None)
+
+    def test_apply_updates_by_name_and_leaves_up_to_date_ones_alone(self):
         rules = self.rules()
-        _, project, first = rules[0]
-        path = f"projects/nutrivo/{project}/rules/"
-        changed = {**first, "id": "99", "frequency": 5}
-        same_kind, same_project, same = next(r for r in rules if r[0] == "metric")
-        metric_path = "organizations/nutrivo/alert-rules/"
-        up_to_date = {**same, "id": "100", "triggers": [{**same["triggers"][0], "id": "t1"}]}
-        api = FakeApi({path: [changed], metric_path: [up_to_date]})
-        lines = []
+        issue = by_name(rules, "New issue in production")
+        changed = {**issue["alert"], "id": "90", "config": {"frequency": 5}}
+        metric = by_name(rules, "p95 over budget: board")
+        alert = {**metric["alert"], "id": "91", "detectorIds": ["92"],
+                 "actionFilters": [{**metric["alert"]["actionFilters"][0], "id": "f1"}]}
+        source = metric["monitor"]["dataSources"][0]
+        monitor = {**metric["monitor"], "id": "92", "projectId": "11", "workflowIds": ["91"],
+                   "dataSources": [{"id": "s1", "type": "snuba_query_subscription",
+                                    "queryObj": {"snubaQuery": {**source, "id": "q1"}}}]}
+        api, lines = FakeApi([changed, alert], [monitor]), []
         alerts.sync(api, rules, apply=True, out=lines.append)
-        writes = [(m, p) for m, p, _ in api.calls if m != "GET"]
-        self.assertIn(("PUT", f"{path}99/"), writes)
-        self.assertNotIn(("PUT", f"{metric_path}100/"), writes)
-        self.assertEqual(len(writes), len(rules) - 1)
-        self.assertIn(f"metric alert '{same['name']}': up to date", lines)
+        writes = [(m, p) for m, p, _ in api.writes()]
+        self.assertIn(("PUT", f"{ORG}workflows/90/"), writes)
+        self.assertNotIn(("PUT", f"{ORG}workflows/91/"), writes)
+        self.assertNotIn(("PUT", f"{ORG}detectors/92/"), writes)
+        self.assertEqual(len(writes), self.objects() - 2)
+        self.assertIn("metric monitor 'p95 over budget: board' (nutrivo-web): up to date", lines)
+        self.assertIn("metric alert 'p95 over budget: board': up to date", lines)
 
     def test_a_refused_write_stops(self):
         with self.assertRaises(SystemExit):
             alerts.sync(FakeApi(answer=400), self.rules(), apply=True, out=lambda _: None)
 
+    def test_a_full_page_stops_rather_than_duplicate(self):
+        api = FakeApi([{"id": str(i), "name": f"x{i}"} for i in range(alerts.PAGE)])
+        with self.assertRaisesRegex(SystemExit, "paging"):
+            alerts.sync(api, self.rules(), apply=False, out=lambda _: None)
+
     def test_differs_is_loose_about_ids_and_numbers(self):
         self.assertFalse(alerts.differs({"a": 42, "b": [1]}, {"a": "42", "b": [1.0], "extra": 1}))
         self.assertTrue(alerts.differs({"a": 42}, {"a": 43}))
         self.assertTrue(alerts.differs({"a": None}, {"a": "prod"}))
+        self.assertTrue(alerts.differs({"a": True}, {"a": False}))
 
 
 if __name__ == "__main__":
