@@ -156,3 +156,48 @@ export function linksFromForm(shape: string | null | undefined, form: { getAll(n
   }
   return { ok: true, links: null };
 }
+
+// ─── T-217 · a claim rule's labelled examples and min_confidence (issue 427) ───────────────────────────────────────────
+// The act prints a claim rule's question and criteria (extracted, T-213) but neither labelled examples nor a
+// confidence threshold: the accepting person enters both here (founder decision of 7 Dec 2026, option (a)), never a
+// model. min_confidence is prefilled with the founder-set default and can be changed per rule; below it the model's
+// answer is withheld, never passed. private.check_claim_judgement checks them again.
+export const DEFAULT_MIN_CONFIDENCE = 0.8;
+export const CLAIM_LABELS = ["permitted", "prohibited", "needs_evidence"] as const;
+
+export type ClaimExample = { lang: string; text: string; label: (typeof CLAIM_LABELS)[number] };
+export type Judgement = { min_confidence: number; examples: ClaimExample[] };
+
+/**
+ * The judgement params the person entered: `min_confidence`, and each example row's `example_lang.<row>`,
+ * `example_text.<row>` and `example_label.<row>`. Named per row, so a select left on its placeholder (which submits
+ * nothing) can never shift another row's value into this one. A row with no text and no label is ignored (its
+ * language is prefilled). Null for any shape but claim_judgement.
+ */
+export function judgementFromForm(shape: string | null | undefined,
+  form: { getAll(name: string): FormDataEntryValue[]; keys(): Iterable<string> }):
+  { ok: true; judgement: Judgement | null } | { ok: false; message: string } {
+  if (shape !== "claim_judgement") return { ok: true, judgement: null };
+  const value = (name: string) => { const v = form.getAll(name)[0]; return typeof v === "string" ? v.trim() : ""; };
+  const raw = value("min_confidence");
+  const mc = Number(raw);
+  if (raw === "" || !Number.isFinite(mc) || mc <= 0 || mc > 1) {
+    return { ok: false, message: "Refused: min_confidence is a number above 0 and at most 1." };
+  }
+  const rows: string[] = [];
+  for (const key of form.keys()) {
+    const m = /^example_(?:lang|text|label)\.([0-9]+)$/.exec(key);
+    if (m && !rows.includes(m[1])) rows.push(m[1]);
+  }
+  const examples: ClaimExample[] = [];
+  for (const [n, row] of rows.entries()) {
+    const lang = value(`example_lang.${row}`), text = value(`example_text.${row}`), lbl = value(`example_label.${row}`);
+    if (!text && !lbl) continue; // an added row left as it was (its language is prefilled)
+    if (!/^[a-z]{2}$/.test(lang) || !text || !(CLAIM_LABELS as readonly string[]).includes(lbl)) {
+      return { ok: false, message: `Refused: example ${n + 1} needs its printed language, the text as printed and a label.` };
+    }
+    examples.push({ lang, text, label: lbl as ClaimExample["label"] });
+  }
+  if (examples.length === 0) return { ok: false, message: "Refused: enter at least one labelled example." };
+  return { ok: true, judgement: { min_confidence: mc, examples } };
+}

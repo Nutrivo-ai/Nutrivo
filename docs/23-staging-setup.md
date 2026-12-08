@@ -125,4 +125,7 @@ the last step below is done, it keeps running on GitHub.
    schedule does. To go back to GitHub, set `LOAD_RUNNER` to anything else or run with `load_runner` = `github`.
 
 `staging-load` deploys the cron job's latest `main` commit, starts a one-off job of it with `RENDER_API_KEY` (§3), and
-reads the report back from the job's logs: no new secret, bucket or vendor.
+reads the report back from the job's logs: no new secret, bucket or vendor. When its image fails to build, the last 200
+lines of the build log are printed in the `staging-load` job log and LOAD.md says "Not measured"; the full log is in
+Render → `nutrivo-load-staging` → Events → the failed deploy (#479). A build that fails in seconds is most likely a
+setting of the hand-made service that differs from step 1 (Dockerfile path, context, branch).
