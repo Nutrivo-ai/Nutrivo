@@ -51,6 +51,7 @@ names, and tell me exactly what you need from me at each one. Report after every
 | G7 Deploy environments | T-010 and T-1101 | Approve the first staging and production deployments: the owner sets the switches in docs/22 §4 |
 | G8 Stripe live | T-705 | Switch Stripe to live once test mode is proven |
 | G9 Launch | T-1107 | Sign the launch review (docs/21-launch-criteria.md) |
+| G10 Assistant beta | T-1218 | Sign the assistant beta gate (D-44): your gate tests and eval pass rate, the security and AI Act review, the kill switch; after G9 |
 
 ## Several developers at once
 Every developer, person or Claude Code session, runs `make next LANE=<lane>` to claim the next ready task. The claim
