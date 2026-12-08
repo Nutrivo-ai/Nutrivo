@@ -282,6 +282,18 @@ def test_the_runner_judges_character_height_fixtures():
         ("tall", "matched"), ("short", "matched"), ("ocr", "matched"), ("outlined", "matched")]
 
 
+def test_units_are_compared_exactly_with_only_listed_spellings_alike():
+    """Audit finding 6 (founder decision on #38, 8 Dec 2026): mg and Mg are different units, so a limit in one never
+    judges an amount in the other; only the listed spellings of one unit (l/L, ml/mL, µ/μ) count as the same."""
+    from nutrivo_worker.engine.quantitative import _same_unit
+    p = panel("sv", line("x"))
+    r = additive_rule("within_max_content")
+    assert check(p, [r], facts=formula(10, "Mg/kg", max_content={"value": 25, "unit": "mg/kg"})) \
+        .findings[0]["reason_code"] == "data_missing"
+    assert _same_unit("ml", "mL") and _same_unit("l", "L") and _same_unit("µg", "μg") and _same_unit("mg ", "mg")
+    assert not _same_unit("mg", "Mg") and not _same_unit("m", "M") and not _same_unit("mg", "MG")
+
+
 def test_D04_must_1_a_malformed_band_limit_is_withheld_evaluator_error_never_an_open_end():
     """[D04.must.1] Audit 30 Nov 2026: a band end that is present but not a number (the string "100", a bool) was read
     as an open end, so a 50 g product matched a 100-200 g band and passed. Only an absent or null end is open; any
