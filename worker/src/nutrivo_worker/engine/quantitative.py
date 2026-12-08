@@ -29,7 +29,7 @@ import datetime as dt
 from typing import Any
 
 from ..errors import SafeError
-from .core import DATA_MISSING, RuleContext, RuleResult, TextLine, evaluator, find_printed, normalise
+from .core import DATA_MISSING, RuleContext, RuleResult, TextLine, contains_term, evaluator, find_printed, normalise
 
 NO_TRUE_SCALE = "no_true_scale"
 HEIGHT_DEFINITIONS = {"x_height": "x_height_mm", "cap_height": "cap_height_mm", "figure_height": None}
@@ -109,7 +109,7 @@ def _band(bands: Any, quantity: dict[str, Any] | None) -> dict[str, Any] | None:
 
 def _targets(ctx: RuleContext, wordings: list[str]) -> list[TextLine]:
     wanted = [normalise(w) for w in wordings if w and w.strip()]
-    return [line for line in ctx.panel.lines if any(w in normalise(line.text) for w in wanted)]
+    return [line for line in ctx.panel.lines if any(contains_term(normalise(line.text), w) for w in wanted)]
 
 
 @evaluator("character_height")
