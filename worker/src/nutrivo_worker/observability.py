@@ -1,6 +1,7 @@
 """Sentry (errors, traces, cron check-ins) and Langfuse (one trace per job that calls a model) for the worker (docs/17).
 
-Sentry never receives customer text: `send_default_pii` is off, local variables are not captured, and `scrub`
+Sentry never receives customer text: `DATA_COLLECTION` collects no user info, bodies, cookies, model prompts or outputs
+or frame variables (sentry-sdk 3 has no `send_default_pii`), and `scrub`
 redacts the message of every exception that is not a SafeError, plus emails and token-like strings anywhere.
 Langfuse is reached only through its current Python SDK, which exports OpenTelemetry spans to
 /api/public/otel/v1/traces; nothing here calls the retired v3 ingestion or trace endpoints."""

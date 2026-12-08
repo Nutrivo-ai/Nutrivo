@@ -174,6 +174,15 @@ def test_check_ins_pass_through_the_scrubber(sentry):
     assert "bob@example.com" not in sent and obs.REDACTED in sent
 
 
+
+def test_a_list_of_strings_is_a_span_attribute(sentry):
+    """extraction/engine.py sets failure_codes (a list of str) on its span; 3.x attributes keep homogeneous arrays."""
+    with obs.transaction("job", "job:extract"), obs.span("extraction.run", "artwork") as s:
+        s.set_attribute("failure_codes", ["rasterised", "unreadable"])
+    sentry_sdk.flush()
+    child = next(x for x in sentry.spans() if not x["is_segment"])
+    assert child["attributes"]["failure_codes"]["value"] == ["rasterised", "unreadable"]
+
 def test_heartbeat_and_reaper_check_ins(sentry):
     obs.heartbeat()
     with obs.reaper_checkin():
