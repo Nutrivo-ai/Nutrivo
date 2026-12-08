@@ -1404,6 +1404,9 @@ isOneToOne: false
 "record_stripe_event":
 { Args: { "p_event": Json }; Returns: Json
                            },
+"refresh_expired_registrations":
+{ Args: { "p_ref": string }; Returns: Json
+                           },
 "register_artwork":
 { Args: { "p_file_name"?: string,"p_mime"?: string,"p_product": string,"p_sha256": string,"p_storage_path": string }; Returns: string
                            },

@@ -51,6 +51,12 @@ monitors:
     worker_config: RATE_PURGE_CONFIG
     schedule: "53 2 * * *"
     project: worker
+  - slug: registration-refresh
+    source: pg_cron
+    job: registration-refresh
+    worker_config: REGISTRATION_REFRESH_CONFIG
+    schedule: "47 5 * * *"
+    project: worker
   - slug: alert-sweep
     source: pg_cron
     job: alert-sweep
