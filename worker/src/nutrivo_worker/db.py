@@ -359,6 +359,10 @@ class PgStore:
     def purge_rate_counters(self, ref: str) -> dict[str, int]:
         return self.conn.execute("select app.purge_rate_counters(%s) as r", (ref,)).fetchone()["r"]
 
+    # ── registration_refresh (audit finding 1, #38) ─────────────────────────────────────────────────────────────
+    def refresh_expired_registrations(self, ref: str) -> dict[str, int]:
+        return self.conn.execute("select app.refresh_expired_registrations(%s) as r", (ref,)).fetchone()["r"]
+
     # ── expiry_reminders (T-803, H04) ───────────────────────────────────────────────────────────────────────
     def queue_expiry_reminders(self, ref: str) -> dict[str, int]:
         return self.conn.execute("select app.queue_expiry_reminders(%s) as r", (ref,)).fetchone()["r"]

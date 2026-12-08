@@ -198,3 +198,65 @@ def test_model_calls_are_generations_inside_the_job_trace(prompts, tmp_path):
         assert len(store.model_calls) == 1
     finally:
         obs.init_langfuse(Settings())
+
+
+SECRETS = ("SECRET-LABEL-TEXT", "SECRET-ANSWER", "SECRET-OFFICIAL-TEXT")
+
+
+def _exported_text(exporter) -> tuple[list[str], str]:
+    spans = exporter.get_finished_spans()
+    keys = [k for sp in spans for k in sp.attributes]
+    return keys, " ".join(f"{k}={v}" for sp in spans for k, v in sp.attributes.items())
+
+
+@pytest.mark.parametrize("purpose", ["claim_judgement", "classification", "extraction_primary", "triage"])
+def test_no_langfuse_generation_or_trace_contains_input_or_output_text(prompts, tmp_path, purpose):
+    """Founder, 8 Dec 2026 (sub-processor list): Langfuse receives ids, model, prompt version, input hash, token counts,
+    latency and size per model call, never the panel or label text, the model's output, names or emails, for every
+    purpose (official texts too); app.model_calls in Frankfurt keeps the full output. Fails if any exported span of
+    the job's trace carries an input or output attribute or any of the call's text."""
+    (prompts / f"{purpose}.v1.md").write_text(f"purpose: {purpose}\nmodel class: x\nowner: test\n---\nAnswer.\n")
+    exporter = InMemorySpanExporter()
+    obs.init_langfuse(Settings(langfuse_public_key=f"pk-lf-nocontent-{purpose}", langfuse_secret_key="sk-lf-x"),
+                      span_exporter=exporter)
+    try:
+        m = make(prompts, tmp_path, providers=[FakeProvider(text='{"answer": "SECRET-ANSWER"}')])
+        store = FakeStore()
+        msg = store.add("j10", kind="check")
+        reg = Registry()
+        inputs = {"claim": "Kattmat SECRET-LABEL-TEXT hjälper", "source": "SECRET-OFFICIAL-TEXT",
+                  "person": "anna@example.com"}
+        reg.register("check")(lambda job, ctx: m.call(purpose, "v1", inputs, Answer, store=ctx.store))
+        assert process_message(store, reg, msg, Settings()) == "succeeded"
+        obs.langfuse().flush()
+        keys, text = _exported_text(exporter)
+        assert keys, "the job's trace was exported"
+        assert not [k for k in keys if obs.is_content_attribute(k)]               # no input or output attribute
+        assert not [x for x in (*SECRETS, "anna@example.com", "Kattmat") if x in text]
+        call = store.model_calls[0]
+        for kept in (call["model_id"], call["input_hash"], "input_chars", "output_chars"):
+            assert kept in text                                                    # model, hash and size remain
+        assert call["output"] == {"answer": "SECRET-ANSWER"}                        # the full output stays in Frankfurt
+    finally:
+        obs.init_langfuse(Settings())
+
+
+def test_the_export_mask_strips_input_and_output_from_any_span():
+    """A span from any other code path (an evaluation, content operations, a later change) that sets input or output
+    still reaches Langfuse without them: the client strips them at export."""
+    exporter = InMemorySpanExporter()
+    lf = obs.init_langfuse(Settings(langfuse_public_key="pk-lf-strip", langfuse_secret_key="sk-lf-strip"),
+                           span_exporter=exporter)
+    try:
+        with lf.start_as_current_observation(name="any", as_type="span", input={"t": "SECRET-LABEL-TEXT"}) as span:
+            with span.start_as_current_observation(name="gen", as_type="generation",
+                                                   input="SECRET-LABEL-TEXT") as gen:
+                gen.update(output="SECRET-ANSWER")
+            span.update(output="SECRET-ANSWER")
+        lf.flush()
+        keys, text = _exported_text(exporter)
+        assert {"any", "gen"} <= {sp.name for sp in exporter.get_finished_spans()}
+        assert not [k for k in keys if obs.is_content_attribute(k)]
+        assert "SECRET" not in text and "nutrivo.content_stripped=True" in text
+    finally:
+        obs.init_langfuse(Settings())

@@ -282,6 +282,19 @@ def test_the_runner_judges_character_height_fixtures():
         ("tall", "matched"), ("short", "matched"), ("ocr", "matched"), ("outlined", "matched")]
 
 
+def test_a_term_counts_as_printed_only_as_whole_words():
+    """Audit finding 5 (founder decision on #38, 8 Dec 2026): a required term inside a longer word is not printed,
+    so it can never pass a mandatory particular; punctuation, hyphens and spaces are boundaries, and a term may run
+    across lines joined by one space."""
+    from nutrivo_worker.engine.core import find_printed
+    assert find_printed(panel("de", line("Ergänzungsfuttermittel für Katzen")), ["Futtermittel"]) == (False, None)
+    hit = line("Zusammensetzung: Huhn 40 %", i=1)
+    assert find_printed(panel("de", hit), ["Zusammensetzung"]) == (True, hit)
+    assert find_printed(panel("de", line("Ergänzungs-Futtermittel")), ["Futtermittel"])[0] is True
+    assert find_printed(panel("sv", line("Bäst före"), line("slutet av", i=1)), ["före slutet"]) == (True, None)
+    assert find_printed(panel("sv", line("2fett")), ["fett"])[0] is False
+
+
 def test_units_are_compared_exactly_with_only_listed_spellings_alike():
     """Audit finding 6 (founder decision on #38, 8 Dec 2026): mg and Mg are different units, so a limit in one never
     judges an amount in the other; only the listed spellings of one unit (l/L, ml/mL, µ/μ) count as the same."""

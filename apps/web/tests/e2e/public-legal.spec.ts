@@ -48,7 +48,7 @@ for (const r of ROUTES) {
       expect(status).toBe(200);
       await expect(page).toHaveTitle(new RegExp(`^${r.title}`));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(r.title);
-      await expect(page.getByTestId("legal-contact")).toContainText("Version 2.3 · 8 December 2026");
+      await expect(page.getByTestId("legal-contact")).toContainText("Version 2.5 · 8 December 2026");
       const nav = page.locator('nav[aria-label="Legal documents"] a');
       await expect(nav).toHaveText(ROUTES.map((x) => x.tab));
       const current = page.locator('nav[aria-label="Legal documents"] a[aria-current="page"]');
@@ -73,7 +73,7 @@ for (const r of ROUTES) {
       for (const phrase of INVENTED) expect(text, phrase).not.toContain(phrase);
       // Our own hosting is Frankfurt (D-02): no statement of where the service is hosted names Ireland. Where a model
       // call or a sub-processor may run is stated as such (DPA 6.2 lists the AWS EU inference Regions, the
-      // sub-processor list puts Langfuse in Ireland, D-17), never in a hosting statement or a Supabase, Vercel or
+      // sub-processor list says Langfuse is hosted in the EU but may process outside it, D-17), never in a hosting statement or a Supabase, Vercel or
       // Render row.
       for (const p of await page.locator('main p:not([role="cell"])').allInnerTexts()) {
         if (/hosted|[Hh]osting/.test(p)) expect(p, p).not.toMatch(/Ireland|eu-west-1/);

@@ -23,7 +23,7 @@ describe("Legal 2.0 documents", () => {
   });
 
   it.each(LEGAL_ORDER)("%s carries version 2.3 of 8 December 2026", (key) => {
-    expect(LEGAL_VERSION).toBe("Version 2.3 · 8 December 2026");
+    expect(LEGAL_VERSION).toBe("Version 2.5 · 8 December 2026");
     expect(LEGAL_DOCS[key].version).toBe(LEGAL_VERSION);
     expect(LEGAL_DOCS[key].kicker).toContain(LEGAL_VERSION);
   });
