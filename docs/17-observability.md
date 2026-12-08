@@ -38,6 +38,7 @@ Every failure is seen within minutes, every model call can be explained later, a
   | `dunning` | pg_cron `dunning` (T-704) | 07:41 daily | worker |
   | `expiry-reminders` | pg_cron `expiry-reminders` (T-803) | 06:23 daily | worker |
   | `rate-counter-purge` | pg_cron `rate-counter-purge` → `rate_purge` job, deletes RPC rate counters older than two days (T-1103) | 02:53 daily | worker |
+  | `registration-refresh` | pg_cron `registration-refresh` → `registration_refresh` job: marks registrations whose expiry date has passed as expired, so they never display Clear (audit finding 1, #38) | 05:47 daily | worker |
   | `alert-sweep` | pg_cron `alert-sweep` → `diff_fanout` sweep (J03, T-901) | 07:23 daily | worker |
   | `synthetic-smoke-prod` | workflow `synthetic.yml`, once `SYNTHETIC_ENABLED` (docs/22 §4) | every 15 min, margin 30 min; an issue after 2 missed or failed runs in a row, because GitHub often starts a `*/15` schedule 10–30 minutes late or drops a run | web |
   | `nightly-staging` | workflow `nightly.yml`, its last job: ok only when the acceptance and load jobs passed; once `STAGING_DEPLOY_ENABLED` | 02:00 daily, margin 19 h (GitHub starts it 7.5–10 h late, then both jobs run in turn for up to about 8 h 40 min at worst, each including up to 130 min waiting for earlier staging deploys); a failed night still reports at once, but a night that never runs surfaces only at 21:00 UTC | web |
