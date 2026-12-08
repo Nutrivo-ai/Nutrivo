@@ -36,7 +36,8 @@
   - It requeues jobs `running` past the lease with a fresh message; a job with no attempts left becomes `failed`
     instead.
   - It warns Sentry when a reaped job has run at least twice.
-  - Whether it should move to pg_cron (a db-lane change) is open on issue #17.
+  - Whether it should move to pg_cron (a db-lane change) was raised on issue #17 (T-008, closed) and is not
+    planned; a db-lane task can propose it.
 
 ## Rules that make this work
 - **Idempotency.** Every job is keyed and every write is idempotent; unique constraints make repeated effects
