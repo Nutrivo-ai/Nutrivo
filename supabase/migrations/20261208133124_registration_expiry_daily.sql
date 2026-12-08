@@ -38,6 +38,12 @@ begin
                                    order by r.created_at desc, r.id desc limit 1) latest
                     where latest.expires_at is not null and latest.expires_at < current_date)
   loop
+    -- Lock the market first, so a renewal recorded meanwhile is either seen here or waits for this transaction; a
+    -- market no longer registered (renewed, or changed since the scan) is left alone.
+    perform 1 from app.product_nodes
+      where product_id = v_row.product_id and node_id = v_row.node_id and registration_state = 'registered'
+      for update;
+    continue when not found;
     if private.refresh_registration_state(v_row.product_id, v_row.node_id) = 'expired' then
       v_n := v_n + 1;
       -- Audited like app.record_registration, so a market that turns Blocked overnight says why.
