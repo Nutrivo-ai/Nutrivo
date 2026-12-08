@@ -216,7 +216,8 @@ target × source. It never writes a rule.
   holds either. /admin prefills `min_confidence` with **0.80**, the founder-set default, which the person can change
   per rule. The examples are kept apart from the evaluation sets in `worker/evals/claims/`, so the harness score stays
   honest. A version without both (accepted before T-217) is refused (`RuleSpecInvalid`): the harness exits 2, and in a
-  check the rule is withheld `evaluator_error` (reported to Sentry), never Clear, with no model call. A panel language
+  check the rule is withheld `claim_not_evaluated`, never Clear, with no model call (params that are present but
+  malformed are a fault: withheld `evaluator_error`, reported to Sentry). A panel language
   with no example of its own is withheld `claim_not_evaluated` (and fails the harness with `no_examples`). With both, the
   rule is still withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
 - **Additive rules (T-212).** An `additive_condition` target is extracted from its act's named units like any other,

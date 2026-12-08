@@ -35,18 +35,18 @@ export function ClaimJudgementFields({ shape, lang }: { shape: string | null; la
           <div key={id} data-example-row className="grid grid-cols-1 md:grid-cols-[160px_minmax(0,1fr)_160px_auto] gap-[8px] items-end">
             <label className="text-[13px]">
               <span className={caption}>Example {i + 1} · printed language</span>
-              <select name="example_lang" required defaultValue={lang ?? ""} className={field}>
+              <select name="example_lang" required={i === 0} defaultValue={lang ?? ""} className={field}>
                 <option value="" disabled>Choose</option>
                 {LANGUAGES.map((l) => <option key={l} value={l}>{l} · {languageName(l)}</option>)}
               </select>
             </label>
             <label className="text-[13px]">
               <span className={caption}>Text exactly as printed</span>
-              <input name="example_text" required className={field} />
+              <input name="example_text" required={i === 0} className={field} />
             </label>
             <label className="text-[13px]">
               <span className={caption}>Label</span>
-              <select name="example_label" required defaultValue="" className={field}>
+              <select name="example_label" required={i === 0} defaultValue="" className={field}>
                 <option value="" disabled>Choose</option>
                 {CLAIM_LABELS.map((l) => <option key={l} value={l}>{label(l)}</option>)}
               </select>

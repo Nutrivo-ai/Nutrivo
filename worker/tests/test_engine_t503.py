@@ -213,21 +213,23 @@ def test_D04_fail_2_claim_judgement_with_no_provider_is_withheld_model_unavailab
 EXTRACTED = {"question": PARAMS["question"], "criteria": PARAMS["criteria"]}
 
 
-@pytest.mark.parametrize("params", [
-    EXTRACTED,                                                   # accepted from the extraction alone
-    {**EXTRACTED, "min_confidence": 0.8},                        # no examples
-    {**EXTRACTED, "examples": PARAMS["examples"]},               # no min_confidence
-    {**EXTRACTED, "min_confidence": 0.8, "examples": []},
-    {**EXTRACTED, "min_confidence": 0.8, "examples": [{"text": "Blå testkula", "label": "prohibited"}]},
+@pytest.mark.parametrize(("params", "reason"), [
+    (EXTRACTED, CLAIM_NOT_EVALUATED),                                    # accepted from the extraction alone
+    ({**EXTRACTED, "min_confidence": 0.8}, CLAIM_NOT_EVALUATED),         # no examples
+    ({**EXTRACTED, "examples": PARAMS["examples"]}, CLAIM_NOT_EVALUATED),  # no min_confidence
+    ({**EXTRACTED, "min_confidence": 0.8, "examples": []}, CLAIM_NOT_EVALUATED),
+    # Present but malformed is a fault, not a known state: evaluator_error, reported.
+    ({**EXTRACTED, "min_confidence": 0.8, "examples": [{"text": "Blå testkula", "label": "prohibited"}]},
+     "evaluator_error"),
 ], ids=["extraction-only", "no-examples", "no-min-confidence", "empty-examples", "example-without-language"])
 def test_D04_must_1_T217_a_version_without_a_persons_examples_and_min_confidence_is_withheld_never_clear(tmp_path,
-                                                                                                        params):
+                                                                                                        params, reason):
     """[D04.must.1] No rule, no verdict: without both, the claim rule is withheld and no model is called, even with
     a harness pass record."""
     model = ScriptedModel({"Testkula": answer("permitted")})
     res, store = check(tmp_path, panel("sv", "Testkula"), model, rules=[rule(params)])
     assert res.withheld == [KEY] and res.passed == [] and res.label_state == "not_assessed"
-    assert res.findings[0]["provenance"] == "not_assessed" and res.findings[0]["reason_code"]
+    assert res.findings[0]["provenance"] == "not_assessed" and res.findings[0]["reason_code"] == reason
     assert model.calls == [] and store.model_calls == []
 
 

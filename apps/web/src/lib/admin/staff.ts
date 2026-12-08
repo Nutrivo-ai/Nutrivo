@@ -170,7 +170,7 @@ export type Judgement = { min_confidence: number; examples: ClaimExample[] };
 
 /**
  * The judgement params the person entered: `min_confidence`, and parallel `example_lang`, `example_text` and
- * `example_label` rows (a fully empty row is ignored). Null for any shape but claim_judgement.
+ * `example_label` rows (a row with no text and no label is ignored). Null for any shape but claim_judgement.
  */
 export function judgementFromForm(shape: string | null | undefined, form: { getAll(name: string): FormDataEntryValue[] }):
   { ok: true; judgement: Judgement | null } | { ok: false; message: string } {
@@ -185,7 +185,7 @@ export function judgementFromForm(shape: string | null | undefined, form: { getA
   const examples: ClaimExample[] = [];
   for (let i = 0; i < Math.max(langs.length, texts.length, labels.length); i++) {
     const lang = (langs[i] ?? "").trim(), text = (texts[i] ?? "").trim(), lbl = (labels[i] ?? "").trim();
-    if (!lang && !text && !lbl) continue;
+    if (!text && !lbl) continue; // an added row left as it was (its language is prefilled)
     if (!/^[a-z]{2}$/.test(lang) || !text || !(CLAIM_LABELS as readonly string[]).includes(lbl)) {
       return { ok: false, message: `Refused: example ${i + 1} needs its printed language, the text as printed and a label.` };
     }

@@ -201,7 +201,7 @@ describe("[T-217] a claim rule's examples and min_confidence come from the accep
 
   it("[K02.main] reads min_confidence and the labelled examples per printed language", () => {
     const form = rows([["min_confidence", "0.85"], ...example("sv", " Syntetiskt påstående ", "permitted"),
-      ...example("", "", ""), ...example("de", "Synthetische Angabe", "needs_evidence")]);
+      ...example("sv", "", ""), ...example("de", "Synthetische Angabe", "needs_evidence")]);
     expect(judgementFromForm("claim_judgement", form)).toEqual({
       ok: true,
       judgement: { min_confidence: 0.85, examples: [
