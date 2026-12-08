@@ -30,7 +30,7 @@ declare v_row record; v_n int := 0;
 begin
   perform private.require_service();
   for v_row in
-    select pn.product_id, pn.node_id
+    select pn.workspace_id, pn.product_id, pn.node_id
       from app.product_nodes pn
      where pn.registration_state = 'registered'
        and exists (select 1 from (select r.expires_at from app.registrations r
@@ -40,6 +40,11 @@ begin
   loop
     if private.refresh_registration_state(v_row.product_id, v_row.node_id) = 'expired' then
       v_n := v_n + 1;
+      -- Audited like app.record_registration, so a market that turns Blocked overnight says why.
+      perform private.write_audit(v_row.workspace_id, 'registration.expired', 'product', v_row.product_id::text,
+                                  jsonb_build_object('registration_state', 'registered'),
+                                  jsonb_build_object('registration_state', 'expired', 'node', v_row.node_id,
+                                                     'job_ref', p_ref));
     end if;
   end loop;
   return jsonb_build_object('expired', v_n);
