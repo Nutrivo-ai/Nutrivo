@@ -27,6 +27,12 @@ A rule's params come from two places:
   `scope` and `match` modes. The accepting person adds them when accepting a candidate, or later as a new `editorial`
   version. Neither an extraction nor a model ever supplies a link.
 
+**Terms are frozen at release (audit finding 4, founder decision on #38, 8 Dec 2026).** Releasing a ruleset snapshots
+every accepted term entry pinned to no ruleset into `ref.ruleset_terms` (marker `ref.ruleset_term_snapshots`, both
+insert-only), in the release's own transaction. A released ruleset reads the entries pinned to it, else its snapshot,
+never the live register, so a term accepted later never changes what it matches; drafts read the live accepted entries
+pinned to none (what their fixture run judges). A ruleset released before snapshots existed reads as before.
+
 Printed text is judged only through the linked register entries for the panel's own language. The engine does not
 read a flat `alternatives` list. A rule without its links is withheld `data_missing`. A node × domain cannot be
 Complete while a member's linked key has no accepted entry in one of the node's languages (P0048). The engine (T-210)

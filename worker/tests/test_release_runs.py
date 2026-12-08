@@ -261,6 +261,26 @@ def test_pg_a_recorded_draft_run_opens_the_release_gate(pg):
         raise psycopg.Rollback()
 
 
+def test_pg_a_released_ruleset_reads_its_term_snapshot_never_terms_accepted_later(pg):
+    """Audit finding 4 (founder decision on #38, 8 Dec 2026): the release snapshots the accepted term register, so a
+    term accepted afterwards changes nothing for that ruleset, while drafts still read the live register."""
+    with pg.transaction():
+        _synthetic_draft(pg)
+        _run_and_record(pg)
+        pg.execute("select app.release_ruleset(%s)", (DRAFT,))
+        snap = pg.execute("select entries from ref.ruleset_term_snapshots where ruleset_version = %s",
+                          (DRAFT,)).fetchone()
+        assert snap is not None and snap["entries"] >= 1
+        assert fr.accepted_terms(pg, DRAFT)[("test_t210_batch", "sv")] == ["Testparti"]
+        pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status)
+                      values ('test_t210_batch', 'sv', 'Senare testparti', 'heading', 'synthetic', 'accepted')""")
+        assert fr.accepted_terms(pg, DRAFT)[("test_t210_batch", "sv")] == ["Testparti"]          # released: frozen
+        assert "Senare testparti" in fr.accepted_terms(pg, "2026.92-next")[("test_t210_batch", "sv")]  # a draft: live
+        with pytest.raises(psycopg.Error):
+            pg.execute("delete from ref.ruleset_terms where ruleset_version = %s", (DRAFT,))
+        raise psycopg.Rollback()
+
+
 def test_pg_a_fixture_corrected_after_the_run_closes_the_gate(pg):
     with pg.transaction():
         _synthetic_draft(pg)
