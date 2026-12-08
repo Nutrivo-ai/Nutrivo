@@ -49,6 +49,8 @@ MIN_CASES = 50
 MIN_KAPPA = 0.8
 _LANG = re.compile(r"^[a-z]{2}$")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# Optional provenance of a case's text (labelling kit, #427). Whether drafted texts count toward the threshold is open.
+TEXT_ORIGINS = ("printed_on_pack", "written_by_person", "model_drafted_candidate")
 # Langfuse ids derived from names, so a rerun of the same case upserts instead of duplicating.
 _NAMESPACE = uuid.UUID("6f1c2a3e-5b0d-4e8a-9c71-2d5e0b9a4f10")
 
@@ -123,7 +125,7 @@ def load_cases(path: Path, *, synthetic: bool) -> list[Case]:
         if not isinstance(row, dict):
             raise EvalSetInvalid(f"{where}: not an object")
         unknown = set(row) - {"id", "text", "label", "rule_key", "labelled_by", "source", "synthetic", "lang",
-                              "note", "reason", "labelled_on"}
+                              "note", "reason", "labelled_on", "text_origin"}
         if unknown:
             raise EvalSetInvalid(f"{where}: unknown fields {sorted(unknown)}")
         for key in ("id", "text", "label", "rule_key"):
@@ -140,6 +142,8 @@ def load_cases(path: Path, *, synthetic: bool) -> list[Case]:
             for key in ("labelled_by", "source"):
                 if not isinstance(row.get(key), str) or not row[key].strip():
                     raise EvalSetInvalid(f"{where}: a human-labelled case needs {key}")
+        if row.get("text_origin", "model_drafted_candidate") not in TEXT_ORIGINS:
+            raise EvalSetInvalid(f"{where}: text_origin must be one of {', '.join(TEXT_ORIGINS)}")
         for key in ("reason", "labelled_on", "note"):
             if key in row and not isinstance(row[key], str):
                 raise EvalSetInvalid(f"{where}: {key} must be text")

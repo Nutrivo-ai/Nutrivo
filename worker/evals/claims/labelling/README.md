@@ -14,6 +14,12 @@ stage, superlatives and others.
   about. It does not say how risky the statement is or how it should be judged.
 - They are only a starting point. Edit a text, delete a row or add your own real or realistic claims. A new row gets
   the next free id (`sv-0041`, …), and an id is never reused for a different text.
+- Set `text_origin` on every row you keep:
+  - `printed_on_pack` for a claim copied from a real pack;
+  - `written_by_person` for one you wrote;
+  - leave `model_drafted_candidate_unlabelled` on a drafted candidate, even after you label it.
+
+  The set records it as `model_drafted_candidate`, so a report can tell drafted texts from printed ones.
 
 **Coverage.** The harness threshold needs **at least 50 cases per language** (docs/07). 40 candidates are not enough
 on their own: add at least 10 claims per language, more if you drop some.
@@ -49,9 +55,10 @@ It **refuses the whole sheet and writes nothing** if any row:
 - is partly filled in;
 - uses another label word;
 - has a date that is not `YYYY-MM-DD`;
-- names a model or tool as the labeller;
+- names a model or tool as the labeller (a safeguard against slips, not proof the labeller is a person);
+- has no known `text_origin`;
 - is in a different language from the sheet;
-- repeats a text.
+- repeats a text or an id.
 
 It also refuses a sheet where no row has been labelled yet.
 

@@ -23,6 +23,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import re
 import sys
 import tempfile
@@ -34,7 +35,12 @@ from nutrivo_worker.evals.claims import EvalSetInvalid, load_cases
 SHEET_LABELS = {"allowed": "permitted", "not_allowed": "prohibited", "needs_evidence": "needs_evidence"}
 COLUMNS = ("id", "rule_key", "lang", "theme", "text", "text_origin", "label", "reason", "labelled_by", "labelled_on",
            "source", "note")
-REQUIRED_COLUMNS = ("id", "rule_key", "lang", "text", "label", "reason", "labelled_by", "labelled_on", "source")
+REQUIRED_COLUMNS = ("id", "rule_key", "lang", "text", "text_origin", "label", "reason", "labelled_by", "labelled_on", "source")
+# Where a case's text came from, carried into the set so a report can tell drafted texts from printed ones. A
+# shipped candidate says "_unlabelled" until a person labels it; the set records only that it was model-drafted.
+TEXT_ORIGINS = {"model_drafted_candidate_unlabelled": "model_drafted_candidate",
+                "model_drafted_candidate": "model_drafted_candidate",
+                "printed_on_pack": "printed_on_pack", "written_by_person": "written_by_person"}
 # What a person fills in. All empty: not labelled yet. Some empty: refused.
 PERSON_FIELDS = ("label", "reason", "labelled_by", "labelled_on", "source")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -88,13 +94,16 @@ def convert(rows: list[dict[str, str]], lang: str) -> Result:
         if row.get("lang") and row["lang"] != lang:
             out.errors.append(f"{where}: lang '{row['lang']}' differs from the sheet's language '{lang}'")
             continue
+        if row.get("text_origin") not in TEXT_ORIGINS:
+            out.errors.append(f"{where}: text_origin must be one of {', '.join(TEXT_ORIGINS)}")
+            continue
         for key in ("id", "rule_key", "text"):
             if not row.get(key):
                 out.errors.append(f"{where}: {key} is required")
                 break
         else:
             case = {"id": row["id"], "rule_key": row["rule_key"], "lang": lang, "text": row["text"],
-                    "label": SHEET_LABELS[row["label"]], "reason": row["reason"],
+                    "text_origin": TEXT_ORIGINS[row["text_origin"]], "label": SHEET_LABELS[row["label"]], "reason": row["reason"],
                     "labelled_by": row["labelled_by"], "labelled_on": row["labelled_on"], "source": row["source"]}
             if row.get("note"):
                 case["note"] = row["note"]
@@ -103,13 +112,14 @@ def convert(rows: list[dict[str, str]], lang: str) -> Result:
 
 
 def write_checked(rows: list[dict], out: Path) -> None:
-    """Write to a temporary file, read it back with the harness's loader, then move it into place."""
+    """Write to a temporary file beside the target, read it back with the harness's loader, then replace the target
+    atomically, so an interrupted run leaves the earlier set intact."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         staged = Path(tmp) / out.name
         staged.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
         load_cases(staged, synthetic=False)  # raises EvalSetInvalid; nothing is moved
-        out.write_text(staged.read_text(encoding="utf-8"), encoding="utf-8")
+        os.replace(staged, out)
 
 
 def main(argv: list[str] | None = None) -> int:

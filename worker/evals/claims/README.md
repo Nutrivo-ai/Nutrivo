@@ -26,10 +26,15 @@ One JSONL file per language, named by its two-letter code: `sv.jsonl`, `da.jsonl
 | `labelled_by` | yes | The person who labelled it. Never a model or tool. |
 | `labelled_on` | no to the harness, yes from the sheet | The date of the label, `YYYY-MM-DD`; checked when present. |
 | `source` | yes | The source note: the stored official source or accepted content the label rests on. |
+| `text_origin` | no to the harness, yes from the sheet | Where the text came from: `printed_on_pack`, `written_by_person` or `model_drafted_candidate`. |
 | `note` | no | Anything else the labeller wants kept. |
 
-The harness refuses any other field. It reads `reason`, `labelled_on` and `note` for the record only: it never sends
+The harness refuses any other field. It reads `reason`, `labelled_on`, `text_origin` and `note` for the record only: it never sends
 them to the model and never sends the labeller's name to Langfuse (docs/17).
+
+**Open (founder):** should cases whose text is `model_drafted_candidate` count toward the 50 cases and κ? A model scored
+on texts drafted by a model may score higher than it would on real printed claims. Until a founder decides, the
+harness scores them like any other case. The field is recorded so they can be told apart later.
 
 - Labels come from people only. `labelled_by` and `source` are required, or the harness refuses the whole file.
   Never label from memory (CLAUDE.md 7).

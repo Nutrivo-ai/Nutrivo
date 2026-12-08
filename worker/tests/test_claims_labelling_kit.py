@@ -4,6 +4,7 @@ labels are a person's (CLAUDE.md 6 and 7)."""
 import csv
 import importlib.util
 import json
+import re
 import sys
 
 import pytest
@@ -37,22 +38,31 @@ def write_sheet(path, rows, delimiter=","):
     return path
 
 
+# Properties of the shipped sheets, not their state today: a person labelling or extending them must keep CI green.
 @pytest.mark.parametrize("lang", ["sv", "de"])
-def test_the_shipped_sheets_are_unlabelled_model_drafted_candidates(lang):
+def test_the_shipped_sheets_stay_well_formed_as_people_label_them(lang):
     rows = conv.read_sheet((KIT / f"{lang}.csv").read_text(encoding="utf-8"))
-    assert len(rows) == 40
-    assert len({r["id"] for r in rows}) == 40 and len({r["text"].casefold() for r in rows}) == 40
+    assert len(rows) >= 40
+    ids = [r["id"] for r in rows]
+    assert len(set(ids)) == len(ids) and all(re.fullmatch(rf"{lang}-\d{{4}}", i) for i in ids)
+    assert len({" ".join(r["text"].split()).casefold() for r in rows}) == len(rows)
     for r in rows:
-        assert r["lang"] == lang and r["rule_key"] == "EU.767.CLAIMS_GENERAL" and r["text"]
-        assert r["text_origin"] == "model_drafted_candidate_unlabelled"
-        assert all(r[k] == "" for k in (*conv.PERSON_FIELDS, "note")), r["id"]
+        assert r["lang"] == lang and r["rule_key"] and r["text"], r["id"]
+        assert r["text_origin"] in conv.TEXT_ORIGINS, r["id"]
+        if not any(r[k] for k in conv.PERSON_FIELDS) and r["text_origin"].startswith("model_drafted"):
+            # An unlabelled drafted candidate says so plainly.
+            assert r["text_origin"] == "model_drafted_candidate_unlabelled", r["id"]
+    assert conv.convert(rows, lang).errors == []  # whatever a person has labelled so far is complete
 
 
-@pytest.mark.parametrize("lang", ["sv", "de"])
-def test_an_unlabelled_sheet_is_refused_and_nothing_is_written(tmp_path, lang):
-    out = tmp_path / f"{lang}.jsonl"
-    assert conv.main([str(KIT / f"{lang}.csv"), "--out", str(out)]) == 1
-    assert not out.exists()
+def test_a_sheet_of_unlabelled_candidates_is_refused_and_nothing_is_written(tmp_path):
+    """The kit as shipped (40 unlabelled drafted candidates per language), rebuilt under tmp_path so this test does
+    not depend on how far a person has labelled the real sheets."""
+    for lang in ("sv", "de"):
+        sheet = write_sheet(tmp_path / f"{lang}.csv", [row(i, lang=lang) for i in range(1, 41)])
+        out = tmp_path / f"{lang}.jsonl"
+        assert conv.main([str(sheet), "--out", str(out)]) == 1
+        assert not out.exists()
 
 
 def test_a_persons_labels_convert_into_a_set_the_harness_reads(tmp_path):
@@ -67,7 +77,7 @@ def test_a_persons_labels_convert_into_a_set_the_harness_reads(tmp_path):
     lines = [json.loads(x) for x in out.read_text(encoding="utf-8").splitlines()]
     assert [x["label"] for x in lines] == ["permitted", "prohibited", "needs_evidence"]
     assert lines[0] == {"id": "sv-0001", "rule_key": "EU.767.CLAIMS_GENERAL", "lang": "sv", "text": "Platshållartext 1",
-                        "label": "permitted", "reason": "Placeholder reason.", "labelled_by": "A. Person",
+                        "text_origin": "model_drafted_candidate", "label": "permitted", "reason": "Placeholder reason.", "labelled_by": "A. Person",
                         "labelled_on": "2026-12-08", "source": "placeholder source note"}
     assert lines[1]["note"] == "placeholder note"
     cases = claims.load_cases(out, synthetic=False)
@@ -91,6 +101,8 @@ def test_a_sheet_saved_with_semicolons_converts(tmp_path):
     ({**PERSON, "labelled_by": "AI draft"}, "must name the person"),
     ({**PERSON, "labelled_by": "model"}, "must name the person"),
     ({**PERSON, "labelled_on": "8.12.2026"}, "YYYY-MM-DD"),
+    ({**PERSON, "text_origin": ""}, "text_origin must be one of"),
+    ({**PERSON, "text_origin": "unknown"}, "text_origin must be one of"),
 ])
 def test_rows_without_a_persons_complete_label_refuse_the_whole_sheet(tmp_path, person, problem, capsys):
     sheet = write_sheet(tmp_path / "sv.csv", [row(1, **PERSON), row(2, **person)])
@@ -119,6 +131,26 @@ def test_duplicate_texts_are_refused_by_the_harness_check(tmp_path, capsys):
     assert "same text" in capsys.readouterr().err and not out.exists()
 
 
+def test_duplicate_ids_are_refused_by_the_harness_check(tmp_path, capsys):
+    sheet = write_sheet(tmp_path / "sv.csv", [row(1, **PERSON), {**row(2, **PERSON), "id": "sv-0001"}])
+    out = tmp_path / "sv.jsonl"
+    assert conv.main([str(sheet), "--out", str(out)]) == 1
+    assert "duplicate id" in capsys.readouterr().err and not out.exists()
+
+
+def test_the_target_is_replaced_atomically_and_no_temporary_file_is_left(tmp_path, monkeypatch):
+    sheet = write_sheet(tmp_path / "sv.csv", [row(1, **PERSON)])
+    out = tmp_path / "sets" / "sv.jsonl"
+    out.parent.mkdir()
+    out.write_text("earlier set\n", encoding="utf-8")
+    replaced = []
+    real = conv.os.replace
+    monkeypatch.setattr(conv.os, "replace", lambda a, b: (replaced.append((a, b)), real(a, b)))
+    assert conv.main([str(sheet), "--out", str(out)]) == 0
+    assert replaced and replaced[0][1] == out and json.loads(out.read_text(encoding="utf-8"))["id"] == "sv-0001"
+    assert sorted(p.name for p in out.parent.iterdir()) == ["sv.jsonl"]
+
+
 def test_harness_reads_reason_and_labelled_on_and_checks_the_date(tmp_path):
     good = {"id": "h1", "rule_key": "K", "text": "Platshållare", "label": "permitted", "labelled_by": "A. Person",
             "source": "s", "reason": "r", "labelled_on": "2026-12-08"}
@@ -127,6 +159,11 @@ def test_harness_reads_reason_and_labelled_on_and_checks_the_date(tmp_path):
     assert claims.load_cases(path, synthetic=False)[0].id == "h1"
     path.write_text(json.dumps({**good, "labelled_on": "yesterday"}) + "\n", encoding="utf-8")
     with pytest.raises(claims.EvalSetInvalid, match="YYYY-MM-DD"):
+        claims.load_cases(path, synthetic=False)
+    path.write_text(json.dumps({**good, "text_origin": "model_drafted_candidate"}) + "\n", encoding="utf-8")
+    assert claims.load_cases(path, synthetic=False)[0].id == "h1"
+    path.write_text(json.dumps({**good, "text_origin": "guessed"}) + "\n", encoding="utf-8")
+    with pytest.raises(claims.EvalSetInvalid, match="text_origin"):
         claims.load_cases(path, synthetic=False)
     path.write_text(json.dumps({**good, "reason": 3}) + "\n", encoding="utf-8")
     with pytest.raises(claims.EvalSetInvalid, match="reason must be text"):
