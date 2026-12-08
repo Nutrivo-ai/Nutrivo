@@ -33,9 +33,11 @@ The single column `parent_id` does **four different jobs**, and that is the whol
 | Job | Where | What "parent" means there |
 |---|---|---|
 | Rule inheritance | engine `worker/src/nutrivo_worker/engine/store.py` `_node` (rules held on the node **or its region**; docs/05 step 3); `private.coverage_supported` and staff reads in `20261026090545_content_staff_rpcs.sql` (lines ~150, ~534); `private.member_terms_guard` / term checks in `20261107163305_rule_term_links.sql` (~115, ~152); fixture drafting `worker/.../fixtures_draft.py` | the legal parent whose rules apply |
-| Plan entitlement | market validation in `20261102160249_products_families_stages.sql` (`j.parent_id = any(w.entitled_regions)`); `app.live_billable_counts` `regions` (`20261008000005_functions.sql` ~257); `apps/web/src/lib/plan/regions.ts` (`regionOf`, `inPlan`, `regionName`) and the board's disabled cells | the priced region |
+| Plan entitlement | market validation in `20261102160249_products_families_stages.sql` (`j.parent_id = any(w.entitled_regions)`); `app.live_billable_counts` `regions` (`20261008000005_functions.sql` ~257); `apps/web/src/lib/plan/regions.ts` (`regionOf`, `inPlan`, `regionName`) and the board's disabled cells; the product form's market picker (`apps/web/src/lib/products/rules.ts` `marketGroups`); markets in reach on settings (`apps/web/src/lib/settings/overview.ts` `marketsInReach`) | the priced region |
 | Member scope | `private.node_in_scope` (`20261008000004_security.sql` ~43); diff fan-out recipients (`worker/.../db.py` ~251) | a scope grouping (scope `EU` = every EU market) |
-| Display | `regionName` (region name next to a market), board roll-up (`20261123161905_board_rollup.sql`), onboarding region counts | the name a customer reads |
+| Display and roll-up | `regionName` (region name next to a market); board roll-up (`20261123161905_board_rollup.sql`) and `app.rollup_state` (`20261008000005_functions.sql` ~221); markets grouped by region (`apps/web/src/lib/products/markets.ts`, `markets-queries.ts`); alert region (`lib/alerts/model.ts`); verdict chrome and coverage (`lib/verdict/model.ts`); the scope picker (`lib/settings/people.ts`); onboarding region cards and counts (`lib/onboarding/rules.ts`, `REGION_COPY` hard-codes EU, UK and US); `worker/.../demo_snapshot.py`; `marketLine` and onboarding's `nodeLabel`, which split the id on `-` | the name a customer reads; each needs a choice of legal or priced region |
+
+This inventory is a starting point, not a proof: the implementation task's first step is the allowlist test below, which lists every SQL, Python and TypeScript reader of `parent_id`.
 
 `private.verdict_guard` and `private.product_node_verdict_guard` are node-local: they refuse Clear unless all six
 domains of **that node** are `complete` in the pinned ruleset (`private.node_fully_encoded`). They never look at the
@@ -103,7 +105,9 @@ What changes:
 Migration path (expand/contract, docs/18):
 1. Expand: create the two tables, seed EU/UK/US one-to-one, add `private.sales_region_of`. Behaviour is identical
    because every legal region is its own priced region.
-2. Switch readers (market validation, billable counts, `regions.ts`, board, onboarding) to the priced region, with
+2. Switch every reader the allowlist test returns that means the priced region (at least market validation, billable
+   counts, `regions.ts`, the product form's `marketGroups`, settings' `marketsInReach`, board, onboarding), and decide
+   legal or priced region for each display and roll-up reader in section 2, with
    tests that an EU entitlement accepts `NO-NO` and `CH-CH` and that billable counts count one region.
 3. Seed `NO`, `NO-NO`, `CH`, `CH-CH`, their gaps and the EU→NO, EU→CH memberships (founder changes the gate count to 87).
 4. Contract: nothing to drop; `entitled_regions` keeps its values and meaning ("priced regions"), now written down.
@@ -152,13 +156,16 @@ Not recommended. Option A gives the same pricing without a legal parent that doe
 | Pricing / entitlement | readers move to priced region | unchanged | needs A's grouping anyway |
 | Display ("never EU") | by construction | needs a second name | by construction ("EFTA" on CH/NO) |
 | NN3 / NN5 / NN8 risk | low / low / none | high if a reader is missed / high / none | low / medium (shared parent rules) / none |
-| Gate change | count 83→87 | count 83→85 | count 83→85 |
+| Gate change | count 83→87 | count 83→85 | count 83→86 (a region and two markets) |
 
 ## 4. Recommendation for NO and CH
 
 **Option A**, with:
 - Node ids `NO-NO` (nb) and `CH-CH` (de, fr, it) under legal regions `NO` and `CH`. Alternatives for the founders:
   `NO-ALL` / `CH-ALL`. The id is visible in gap ids and URLs (`/library/coverage/NO-NO`), never as a label.
+  Either choice needs a display rule: `marketLine` (`apps/web/src/lib/products/rules.ts`) and onboarding's `nodeLabel`
+  split the id on `-`, so `NO-NO` would print "NO · NO" (and `NO-ALL` "NO · ALL"); a region with one market should
+  print the market's name only ("Norway").
 - Priced region id stays `EU` (no change to `entitled_regions`, Stripe metadata or existing workspaces), display name
   **"EU + Norway + Switzerland"** on plan, pricing and billing screens only. Alternative: a new id such as `EUNOCH`,
   which is clearer in logs but needs a data migration of `entitled_regions` and Stripe metadata.
@@ -198,7 +205,7 @@ not G3 (G2 fits the existing shape and gates). The ids `UK-ENG`, `UK-WLS`, `UK-S
    Please confirm from Lovdata/Norsk Lovtidend and Fedlex/AS (and, for CH, any bilateral agreement text the founders
    rely on) that NO and CH rules must be extracted from their own instruments, and that no EU rule may be reused for
    them even where the wording matches. Option A assumes yes.
-2. Node ids `NO-NO` / `CH-CH` or `NO-ALL` / `CH-ALL`.
+2. Node ids `NO-NO` / `CH-CH` or `NO-ALL` / `CH-ALL` (either way, a one-market region prints its name only, section 4).
 3. Priced region id: keep `EU` or rename (for example `EUNOCH`); display name "EU + Norway + Switzerland".
 4. Member scope: should "EU + Norway + Switzerland" be offered as one scope choice on invites (UI only), or the three
    legal regions separately?
