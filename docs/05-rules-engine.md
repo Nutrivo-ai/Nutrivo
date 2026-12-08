@@ -115,6 +115,9 @@ while the questions on #45 are open; each is the conservative option.
   - **threshold** reads `quantity`, `operator`, `value`, `unit` and `detect.term_keys` (what the consequence prints
     as).
     - The quantity is the product's `{value, unit}` under that name. A unit is never converted.
+    - Units are compared exactly, case included (`mg` is not `Mg`). Only the spellings listed in
+      `engine/quantitative.py` `UNIT_SPELLINGS` (l/L/ℓ, ml/mL, cl/cL, dl/dL, µg/μg) count as one unit; any other
+      mismatch is withheld (audit finding 6, founder decision on #38, 8 Dec 2026).
     - A condition that does not hold makes the rule not applicable.
     - When it holds, the rule passes if the consequence is printed on the panel and fails if not.
     - **Tiers (T-215).** A text that sets one level per case (Reg. 767/2009 Annex I point 6) is one rule key per
