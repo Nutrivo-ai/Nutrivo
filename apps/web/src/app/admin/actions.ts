@@ -11,7 +11,7 @@ import type { Database, Json } from "@/lib/database.types";
 import { REQUEST_ID_HEADER, resolveRequestId } from "@/lib/observability/request-id";
 import { createClient } from "@/lib/supabase/server";
 import { staffGate } from "@/lib/admin/server";
-import { linksFromForm, refusal, type ActionResult, type RpcFailure } from "@/lib/admin/staff";
+import { judgementFromForm, linksFromForm, refusal, type ActionResult, type RpcFailure } from "@/lib/admin/staff";
 
 type Call = (db: Awaited<ReturnType<typeof createClient>>) => PromiseLike<{ data: unknown; error: RpcFailure | null }>;
 
@@ -68,6 +68,9 @@ export async function acceptCandidate(candidateId: string, shape: string | null,
   if (use !== "first" && use !== "second") return { ok: false, kind: "refused", message: "Refused: choose the extraction you checked against the text." };
   const links = linksFromForm(shape ?? text(form.get("shape")), form);
   if (!links.ok) return { ok: false, kind: "refused", message: links.message };
+  // T-217: a claim rule's labelled examples and min_confidence, entered by the person (never a model).
+  const judgement = judgementFromForm(shape ?? text(form.get("shape")), form);
+  if (!judgement.ok) return { ok: false, kind: "refused", message: judgement.message };
   return run<Json>(
     "accept_candidate",
     (db) =>
@@ -84,6 +87,7 @@ export async function acceptCandidate(candidateId: string, shape: string | null,
         p_sell_through_until: text(form.get("sell_through_until")) ?? undefined,
         // D-31: the person's term links; none leaves the rule withheld until it is re-linked.
         p_links: (links.links as Json) ?? undefined,
+        p_judgement: (judgement.judgement as Json) ?? undefined,
         // Null for a rule that already exists: it keeps its shape, domain and node (the generated types say string).
       } as unknown as AcceptArgs),
     ["/admin/rules", "/admin/coverage"],
