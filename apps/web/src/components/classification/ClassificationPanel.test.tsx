@@ -18,6 +18,9 @@ const row: ClassificationRow = {
   product_class: "complete",
   intended_use: null,
   parnut_status: null,
+  contains_organic_substances: null,
+  milk_replacer: null,
+  milk_product_content: null,
   provenance: "model_judgement",
   confirmed_at: null,
   created_at: "2026-11-02T10:00:00Z",
@@ -44,7 +47,7 @@ describe("ClassificationPanel", () => {
 
   it("[D03.fail.1] an unsure field reads Not determined with why it was left empty", () => {
     const html = renderToStaticMarkup(<ClassificationPanel state={{ kind: "loaded", row }} />);
-    expect(html.match(/Not determined/g)).toHaveLength(3);
+    expect(html.match(/Not determined/g)).toHaveLength(6); // three suggested fields and the three facts (T-220)
     expect(html).toContain("Left for you: the suggestion was not sure enough");
   });
 

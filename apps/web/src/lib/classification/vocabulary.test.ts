@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanValues, VOCABULARY } from "./vocabulary";
+import { cleanFacts, cleanValues, VOCABULARY } from "./vocabulary";
 
 describe("classification vocabulary (provisional, Q3 on #44)", () => {
   it("[D03.fail.1] only recorded values reach the RPC; anything else stays empty, never guessed", () => {
@@ -16,5 +16,21 @@ describe("classification vocabulary (provisional, Q3 on #44)", () => {
     expect(VOCABULARY.species).toEqual(["dog", "cat"]);
     expect(VOCABULARY.intended_use).toEqual([]);
     expect(VOCABULARY.parnut_status).toEqual(["parnut"]);
+  });
+
+  it("[D03.fail.1] T-220: a fact reaches the RPC only as a boolean or a percentage; anything else stays unknown", () => {
+    expect(cleanFacts({ contains_organic_substances: false, milk_replacer: true, milk_product_content: 40 })).toEqual({
+      contains_organic_substances: false,
+      milk_replacer: true,
+      milk_product_content: 40,
+    });
+    expect(cleanFacts({ contains_organic_substances: "no", milk_replacer: 0, milk_product_content: 101 })).toEqual({
+      contains_organic_substances: null,
+      milk_replacer: null,
+      milk_product_content: null,
+    });
+    expect(cleanFacts({ milk_product_content: "40" }).milk_product_content).toBeNull();
+    expect(cleanFacts({ milk_product_content: Number.NaN }).milk_product_content).toBeNull();
+    expect(cleanFacts({}).contains_organic_substances).toBeNull();
   });
 });

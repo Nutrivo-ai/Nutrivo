@@ -14,7 +14,7 @@ from ..errors import SafeError
 Truth = Literal[True, False, "unknown"]
 UNKNOWN: Truth = "unknown"
 FIELDS = ("species", "life_stage", "product_class", "intended_use", "parnut_status", "format", "node_id", "region",
-          "panel_language")
+          "panel_language", "contains_organic_substances", "milk_replacer")
 
 
 class InvalidPredicate(SafeError):

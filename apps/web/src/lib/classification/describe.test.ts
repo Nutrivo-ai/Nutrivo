@@ -8,6 +8,9 @@ const suggestion: ClassificationRow = {
   product_class: null,
   intended_use: null,
   parnut_status: null,
+  contains_organic_substances: null,
+  milk_replacer: null,
+  milk_product_content: null,
   provenance: "model_judgement",
   confirmed_at: null,
   created_at: "2026-11-02T10:00:00Z",
@@ -56,5 +59,35 @@ suite("classification view (S-NV2-002, D03)", () => {
     expect(v.confirmed).toBe(true);
     expect(v.status).toBe("Confirmed 2026-11-03");
     expect(v.fields[0]).toMatchObject({ value: "Cat", cite: "Confirmed by a person", source: "Person" });
+  });
+
+  it("[D03.fail.1] T-220: the facts are never read from the label; unknown reads Not determined, left for a person", () => {
+    const v = describe(suggestion);
+    expect(v.fields.slice(5).map((f) => [f.field, f.label, f.value, f.source])).toEqual([
+      ["contains_organic_substances", "Contains organic substances", null, "—"],
+      ["milk_replacer", "Milk replacer feed", null, "—"],
+      ["milk_product_content", "Milk-product content", null, "—"],
+    ]);
+    expect(v.fields[5].cite).toBe("Left for you: a person states it, it is never read from the label");
+    expect(v.status).toBe("Suggested from the label · 2 of 5 filled · not confirmed");
+  });
+
+  it("[D03.main] T-220: confirmed facts read Yes, No and a percentage, set by a person; No is a fact, not unknown", () => {
+    const v = describe({
+      ...suggestion,
+      provenance: "person",
+      confirmed_at: "2026-12-08T08:00:00Z",
+      citation: "confirmed",
+      contains_organic_substances: false,
+      milk_replacer: true,
+      milk_product_content: 12.5,
+    });
+    expect(v.fields.slice(5).map((f) => [f.value, f.cite, f.source])).toEqual([
+      ["No", "Confirmed by a person", "Person"],
+      ["Yes", "Confirmed by a person", "Person"],
+      ["12.5 %", "Confirmed by a person", "Person"],
+    ]);
+    const unknown = describe({ ...suggestion, confirmed_at: "2026-12-08T08:00:00Z", citation: "confirmed" });
+    expect(unknown.fields[5]).toMatchObject({ value: null, cite: "Not recorded" });
   });
 });

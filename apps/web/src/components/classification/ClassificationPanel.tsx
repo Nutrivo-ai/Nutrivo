@@ -1,5 +1,5 @@
 import { EmptyState, ErrorState, LoadingState } from "@/components/kit";
-import { describe, FIELDS, type ClassificationRow, type Field } from "@/lib/classification/describe";
+import { describe, FIELDS, type ClassificationRow, type FactValues, type Field } from "@/lib/classification/describe";
 import { ClassificationEditor } from "./ClassificationEditor";
 
 export type ClassificationState =
@@ -40,6 +40,7 @@ export function ClassificationPanel({ state, productId }: { state: Classificatio
 }
 
 const NOTHING = Object.fromEntries(FIELDS.map((f) => [f, null])) as Record<Field, string | null>;
+const NO_FACTS: FactValues = { contains_organic_substances: null, milk_replacer: null, milk_product_content: null };
 
 function Body({ state, productId }: { state: ClassificationState; productId: string }) {
   if (state.kind === "loading") {
@@ -72,7 +73,7 @@ function Body({ state, productId }: { state: ClassificationState; productId: str
           body="It is suggested from the label text after the artwork is read, and a person confirms it before any rule uses it."
           aside="Add the artwork under 1 · What you have, or classify it yourself."
         />
-        <ClassificationEditor productId={productId} basisId={null} current={NOTHING} confirmed={false} />
+        <ClassificationEditor productId={productId} basisId={null} current={NOTHING} currentFacts={NO_FACTS} confirmed={false} />
       </div>
     );
   }
@@ -102,13 +103,18 @@ function Body({ state, productId }: { state: ClassificationState; productId: str
       </p>
       <p className="mt-[9px] mb-0 text-[12px] leading-[1.45] text-accent-700">
         {view.confirmed
-          ? "Everything downstream is scoped by these five values."
+          ? "Everything downstream is scoped by these values."
           : "A person confirms these values before any rule uses them. Until then, every rule that depends on them is Not assessed."}
       </p>
       <ClassificationEditor
         productId={productId}
         basisId={state.row.id}
         current={Object.fromEntries(FIELDS.map((f) => [f, state.row[f]])) as Record<Field, string | null>}
+        currentFacts={{
+          contains_organic_substances: state.row.contains_organic_substances ?? null,
+          milk_replacer: state.row.milk_replacer ?? null,
+          milk_product_content: state.row.milk_product_content ?? null,
+        }}
         confirmed={view.confirmed}
       />
     </>

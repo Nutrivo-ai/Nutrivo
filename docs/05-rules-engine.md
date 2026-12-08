@@ -45,8 +45,14 @@ makes the run stale.
 ## Applicability
 A small predicate language: `{"all": [...]}`, `{"any": [...]}`, `{"not": X}`, `{"eq": [field, value]}`,
 `{"in": [field, [values]]}`, `{"has": field}`. Fields: species, life_stage, product_class, intended_use,
-parnut_status, format, node_id, region, panel_language. **A missing field never evaluates to true or false: the
-rule is withheld with `data_missing`.**
+parnut_status, format, node_id, region, panel_language, contains_organic_substances, milk_replacer. **A missing field
+never evaluates to true or false: the rule is withheld with `data_missing`.**
+
+The last two are confirmed classification facts (T-220, docs/03), compared with `eq` or `in` against `true` or
+`false`. `false` is an answer, as in "containing no organic substances"; only null is unknown. `milk_product_content`
+is stored but is not a field yet: the language has no numeric comparison, which is asked on #429 (Q1). The same list
+is in `private.valid_applicability`, `engine/applicability.py` `FIELDS` and the fact loaders (`engine/store.py`
+`CLASSIFICATION_FIELDS`, `fixtures_draft.py`).
 
 ## Evaluating one check (node × panel)
 1. Load the ruleset pinned on the job and the node's coverage rows at that ruleset.
@@ -124,9 +130,15 @@ while the questions on #45 are open; each is the conservative option.
       tier. Each tier's case is its version's `applicability`, written by the accepting person, so it is judged only
       on confirmed facts: an unknown or unconfirmed case is withheld `data_missing`, never another tier. The
       extraction's `conditions` (the case and the proviso) are source text only. A case the predicate fields cannot
-      state (organic substances, milk replacer, milk-product content) is not accepted until they can: T-220 adds those facts
-      (decided on #419, 1 Dec 2026). The Annex V / Catalogue proviso is held as source text only, also decided
-      there.
+      state (organic substances, milk replacer, milk-product content) is not accepted until they can (decided on #419,
+      1 Dec 2026). T-220 adds them as confirmed classification facts. `contains_organic_substances` and `milk_replacer`
+      are predicate fields, so the two mineral cases can be stated. The milk tier's case names both milk replacer
+      feeds and compound feed "with a milk-product content exceeding" a level, and the second part cannot be stated
+      until #429 Q1 is decided, so that tier stays a candidate; a partial case would judge such a feed on another
+      tier's level. A fact set back to Not determined is unknown again. Only a person sets the facts: the model's
+      suggestion leaves them unknown, so every tier that turns on one is withheld `data_missing` until a person
+      states it (worker/tests/test_classification_facts_t220.py). The Annex V / Catalogue proviso is held as source
+      text only, also decided on #419.
       A residual tier ("other feed") is defined by excluding every other case, so it is accepted only once every
       other tier's case can be stated; it is never written as a partial exclusion, which would judge a product on
       another tier's level.
