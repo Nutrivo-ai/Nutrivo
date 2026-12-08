@@ -51,7 +51,7 @@ Decided on #371 (abnutrivo, 1 Dec 2026):
 5. On Free, artworks for one recipe are allowed (any pack variants of it); an artwork for a second recipe is refused
    with P0032. Re-checks, extra markets and revisions never count (BE-32, gate 04).
 
-How the database holds it (migration `20261208125632_free_recipe_and_starter`):
+How the database holds it (migration `20261208221731_free_recipe_and_starter`):
 - **Counting.** `app.allowances.recipes_used` counts a recipe once, when the first artwork of any of its products is
   registered (`private.consume_allowance`). `recipes_allowed` is 1. The migration backfilled `recipes_used` from the
   recipes that already had an artwork, which is how decision 2 holds.
