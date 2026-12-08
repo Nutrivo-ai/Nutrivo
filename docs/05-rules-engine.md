@@ -17,7 +17,7 @@ one version of each member rule. **A rule of an existing shape needs no code. A 
 | threshold | `quantity`, `operator`, `value`, `unit`, `then` (what becomes required), `conditions` (the case and any proviso, verbatim source text, never read against a panel) | The condition holds and the consequence is missing |
 | character_height | `target`, `height_definition` (x_height, cap_height or figure_height), `bands` (quantity range to minimum mm) | Measured height below the band minimum |
 | additive_condition | `check` (authorised_for_species, within_max_content, declaration_required), register fields | The additive breaks its register conditions |
-| claim_judgement | `question`, `criteria`, labelled `examples`, `min_confidence` | The model judges the claim not permitted with confidence ≥ min_confidence |
+| claim_judgement | `question`, `criteria` (extracted); labelled `examples` (each `{lang, text, label}`) and `min_confidence` (entered by the accepting person, T-217) | The model judges the claim not permitted with confidence ≥ min_confidence |
 
 ### Extraction params and term links (D-31)
 A rule's params come from two places:
@@ -143,6 +143,8 @@ while the questions on #45 are open; each is the conservative option.
   - Each text object is judged as printed, in the panel's language and never translated. The call goes through
     `nutrivo_worker.models` with `claim_judgement.v1` and the rule version's `question`, `criteria`, `examples` (in
     that language) and `min_confidence`: exactly what the harness measured. A string printed twice is judged once.
+    A panel language the rule has no example in is withheld `claim_not_evaluated`, never shown another language's
+    examples (T-217).
   - `prohibited` or `needs_evidence` at confidence ≥ `min_confidence` fails the rule. The `action` finding has
     provenance `model_judgement`, its `confidence` and `model_call_id`, and is pinned to the text object.
   - An abstention or a lower confidence withholds `model_abstained`, and a model error keeps its own reason. Withheld

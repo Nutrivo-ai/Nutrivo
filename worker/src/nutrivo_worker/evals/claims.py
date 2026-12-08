@@ -174,17 +174,21 @@ class RuleSpec:
         mc = params.get("min_confidence")
         if isinstance(mc, bool) or not isinstance(mc, int | float) or not 0.0 < mc <= 1.0:
             raise RuleSpecInvalid(f"{rule_key} v{version}: params.min_confidence must be in (0, 1]")
-        examples = params.get("examples") or []
-        if not isinstance(examples, list) or not all(
-                isinstance(e, dict) and isinstance(e.get("text"), str) and e.get("label") in LABELS
-                for e in examples):
-            raise RuleSpecInvalid(f"{rule_key} v{version}: params.examples must be labelled texts")
+        # T-217: a person enters the labelled examples, each in the language it is printed in, when accepting the
+        # rule (#427). A version without them (accepted from the extraction alone) is never judged.
+        examples = params.get("examples")
+        if not examples or not isinstance(examples, list):
+            raise RuleSpecInvalid(f"{rule_key} v{version}: params.examples is missing (a person enters them, T-217)")
+        if not all(isinstance(e, dict) and isinstance(e.get("text"), str) and e["text"].strip()
+                   and e.get("label") in LABELS and isinstance(e.get("lang"), str) and e["lang"]
+                   for e in examples):
+            raise RuleSpecInvalid(f"{rule_key} v{version}: params.examples must be labelled texts with their language")
         return cls(rule_key, version, status, question, criteria, tuple(examples), float(mc), synthetic)
 
     def examples_for(self, lang: str) -> list[dict[str, Any]]:
-        """Examples printed in this language, or with no language given: the model is shown the target language,
-        never a translation."""
-        return [e for e in self.examples if e.get("lang", lang) == lang]
+        """Examples printed in this language only: the model is shown the target language, never a translation. None
+        means the language is not judged (BE-22)."""
+        return [e for e in self.examples if e["lang"] == lang]
 
 
 def load_synthetic_rule(directory: Path = SYNTHETIC_DIR) -> RuleSpec:
@@ -411,6 +415,10 @@ def run_language(models: Any, spec: RuleSpec, cases: list[Case], lang: str, reco
     shown = {_norm(e["text"]) for e in spec.examples_for(lang)}
     excluded = [{"id": c.id, "reason": "example_overlap"} for c in mine if _norm(c.text) in shown]
     scored = [c for c in mine if _norm(c.text) not in shown]
+    if not shown:
+        # T-217: a check never judges a language the rule has no examples in (withheld claim_not_evaluated), so the
+        # harness does not measure it either: no model call, and the language fails with no_examples.
+        excluded, scored = [{"id": c.id, "reason": "no_examples"} for c in mine], []
     recorder.ensure_dataset(dataset, {"rule_key": spec.rule_key, "lang": lang, "synthetic": spec.synthetic})
     run_meta = {"rule_key": spec.rule_key, "rule_version": spec.version, "rule_status": spec.status, "lang": lang,
                 "prompt_version": f"{PURPOSE}.{prompt_version}", "min_confidence": spec.min_confidence,
@@ -437,6 +445,8 @@ def run_language(models: Any, spec: RuleSpec, cases: list[Case], lang: str, reco
                                                predicted=result.predicted, agrees=result.agrees,
                                                input_hash=result.input_hash))
     agreement, kappa, withheld, pjp, passed, reasons = gate(results, synthetic=spec.synthetic)
+    if not shown:
+        reasons, passed = ["no_examples", *reasons], False
     if run_id:
         run_scores: list[tuple[str, float, str]] = [
             ("n", float(len(results)), "NUMERIC"), ("withheld", float(withheld), "NUMERIC"),
