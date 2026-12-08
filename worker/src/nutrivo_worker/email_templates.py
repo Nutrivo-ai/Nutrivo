@@ -388,13 +388,15 @@ def allowance_used(*, to: str, recipes: int, checks: int, url: str) -> Email:
     return render(Layout(
         template="allowance_used", to=to,
         subject="Your free recipe is in use" if recipes == 1 else f"Your {held} on the free plan are in use",
-        preheader=f"Its pack sizes, markets and re-checks stay free. A {ordinal(recipes + 1)} recipe needs a plan.",
+        preheader=(f"More pack sizes, markets and re-checks stay free. A {ordinal(recipes + 1)} recipe needs "
+                   f"{PRICED_PLANS[0].name}."),
         heading=f"Your free plan covers {held}",
-        body=[(f"Every pack size and artwork version of {'it' if recipes == 1 else 'them'}, every EU market and every "
-               "re-check stay free, with no clock. Nothing is deleted or taken away: the "
+        body=[(f"More pack sizes and artwork versions of {'it' if recipes == 1 else 'them'} stay free, and so do "
+               "every EU market and every re-check, with no clock. Nothing is deleted or taken away: the "
                f"{checks} {'check you have run stays' if checks == 1 else 'checks you have run stay'}, every answer "
-               "stays readable, and the reports you sent stay verifiable. What needs a plan is starting a "
-               f"{ordinal(recipes + 1)} recipe."),
+               "stays readable, and the reports you sent stay verifiable. A "
+               f"{ordinal(recipes + 1)} recipe needs {PRICED_PLANS[0].name}, which covers "
+               f"{number_word(PRICED_PLANS[0].recipes)}."),
               price_paragraph()],
         cta="See your plan", cta_url=url,
     ))

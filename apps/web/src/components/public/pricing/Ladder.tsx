@@ -47,7 +47,7 @@ export function tiers(interval: Interval): Tier[] {
         { k: "Sending", v: "INCLUDED", color: C.clear },
       ],
       gets: ["Whether your label is compliant, or not", "Every problem we found, in plain terms", "Where each answer came from, and what we could not check", "Reports you can export, email and share", "Every pack size of the recipe, and every re-check, free"],
-      move: "A second recipe is where a plan starts. Nothing you checked is taken away.", moveColor: C.action, tick: "var(--n400)" },
+      move: "More pack sizes of your recipe stay free. A second recipe needs Starter; nothing you checked is taken away.", moveColor: C.action, tick: "var(--n400)" },
     { k: starter.name, tag: "", who: `A small range in one region: up to ${inWords(starter.recipes ?? 0)} recipes.`,
       price: priceLabel("starter", interval), per, on: false, primary: false, btn: `Choose ${starter.name}`, href: START,
       dials: [

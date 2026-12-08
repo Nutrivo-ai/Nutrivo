@@ -318,8 +318,14 @@ begin
                                       plan_recipes, amount_per_period, recipe_unit_amount, overage_cap)
   values (p_ws, p_snapshot->>'customer_id', v_sub, v_plan, p_snapshot->>'term', v_status,
           coalesce(v_old.regions, '{}'),
-          case when v_live then (p_snapshot->>'editor_seats')::int end,
-          case when v_live then (p_snapshot->>'recipes_included')::int end,
+          -- Starter takes no add-ons (D-41; founder, 8 Dec 2026, T-1117 review item 2): whatever add-on items Stripe
+          -- still holds after a switch from Basic, the mirror keeps Starter's own seats and recipes.
+          case when v_live then case when v_plan = 'starter'
+                                     then coalesce((p_snapshot->>'plan_editors')::int, (p_snapshot->>'editor_seats')::int)
+                                     else (p_snapshot->>'editor_seats')::int end end,
+          case when v_live then case when v_plan = 'starter'
+                                     then coalesce(v_plan_recipes::int, (p_snapshot->>'recipes_included')::int)
+                                     else (p_snapshot->>'recipes_included')::int end end,
           (p_snapshot->>'current_period_end')::timestamptz, now(),
           case when v_live then v_plan_recipes::int end,
           case when v_live then v_amount end,

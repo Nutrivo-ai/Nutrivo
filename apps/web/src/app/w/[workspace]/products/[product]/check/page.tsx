@@ -58,7 +58,7 @@ export default async function Page({ params }: PageProps<"/w/[workspace]/product
               </h2>
               {spent ? (
                 <p className="m-0 text-[13px] leading-[1.55] text-n700 border border-rule py-[14px] px-[16px]" data-artwork-needs-plan>
-                  This product is another recipe, so its first artwork needs a plan. Pack sizes of your free recipe stay
+                  This product is another recipe, so its first artwork needs Starter. More pack sizes of your free recipe stay
                   free, everything already checked in this workspace stays readable, and re-checking it stays free.
                 </p>
               ) : (

@@ -174,7 +174,7 @@ export function buildPicker({ counts, checksRun, term, plan: currentPlan, subscr
       { k: "Sending", v: "INCLUDED", tone: "clear" },
     ],
     verdict: usedUp
-      ? "Its pack sizes, markets and re-checks stay free. A second recipe needs a plan."
+      ? "More pack sizes of it, markets and re-checks stay free. A second recipe needs Starter."
       : "One recipe, with every pack size, market and re-check free.",
     verdictTone: usedUp ? "action" : "n700",
     action: { kind: "none", label: live ? "Every plan includes it" : usedUp ? "Free recipe in use" : "Your plan now" },

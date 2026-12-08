@@ -134,7 +134,7 @@ function Loaded({ view }: { view: Extract<PlanAllowanceView, { kind: "loaded" }>
                 count={`${c.recipesUsed} of ${c.recipesAllowed}`}
                 pct={(c.recipesUsed / Math.max(1, c.recipesAllowed)) * 100}
                 tone={c.recipesUsed >= c.recipesAllowed ? "action" : "ink"}
-                v="One recipe with every pack size, every EU market and the whole product, no card and no clock. Re-checking is always free; a second recipe needs a plan."
+                v="One recipe with every pack size, every EU market and the whole product, no card and no clock. More pack sizes of it and every re-check stay free; a second recipe needs Starter."
               />
             ) : null}
             <Dial testId="dial-recipes" k="Recipes" count={recipes.count} pct={recipes.pct} tone={fit && fit.extraRecipes ? (fit.pastCap ? "blocked" : "action") : "ink"} v={recipes.v} />

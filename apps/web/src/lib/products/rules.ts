@@ -68,7 +68,7 @@ export function productRefusal(code: string | undefined, workspaceId: string, hi
       return {
         code,
         title: "Your free recipe is in use",
-        body: `Nothing was created. The free plan covers one recipe: its pack sizes, markets and re-checks stay free, and everything already checked stays readable. A second recipe needs ${plan}.`,
+        body: `Nothing was created. The free plan covers one recipe: more pack sizes of it, markets and re-checks stay free, and everything already checked stays readable. A second recipe needs ${plan}.`,
         offer: { label: `See ${plan}`, href: plans },
       };
     }

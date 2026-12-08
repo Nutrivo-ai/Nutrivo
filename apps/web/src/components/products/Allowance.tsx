@@ -66,7 +66,7 @@ export function NextRecipe({ workspaceId, allowed }: { workspaceId: string; allo
           <p className="mt-[10px] mb-0 text-[14px] leading-[1.6] text-n800">
             Nothing was deleted and nothing was taken away. Every label you checked is here, every answer stays readable,
             every report you sent stays verifiable, and re-checking is still free. Pack sizes of {allowed === 1 ? "that recipe" : "those recipes"} stay
-            free too. The only thing that needs a plan is a {ordinal(allowed + 1)} recipe: Starter covers five.
+            free too, so add more of them whenever you like. The only thing that needs a plan is a {ordinal(allowed + 1)} recipe: Starter covers five.
           </p>
         </div>
         <ButtonLink href={`/w/${workspaceId}/billing/plans`} variant="primary" size="md" className="text-[15px] py-[12px] px-[22px]">

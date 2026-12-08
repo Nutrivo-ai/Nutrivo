@@ -61,11 +61,17 @@ How the database holds it (migration `20261208221731_free_recipe_and_starter`):
   `private.require_free_recipe`. An artwork for a recipe that already has one is free. Otherwise there must be room,
   and a product made from an artwork that is still waiting for its file holds its recipe. Without room it is P0032,
   whose hint is `{plan: "free", recipes_allowed, recipes_used, next_plan: "starter"}`.
-- **The email.** The one `allowance_used` email (template 05) is queued when the free recipe gets its first artwork.
+- **The email.** The one `allowance_used` email (template 05) is queued when the free recipe gets its first artwork
+  (kept there by the founder, 8 Dec 2026). It says that more pack sizes of that recipe stay free and that a second
+  recipe needs Starter.
   A refusal rolls back, so it cannot send anything.
 - **Starter.** Starter's five recipes reach `app.subscriptions.recipes_included` from the Stripe product's metadata,
   like every plan's. `private.require_recipe_room` refuses the sixth with P0034 and `next_plan: "basic"`. It queues
   no overage, because Starter's product has no `overage_cap`.
+- **Starter takes no add-ons** (founder, 8 Dec 2026, T-1117 review). A Basic subscription switched to Starter in the
+  portal can keep its add-on items in Stripe. The mirror ignores them for Starter:
+  - the worker's snapshot counts no add-on quantities and sends `plan_editors`;
+  - `app.apply_subscription` keeps Starter's own recipes (`plan_recipes`) and seats (`plan_editors`).
 
 ## Stripe mapping
 One product per plan; one price per currency and term (EUR at launch; GBP and USD later as separate catalogue rows,
@@ -125,7 +131,7 @@ to `app.subscriptions` and `app.workspaces.plan / status`.
    - **Which item is the plan.** The plan item and the add-ons come from the catalogue's price metadata (`nutrivo_kind`,
      `nutrivo_plan`, `nutrivo_addon`).
    - **Seats and recipes.** These come from the plan product's `editors` and `recipes`, plus the `editor_seat` and
-     `recipe` add-on quantities. `unlimited` means no check.
+     `recipe` add-on quantities (never on Starter, which takes no add-ons). `unlimited` means no check.
    - **Not Nutrivo's.** A subscription without exactly one Nutrivo plan price is never applied.
 4. **Reconciliation.** pg_cron queues one `billing_reconcile` job a day (03:17 UTC, idempotent by date).
    - It applies every subscription in Stripe the same way, inside the Sentry cron check-in `stripe-reconcile`.

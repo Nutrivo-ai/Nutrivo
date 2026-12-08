@@ -336,8 +336,8 @@ def test_T1117_the_free_recipe_email_goes_once_to_the_creator_with_the_configure
     assert e.to == "anna@halden.test" and e.subject == "Your free recipe is in use"
     assert [n["kind"] for n in store.notifications] == ["allowance_used"]
     for part in ("Your free plan covers one recipe",
-                 "Every pack size and artwork version of it, every EU market and every re-check stay free",
-                 "the 61 checks you have run stay", "What needs a plan is starting a second recipe.",
+                 "More pack sizes and artwork versions of it stay free, and so do every EU market and every re-check",
+                 "the 61 checks you have run stay", "A second recipe needs Starter, which covers five.",
                  ("Starter is €99 a month and covers five recipes in one region. Basic is €249 and covers ten in one "
                   "region. Standard is €499 and covers thirty in one region. All exclude VAT, and an annual term is "
                   "ten months for twelve."),

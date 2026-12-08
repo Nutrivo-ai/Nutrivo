@@ -29,7 +29,7 @@ describe("productRefusal (T-401)", () => {
   it("[B02.fail.1] allowance used: P0032 with the upsell, and says what stays", () => {
     const r = productRefusal("P0032", ws);
     expect(r.title).toBe("Your free recipe is in use");
-    expect(r.body).toContain("its pack sizes, markets and re-checks stay free, and everything already checked stays readable");
+    expect(r.body).toContain("more pack sizes of it, markets and re-checks stay free, and everything already checked stays readable");
     expect(r.offer).toEqual({ label: "See Starter", href: `/w/${ws}/billing/plans` });
   });
 

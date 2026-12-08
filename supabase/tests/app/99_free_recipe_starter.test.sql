@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(31);
+select plan(33);
 set local client_min_messages = warning;
 
 -- ─── G: Free with artworks for three recipes before D-34 (Gina, admin). E: Free and empty (Elle, admin).
@@ -158,30 +158,42 @@ select is(app.apply_subscription('20000000-0000-4000-8117-00000000000b',
 reset role;
 select is((select plan from app.workspaces where id = '20000000-0000-4000-8117-00000000000b'), 'starter',
           '[T-1117] and the workspace is on Starter');
--- Review item 2 (founder decision pending): a Basic subscription switched to Starter in the portal keeps the add-on
--- items Stripe holds, and the mirror applies Stripe's quantities as they are: five plus two recipes, one plus one seat.
+-- Review item 2 (founder, 8 Dec 2026): Starter takes no add-ons. A Basic subscription switched to Starter in the portal
+-- can still carry add-on items in Stripe; the mirror keeps Starter's own five recipes and one seat all the same.
 select pg_temp.as_service();
 set local role service_role;
 select is(app.apply_subscription('20000000-0000-4000-8117-00000000000b',
             '{"customer_id":"cus_S","subscription_id":"sub_S","plan":"starter","term":"monthly","status":"active",
-              "editor_seats":2,"recipes_included":7,"plan_recipes":5,"amount_per_period":24900,
+              "editor_seats":2,"recipes_included":7,"plan_recipes":5,"plan_editors":1,"amount_per_period":24900,
               "current_period_end":"2027-01-01T00:00:00Z"}', 'webhook', 'evt_t1117_addons') in ('applied', 'unchanged'),
           true, '[T-1117] a Starter subscription that still carries Basic add-ons is applied');
 reset role;
 select is((select (recipes_included, editor_seats, plan_recipes, overage_cap)::text from app.subscriptions
-           where workspace_id = '20000000-0000-4000-8117-00000000000b'), '(7,2,5,)',
-          '[T-1117] with Stripe''s quantities as they stand and no overage cap (item 2 waits for a founder)');
+           where workspace_id = '20000000-0000-4000-8117-00000000000b'), '(5,1,5,)',
+          '[T-1117] capped at Starter''s five recipes and one seat, whatever add-ons Stripe holds, with no overage cap');
+select pg_temp.as_service();
+set local role service_role;
+select is(app.apply_subscription('20000000-0000-4000-8117-00000000000b',
+            '{"customer_id":"cus_S","subscription_id":"sub_S","plan":"basic","term":"monthly","status":"active",
+              "editor_seats":4,"recipes_included":12,"plan_recipes":10,"plan_editors":3,"amount_per_period":34900,
+              "current_period_end":"2027-01-01T00:00:00Z"}', 'webhook', 'evt_t1117_basic') in ('applied', 'unchanged'),
+          true, '[T-1117] a Basic subscription with add-ons is applied');
+reset role;
+select is((select (recipes_included, editor_seats)::text from app.subscriptions
+           where workspace_id = '20000000-0000-4000-8117-00000000000b'), '(12,4)',
+          '[T-1117] and on Basic the add-ons count, as before');
 select pg_temp.as_service();
 set local role service_role;
 select is(app.apply_subscription('20000000-0000-4000-8117-00000000000b',
             '{"customer_id":"cus_S","subscription_id":"sub_S","plan":"starter","term":"annual","status":"active",
-              "editor_seats":1,"recipes_included":5,"plan_recipes":5,"amount_per_period":99000,
+              "editor_seats":1,"recipes_included":5,"plan_recipes":5,"plan_editors":1,"amount_per_period":99000,
               "current_period_end":"2027-12-01T00:00:00Z"}', 'webhook', 'evt_t1117_plain') in ('applied', 'unchanged'),
-          true, '[T-1117] and back to Starter''s own five recipes and one seat');
+          true, '[T-1117] and back to Starter');
 reset role;
 select is((select (recipes_included, editor_seats)::text from app.subscriptions
            where workspace_id = '20000000-0000-4000-8117-00000000000b'), '(5,1)',
-          '[T-1117] the mirror follows Stripe back to five recipes and one seat');
+          '[T-1117] with its five recipes and one seat');
+update app.workspaces set plan = 'starter' where id = '20000000-0000-4000-8117-00000000000b';
 -- Three more recipes made while the workspace was on Basic.
 insert into app.families (id, workspace_id, name)
 select ('30000000-0000-4000-8117-0000000000b' || n)::uuid, '20000000-0000-4000-8117-00000000000b', 'S old ' || n

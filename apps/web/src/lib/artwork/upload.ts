@@ -144,7 +144,7 @@ export function registerFailure(input: string | RpcErrorLike | null | undefined)
       return {
         code,
         title: "Your free recipe is in use",
-        body: `The free plan covers one recipe, and this product is another one. Pack sizes of your free recipe, everything already checked and every re-check stay free. A second recipe needs ${nextPlanFromHint(error?.hint, "Starter")}.`,
+        body: `The free plan covers one recipe, and this product is another one. More pack sizes of your free recipe, everything already checked and every re-check stay free. A second recipe needs ${nextPlanFromHint(error?.hint, "Starter")}.`,
       };
     case "P0036":
       return {
