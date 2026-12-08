@@ -7,6 +7,7 @@ import type { AcceptedRule, Extraction, FixtureReview, Jurisdiction, LinkableTer
 import { languageName } from "@/lib/admin/language";
 import { DOMAINS, EFFECT_TYPES, SHAPES, label } from "@/lib/admin/staff";
 import { acceptCandidate, rejectCandidate } from "../actions";
+import { ClaimJudgementFields } from "./ClaimJudgement";
 import { ProposedFixtures } from "./ProposedFixtures";
 import { AcceptedRules, LinkFields } from "./TermLinks";
 
@@ -18,6 +19,7 @@ const CHECKLIST = [
   "Applicability (species, product class, life stage, market) matches the text, no wider and no narrower.",
   "Dates: effective_from and any sell-through period are set where the act gives them.",
   "Term links (D-31): each linked term is the register entry for what the text requires, with an accepted entry in every language of the markets the rule holds on.",
+  "Claim rules (T-217): you enter the labelled examples, each in its printed language, and min_confidence (0.80 unless you change it); never from a model, and never from the evaluation sets.",
   "Fixtures for passed, failed and withheld are confirmed below, and pass (checked again at release).",
 ];
 
@@ -181,6 +183,11 @@ function Candidate({ c, nodes, terms, queued, outcome, setOutcome }: { c: RuleCa
             <div className="md:col-span-2">
               <LinkFields shape={shape} terms={terms} />
             </div>
+            {shape === "claim_judgement" ? (
+              <div className="md:col-span-2">
+                <ClaimJudgementFields shape={shape} lang={lang} />
+              </div>
+            ) : null}
             <label className="text-[13px]">
               <span className={caption}>Effect of the change (BE-09)</span>
               <select name="effect_type" required defaultValue="" className={field}>
