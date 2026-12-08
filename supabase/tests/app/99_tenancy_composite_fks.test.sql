@@ -1,5 +1,5 @@
 -- Incident #8, X1 (non-negotiable 1) · Even through the service-role (worker) path, a row in one workspace can no
--- longer point at a product, check or other parent of another workspace (migration 20261208075121): every
+-- longer point at a product, check or other parent of another workspace (migration 20261208124609): every
 -- single-column key between workspace-scoped app tables has a composite (workspace_id, col) twin, and a report's
 -- check_ids must be checks of its own workspace and product. Normal same-workspace inserts still work.
 begin;
