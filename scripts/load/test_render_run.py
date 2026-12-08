@@ -193,7 +193,7 @@ class Run(unittest.TestCase):
         self.assertEqual(job_body, {"startCommand": f"/repo/scripts/load/render-job.sh {NONCE}"})
         deploy_body = [b for m, p, b in fake.calls if p == f"/services/{SID}/deploys" and m == "POST"][0]
         self.assertNotIn("commitId", deploy_body, "Render does not take a commit for a cron job")
-        self.assertIn("  Running 7 tests using 1 worker", self.log, "the job's own output is shown in the nightly")
+        self.assertIn("Running 7 tests using 1 worker", self.log, "the job's own output is shown in the nightly")
         self.assertFalse(any(x.startswith(rr.CHUNK) for x in self.log), "the encoded report is not echoed")
 
     def test_a_failed_job_still_writes_its_report_and_fails(self):
@@ -215,9 +215,9 @@ class Run(unittest.TestCase):
         fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",), build_log=build)
         summary = self.tmp / "summary.md"
         self.assertEqual(self.go(fake, summary=str(summary)), 1)
-        self.assertIn("  ERROR: failed to solve: exit code: 1", self.log)
-        self.assertNotIn("  #0 step 0", self.log, "only the build log's tail is shown")
-        self.assertEqual(sum(1 for x in self.log if x.startswith("  #")), rr.BUILD_LOG_TAIL - 1)
+        self.assertIn("ERROR: failed to solve: exit code: 1", self.log)
+        self.assertNotIn("#0 step 0", self.log, "only the build log's tail is shown")
+        self.assertEqual(sum(1 for x in self.log if x.startswith("#")), rr.BUILD_LOG_TAIL - 1)
         self.assertTrue(any(x.startswith("::group::Render build log of dep-1") for x in self.log))
         self.assertIn("::error::render: deploy dep-1 ended build_failed", self.log)
         report = (self.out / "LOAD.md").read_text()
@@ -230,7 +230,10 @@ class Run(unittest.TestCase):
         fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",), build_log_status=500)
         self.assertEqual(self.go(fake), 1)
         self.assertTrue(any(x.startswith("render: the build log could not be read") for x in self.log))
-        self.assertIn("deploy dep-1 ended build_failed", (self.out / "LOAD.md").read_text())
+        report = (self.out / "LOAD.md").read_text()
+        self.assertIn("deploy dep-1 ended build_failed", report)
+        self.assertIn("could not be read", report)
+        self.assertNotIn("in the group", report, "no pointer to a log group that was not printed")
 
     def test_any_other_render_failure_still_writes_a_not_measured_report(self):
         # The review of #486: a deploy that never goes live, or the wrong service, ends with LOAD.md too.
@@ -244,6 +247,51 @@ class Run(unittest.TestCase):
         self.assertIn("was not live after 5 s", report)
         self.assertNotIn(("POST", f"/services/{SID}/jobs"), [(m, p) for m, p, _ in fake.calls])
 
+    def test_render_output_never_runs_as_a_workflow_command(self):
+        # The review of #486: the runner trims leading whitespace before it parses ::command::, so Render's lines are
+        # printed between ::stop-commands::<token> and ::<token>::, with a fresh token each time.
+        build = ["step 1", "::error::not ours", "::stop-commands::x", "::add-mask::y", "ERROR: failed"]
+        fake = FakeRender(["succeeded"], self.lines, deploy_statuses=("build_failed",), build_log=build)
+        self.assertEqual(self.go(fake), 1)
+        stop = [i for i, x in enumerate(self.log) if x.startswith("::stop-commands::")]  # ours first, then the log's
+        token = self.log[stop[0]].removeprefix("::stop-commands::")
+        self.assertRegex(token, r"^[0-9a-f]{32}$")
+        end = self.log.index(f"::{token}::")
+        self.assertEqual(self.log[stop[0] + 1:end], build)
+        self.assertGreater(self.log.index("::error::render: deploy dep-1 ended build_failed"), end,
+                           "our own ::error:: comes after commands are back on")
+        self.log.clear()
+        self.out = self.tmp / "reports2"
+        job_out = ["::error::from the job", *self.lines[1:]]
+        self.assertEqual(self.go(FakeRender(["succeeded"], job_out)), 0)
+        stop = [i for i, x in enumerate(self.log) if x.startswith("::stop-commands::")]
+        token = self.log[stop[0]].removeprefix("::stop-commands::")
+        self.assertLess(stop[0], self.log.index("::error::from the job"))
+        self.assertLess(self.log.index("::error::from the job"), self.log.index(f"::{token}::"))
+
+    def test_an_unexpected_answer_still_writes_a_not_measured_report(self):
+        # The review of #486: a 200 with an odd body (no ownerId) raised a KeyError past run_reported.
+        clock = Clock()
+        fake = FakeRender(["succeeded"], self.lines)
+        del fake.service["ownerId"]
+        render = rr.Render(fake, "https://api.render.test/v1", sleep=clock.sleep, clock=clock)
+        self.assertEqual(rr.run_reported(args(self.out), render, self.log.append), 1)
+        self.assertTrue(any(x.startswith("::error::render: KeyError") for x in self.log))
+        self.assertIn("the load did not run on Render", (self.out / "LOAD.md").read_text())
+
+    def test_a_failure_after_the_job_started_says_its_report_did_not_come_back(self):
+        clock = Clock()
+        fake = FakeRender(["succeeded"], self.lines)
+        real = fake.__call__
+
+        def refuse_logs(method, url, body):
+            return (403, {"message": "forbidden"}) if "/logs" in url else real(method, url, body)
+        render = rr.Render(refuse_logs, "https://api.render.test/v1", sleep=clock.sleep, clock=clock)
+        self.assertEqual(rr.run_reported(args(self.out), render, self.log.append), 1)
+        report = (self.out / "LOAD.md").read_text()
+        self.assertIn("no report came back from Render", report)
+        self.assertIn("answered 403", report)
+
     def test_a_job_past_its_timeout_is_cancelled(self):
         fake = FakeRender(["running"], self.lines)
         self.assertEqual(self.go(fake, job_timeout=5), 1)
@@ -255,7 +303,7 @@ class Run(unittest.TestCase):
         self.assertEqual(self.go(fake), 0)
         fake = FakeRender(["succeeded"], ["the run crashed before its report"])
         self.assertEqual(self.go(fake, logs_timeout=3), 1)
-        self.assertIn("  the run crashed before its report", self.log)
+        self.assertIn("the run crashed before its report", self.log)
         self.assertIn("no report came back from Render", (self.out / "LOAD.md").read_text())
         self.assertIn("Not measured", (self.out / "LOAD.md").read_text())
 

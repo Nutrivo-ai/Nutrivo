@@ -96,9 +96,10 @@ floor p50 165 ms), so a budget measured the Atlantic, not Nutrivo. When the repo
    conformance report, the issue and the `nightly-staging` check-in are unchanged.
 When the run ends without a report (any Render failure: a deploy that failed or never went live, an API refusal, the job
 timing out, or its logs holding no complete report), `render_run.py` writes a reports/LOAD.md that says no budget was
-measured and why. Render log lines are printed indented, so none is read as a workflow command. A deploy that fails also prints the
-last 200 lines of its Render build log (`/logs` with `type=build` and the deploy's `buildId`) in the job log, so the
-nightly's issue names the cause without the Render dashboard (#479).
+measured and why: "the load did not run on Render" before the job started, "no report came back from Render" after.
+A deploy that fails also prints the last 200 lines of its Render build log (`/logs` with `type=build` and the deploy's
+`buildId`) in the job log, so the nightly's issue names the cause without the Render dashboard (#479). Render's lines
+are printed between `::stop-commands::<random token>` and `::<token>::`, so none runs as a workflow command.
 The job's variables come from a second Infisical Render sync of the staging project (docs/23 §2). Without
 `LOAD_RUNNER=render` or without the service id, `staging-load` runs on the GitHub runner as before. The cron job's
 own schedule (yearly) starts the image with no nonce, which does nothing. Tests: `scripts/load/test_render_run.py`,

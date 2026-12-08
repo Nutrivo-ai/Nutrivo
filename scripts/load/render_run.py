@@ -41,6 +41,7 @@ import io
 import json
 import os
 import re
+import secrets
 import signal
 import sys
 import tarfile
@@ -288,10 +289,19 @@ class Render:
                          max_pages=max_pages, **filters)
 
 
-def shown(message: str) -> str:
-    """A Render log line as printed in the nightly: indented, so a line starting with :: is never read as a workflow
-    command by the Actions runner."""
-    return "  " + message
+def echo(log: Callable[[str], None], lines: list[str], title: str | None = None) -> None:
+    """Render log lines as printed in the nightly, between ::stop-commands::<token> and ::<token>:: with a fresh random
+    token, so no line from Render (::error::, ::add-mask::, ::stop-commands:: ...) is run as a workflow command. The
+    runner trims leading whitespace before it parses one, so indenting alone would not do."""
+    token = secrets.token_hex(16)
+    if title:
+        log(f"::group::{title}")
+    log(f"::stop-commands::{token}")
+    for m in lines:
+        log(m)
+    log(f"::{token}::")
+    if title:
+        log("::endgroup::")
 
 
 def not_measured(out: Path, summary: str | None, reason: str, headline: str = "no report came back from Render") -> None:
@@ -340,19 +350,20 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
         except DeployFailed as e:
             # The cause is in Render's build log, which the API returns: shown here, so the nightly's issue is
             # diagnosable without the Render dashboard (issue 479: the first run ended build_failed with no cause shown).
+            where = "The build log could not be read; it is in the Render dashboard."
             try:
                 lines = [m for m in render.build_log(owner, a.service, e.deploy) if m.strip()]
-                log(f"::group::Render build log of {e.deploy.get('id')} (last {min(len(lines), BUILD_LOG_TAIL)} of {len(lines)} lines)")
-                for m in lines[-BUILD_LOG_TAIL:]:
-                    log(shown(m))
-                log("::endgroup::")
-                if not lines:
+                if lines:
+                    echo(log, lines[-BUILD_LOG_TAIL:], f"Render build log of {e.deploy.get('id')} "
+                         f"(last {min(len(lines), BUILD_LOG_TAIL)} of {len(lines)} lines)")
+                    where = "The build log is in the nightly's staging-load job log, in the group \"Render build log\"."
+                else:
                     log("render: Render returned no build log for this deploy")
-            except RenderError as le:
+                    where = "Render returned no build log for it; see the Render dashboard."
+            except Exception as le:  # noqa: BLE001 - never let reading the log hide the deploy's own failure
                 log(f"render: the build log could not be read: {le}")
             log(f"::error::render: {e}")
-            not_measured(out, a.summary, f"render: {e}. The build log is in the nightly's staging-load job log, "
-                         "in the group \"Render build log\".", headline="the load did not run on Render")
+            not_measured(out, a.summary, f"render: {e}. {where}", headline="the load did not run on Render")
             return 1
         commit = (dep.get("commit") or {}).get("id") or ""
         log(f"render: deploy {dep.get('id')} live at commit {commit or 'unknown'}")
@@ -362,6 +373,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
     command = f"{a.entry} {a.nonce}"
     job = render.start_job(a.service, command)
     job_id = job["id"]
+    a.job_started = True  # from here a failure means the load ran (or may have) and its report did not come back
     log(f"render: job {job_id} started: {command}")
 
     def cancel(*_: object) -> None:
@@ -396,20 +408,14 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
             break
         except RenderError as e:
             if render.clock() > deadline:
-                for m in messages:
-                    if not is_report_line(m):
-                        log(shown(m))
+                echo(log, [m for m in messages if not is_report_line(m)])
                 log(f"::error::render: {e}")
                 not_measured(out, a.summary, f"render: job {job_id} ended {status} and {e}. Its output is in the "
                              "nightly's staging-load job log.")
                 return 1
             render.sleep(a.poll)
     if a.echo:
-        log("::group::Render job output")
-        for m in messages:
-            if not is_report_line(m):
-                log(shown(m))
-        log("::endgroup::")
+        echo(log, [m for m in messages if not is_report_line(m)], "Render job output")
     for stale in ("LOAD.md", "load.xml"):
         (out / stale).unlink(missing_ok=True)
     written = unpack(packed, out)
@@ -426,12 +432,14 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
 def run_reported(a: argparse.Namespace, render: Render, log: Callable[[str], None] = print) -> int:
     """run(), and on any other Render failure (a deploy never live, a queued deploy never found, an API refusal, the
     wrong service) an ::error:: and still a LOAD.md that says so: the nightly never ends with an empty reports/."""
+    a.job_started = False
     try:
         return run(a, render, log)
-    except RenderError as err:
-        log(f"::error::render: {err}")
+    except Exception as err:  # noqa: BLE001 - an unexpected answer must still end in a visible LOAD.md (not ^C/exit)
+        log(f"::error::render: {err!r}" if not isinstance(err, RenderError) else f"::error::render: {err}")
         if not (Path(a.out) / "LOAD.md").exists():
-            not_measured(Path(a.out), a.summary, f"render: {err}", headline="the load did not run on Render")
+            headline = "no report came back from Render" if a.job_started else "the load did not run on Render"
+            not_measured(Path(a.out), a.summary, f"render: {err}", headline=headline)
         return 1
 
 
