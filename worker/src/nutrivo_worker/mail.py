@@ -15,8 +15,7 @@ from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Any, Protocol
 
-import sentry_sdk
-
+from . import observability as obs
 from .config import Settings
 from .errors import PermanentJobError, SafeError
 
@@ -159,7 +158,7 @@ class MailpitMailer:
 
 
 def send(mailer: Mailer, email: Email) -> str | None:
-    with sentry_sdk.start_span(op="email.send", name=f"email:{email.template}"):
+    with obs.span("email.send", f"email:{email.template}"):
         return mailer.send(email)
 
 

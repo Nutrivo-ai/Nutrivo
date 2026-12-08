@@ -24,9 +24,9 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-import sentry_sdk
 from psycopg import sql
 
+from .. import observability as obs
 from ..errors import PermanentJobError
 from ..jobs import Job, JobContext, handler
 from ..logs import get_logger, kv
@@ -169,7 +169,7 @@ def build_archive(job: Job, reader: Reader, storage: Storage, max_bytes: int,
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         for table in TABLES:
-            with sentry_sdk.start_span(op="export.table", name=table.file):
+            with obs.span("export.table", table.file):
                 columns, rows = reader.rows(table, ws)
             body = to_csv(columns, rows)
             _fits(buf, len(body), max_bytes)
@@ -180,7 +180,7 @@ def build_archive(job: Job, reader: Reader, storage: Storage, max_bytes: int,
             obj = object_path(bucket, path, ws)
             body = None
             if obj is not None:
-                with sentry_sdk.start_span(op="export.file", name=bucket):
+                with obs.span("export.file", bucket):
                     body = storage.get_if_exists(bucket, obj)
             if body is None:                       # outside the workspace's folder, or gone: listed, never guessed
                 missing.append(name)
@@ -222,7 +222,7 @@ def run(job: Job, ctx: JobContext, *, storage: Storage | None = None, reader: Re
     if len(body) > ctx.settings.export_max_bytes:   # the zip's own directory and manifest: never truncated either
         raise PermanentJobError(f"{TOO_LARGE}: over the {ctx.settings.export_max_bytes} byte limit")
     path = archive_path(job.workspace_id, job.id)
-    with sentry_sdk.start_span(op="export.upload", name=BUCKET):
+    with obs.span("export.upload", BUCKET):
         storage.put(BUCKET, path, body, "application/zip")
     result = {"stage": "ready", "bucket": BUCKET, "path": path, "bytes": len(body),
               "sha256": hashlib.sha256(body).hexdigest(), "files_missing": len(manifest["files_missing"])}

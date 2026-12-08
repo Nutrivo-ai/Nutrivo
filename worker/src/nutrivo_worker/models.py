@@ -302,7 +302,7 @@ class Models:
         key = input_hash(purpose, prompt, model_class, inputs, schema)
         mode = self.settings.models_mode
         started = time.monotonic()
-        with sentry_sdk.start_span(op="model.call", name=purpose), \
+        with obs.span("model.call", purpose), \
                 obs.model_observation(name=purpose, input=_trace_input(purpose, inputs), version=prompt_version,
                                       metadata={"prompt_version": prompt_version, "input_hash": key,
                                                 "model_class": model_class, "models_mode": mode}) as gen:

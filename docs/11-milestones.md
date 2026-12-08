@@ -147,7 +147,7 @@ artwork version (D08); coverage per product (D09); the board with grouped market
 ```
 **Done when** small_netqty yields an action finding with measured and required millimetres; the Texas case renders
 Blocked on the board; the harness report is committed.
-**Review** Read ten claim judgements in Langfuse in two languages. Check one obligation row against its source.
+**Review** Read ten claim judgements in two languages: the answer in `app.model_calls.output` (by the finding's model call), the timing and tokens in its Langfuse generation, which is masked (8 Dec 2026, docs/17). Check one obligation row against its source.
 
 ## M6 · Sharing, notifications, public pages
 **Prompt**

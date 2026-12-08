@@ -210,7 +210,7 @@ def test_customer_content_never_reaches_langfuse_only_its_shape(prompts, tmp_pat
     obs.init_langfuse(Settings(langfuse_public_key="pk-lf-masking", langfuse_secret_key="sk-lf-masking"),
                       span_exporter=exporter)
     try:
-        m = make(prompts, tmp_path)
+        m = make(prompts, tmp_path, providers=[FakeProvider(text='{"answer": "SECRET-ANSWER"}')])
         store = FakeStore()
         msg = store.add("j10", kind="check")
         reg = Registry()
@@ -221,9 +221,9 @@ def test_customer_content_never_reaches_langfuse_only_its_shape(prompts, tmp_pat
         obs.langfuse().flush()
         gen = next(s for s in exporter.get_finished_spans() if "eu.judge" in " ".join(map(str, s.attributes.values())))
         values = " ".join(str(v) for v in gen.attributes.values())
-        assert "SECRET-LABEL-TEXT" not in values and "OK" not in values     # neither the input nor the answer
+        assert "SECRET-LABEL-TEXT" not in values and "SECRET-ANSWER" not in values     # neither the input nor the answer
         assert "customer content" in values and "eu.judge" in values         # the shape and the model remain
-        assert store.model_calls[0]["output"] == {"answer": "OK"}            # the full output stays in the database
+        assert store.model_calls[0]["output"] == {"answer": "SECRET-ANSWER"}            # the full output stays in the database
     finally:
         obs.init_langfuse(Settings())
 
