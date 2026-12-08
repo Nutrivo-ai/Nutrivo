@@ -99,7 +99,9 @@ def _same_unit(a: str, b: str) -> bool:
 
 def _band(bands: Any, quantity: dict[str, Any] | None) -> dict[str, Any] | None:
     """The band whose range holds the quantity, among the bands in the quantity's own unit; None when it cannot be
-    told. A range is [from, to) unless the band says otherwise (`from_inclusive`, `to_inclusive`; open where null).
+    told. A range is [from, to) unless the band says otherwise (`from_inclusive`, `to_inclusive`). Only an absent or
+    null end is open: a present end that is not a number (a string, a bool) raises InvalidParams, so the rule is
+    withheld `evaluator_error` and never read as open (D04.must.1).
     Bands in another unit are not read: a quantity is never converted (#325)."""
     if not isinstance(bands, list) or not bands:
         return None
@@ -108,6 +110,8 @@ def _band(bands: Any, quantity: dict[str, Any] | None) -> dict[str, Any] | None:
             raise InvalidParams("a band needs min_height_mm")
         if any(not isinstance(b.get(k, True), bool) for k in ("from_inclusive", "to_inclusive")):
             raise InvalidParams("a band's from_inclusive and to_inclusive are true or false")
+        if any(b.get(k) is not None and _number(b.get(k)) is None for k in ("quantity_from", "quantity_to")):
+            raise InvalidParams("a band's quantity_from and quantity_to are numbers, or null for an open end")
     if len(bands) == 1 and bands[0].get("quantity_from") is None and bands[0].get("quantity_to") is None:
         return bands[0]
     if quantity is None:
