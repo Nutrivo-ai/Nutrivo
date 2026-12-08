@@ -8,7 +8,7 @@ workflows:
     tests:
       A01.main: 'Sign up and create a workspace: the main path works end to end'
       A01.must.1: A workspace never exists without exactly one admin membership.
-      A01.must.2: The allowance starts at 3 allowed, 0 used.
+      A01.must.2: The allowance starts at 1 recipe allowed, 0 used (D-34).
       A01.must.3: If any step fails, nothing persists.
       A01.fail.1: 'Email already registered: sign-in path, never a second user.'
       A01.fail.2: 'Unconfirmed email: cannot create a workspace.'
