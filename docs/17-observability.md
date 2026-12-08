@@ -70,6 +70,9 @@ Every failure is seen within minutes, every model call can be explained later, a
   - a new issue in production (web, worker, functions) goes to the team by email, and to a GitHub issue through
     Sentry's GitHub integration;
   - an error-rate spike: more than 5% of production transactions failing over 15 minutes (web and worker);
+  - metric alerts read the spans dataset, where a transaction is a segment span (`is_transaction:true`, duration
+    `span.duration`): Sentry retired the transactions dataset from its API on 3 Dec 2026, and the worker's
+    sentry-sdk 3 streams spans (#494);
   - a missed or failed cron, in any environment, by email;
   - p95 latency over the budgets in spec/nfr.yaml: the `/verify/[ref]` page (`verify_endpoint_p95_ms`), the board
     (`board_300_recipes_p95_ms`) and the `job:check` transaction (`check_completion_p95_s`), each over 60 minutes in
