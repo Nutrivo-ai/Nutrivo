@@ -20,6 +20,7 @@ worker gate tests. Each prompt assumes Claude Code has read CLAUDE.md. Paste it 
 | M9 | Change propagation | J03, J04, J05, I05 | 13–14 | — |
 | M10 | Product briefs | E01, E02, E04 | 14–15 | — |
 | M11 | Hardening and launch | — | 15–16 | TechArena (3–4 Feb 2027): paying pilots |
+| M12 | Assistant (beta), D-44 | L01–L03 and E03 (rewritten by T-1201); L04–L06 to be added by T-1201 | hardening now; the assistant after G6 (T-208) | A beta for paying pilots after G9, behind `ff_assistant` (gate G10, T-1218); GA in 1.5 |
 
 Event dates verified on 21 Oct 2026 (docs/14 §8): Slush 18–19 Nov 2026, Helsinki; TechArena 3–4 Feb 2027, Stockholm.
 Breakit's October event (22 Oct 2026) has passed and is not a target. Slush is the next demo: what is on the upload →
@@ -222,11 +223,31 @@ docs/pilot-runbook.md.
 ```
 **Done when** SETUP.md Step 8 is fully ticked.
 
+## M12 · Assistant (beta)
+D-44: the assistant is a second client of the same actions. It orchestrates and explains and never judges: every
+state it shows is a finding with its rule_key or gap_id, and the UI and the assistant call the same RPCs and reads
+under the member's own identity. The tasks are T-1201 to T-1218 in plan/tasks.yaml (T-1207 sits in M7, before Stripe live).
+- **Now** (they also harden the UI path and do not widen launch scope): artwork intake hardening (T-1202), the shared
+  read and readiness contract (T-1203), the audit channel (T-1204), the panel-language correction (T-1206) once a founder answers
+  on its issue, and the entitled-region gate (T-1205) once a founder answers on its issue, after T-1203, T-1117 and
+  D-43's NO/CH data-model decision.
+- **Founders, any time:** the specs for L01–L06, E03 and the assistant path of each cycle workflow (T-1201).
+- **Founders, after T-1117 and before Stripe live:** the assistant ceilings (T-1207, held in M7; it blocks G8, T-705).
+- **After G6** (T-208): storage, `models.converse()`, the tool registry, server-side intake, WebP and GIF as
+  rasterised, the eval set and harness, and the controls.
+- **After G9** (T-1107): the panel, which enters `spec/screens.yaml` only then (D-33), and the beta gate G10.
+
+L01–L03 stay LATER until T-1201 rewrites them, so they never count toward G9. G9's criteria do not change.
+
+**Done when** the founders sign G10 (T-1218): their gate tests pass with zero hard fails, the security and AI Act
+review is signed, `ff_assistant` is wired and the assistant budgets are met.
+
 ## After launch
 The design direction of 19 Nov 2026 adds releases 1.1, 1.5 and 2.0 after launch: see docs/25 (D-33 to D-38).
-Certificates UI and signing grants (A08, I03) · the Compliance Worker (L01–L03) once coverage is real · search and
-saved views (F02) · user-started bulk re-check (F03) · SSO (A09) · Partner tier (N01, N03) · Worker proposals (E03) ·
-US and APAC regions · GBP and USD catalogues · OCR geometry for raster artwork.
+Certificates UI and signing grants (A08, I03) · search and saved views (F02) · user-started bulk re-check (F03) ·
+SSO (A09) · Partner tier (N01, N03) · US and APAC regions · GBP and USD catalogues · OCR for raster artwork
+(revisited for 1.5, D-15 and D-44). The Compliance Worker (L01–L03) and Worker proposals (E03) are now the assistant
+of M12 (D-44).
 
 ## Added to 1.0 on 7 Dec 2026 (D-43)
 Interface in German, French and Spanish; the nodes NO and CH priced with the EU region and the UK region (UK-GB and UK-NI), with the label
@@ -243,5 +264,13 @@ their workflow specs are added to plan/tasks.yaml and docs/workflows/ before the
   The plan copy "all 27 member states and all 24 official languages" (PlanAllowance, picker, workspace settings,
   invoice view) changes when NO or CH is released.
 - Coverage and public pages: each node appears once released.
+
+The tasks are T-1118 to T-1146 in M11 (plan PR of 7 Dec 2026), in that order: the workflow specs (T-1118, founders),
+i18n, the language setting, emails and report chrome, the public site and the three catalogues (T-1119 to T-1125, each
+catalogue reviewed by a native speaker), legal texts by counsel (T-1126); NO and CH in the data model (T-1127, founders),
+the wider source contract (T-1128), Lovdata, the NO/CH seed, NO extraction and acceptance and the region copy
+(T-1129 to T-1133); the UK decisions, fetcher, GB additive register, UK-GB layers, extraction and acceptance and the
+region add-on (T-1134 to T-1141); the CH access questions, Fedlex, its excerpts, extraction and acceptance (T-1142 to
+T-1146). Every human gate is a person's decision or acceptance; T-1107 depends on none of them.
 
 USA is release 2.0 and APAC 3.0 (D-43).
