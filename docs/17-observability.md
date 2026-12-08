@@ -61,7 +61,7 @@ Every failure is seen within minutes, every model call can be explained later, a
   It prints one line per path (ok or FAILED, status, time), never a key, the bypass value, a reference, URL or body.
 - **Alerts (T-1102).** Routing is code: `config/sentry-alerts.yaml`, applied by `scripts/sentry/alerts.py` from the
   dispatch-only workflow `sentry-alerts.yml` (production environment; `check` is read-only, `apply` creates or updates
-  the alerts and monitors it names, by name). The Sentry token needs alerts:write. The organisation is on Sentry's
+  the alerts and monitors it names, by name). The Sentry token needs alerts:write, project:read, team:read and org:read. The organisation is on Sentry's
   Monitors API (the legacy issue-rule and metric alert-rule endpoints answer 404): an issue alert is one Sentry alert
   (workflow) connected to each named project's Issue Stream monitor; a metric alert is a `metric_issue` monitor (the
   threshold, opening a high-priority issue, resolving at or below it) plus an alert of the same name that emails the

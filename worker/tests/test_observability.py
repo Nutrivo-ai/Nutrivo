@@ -24,6 +24,10 @@ class Capture(Transport):
     def items(self, kind):
         return [i.payload.json for e in self.envelopes for i in e.items if i.type == kind]
 
+    def spans(self):
+        """sentry-sdk 3 streams spans in `span` container items; there are no transaction events any more."""
+        return [s for c in self.items("span") for s in c["items"]]
+
 
 @pytest.fixture
 def sentry():
@@ -82,8 +86,102 @@ def test_a_failing_job_reaches_sentry_tagged_and_scrubbed(sentry):
         {"job_kind": "notify", "job_id": "j1", "request_id": "req-9", "ruleset_version": "eu-2026.1", "attempt": "1"}
     assert event["tags"]["workspace"] != "ws-1" and event["environment"] == "staging" and event["release"] == "abc123"
     assert "chicken" not in str(sentry.envelopes[0].serialize())
-    assert any(t.get("transaction") == "job:notify" for t in sentry.items("transaction"))
+    [root] = [s for s in sentry.spans() if s["is_segment"]]
+    assert root["name"] == "job:notify" and root["attributes"]["sentry.op"]["value"] == "job"
+    assert {k: root["attributes"][k]["value"] for k in ("job_kind", "job_id", "request_id", "attempt")} == \
+        {"job_kind": "notify", "job_id": "j1", "request_id": "req-9", "attempt": "1"}
+    assert "process.command_args" not in root["attributes"]
 
+
+def test_spans_are_scrubbed_before_they_leave(sentry):
+    with obs.transaction("content", "sources:watch"), obs.span("model.call", "claim for anna@example.com") as span:
+        span.set_attribute("note", "Bearer " + fake_jwt())
+        span.set_attribute("pages", 2)
+    sentry_sdk.flush()
+    child = next(s for s in sentry.spans() if not s["is_segment"])
+    assert child["name"] == f"claim for {obs.REDACTED}" and child["attributes"]["sentry.op"]["value"] == "model.call"
+    assert child["attributes"]["note"]["value"] == obs.REDACTED and child["attributes"]["pages"]["value"] == 2
+    assert "eyJ" not in str([e.serialize() for e in sentry.envelopes])
+
+
+def test_sentry_collects_no_more_than_send_default_pii_off(sentry):
+    """sentry-sdk 3 replaced send_default_pii=False and include_local_variables=False with data_collection, whose
+    defaults collect more; the worker keeps the 2.x behaviour (docs/09, docs/17)."""
+    options = sentry_sdk.get_client().options
+    dc = options["data_collection"]
+    assert dc["user_info"] is False and dc["http_bodies"] == [] and dc["stack_frame_variables"] is False
+    assert dc["gen_ai"] == {"inputs": False, "outputs": False} and dc["database_query_data"] is False
+    assert options["attach_stacktrace"] is False and options["before_send"] is obs.scrub
+    assert "unraisablehook" not in sentry_sdk.get_client().integrations
+
+
+def test_an_error_log_still_becomes_a_scrubbed_event(sentry):
+    """2.x enabled the logging integration by default (ERROR logs are events); 3.x needs it named."""
+    import logging
+
+    logging.getLogger("nutrivo_worker.jobs").error("job failed permanently for bob@example.com")
+    sentry_sdk.flush()
+    [event] = sentry.items("event")
+    assert event["logentry"]["message"] == f"job failed permanently for {obs.REDACTED}"
+    assert "bob@example.com" not in str(event)
+
+
+def test_label_text_in_a_model_call_never_reaches_a_sentry_span(sentry):
+    """Sentry's Anthropic integration is on (auto-enabled when `anthropic` is installed) and records gen_ai spans;
+    with data_collection.gen_ai off, neither the prompt nor the output text leaves the worker (docs/17)."""
+    import anthropic
+    import httpx2 as httpx
+
+    assert "anthropic" in sentry_sdk.get_client().integrations
+    label, answer = "Grain-free salmon feast for adult cats", "Complete feed for adult cats, Lachs 26 %"
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={
+            "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-test",
+            "content": [{"type": "text", "text": answer}], "stop_reason": "end_turn", "stop_sequence": None,
+            "usage": {"input_tokens": 12, "output_tokens": 9}})
+
+    client = anthropic.Anthropic(api_key="sk-ant-test", max_retries=0,
+                                 http_client=httpx.Client(transport=httpx.MockTransport(reply)))
+    with obs.transaction("job", "job:check"):
+        r = client.messages.create(model="claude-test", max_tokens=64, system="Judge the claim.",
+                                   messages=[{"role": "user", "content": f"<label>{label}</label>"}])
+    assert r.content[0].text == answer
+    sentry_sdk.flush()
+    spans = sentry.spans()
+    gen_ai = [s for s in spans if str(s["attributes"].get("sentry.op", {}).get("value", "")).startswith("gen_ai")]
+    assert gen_ai, "the Anthropic integration recorded no gen_ai span"
+    sent = str([e.serialize() for e in sentry.envelopes])
+    assert label not in sent and "salmon" not in sent and answer not in sent and "Lachs" not in sent
+    assert "Judge the claim" not in sent
+    for key in ("gen_ai.request.messages", "gen_ai.response.text", "gen_ai.system_instructions",
+                "gen_ai.input.messages", "gen_ai.output.messages"):
+        assert all(key not in s["attributes"] for s in gen_ai), key
+
+
+def test_cookies_and_query_params_are_never_collected(sentry):
+    """2.x with send_default_pii=False sent no cookies; 3.x's mode 'off' keeps that, not a denylist."""
+    dc = sentry_sdk.get_client().options["data_collection"]
+    assert dc["cookies"]["mode"] == "off" and dc["url_query_params"]["mode"] == "off"
+
+
+def test_check_ins_pass_through_the_scrubber(sentry):
+    assert sentry_sdk.get_client().options["before_send_check_in"] is obs.scrub_check_in
+    with obs.cron_checkin("bob@example.com-nightly"):
+        pass
+    sentry_sdk.flush()
+    sent = str([e.serialize() for e in sentry.envelopes])
+    assert "bob@example.com" not in sent and obs.REDACTED in sent
+
+
+
+def test_a_list_of_strings_is_a_span_attribute(sentry):
+    """extraction/engine.py sets failure_codes (a list of str) on its span; 3.x attributes keep homogeneous arrays."""
+    with obs.transaction("job", "job:extract"), obs.span("extraction.run", "artwork") as s:
+        s.set_attribute("failure_codes", ["rasterised", "unreadable"])
+    sentry_sdk.flush()
+    child = next(x for x in sentry.spans() if not x["is_segment"])
+    assert child["attributes"]["failure_codes"]["value"] == ["rasterised", "unreadable"]
 
 def test_heartbeat_and_reaper_check_ins(sentry):
     obs.heartbeat()

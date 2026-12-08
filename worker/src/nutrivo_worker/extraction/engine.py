@@ -16,6 +16,7 @@ import pypdfium2 as pdfium
 import pypdfium2.raw as pdfium_c
 import sentry_sdk
 
+from .. import observability as obs
 from ..logs import get_logger, kv
 from . import language
 from .fonts import FLAT_CAPS, FLAT_X, FontMetrics, font_metrics
@@ -260,8 +261,8 @@ def extract_artwork(path: str | Path) -> ExtractionResult:
     data = Path(path).read_bytes()
     sha = hashlib.sha256(data).hexdigest()
     result = ExtractionResult(sha, idempotency_key(sha), ENGINE, engine_version(), [], [])
-    with sentry_sdk.start_span(op="extraction", name="extract_artwork") as span:
-        span.set_data("file_sha256", sha)
+    with obs.span("extraction", "extract_artwork") as span:
+        span.set_attribute("file_sha256", sha)
         try:
             doc = pdfium.PdfDocument(data)
         except pdfium.PdfiumError:      # corrupt, encrypted or not a PDF: nothing to place, so no geometry
@@ -275,9 +276,9 @@ def extract_artwork(path: str | Path) -> ExtractionResult:
                     result.panels += panels
             finally:
                 doc.close()
-        span.set_data("pages", len(result.page_size_mm))
-        span.set_data("panels", len(result.panels))
-        span.set_data("failure_codes", result.failure_codes)
+        span.set_attribute("pages", len(result.page_size_mm))
+        span.set_attribute("panels", len(result.panels))
+        span.set_attribute("failure_codes", result.failure_codes)
     log.info("extraction finished", extra=kv(file_sha256=sha, pages=len(result.page_size_mm),
                                              panels=len(result.panels), status=result.status,
                                              failure_codes=result.failure_codes))

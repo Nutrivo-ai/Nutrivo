@@ -215,6 +215,21 @@ class Sync(unittest.TestCase):
         self.assertIn("metric monitor 'p95 over budget: board' (nutrivo-web): up to date", lines)
         self.assertIn("metric alert 'p95 over budget: board': up to date", lines)
 
+    def test_a_write_answered_without_an_id_stops(self):
+        api = FakeApi()
+        api.call = lambda m, p, b=None: (200, []) if m == "GET" and "workflows" in p else \
+            (200, STREAMS) if m == "GET" and "detectors" in p else \
+            (200, {"id": "11"}) if m == "GET" else (201, {})
+        with self.assertRaisesRegex(SystemExit, "without an id"):
+            alerts.sync(api, self.rules(), apply=True, out=lambda _: None)
+
+    def test_monitor_order_read_back_is_not_drift(self):
+        issue = by_name(self.rules(), "New issue in production")
+        have = {**issue["alert"], "id": "90", "detectorIds": ["113", "111", "112"]}
+        lines = []
+        alerts.sync(FakeApi([have]), self.rules(), apply=False, out=lines.append)
+        self.assertIn("issue alert 'New issue in production': up to date", lines)
+
     def test_a_refused_write_stops(self):
         with self.assertRaises(SystemExit):
             alerts.sync(FakeApi(answer=400), self.rules(), apply=True, out=lambda _: None)

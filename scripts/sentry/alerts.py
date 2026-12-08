@@ -158,6 +158,12 @@ def as_sent(monitor):
     return {**monitor, "dataSources": sources}
 
 
+def as_sent_alert(alert):
+    """An alert as read back, with its monitors in the order they are sent (Sentry does not promise one)."""
+    ids = alert.get("detectorIds")
+    return {**alert, "detectorIds": sorted(ids, key=int)} if isinstance(ids, list) else alert
+
+
 class Api:
     def __init__(self, base, org, token):
         self.base, self.org, self.token = base.rstrip("/"), org, token
@@ -226,11 +232,15 @@ def sync(api, rules, apply, out=print):
         if status not in (200, 201, 202):
             raise SystemExit(f"{label}: {method} answered {status}")
         out(f"{label}: {'created' if existing is None else 'updated'}")
-        return 1, (body or {}).get("id") or (existing and existing["id"])
+        new_id = (body or {}).get("id") or (existing and existing["id"])
+        if not new_id:
+            raise SystemExit(f"{label}: {method} answered {status} without an id")
+        return 1, new_id
 
     drift = 0
     for rule in rules:
         alert, existing = dict(rule["alert"]), alerts.get(rule["name"])
+        existing = existing and as_sent_alert(existing)
         if rule["kind"] == "issue":
             missing = [s for s in rule["projects"] if project_id(s) not in streams]
             if missing:
