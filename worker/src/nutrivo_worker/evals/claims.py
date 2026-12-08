@@ -14,7 +14,8 @@ labels at Cohen's kappa >= 0.8 on at least 50 cases and no prohibited case is ju
   code): its own category, which never agrees with a human label and is never counted as passed.
 - Each run is a Langfuse dataset run (docs/17): one dataset per rule and language, one item per case, one trace per
   case holding the model's generation, a score per case and scores for the run. Without Langfuse keys nothing is
-  sent; the report is the same."""
+  sent; the report is the same. A dataset item holds the case's id, language and hash, never its text (founder,
+  8 Dec 2026): the text lives only in worker/evals/claims/, and rerunning a case overwrites an older item that held it."""
 from __future__ import annotations
 
 import contextlib
@@ -374,7 +375,7 @@ class LangfuseRecorder:
 
     def upsert_item(self, dataset: str, item_id: str, case: Case, metadata: dict[str, Any]) -> None:
         self._api("dataset item", lambda **kw: self.client.api.dataset_items.create(**kw), dataset_name=dataset,
-                  id=item_id, input={"claim_text": case.text, "panel_language": case.lang},
+                  id=item_id, input={"case_id": case.id, "panel_language": case.lang, "case_sha256": case.sha256},
                   expected_output={"label": case.label}, metadata=metadata)
 
     @contextlib.contextmanager

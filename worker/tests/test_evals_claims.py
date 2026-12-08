@@ -264,7 +264,9 @@ def test_a_run_records_a_dataset_run_with_case_and_run_scores(tmp_path):
     assert api.of("datasets.get") == [{"dataset_name": "claims%2FTEST.T501.CLAIMS%2Fsv"}]   # read first, then create
     items = api.of("dataset_items")
     assert [i["expected_output"] for i in items] == [{"label": c.label} for c in cases]
-    assert items[0]["input"] == {"claim_text": cases[0].text, "panel_language": "sv"}
+    # Founder, 8 Dec 2026: a dataset item names the case, never its text, which stays in worker/evals/claims/.
+    assert items[0]["input"] == {"case_id": cases[0].id, "panel_language": "sv", "case_sha256": cases[0].sha256}
+    assert not [i for i in items for c in cases if c.text in json.dumps(i, ensure_ascii=False)]
     links = api.of("dataset_run_items")
     assert [li["dataset_item_id"] for li in links] == [i["id"] for i in items]
     assert all(li["run_name"] == report.run_name and len(li["trace_id"]) == 32 for li in links)

@@ -97,3 +97,13 @@ def test_cli_refuses_to_start_with_the_anthropic_api_in_prod(monkeypatch, capsys
     assert cli.main(["work"]) == 2
     err = capsys.readouterr().err
     assert "ANTHROPIC_API_KEY" in err and MARKER not in err
+
+
+@pytest.mark.parametrize("env", ["staging", "prod"])
+def test_deployed_workers_trace_only_to_the_langfuse_eu_cloud(env):
+    """D-17, founder 8 Dec 2026: staging and prod refuse any Langfuse host but https://cloud.langfuse.com."""
+    assert Settings.from_env({"NUTRIVO_ENV": env}).langfuse_base_url == "https://cloud.langfuse.com"
+    for url in ("https://us.cloud.langfuse.com", "http://cloud.langfuse.com", "https://langfuse.example.com"):
+        with pytest.raises(ConfigError, match="LANGFUSE_BASE_URL is refused"):
+            Settings.from_env({"NUTRIVO_ENV": env, "LANGFUSE_BASE_URL": url})
+    assert Settings.from_env({"NUTRIVO_ENV": env, "LANGFUSE_BASE_URL": "https://cloud.langfuse.com/"})
