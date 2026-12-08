@@ -650,10 +650,10 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   that they promise nothing the product does not do today. They have **not** been reviewed by counsel; since 6 Dec 2026 that
   is no longer a launch gate (D-20, docs/21 §8), and they are updated as we go: a changed text gets a new version and date (`LEGAL_VERSION`
   in `apps/web/src/components/public/legal/types.ts`).
-- **Published.** Six documents, each "Version 2.2 · 6 December 2026" (2.1: the cookie notice, privacy policy and
+- **Published.** Six documents, each "Version 2.3 · 8 December 2026" (2.1: the cookie notice, privacy policy and
   sub-processor list say analytics and error monitoring store nothing on the device, D-39; the footer's Sub-processors
   links /legal/sub-processors. 2.2: the sub-processor list names each vendor's contracting entity and transfer safeguard,
-  from the founder's vendor-DPA tracker of 6 Dec 2026, and DPA 6.5 and privacy 5.3 state how transfers are covered), in one legal nav: `/legal/terms` (Terms of
+  from the founder's vendor-DPA tracker of 6 Dec 2026, and DPA 6.5 and privacy 5.3 state how transfers are covered. 2.3: after the founder's Langfuse/ClickHouse DPA review of 8 Dec 2026, Langfuse is listed as ClickHouse (entity to be confirmed), hosted in the EU but not limited to it (its DPA §6.1), with the Data Privacy Framework and SCCs if it lapses, and receiving ids and metrics only; DPA 6.4 separates hosting from processing), in one legal nav: `/legal/terms` (Terms of
   Service), `/legal/dpa` (Data Processing Agreement with Annexes I–III), `/legal/privacy` (Privacy Policy),
   `/legal/sub-processors` (Sub-processor list, DPA Annex III), `/legal/cookies` (Cookie notice: only "What runs today")
   and `/legal/imprint` (Company information, read from `lib/public/company.ts`). The data modules sit in
