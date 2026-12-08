@@ -152,7 +152,7 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
     from contextlib import nullcontext
 
     from .logs import log_context
-    from .sources import catalogue, fetch, register
+    from .sources import catalogue, fetch, register, register_review
     from .sources.http import PoliteClient, RecordingTransport, ReplayTransport, Transport, UrllibTransport
     from .sources.imports import summary
 
@@ -172,11 +172,15 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
         conn = connect(settings.require_database())
         store = PgSourceStore(conn, storage)
     transaction = conn.transaction if conn is not None else nullcontext
+    review: list[dict] | None = None
     with log_context(request_id=str(uuid.uuid4())), \
             observability.transaction("content", f"sources:import:{args.what}"):
         if args.what == "additives":
             table = register.PgAdditiveTable(conn) if conn is not None else None
+            before = register_review.read_rows(conn) if conn is not None else None
             outcomes = register.run(client, store, table, licence=licence, transaction=transaction)
+            if before is not None and not any(o.status == "failed" for o in outcomes):
+                review = _register_review(conn, before, outcomes)
         else:
             act = next((a for a in acts if a.celex == catalogue.ACT), None)
             if act is None:
@@ -187,9 +191,32 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
                                      transaction=transaction)
     for o in outcomes:
         print(json.dumps(o.as_dict(), ensure_ascii=False))
+    for line in review or []:
+        print(json.dumps(line, ensure_ascii=False))
     print(json.dumps({"summary": summary(outcomes), "requests": client.requests_sent}))
     observability.flush()
-    return 1 if any(o.status == "failed" for o in outcomes) else 0
+    failed_review = any(line.get("status") == "failed" for line in review or [])
+    return 1 if failed_review or any(o.status == "failed" for o in outcomes) else 0
+
+
+def _register_review(conn, before, outcomes) -> list[dict]:  # type: ignore[no-untyped-def]
+    """T-216 (#426 Q4): after a register pull that wrote, the accepted additive rules whose register rows changed,
+    one line per rule and a closing line with the count. Read only. A failure is a visible line and exit 1, never a
+    silent drop: the import itself has committed."""
+    import sentry_sdk
+
+    from .sources import register_review
+
+    try:
+        stale = [o.id for o in outcomes if o.status == "stale" and o.id]
+        rules = register_review.read_accepted_rules(conn)
+        found = register_review.report(rules, before, register_review.read_rows(conn), stale)
+    except Exception as exc:  # noqa: BLE001  visible, reported
+        sentry_sdk.capture_exception(exc)
+        log.error("register review report failed", extra=kv(reason=type(exc).__name__))
+        return [{"report": register_review.REPORT, "status": "failed", "reason": f"error:{type(exc).__name__}"}]
+    return [r.as_dict() for r in found] + [{"report": register_review.REPORT, "status": "done",
+                                            "accepted_rules": len(rules), "rules_with_changed_rows": len(found)}]
 def cmd_sources_watch(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every act was queried (withheld items are not failures); 1 when any act failed."""
     from datetime import UTC, datetime, timedelta
