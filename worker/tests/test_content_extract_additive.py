@@ -137,14 +137,14 @@ def test_T212_an_abstaining_first_key_is_withheld_not_found(tmp_path):
     assert (res.status, res.reason) == ("withheld", "not_found") and store.rows == {}
 
 
-def test_T212_the_eu_core_target_is_extractable_but_waits_for_a_named_unit():
+def test_T212_the_eu_core_target_is_extractable_once_a_founder_names_its_unit():
     from nutrivo_worker.sources.fetch import load_sources
     acts, _, _ = load_sources(WORKER_ROOT.parent / "content" / "sources.yaml")
     by_key = {t.key: t for t in targets.load_targets(
         WORKER_ROOT.parent / "content" / "candidates" / "eu-core.yaml", {a.celex for a in acts})}
     t = by_key["EU.1831.ADDITIVE_AUTHORISED"]
     assert t.shape in targets.EXTRACTED_SHAPES and "additive_condition" not in targets.NOT_EXTRACTED
-    assert t.skip_reason == "no_units_named"
+    assert t.skip_reason is None and t.units == ("Art. 3",)       # named on #426 (T-216)
 
 
 def test_T212_prompts_exist_for_both_keys_on_their_model_classes():
