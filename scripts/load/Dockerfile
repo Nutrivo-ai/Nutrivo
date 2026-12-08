@@ -3,10 +3,10 @@
 # repository root (dockerContext .), the same set-up as the GitHub job: the web's packages with the Chromium of the
 # exact Playwright the lockfile pins, the worker's environment for the synthetic artworks, ghostscript and poppler.
 #
-# The official Playwright image at the version apps/web/pnpm-lock.yaml resolves (@playwright/test 1.65.1), pinned by
-# its index digest (mcr.microsoft.com/v2/playwright/manifests/v1.65.1-noble, 6 Dec 2026): its browsers are the ones
+# The official Playwright image at the version apps/web/pnpm-lock.yaml resolves (@playwright/test 1.65.2), pinned by
+# its index digest (mcr.microsoft.com/v2/playwright/manifests/v1.65.2-noble, 7 Dec 2026): its browsers are the ones
 # that Playwright expects, in /ms-playwright. Bump the tag and the digest together with @playwright/test.
-FROM mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
     UV_PYTHON=/usr/bin/python3.12 UV_CACHE_DIR=/home/pwuser/.cache/uv
 # python3 is Ubuntu noble's 3.12 (worker/pyproject.toml: >=3.12); pdfunite (poppler) joins the ten-page artwork;
