@@ -105,6 +105,24 @@ def test_D04_must_1_T220_false_is_a_fact_and_only_null_or_an_empty_value_is_unkn
         applicability.evaluate({"eq": ["milk_product_content", 40]}, {"milk_product_content": 40})
 
 
+@pytest.mark.parametrize("predicate", [
+    {"eq": ["milk_replacer", "true"]}, {"eq": ["milk_replacer", 1]}, {"eq": ["contains_organic_substances", 0]},
+    {"eq": ["milk_replacer", None]}, {"in": ["milk_replacer", ["true"]]}, {"in": ["milk_replacer", [True, 1]]},
+    {"not": {"eq": ["milk_replacer", "true"]}}])
+def test_D04_must_1_T220_a_yes_no_fact_compared_with_anything_but_a_boolean_is_withheld_never_false(predicate):
+    """[D04.must.1] "true" or 1 is not the language (as private.valid_applicability): the rule is withheld
+    `evaluator_error` whether or not the fact is known, never silently not applicable, and never applicable under
+    `not` (review of #552)."""
+    for known in (None, True, False):
+        with pytest.raises(applicability.InvalidPredicate):
+            applicability.evaluate(predicate, {"milk_replacer": known, "contains_organic_substances": known})
+    rule = tier("TEST.T220.BAD", predicate)
+    res = check(panel("sv", line("Testfukt 20 %")), [rule], facts=facts(milk_replacer=True))
+    assert res.withheld == ["TEST.T220.BAD"] and res.findings[0]["reason_code"] == "evaluator_error"
+    assert res.label_state == "not_assessed"
+    assert applicability.evaluate({"in": ["milk_replacer", [True, False]]}, {"milk_replacer": False}) is True
+
+
 def test_T220_fixture_drafting_fills_a_yes_no_fact_with_the_value_the_case_names():
     """A tier's fixtures are drafted with the fewest facts its case names, `false` included."""
     node = Node("EU-SE", ("sv",), "EU")

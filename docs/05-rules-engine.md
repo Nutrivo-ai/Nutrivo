@@ -49,7 +49,9 @@ parnut_status, format, node_id, region, panel_language, contains_organic_substan
 never evaluates to true or false: the rule is withheld with `data_missing`.**
 
 The last two are confirmed classification facts (T-220, docs/03), compared with `eq` or `in` against `true` or
-`false`. `false` is an answer, as in "containing no organic substances"; only null is unknown. `milk_product_content`
+`false` only: any other value (`"true"`, `1`, null) is outside the language, refused by `private.valid_applicability`
+and withheld `evaluator_error` by the engine. `false` is an answer, as in "containing no organic substances"; only a
+null fact is unknown. `milk_product_content`
 is stored but is not a field yet: the language has no numeric comparison, which is asked on #429 (Q1). The same list
 is in `private.valid_applicability`, `engine/applicability.py` `FIELDS` and the fact loaders (`engine/store.py`
 `CLASSIFICATION_FIELDS`, `fixtures_draft.py`).

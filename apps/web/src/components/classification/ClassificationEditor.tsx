@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/kit";
 import { confirmClassification, type ConfirmRefusal } from "@/lib/classification/actions";
 import { FACT_LABEL, FIELD_LABEL, FIELDS, valueLabel, type Field, type FactValues } from "@/lib/classification/describe";
-import { VOCABULARY } from "@/lib/classification/vocabulary";
+import { parsePercent, VOCABULARY } from "@/lib/classification/vocabulary";
 
 const REFUSAL: Record<ConfirmRefusal, string> = {
   "no-permission": "Your role cannot confirm a classification. An editor or an admin can.",
@@ -63,18 +63,18 @@ export function ClassificationEditor({
   const submit = () =>
     start(async () => {
       setRefusal(null);
-      const content = facts.milk_product_content.trim();
-      const chosen: FactValues = {
-        contains_organic_substances: yesNoValue(facts.contains_organic_substances),
-        milk_replacer: yesNoValue(facts.milk_replacer),
-        milk_product_content: content === "" ? null : Number(content.replace(",", ".")),
-      };
-      // A content that is not a percentage is refused here rather than sent as unknown: the person typed something.
-      const c = chosen.milk_product_content;
-      if (c !== null && !(Number.isFinite(c) && c >= 0 && c <= 100)) {
+      // A content that is not a plain decimal percentage is refused here rather than sent as unknown: the person typed
+      // something.
+      const content = parsePercent(facts.milk_product_content);
+      if (content === "invalid") {
         setRefusal("invalid");
         return;
       }
+      const chosen: FactValues = {
+        contains_organic_substances: yesNoValue(facts.contains_organic_substances),
+        milk_replacer: yesNoValue(facts.milk_replacer),
+        milk_product_content: content,
+      };
       const result = await confirmClassification(productId, basisId, {
         ...Object.fromEntries(FIELDS.map((f) => [f, values[f] || null])),
         ...chosen,

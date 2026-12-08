@@ -111,11 +111,14 @@ begin
                                     v_basis.milk_product_content);
 end $$;
 
--- docs/05 §Applicability: the predicate language, and nothing else. The two yes/no facts are compared with eq or in.
+-- docs/05 §Applicability: the predicate language, and nothing else. The two yes/no facts are compared with eq or in,
+-- and only with a JSON boolean (in: an array of booleans): "true" or 1 is refused, never read as a value that silently
+-- matches nothing, or everything under not (review of #552).
 create or replace function private.valid_applicability(p jsonb) returns boolean
 language plpgsql immutable set search_path = '' as $$
 declare v_key text; v_arg jsonb; v_item jsonb;
         v_fields text[] := '{species,life_stage,product_class,intended_use,parnut_status,format,node_id,region,panel_language,contains_organic_substances,milk_replacer}';
+        v_boolean text[] := '{contains_organic_substances,milk_replacer}';
 begin
   if p is null or jsonb_typeof(p) <> 'object' or (select count(*) from jsonb_object_keys(p)) <> 1 then
     return false;
@@ -130,9 +133,18 @@ begin
   elsif v_key = 'not' then
     return private.valid_applicability(v_arg);
   elsif v_key in ('eq','in') then
-    return jsonb_typeof(v_arg) = 'array' and jsonb_array_length(v_arg) = 2
-       and (v_arg ->> 0) = any(v_fields)
-       and (v_key = 'eq' or jsonb_typeof(v_arg -> 1) = 'array');
+    if not (jsonb_typeof(v_arg) = 'array' and jsonb_array_length(v_arg) = 2
+            and (v_arg ->> 0) = any(v_fields)
+            and (v_key = 'eq' or jsonb_typeof(v_arg -> 1) = 'array')) then
+      return false;
+    end if;
+    if (v_arg ->> 0) = any(v_boolean) then
+      if v_key = 'eq' then
+        return jsonb_typeof(v_arg -> 1) = 'boolean';
+      end if;
+      return not exists (select 1 from jsonb_array_elements(v_arg -> 1) e where jsonb_typeof(e) <> 'boolean');
+    end if;
+    return true;
   elsif v_key = 'has' then
     return jsonb_typeof(v_arg) = 'string' and (v_arg #>> '{}') = any(v_fields);
   end if;

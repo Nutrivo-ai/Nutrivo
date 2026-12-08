@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanFacts, cleanValues, VOCABULARY } from "./vocabulary";
+import { cleanFacts, cleanValues, parsePercent, VOCABULARY } from "./vocabulary";
 
 describe("classification vocabulary (provisional, Q3 on #44)", () => {
   it("[D03.fail.1] only recorded values reach the RPC; anything else stays empty, never guessed", () => {
@@ -32,5 +32,14 @@ describe("classification vocabulary (provisional, Q3 on #44)", () => {
     expect(cleanFacts({ milk_product_content: "40" }).milk_product_content).toBeNull();
     expect(cleanFacts({ milk_product_content: Number.NaN }).milk_product_content).toBeNull();
     expect(cleanFacts({}).contains_organic_substances).toBeNull();
+  });
+
+  it("[D03.main] T-220: the milk-product content is read only as a plain decimal percentage", () => {
+    expect(parsePercent("")).toBeNull();
+    expect(parsePercent(" 40 ")).toBe(40);
+    expect(parsePercent("12,5")).toBe(12.5);
+    expect(parsePercent("0")).toBe(0);
+    expect(parsePercent("100")).toBe(100);
+    for (const bad of ["0x10", "1e1", "-1", "100.5", "12 %", "+5", ".5", "Infinity", "4,0,0"]) expect(parsePercent(bad)).toBe("invalid");
   });
 });

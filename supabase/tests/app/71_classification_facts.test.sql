@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(27);
+select plan(29);
 set local client_min_messages = warning;
 
 -- A: Ed (editor), Vi (viewer). B: Bo (admin).
@@ -177,6 +177,17 @@ select ok(private.valid_applicability('{"all": [{"eq": ["product_class", "minera
 select ok(not private.valid_applicability('{"eq": ["milk_product_content", 40]}')
           and not private.valid_applicability('{"in": ["milk_product_content", [40]]}'),
           '[D04.must.1] milk_product_content is not a predicate field until a numeric comparison is decided (#429 Q1)');
+select ok(not private.valid_applicability('{"eq": ["milk_replacer", "true"]}')
+          and not private.valid_applicability('{"eq": ["milk_replacer", 1]}')
+          and not private.valid_applicability('{"eq": ["contains_organic_substances", "false"]}')
+          and not private.valid_applicability('{"eq": ["contains_organic_substances", 0]}')
+          and not private.valid_applicability('{"eq": ["milk_replacer", null]}')
+          and not private.valid_applicability('{"not": {"eq": ["milk_replacer", "true"]}}'),
+          '[D04.must.1] a yes/no fact compared with "true", 1 or null is refused, never read as a value (review of #552)');
+select ok(private.valid_applicability('{"in": ["milk_replacer", [true, false]]}')
+          and not private.valid_applicability('{"in": ["milk_replacer", ["true"]]}')
+          and not private.valid_applicability('{"in": ["contains_organic_substances", [true, 1]]}'),
+          '[D04.must.1] in on a yes/no fact takes only a list of booleans');
 select ok(not private.valid_applicability('{"eq": ["organic", false]}')
           and not private.valid_applicability('{"eq": ["contains_organic_substances"]}'),
           '[D04.must.1] any other field or form is still refused');

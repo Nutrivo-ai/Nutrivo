@@ -33,3 +33,15 @@ export function cleanFacts(input: Partial<Record<keyof FactValues, unknown>>): F
     milk_product_content: typeof c === "number" && Number.isFinite(c) && c >= 0 && c <= 100 ? c : null,
   };
 }
+
+const DECIMAL = /^\d+(?:[.,]\d+)?$/;
+
+/** The milk-product content as typed: empty is unknown (null); otherwise only plain decimal digits, with a point or a
+ * comma, from 0 to 100. Anything else ("0x10", "1e1", "-1", "12 %") is "invalid", never read as some other number. */
+export function parsePercent(text: string): number | null | "invalid" {
+  const t = text.trim();
+  if (t === "") return null;
+  if (!DECIMAL.test(t)) return "invalid";
+  const n = Number(t.replace(",", "."));
+  return n >= 0 && n <= 100 ? n : "invalid";
+}
