@@ -45,7 +45,7 @@ insert into ref.term_entries (id, term_key, language, term, kind, article_ref, s
 select ok(not has_function_privilege('anon', 'app.relink_rule(text,jsonb,text)', 'execute')
           and has_function_privilege('authenticated', 'app.relink_rule(text,jsonb,text)', 'execute')
           and not has_function_privilege('anon',
-                'app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb)', 'execute'),
+                'app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb,jsonb)', 'execute'),
           '[T-209] relink_rule and accept_candidate run for authenticated users (staff checked inside), never anon');
 select ok(not has_function_privilege('authenticated', 'private.check_term_links(text,jsonb)', 'execute')
           and not has_function_privilege('authenticated', 'private.coverage_terms_missing(text,text,text)', 'execute')

@@ -108,6 +108,18 @@ imported. Tests replay `worker/tests/recordings/register` and `worker/tests/reco
   act's title as `authorising_act`, the expiry all its authorisations share, and `source_id` of the entries pull. **`max_content`, `conditions` and `category` are never written**: the register does not serve the
   first two (they are in each authorising act). A row an earlier import wrote that the current pull does not support
   is reported `stale` and left in place. On 23 Oct 2026: 2,026 entries, 1,028 rows.
+- **Accepted additive rules whose register rows changed (T-216, #426 Q4).** After every additive import that writes
+  (never on a dry run or a failed pull), the command prints one line per accepted additive rule whose register rows
+  this pull changed (`"report": "accepted_additive_rules_register_changed"`: rule key, version, and each row's id
+  with `added`, `changed` or `stale`), then a closing line with `status` `done`, the number of accepted additive
+  rules and how many had changed rows. `ref.feed_additives` is read before and after the import, every column the
+  import writes, so a row moved to the new pull counts as `changed`. A rule's rows are those whose species strings,
+  before or after the pull, include a string its latest accepted version lists in `species_wordings.dog` or `.cat`.
+  The report is read only (worker/src/nutrivo_worker/sources/register_review.py): no rule version, candidate or
+  decision is written. A person re-runs extraction for a new rule version where a listed row needs it; marking an
+  accepted version for review automatically comes later (founder decision on #426). If the report cannot be read,
+  the closing line has `status` `failed` and a reason, the error goes to Sentry, and the command exits 1. The import
+  itself has committed by then.
 - **The catalogue.** The latest consolidated text of Regulation (EU) No 68/2013 dated on or before today, fetched and
   stored in every launch language exactly as `nutrivo sources fetch` does. Without a consolidated version the import
   fails (`no_consolidation`): it never falls back to the 2013 act, whose annex the amendments replaced. Annex Part C
@@ -197,11 +209,17 @@ target × source. It never writes a rule.
   articles: a criterion copied from another paragraph of a named article (say Art. 13(3)(b)) also verifies, so the
   person reviewing checks that each criterion belongs to the paragraphs named. At least one criterion is required.
   The schema has no labelled `examples` and no `min_confidence`: the act prints neither and the model never supplies
-  them. T-213 is scoped to `question` and `criteria` (founder decision on #417, 1 Dec 2026); how a person supplies
-  `examples` and `min_confidence` is T-217. Until it lands, a version accepted from the extraction alone is
-  refused (`RuleSpecInvalid`): the harness exits 2, and in a check the evaluator reads the params before the threshold,
-  so the rule is withheld `evaluator_error` (reported to Sentry), never Clear, with no model call. Once `examples` and
-  `min_confidence` are present it is withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
+  them. T-213 is scoped to `question` and `criteria` (founder decision on #417, 1 Dec 2026). **T-217** (founder
+  decision on #427, 7 Dec 2026, option (a)): the accepting person enters the labelled `examples`, each with the
+  language it is printed in, and `min_confidence` in /admin/rules; `app.accept_candidate` takes them as `p_judgement`,
+  requires them for a claim_judgement rule, refuses them for any other shape, and refuses an extraction that already
+  holds either. /admin prefills `min_confidence` with **0.80**, the founder-set default, which the person can change
+  per rule. The examples are kept apart from the evaluation sets in `worker/evals/claims/`, so the harness score stays
+  honest. A version without both (accepted before T-217) is refused (`RuleSpecInvalid`): the harness exits 2, and in a
+  check the rule is withheld `claim_not_evaluated`, never Clear, with no model call (params that are present but
+  malformed are a fault: withheld `evaluator_error`, reported to Sentry). A panel language
+  with no example of its own is withheld `claim_not_evaluated` (and fails the harness with `no_examples`). With both, the
+  rule is still withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
 - **Additive rules (T-212).** An `additive_condition` target is extracted from its act's named units like any other,
   with its own prompts (`additive_extraction_primary.v1`, `additive_extraction_secondary.v1`) and a second data block:
   the distinct species strings of the `ref.feed_additives` rows written from the newest stored register pull (rows
@@ -222,9 +240,20 @@ target × source. It never writes a rule.
   rows it supports back to it, while rows only a later pull wrote stay on that later pull as `stale`. The snapshot is
   then the later pull with only its stale rows: fewer strings and the wrong pull pinned, so more additives withheld,
   never a false Clear. Choosing the pull of the last import needs that import recorded (a migration): a follow-up.
-  `EU.1831.ADDITIVE_AUTHORISED` names no unit of Reg. 1831/2003 yet, so it is skipped `no_units_named` until a person
-  names one in content/candidates/eu-core.yaml. Founder decision on #416 (1 Dec 2026): T-212 ships without it; naming
-  the article (Q1) and settling Q2–Q5 (species keys, language, re-import, other checks) move to a follow-up task.
+  `EU.1831.ADDITIVE_AUTHORISED` names Art. 3(1)(a) and (b) of Reg. (EC) No 1831/2003 (T-216; founder decision on
+  #426, 7 Dec 2026). Point (c) is left out, because pet-food labelling of additives is covered by Reg. 767/2009 under
+  other rule keys. The unit cut from the stored text is `Art. 3`, and the target's `extract` points both keys at
+  points (a) and (b) only. The reviewer confirms that `article_ref` and the excerpt fall within those points.
+  The founder's other answers on #426:
+  - **Species (Q2).** `species_wordings` has the keys `dog` and `cat` only. Any other species is withheld
+    `data_missing`, never Clear.
+  - **Language (Q3).** The target runs on the `en` source only (`languages: [en]` in the targets file), because the
+    register's species strings are English. If a run's `--lang` leaves out English, the target is skipped
+    `language_not_in_run`. Claims and terms stay per language.
+  - **Re-import (Q4).** A new register pull does not refresh a candidate or an accepted version. A person re-runs
+    extraction for a new rule version, guided by the report after each import (§Importing the additive register).
+  - **Other checks (Q5).** `within_max_content` and `declaration_required` come later. Until a source for maximum
+    contents is stored, `within_max_content` stays withheld `data_missing`.
 - **Reviewer fixtures.** They are drafted after acceptance by `nutrivo fixtures draft` (docs/05 §Proposed and confirmed).
 - **Idempotent.** There is one candidate per (source_id, rule key), under an advisory lock.
   - A candidate with both values gives `unchanged`, with no model call.
@@ -331,7 +360,9 @@ called under the person's own session, so the database names them as the decider
 - **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above. Accepting asks
   for the extraction checked against the text plus what the extraction does not hold; applicability has no default.
   The term links (D-31, T-211) follow the rule's shape and are chosen from the accepted register, each term showing
-  the languages it has an accepted entry in. They are optional, and a rule without them is withheld. Below the queue,
+  the languages it has an accepted entry in. They are optional, and a rule without them is withheld. A
+  claim_judgement rule also asks for its labelled examples (printed language, text exactly as printed, label) and
+  `min_confidence`, prefilled with 0.80 (T-217); it is not accepted without them. Below the queue,
   **Accepted rules: term links** lists each rule's latest accepted version with its links. "Change the term links"
   saves a new editorial version through `app.relink_rule`, which then needs its own fixtures and takes effect from
   the next release. Refusals, P0048 included, show the database's reason. Below it, **Accepted rules: proposed
