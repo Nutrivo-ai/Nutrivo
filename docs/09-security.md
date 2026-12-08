@@ -197,8 +197,8 @@ receives only ids, model, prompt version, input hash, token counts, latency and 
 label text, model output, names or emails, docs/17). Entities from the founder's vendor-DPA tracker, 6 Dec 2026, and the
 Langfuse/ClickHouse DPA review, 8 Dec 2026 (D-17). Transfer safeguards, each from the vendor's own DPA (same tracker): EU SCCs only for
 Supabase, AWS and Vercel; the EU–US Data Privacy Framework with SCCs for Render (SCCs as fallback), Sentry, PostHog,
-Stripe and Langfuse (SCCs if the Data Privacy Framework lapses; the contracting entity and whether a countersigned
-copy is needed are still open with Langfuse Legal). Published in Annex III, DPA 6.5 and privacy 5.3. Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
+Stripe and Langfuse (SCCs if the Data Privacy Framework lapses; its DPA applies without a signature, founder's note
+of 8 Dec 2026; the contracting entity is still open with Langfuse Legal). Published in Annex III, DPA 6.5 and privacy 5.3. Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
 do not use is a contractual problem.
 
 ## Before the first paid contract
