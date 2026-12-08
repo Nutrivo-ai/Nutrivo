@@ -276,6 +276,19 @@ def _quota_label(model_id):
     return f"claude {m.group(1)} {m.group(2)}" + (f".{m.group(3)}" if m.group(3) else "") if m else None
 
 
+def _iam_name():
+    """The calling IAM user or role by name (sts:GetCallerIdentity needs no permission), never the account id or a key,
+    so a founder knows which identity's policy to change."""
+    import boto3
+    try:
+        arn = boto3.client("sts", region_name=E("AWS_REGION")).get_caller_identity()["Arn"]
+    except Exception:  # noqa: BLE001 - botocore's errors; only a label
+        return "this identity"
+    kind, _, rest = arn.split(":", 5)[-1].partition("/")
+    name = rest.split("/")[0] if kind == "assumed-role" else rest.split("/")[-1]
+    return f"IAM {'role' if kind in ('role', 'assumed-role') else kind} '{name}'"
+
+
 def c_bedrock_quota(env):
     """Each configured model has a non-zero tokens-per-minute quota for EU (geo) cross-Region inference in AWS_REGION.
     A new model starts at 0 until AWS approves an increase, and then every call is throttled. Advisory: never required,
@@ -289,7 +302,7 @@ def c_bedrock_quota(env):
     except Exception as exc:  # botocore's ClientError; boto3 is imported here only
         if (getattr(exc, "response", None) or {}).get("Error", {}).get("Code") != "AccessDeniedException":
             raise
-        raise AssertionError("this identity may not read quotas: allow servicequotas:ListServiceQuotas (read only) "
+        raise AssertionError(f"{_iam_name()} may not read quotas: allow servicequotas:ListServiceQuotas (read only) "
                              "in its IAM policy") from None
     tpm = [q for q in quotas if "tokens per minute" in q.get("QuotaName", "").lower()
            and "cross-region" in q.get("QuotaName", "").lower() and "global" not in q.get("QuotaName", "").lower()]
