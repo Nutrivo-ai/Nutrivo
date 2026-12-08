@@ -311,8 +311,12 @@ It reports each item, per language panel for labels, as one of:
   - `no_fixtures`: a member has none;
   - `fixture_invalid`;
   - `evaluator_error:<type>`.
+  - `fixture_reason_missing`: a fixture that expects `withheld` names no `expected.reason`.
 
-A runner-level withhold never counts as a match, even for a fixture that expects `withheld`. The run passes (exit 0)
+A runner-level withhold never counts as a match, even for a fixture that expects `withheld`. A fixture that expects
+`withheld` must name its `reason` and matches only that reason; a rule that does not apply (`not_applicable`) never
+matches it, so a wrong applicability condition cannot pass the release gate (audit finding 3, founder decision on #38,
+8 Dec 2026). Fixtures confirmed without a reason show as `fixture_reason_missing` and need a reason before release. The run passes (exit 0)
 only when every item matched and at least one rule fixture was evaluated. Exit 1 means something differed or was
 withheld. Exit 2 means an unknown ruleset or draft, a released draft, or missing configuration. With `--format json`, stdout carries the report
 alone (logs go to stderr). The report holds `ruleset_version`, `passed`, a summary per kind and every result with
