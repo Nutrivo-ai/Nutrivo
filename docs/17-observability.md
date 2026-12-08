@@ -110,14 +110,20 @@ Every failure is seen within minutes, every model call can be explained later, a
   - The accepting person's decision in the review queue is stored as a score on the extraction generation.
   - Claim-judgement evaluations run as Langfuse dataset runs (docs/07-ai.md, `nutrivo evals claims`).
     - Each case is a trace with the model's generation, linked to its dataset item, and scored `agreement`
-      (boolean) and `outcome` (categorical).
+      (boolean) and `outcome` (categorical). The generation is masked like any `claim_judgement` call (8 Dec 2026),
+      so the answer is read from the `outcome` score.
     - Each run is scored `n`, `withheld`, `prohibited_judged_permitted`, `threshold_passed`, `kappa` and
       `agreement`.
     - Datasets, run items and scores go to the REST endpoints of the v4 SDK's API client, never the v3 ingestion
       API. Without keys nothing is sent.
 - **Prompts.** worker/prompts/ is the source of truth. The worker never fetches prompts at runtime; they are mirrored
   to Langfuse prompt management with their version for comparison.
-- **Data.** Panel text is sent (Langfuse EU is a listed sub-processor); names and emails never are.
+- **Data.** Ids, model, prompt version, input hash, token counts and latency only. A generation's input and output
+  are masked to their shape for every purpose that can carry customer content (all but the official-text purposes,
+  docs/07); names and emails are never sent. Founder, 8 Dec 2026: Langfuse is hosted in the EU, but its DPA (§6.1)
+  allows processing outside that region where reasonably necessary. Claim-evaluation dataset runs send each case's
+  text as a dataset item: use synthetic or published cases there, never a customer's claims, until a founder decides
+  otherwise.
 
 ## PostHog: product analytics and kill switches
 - **Events:** `workspace_created`, `artwork_uploaded`, `check_completed`, `report_shared`, `checkout_started`,
