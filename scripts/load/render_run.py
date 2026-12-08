@@ -24,8 +24,9 @@ https://api-docs.render.com/openapi/render-public-api-1.json:
                                             its environment (https://render.com/docs/one-off-jobs)
   GET  /services/{id}/jobs/{jobId}          retrieve-job: status pending | running | succeeded | failed | canceled
   POST /services/{id}/jobs/{jobId}/cancel   cancel-job
-  GET  /logs?ownerId&resource&direction&startTime&endTime&limit
-                                            list-logs: {hasMore, nextStartTime, nextEndTime, logs[{message, ...}]}
+  GET  /logs?ownerId&resource&direction&startTime&endTime&limit[&type&build]
+                                            list-logs: {hasMore, nextStartTime, nextEndTime, logs[{message, ...}]};
+                                            type=build and build=<deploy.buildId> give a failed deploy's build log
 A cron job's own run (POST /cron-jobs/{id}/runs) has no retrieve endpoint in the API, so its status could not be
 polled: the one-off job can, and its logs are filtered by its id (a log resource "is the id of a server, cronjob, job").
 """
@@ -40,6 +41,7 @@ import io
 import json
 import os
 import re
+import secrets
 import signal
 import sys
 import tarfile
@@ -64,6 +66,17 @@ JOB_DONE = {"succeeded", "failed", "canceled"}
 
 class RenderError(RuntimeError):
     pass
+
+
+class DeployFailed(RenderError):
+    """A deploy that ended in a failed state, with the deploy as Render returned it (its buildId, its times)."""
+
+    def __init__(self, message: str, deploy: dict):
+        super().__init__(message)
+        self.deploy = deploy
+
+
+BUILD_LOG_TAIL = 200            # the last lines of a failed build's log shown in the nightly: the error is at the end
 
 
 # --- emit (inside the Render job) -----------------------------------------------------------------------------------
@@ -222,7 +235,7 @@ class Render:
             if st in DEPLOY_OK:
                 return dep  # type: ignore[return-value]
             if st in DEPLOY_FAILED:
-                raise RenderError(f"deploy {dep_id} ended {st}")
+                raise DeployFailed(f"deploy {dep_id} ended {st}", dep)  # type: ignore[arg-type]
             if self.clock() - started > timeout_s:
                 raise RenderError(f"deploy {dep_id} was not live after {int(timeout_s)} s (last status {st})")
             self.sleep(every_s)
@@ -250,11 +263,12 @@ class Render:
                 raise TimeoutError(f"job {job_id} did not finish within {int(timeout_s)} s (last status {st})")
             self.sleep(every_s)
 
-    def logs(self, owner: str, resource: str, start: str, end: str, max_pages: int = 1000) -> list[str]:
+    def logs(self, owner: str, resource: str, start: str, end: str, max_pages: int = 1000,
+             **filters: list[str]) -> list[str]:
         """Every log message of one resource between start and end, oldest first, following hasMore."""
         out: list[str] = []
         query = {"ownerId": owner, "resource": [resource], "direction": "forward", "startTime": start,
-                 "endTime": end, "limit": 100}
+                 "endTime": end, "limit": 100, **filters}
         for _ in range(max_pages):
             page = self.call("GET", "/logs", query=query)[1]
             assert isinstance(page, dict)
@@ -262,7 +276,45 @@ class Render:
             if not page.get("hasMore"):
                 return out
             query = {**query, "startTime": page["nextStartTime"], "endTime": page["nextEndTime"]}
-        raise RenderError(f"the job's logs ran past {max_pages} pages")
+        raise RenderError(f"the logs ran past {max_pages} pages")
+
+
+    def build_log(self, owner: str, sid: str, dep: dict, max_pages: int = 50) -> list[str]:
+        """The build log of a deploy: the service's logs of type build, for the deploy's build when Render names it."""
+        now = dt.datetime.now(dt.timezone.utc)
+        start = (parse_time(dep.get("createdAt")) or parse_time(dep.get("startedAt")) or now - dt.timedelta(hours=1))
+        end = parse_time(dep.get("finishedAt")) or now
+        filters = {"type": ["build"], **({"build": [dep["buildId"]]} if dep.get("buildId") else {})}
+        return self.logs(owner, sid, iso(start - dt.timedelta(minutes=1)), iso(min(now, end + dt.timedelta(minutes=1))),
+                         max_pages=max_pages, **filters)
+
+
+def echo(log: Callable[[str], None], lines: list[str], title: str | None = None) -> None:
+    """Render log lines as printed in the nightly, between ::stop-commands::<token> and ::<token>:: with a fresh random
+    token, so no line from Render (::error::, ::add-mask::, ::stop-commands:: ...) is run as a workflow command. The
+    runner trims leading whitespace before it parses one, so indenting alone would not do."""
+    token = secrets.token_hex(16)
+    if title:
+        log(f"::group::{title}")
+    log(f"::stop-commands::{token}")
+    for m in lines:
+        log(m)
+    log(f"::{token}::")
+    if title:
+        log("::endgroup::")
+
+
+def not_measured(out: Path, summary: str | None, reason: str, headline: str = "no report came back from Render") -> None:
+    """reports/LOAD.md when the load never produced one: no budget was measured, and why (docs/18: a visible terminal
+    state). The nightly's artifact and issue point at this file, so it is never left missing."""
+    out.mkdir(parents=True, exist_ok=True)
+    text = ("# Budgets: spec/nfr.yaml, profile `staging`\n\n"
+            f"**Not measured: {headline}, so no budget was measured in this run.**\n\n"
+            f"Reason: {reason}\n")
+    (out / "LOAD.md").write_text(text)
+    if summary:
+        with open(summary, "a") as f:
+            f.write(text)
 
 
 def iso(t: dt.datetime) -> str:
@@ -291,8 +343,28 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
     if svc.get("suspended") not in (None, "not_suspended"):
         raise RenderError(f"{a.expect_name} is suspended")
     owner = svc["ownerId"]
+    out = Path(a.out)
     if a.deploy:
-        dep = render.deploy(a.service, a.deploy_timeout, a.poll, log)
+        try:
+            dep = render.deploy(a.service, a.deploy_timeout, a.poll, log)
+        except DeployFailed as e:
+            # The cause is in Render's build log, which the API returns: shown here, so the nightly's issue is
+            # diagnosable without the Render dashboard (issue 479: the first run ended build_failed with no cause shown).
+            where = "The build log could not be read; it is in the Render dashboard."
+            try:
+                lines = [m for m in render.build_log(owner, a.service, e.deploy) if m.strip()]
+                if lines:
+                    echo(log, lines[-BUILD_LOG_TAIL:], f"Render build log of {e.deploy.get('id')} "
+                         f"(last {min(len(lines), BUILD_LOG_TAIL)} of {len(lines)} lines)")
+                    where = "The build log is in the nightly's staging-load job log, in the group \"Render build log\"."
+                else:
+                    log("render: Render returned no build log for this deploy")
+                    where = "Render returned no build log for it; see the Render dashboard."
+            except Exception as le:  # noqa: BLE001 - never let reading the log hide the deploy's own failure
+                log(f"render: the build log could not be read: {le}")
+            log(f"::error::render: {e}")
+            not_measured(out, a.summary, f"render: {e}. {where}", headline="the load did not run on Render")
+            return 1
         commit = (dep.get("commit") or {}).get("id") or ""
         log(f"render: deploy {dep.get('id')} live at commit {commit or 'unknown'}")
         if a.expect_commit and commit and commit != a.expect_commit:
@@ -301,6 +373,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
     command = f"{a.entry} {a.nonce}"
     job = render.start_job(a.service, command)
     job_id = job["id"]
+    a.job_started = True  # from here a failure means the load ran (or may have) and its report did not come back
     log(f"render: job {job_id} started: {command}")
 
     def cancel(*_: object) -> None:
@@ -318,6 +391,7 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
                 log(f"render: job {job_id} could not be cancelled: {ce}")
             if isinstance(e, KeyboardInterrupt):
                 raise
+            not_measured(out, a.summary, f"render: {e}; the job was cancelled.")
             return 1
     finally:
         signal.signal(signal.SIGTERM, previous)
@@ -334,19 +408,14 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
             break
         except RenderError as e:
             if render.clock() > deadline:
-                for m in messages:
-                    if not is_report_line(m):
-                        log(m)
+                echo(log, [m for m in messages if not is_report_line(m)])
                 log(f"::error::render: {e}")
+                not_measured(out, a.summary, f"render: job {job_id} ended {status} and {e}. Its output is in the "
+                             "nightly's staging-load job log.")
                 return 1
             render.sleep(a.poll)
     if a.echo:
-        log("::group::Render job output")
-        for m in messages:
-            if not is_report_line(m):
-                log(m)
-        log("::endgroup::")
-    out = Path(a.out)
+        echo(log, [m for m in messages if not is_report_line(m)], "Render job output")
     for stale in ("LOAD.md", "load.xml"):
         (out / stale).unlink(missing_ok=True)
     written = unpack(packed, out)
@@ -358,6 +427,34 @@ def run(a: argparse.Namespace, render: Render, log: Callable[[str], None] = prin
         log(f"::error::render: job {job_id} ended {status}; reports/LOAD.md names each budget exceeded or not measured")
         return 1
     return 0
+
+
+def run_reported(a: argparse.Namespace, render: Render, log: Callable[[str], None] = print) -> int:
+    """run(), and on any other Render failure (a deploy never live, a queued deploy never found, an API refusal, the
+    wrong service) an ::error:: and still a LOAD.md that says so: the nightly never ends with an empty reports/."""
+    a.job_started = False
+
+    def report(err: BaseException) -> None:
+        if not (Path(a.out) / "LOAD.md").exists():
+            headline = "no report came back from Render" if a.job_started else "the load did not run on Render"
+            not_measured(Path(a.out), a.summary, f"render: {what(err)}", headline=headline)
+
+    try:
+        return run(a, render, log)
+    except KeyboardInterrupt as err:
+        # The step's own timeout signals the process and the step then fails, so the nightly opens its issue: LOAD.md
+        # must exist then too. On a real cancel it is harmless (a cancelled run opens no issue).
+        report(err if str(err) else KeyboardInterrupt("interrupted: the step timed out or the workflow was cancelled"))
+        raise
+    except Exception as err:  # noqa: BLE001 - an unexpected answer must still end in a visible LOAD.md
+        log(f"::error::render: {what(err)}")
+        report(err)
+        return 1
+
+
+def what(err: BaseException) -> str:
+    """A RenderError's own message; any other exception with its type (KeyError('ownerId'), not just 'ownerId')."""
+    return str(err) if isinstance(err, RenderError) else repr(err)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -394,11 +491,8 @@ def main(argv: list[str] | None = None) -> int:
     if not token:
         print("RENDER_API_KEY is not set (staging Infisical)", file=sys.stderr)
         return 2
-    try:
-        return run(a, Render(urllib_transport(token), os.environ.get("RENDER_API", API)), lambda s: print(s, flush=True))
-    except RenderError as err:
-        print(f"::error::render: {err}", flush=True)
-        return 1
+    return run_reported(a, Render(urllib_transport(token), os.environ.get("RENDER_API", API)),
+                        lambda s: print(s, flush=True))
 
 
 if __name__ == "__main__":
