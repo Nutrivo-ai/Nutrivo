@@ -203,6 +203,7 @@ class Sync(unittest.TestCase):
                  "actionFilters": [{**metric["alert"]["actionFilters"][0], "id": "f1"}]}
         source = metric["monitor"]["dataSources"][0]
         monitor = {**metric["monitor"], "id": "92", "projectId": "11", "workflowIds": ["91"],
+                   "owner": {"type": "team", "id": "42", "name": "nutrivo"},
                    "dataSources": [{"id": "s1", "type": "snuba_query_subscription",
                                     "queryObj": {"snubaQuery": {**source, "id": "q1"}}}]}
         api, lines = FakeApi([changed, alert], [monitor]), []

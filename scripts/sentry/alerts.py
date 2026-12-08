@@ -155,7 +155,10 @@ def as_sent(monitor):
     for source in monitor.get("dataSources") or []:
         query = (source.get("queryObj") or {}).get("snubaQuery") if isinstance(source, dict) else None
         sources.append({**source, **query} if query else source)
-    return {**monitor, "dataSources": sources}
+    owner = monitor.get("owner")
+    if isinstance(owner, dict):        # an actor may come back as an object: compare it as `type:id`, as it is sent
+        owner = f"{owner.get('type')}:{owner.get('id')}"
+    return {**monitor, "dataSources": sources, "owner": owner}
 
 
 def as_sent_alert(alert):

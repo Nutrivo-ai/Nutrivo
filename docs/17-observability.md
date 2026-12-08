@@ -15,6 +15,9 @@ Every failure is seen within minutes, every model call can be explained later, a
     `SENTRY_AUTH_TOKEN` and marks deploys.
   - Trace sample rate: 1.0 in staging, 0.2 in production.
 - **Privacy.** `send_default_pii` is off, and a `before_send` scrubber removes label text, emails and tokens.
+  The worker's sentry-sdk 3 has no `send_default_pii`: `observability.DATA_COLLECTION` collects no more than
+  2.x did (no user info, bodies, cookies, URL query params, model prompts or outputs, query data or frame variables), and the same
+  scrubbing runs as `before_send_span` (span names and attributes; argv dropped) and `before_send_check_in`.
 - **Nothing on the device (D-39).** The browser SDK (@sentry/nextjs 11.17) runs without replay or feedback
   integrations; browser tracing links the previous trace in memory (its default `linkPreviousTrace: 'in-memory'`, never
   `'session-storage'`), so Sentry writes no cookie, localStorage or sessionStorage entry.
@@ -61,12 +64,12 @@ Every failure is seen within minutes, every model call can be explained later, a
   It prints one line per path (ok or FAILED, status, time), never a key, the bypass value, a reference, URL or body.
 - **Alerts (T-1102).** Routing is code: `config/sentry-alerts.yaml`, applied by `scripts/sentry/alerts.py` from the
   dispatch-only workflow `sentry-alerts.yml` (production environment; `check` is read-only, `apply` creates or updates
-  the alerts and monitors it names, by name). The Sentry token needs alerts:write, project:read, team:read and org:read. The organisation is on Sentry's
-  Monitors API (the legacy issue-rule and metric alert-rule endpoints answer 404): an issue alert is one Sentry alert
-  (workflow) connected to each named project's Issue Stream monitor; a metric alert is a `metric_issue` monitor (the
-  threshold, opening a high-priority issue, resolving at or below it) plus an alert of the same name that emails the
-  team. The endpoints and their docs are listed at the top of `alerts.py`. Recipients are the members of one Sentry team, by
-  email; its slug is the repository variable `SENTRY_ALERT_TEAM` (default `nutrivo`). No Slack until a founder names a
+  the alerts and monitors it names, by name). The Sentry token needs alerts:write, project:read, team:read and
+  org:read. The organisation is on Sentry's Monitors API (the legacy issue-rule and metric alert-rule endpoints answer
+  404): an issue alert is one Sentry alert (workflow) connected to each named project's Issue Stream monitor; a metric
+  alert is a `metric_issue` monitor (the threshold, opening a high-priority issue, resolving at or below it) plus an
+  alert of the same name that emails the team. The endpoints and their docs are listed at the top of `alerts.py`.
+  Recipients are the members of one Sentry team, by email; its slug is the repository variable `SENTRY_ALERT_TEAM` (default `nutrivo`). No Slack until a founder names a
   workspace and channel (#80).
   - a new issue in production (web, worker, functions) goes to the team by email, and to a GitHub issue through
     Sentry's GitHub integration;
@@ -85,7 +88,7 @@ Every failure is seen within minutes, every model call can be explained later, a
 - **Transport.** The worker uses the Langfuse Python SDK v4, which exports OpenTelemetry spans to
   `/api/public/otel/v1/traces` with `x-langfuse-ingestion-version: 4`. Nothing uses the v3 ingestion API, which
   Langfuse Cloud retires on 2026-11-16, or the retired v3 trace reads. Langfuse's AI features stay off in the
-  organisation (issue #17).
+  organisation (D-17, D-25).
 - **Traces.** One trace per job that calls a model (`job:<kind>:<id>`), or per unit of content work run from the CLI
   (`content:extract:<rule_key>:<source_id>`, docs/12), and one generation per model call: model id, prompt version,
   input hash, tokens, cost, latency. The trace id is derived from the job, so retries of a job share one trace. The
