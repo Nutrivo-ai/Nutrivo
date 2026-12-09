@@ -109,9 +109,16 @@ describe("T-307 Missing from file (option 1 on #194)", () => {
   it("[T-307] lists every language of a market the file cannot serve at all, once across markets", () => {
     expect(missingLanguages([m("fr", "de"), m("de"), m("nl", "fr", "de")], on("pl"))).toEqual(["fr", "de", "nl"]);
   });
-  it("[T-307] reads a regional panel language by its primary subtag and never counts an undetected one", () => {
+  it("[T-307] reads a regional panel language by its primary subtag", () => {
     expect(missingLanguages([m("en")], on("en-GB"))).toEqual([]);
-    expect(missingLanguages([m("cs")], on("und", null))).toEqual(["cs"]);
+  });
+  it("[T-307] lists nothing while any panel's language is undetected: an outlined, rasterised or unread panel may be it", () => {
+    const outlined: PanelRow = { id: "o", page: 0, index: 1, language: "und", status: "not_assessable", failureCode: "outlined_text", textObjects: 0 };
+    const photo: PanelRow = { id: "r", page: 0, index: 0, language: "und", status: "not_assessable", failureCode: "rasterised", textObjects: 0 };
+    expect(missingLanguages([m("de"), m("pl")], [...on("de"), outlined])).toEqual([]);
+    expect(missingLanguages([m("de"), m("fr"), m("pl")], [photo])).toEqual([]);
+    expect(missingLanguages([m("cs")], on("und", null))).toEqual([]);
+    expect(missingLanguages([m("cs")], [])).toEqual([]);
   });
   it("[T-307] lists nothing for a market with no languages on record", () => {
     expect(missingLanguages([m()], on("de"))).toEqual([]);

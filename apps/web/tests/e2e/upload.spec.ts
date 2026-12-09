@@ -398,7 +398,10 @@ test.describe("upload and extract", () => {
   test("S-NV2-025 matches its design baseline at 1600 px where T-303 and T-306 have the data (waived parts on #41)", async ({ page, context, baseURL }) => {
     const productId = await product(ws, "Salmon & Rice Adult Dry 12 kg");
     const artworkId = await seedDesignRun(ws, productId);
-    // T-307: a market the file has no language for, as the design's Hungarian row. It has no check of its own.
+    // T-307: a market the file has no language for, as the design's Hungarian row. It has no check of its own. The seed
+    // gives every panel a language, the outlined ones included (the design's file, as a person's panel-language
+    // correction, T-1206, would leave it); the worker gives an outlined panel 'und', and then nothing is listed as
+    // missing (describe.test.ts), because that panel may be the missing language.
     const hu = await admin().schema("app").from("product_nodes").insert({ workspace_id: ws, product_id: productId, node_id: "EU-HU" });
     if (hu.error) throw hu.error;
     await signIn(context, editor, baseURL!);

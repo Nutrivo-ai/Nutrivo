@@ -172,12 +172,14 @@ export const MISSING_LANGUAGE_REASON = "language_not_in_file";
  * languages is on the file, and then each of its languages is missing, once, in the order the markets come. A market
  * with one of its languages on the file lists nothing: whether it needs more is the language domain's rules to decide
  * (no rule, no verdict). A market with no languages on record (a region) lists nothing. Panel languages compare by
- * their primary subtag ("en-GB" carries "en"); a panel whose language was not detected carries none.
+ * their primary subtag ("en-GB" carries "en"). "Not present in the file" is known only when every panel's language
+ * was detected: the worker gives an outlined, rasterised or unreadable panel 'und', and such a panel may well be the
+ * missing language, so while any panel is undetected nothing is listed (withhold rather than guess). That panel is
+ * already named under Not assessed because of this file.
  */
 export function missingLanguages(markets: readonly { languages: readonly string[] }[], panels: readonly PanelRow[]): string[] {
-  const onFile = new Set(
-    panels.flatMap((p) => (p.language && p.language !== "und" ? [p.language.split(/[-_]/)[0].toLowerCase()] : [])),
-  );
+  if (!panels.length || panels.some((p) => !p.language || p.language === "und")) return [];
+  const onFile = new Set(panels.map((p) => (p.language as string).split(/[-_]/)[0].toLowerCase()));
   const out: string[] = [];
   for (const m of markets) {
     if (!m.languages.length || m.languages.some((l) => onFile.has(l.toLowerCase()))) continue;
