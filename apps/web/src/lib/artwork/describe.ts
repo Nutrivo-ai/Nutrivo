@@ -168,7 +168,7 @@ export function reasonLabel(code: string): string {
 export const MISSING_LANGUAGE_REASON = "language_not_in_file";
 
 /**
- * T-307 "Missing from file" (founder, option 1 on #194): a market is listed only when none of its official labelling
+ * T-307 "Missing from file" (founder, option 1 on issue 194): a market is listed only when none of its official labelling
  * languages is on the file, and then each of its languages is missing, once, in the order the markets come. A market
  * with one of its languages on the file lists nothing: whether it needs more is the language domain's rules to decide
  * (no rule, no verdict). A market with no languages on record (a region) lists nothing. Panel languages compare by

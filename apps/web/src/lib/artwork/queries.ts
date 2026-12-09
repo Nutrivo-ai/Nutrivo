@@ -209,7 +209,7 @@ export async function readPanelChecks(db: Db, workspaceId: string, panelIds: str
 export type MarketLanguages = { nodeId: string; languages: string[] };
 
 /**
- * T-307 (#194): the product's markets and each market's official labelling languages (ref.jurisdictions.languages),
+ * T-307 (issue 194): the product's markets and each market's official labelling languages (ref.jurisdictions.languages),
  * read under RLS, so a person scoped to some markets sees only those. As readPanelChecks, a market whose region the
  * workspace's plan does not hold is left out (J04.must.1).
  */
