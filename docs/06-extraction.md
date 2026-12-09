@@ -180,7 +180,7 @@ and is about 30 times slower. The founder decision on #39 made it development-on
   role. They are read only from the artwork's own content-addressed path,
   `<workspace>/<product>/<sha256>.<pdf|png|jpg|heic|tif>`.
   Since #179 (DB-7) register_artwork refuses a malformed path (22023) and any path naming another workspace or product
-  (42501); the service role still reads past Storage RLS, so the worker keeps its own check and any other path fails
+  (42501), and since T-1202 any other name in the product folder than `<sha256>.<ext>` with its MIME type (22023); the service role still reads past Storage RLS, so the worker keeps its own check and any other path fails
   the job before a fetch. The bytes must hash to `file_sha256`.
 - **Failing.** A foreign path, a missing object (404, or Supabase's 400 with a 404 body) or a hash mismatch is a
   `PermanentJobError` with ids only, and fails the job at once. Any other storage answer (401, 429, 5xx, the network)
@@ -198,8 +198,11 @@ and is about 30 times slower. The founder decision on #39 made it development-on
   | TIFF | `II*\0` or `MM\0*` | `.tif`, image/tiff | raster |
 
   HEIC and TIFF are stored as they are, not converted: nothing reads their pixels at launch, so a converter would be
-  a new dependency for no result. The artwork bucket has no MIME allow-list (only the 50 MiB limit) and
-  register_artwork checks the path, not the type, so no migration was needed.
+  a new dependency for no result. Since T-1202 (D-44) the artwork bucket allows only these five MIME types
+  (application/pdf, image/png, image/jpeg, image/heic, image/tiff) up to 50 MiB, and register_artwork requires a path
+  in a workspace's folder to be `<ws>/<product>/<sha256>.<ext>`, named by `p_sha256`, with `p_mime` the extension's
+  type (pdf, png, jpg or jpeg, heic or heif, tif or tiff); else 22023. The worker's path and magic-byte checks stay
+  the backstop, and it reads only the extensions the web writes.
 - **Raster uploads.** PNG, JPEG, HEIC/HEIF and TIFF are typed by their magic numbers and never reach pdfium. They are
   one panel, not_assessable `rasterised`, bbox `[0, 0, 0, 0]`, with no page count or size, because geometry is never
   guessed (D01.fail.1). Photos are not read at launch (D-15: no OCR geometry); the screen's remedy says so and asks for

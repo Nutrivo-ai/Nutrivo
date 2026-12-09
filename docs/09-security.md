@@ -130,7 +130,7 @@ and audit events carry ids only. The scan is `clamscan` inside the worker contai
 at image build); no outside scanning service is used. A file that cannot be scanned is never promoted. Reads of artwork, documents and reports follow the record, not the folder: `private.can_read_object` finds the row
 that names the object, requires the object's folder to be that row's workspace, and applies the row's product and
 market scope, so a family- or market-scoped member never lists the rest of the workspace's files (#179 DB-5).
-`app.register_artwork` refuses a path outside the caller's workspace and product folder (#179 DB-7). Signed URLs are short-lived (minutes for viewing, 7 days for exports): a report's PDF, for the editor and for a share's recipient, is signed for 300 s.
+`app.register_artwork` refuses a path outside the caller's workspace and product folder (#179 DB-7), and, in that folder, any name but the file's own `<sha256>.<ext>` with the extension's MIME type (T-1202). The artwork bucket allows only PDF, PNG, JPEG, HEIC and TIFF, up to 50 MiB (T-1202, D-44). Signed URLs are short-lived (minutes for viewing, 7 days for exports): a report's PDF, for the editor and for a share's recipient, is signed for 300 s.
 
 ## Authentication
 Email and password or magic link with email confirmation; TOTP MFA. Signing requires `aal2`, checked in the

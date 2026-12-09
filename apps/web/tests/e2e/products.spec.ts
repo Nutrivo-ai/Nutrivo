@@ -282,7 +282,7 @@ test.describe("products, families, stages and the free allowance", () => {
     expect(notify).toEqual([
       { idempotency_key: `allowance:${free}`, payload: { template: "allowance_used", request_id: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/) } },
     ]);
-    const revised = await owner.db.schema("app").rpc("register_artwork", { p_product: first, p_storage_path: `${free}/${first}/${"b".repeat(64)}.pdf`, p_sha256: "b".repeat(64) });
+    const revised = await owner.db.schema("app").rpc("register_artwork", { p_product: first, p_storage_path: `${free}/${first}/${"b".repeat(64)}.pdf`, p_sha256: "b".repeat(64), p_mime: "application/pdf" });
     expect(revised.error).toBeNull();
     expect(await labelsUsed(free)).toBe(3);
     await page.reload();
@@ -294,7 +294,7 @@ test.describe("products, families, stages and the free allowance", () => {
     const owner = await person("t401-spent");
     const spent = await workspace(owner, "Spent Allowance");
     const checked = await createAs(owner, spent, "Checked label");
-    const reg = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"c".repeat(64)}.pdf`, p_sha256: "c".repeat(64) });
+    const reg = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"c".repeat(64)}.pdf`, p_sha256: "c".repeat(64), p_mime: "application/pdf" });
     expect(reg.error).toBeNull();
     const fresh = await createAs(owner, spent, "A fourth label");
     await setUsed(spent, 3);
@@ -311,7 +311,7 @@ test.describe("products, families, stages and the free allowance", () => {
     await page.goto(`/w/${spent}/products/${checked}/check`);
     await expect(page.locator("[data-artwork-upload]")).toBeVisible();
     await expect(page.getByRole("heading", { name: "You have used all three free labels" })).toHaveCount(0);
-    const again = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"d".repeat(64)}.pdf`, p_sha256: "d".repeat(64) });
+    const again = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"d".repeat(64)}.pdf`, p_sha256: "d".repeat(64), p_mime: "application/pdf" });
     expect(again.error).toBeNull();
 
     // A label file now is refused with P0032 before any product exists.
