@@ -180,6 +180,7 @@ class Output(unittest.TestCase):
             nt.main([str(Path(d, "nutrion")), "--out", str(out)])
             md = out.read_text()
         self.assertIn("This file is not content", md)
+        self.assertIn("Nutrion uids are opaque identifiers", md)
         self.assertIn("checked by a person against Nutrivo's own stored consolidated text (T-223)", md)
         self.assertIn("nothing in it marks coverage", md)
         for heading in ("## Proposed targets", "## PARNUT-specific labelling rules", "## Out-of-scope acts",
