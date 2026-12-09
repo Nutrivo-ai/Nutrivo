@@ -6,7 +6,8 @@
 --   P0002 no artwork · P0003 no released ruleset · 22023 no markets · P0053 the latest artwork's extraction is queued
 --   or running. A failed extraction is not a blocker: the check withholds what was not read.
 -- app.market_verdict(product, node) → jsonb: the states from app.product_nodes and app.rollup_state, never
---   recomputed; clear only where every market under the node has a latest check and every one of them is clear.
+--   recomputed; clear only where every market under the node has a latest check and every one of them is clear, and
+--   its counts hold each market to the same proof (private.latest_job_clear).
 -- app.report_findings(product, node): every finding of each market's latest check job, per language panel.
 -- app.fix_items(product): the action-needed findings of each market's latest check job, as the Fix screen lists them.
 -- A market whose region is not in the workspace's plan (app.workspaces.entitled_regions) returns nothing (J04.must.1).
@@ -33,6 +34,22 @@ $fn$;
 revoke all on function private.latest_checks(uuid, text) from public, anon;
 grant execute on function private.latest_checks(uuid, text) to authenticated, service_role;
 
+-- ─── The proof Clear needs, per market: a latest check job, and every check of it clear ─────────────────────────
+-- One helper for market_verdict's states and its counts, so a count never says Clear where the verdict withholds it.
+create function private.latest_job_clear(p_product uuid, p_node text) returns boolean
+language sql stable set search_path = '' as $fn$
+  select exists (select 1 from app.product_nodes pn
+                 join app.checks c on c.product_id = pn.product_id and c.node_id = pn.node_id
+                                  and c.job_id = pn.last_check_job_id
+                 where pn.product_id = p_product and pn.node_id = p_node)
+     and not exists (select 1 from app.product_nodes pn
+                     join app.checks c on c.product_id = pn.product_id and c.node_id = pn.node_id
+                                      and c.job_id = pn.last_check_job_id
+                     where pn.product_id = p_product and pn.node_id = p_node and c.label_state <> 'clear')
+$fn$;
+revoke all on function private.latest_job_clear(uuid, text) from public, anon;
+grant execute on function private.latest_job_clear(uuid, text) to authenticated, service_role;
+
 -- ─── Readiness ─────────────────────────────────────────────────────────────────────────────────────────────────────
 create function app.check_readiness(p_product uuid) returns jsonb
 language plpgsql stable security invoker set search_path = '' as $fn$
@@ -52,7 +69,7 @@ begin
   end if;
   -- Under the person's own session: the markets RLS shows them are the ones they may check.
   if not exists (select 1 from app.product_nodes pn where pn.product_id = p_product) then
-    v_blockers := v_blockers || jsonb_build_object('code', '22023', 'detail', 'this product has no markets');
+    v_blockers := v_blockers || jsonb_build_object('code', '22023', 'detail', 'this product has no markets you can check');
   end if;
   if v_av is not null then
     select j.status into v_job from app.jobs j
@@ -120,26 +137,28 @@ begin
   select * into v_pn from app.product_nodes pn where pn.product_id = p_product and pn.node_id = p_node;
   select * into v_last from private.latest_checks(p_product, p_node) c order by c.at desc limit 1;
   -- Non-negotiables 3 and 8: clear only where every market under the node has a latest check job, and every check
-  -- of it is clear. The state is the database's; this only ever withholds it, never raises it.
+  -- of it is clear (private.latest_job_clear). The state is the database's; this only ever withholds it, never raises it.
   v_unproven := exists (
     select 1 from app.product_nodes pn join ref.jurisdictions j on j.id = pn.node_id
     where pn.product_id = p_product and (j.id = p_node or j.parent_id = p_node)
-      and (not exists (select 1 from app.checks c where c.product_id = pn.product_id and c.node_id = pn.node_id
-                         and c.job_id = pn.last_check_job_id)
-           or exists (select 1 from app.checks c where c.product_id = pn.product_id and c.node_id = pn.node_id
-                        and c.job_id = pn.last_check_job_id and c.label_state <> 'clear')));
+      and not private.latest_job_clear(p_product, pn.node_id));
   v_display := app.rollup_state(p_product, p_node);
   if v_display = 'clear' and v_unproven then v_display := 'not_assessed'; end if;
   v_label := v_pn.label_state;
-  if v_label = 'clear' and v_unproven then v_label := 'not_assessed'; end if;
+  if v_label = 'clear' and not private.latest_job_clear(p_product, p_node) then v_label := 'not_assessed'; end if;
+  -- Each market counted by the state its own verdict shows: Clear only with the same proof.
+  with m as (
+    select case when pn.display_state = 'clear' and not private.latest_job_clear(p_product, pn.node_id)
+                then 'not_assessed' else pn.display_state end as s
+    from app.product_nodes pn join ref.jurisdictions j on j.id = pn.node_id
+    where pn.product_id = p_product and (j.id = p_node or j.parent_id = p_node))
   select jsonb_build_object(
-           'clear', count(*) filter (where pn.display_state = 'clear'),
-           'action_needed', count(*) filter (where pn.display_state = 'action'),
-           'not_assessed', count(*) filter (where pn.display_state = 'not_assessed'),
-           'blocked', count(*) filter (where pn.display_state = 'blocked'))
+           'clear', count(*) filter (where m.s = 'clear'),
+           'action_needed', count(*) filter (where m.s = 'action'),
+           'not_assessed', count(*) filter (where m.s = 'not_assessed'),
+           'blocked', count(*) filter (where m.s = 'blocked'))
     into v_counts
-  from app.product_nodes pn join ref.jurisdictions j on j.id = pn.node_id
-  where pn.product_id = p_product and (j.id = p_node or j.parent_id = p_node);
+  from m;
   return jsonb_build_object(
     'product_id', p_product, 'node_id', p_node,
     'label_state', v_label, 'registration_state', v_pn.registration_state, 'display_state', v_display,

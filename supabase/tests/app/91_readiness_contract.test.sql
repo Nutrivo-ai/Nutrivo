@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(31);
+select plan(32);
 set local client_min_messages = warning;
 
 -- ─── A: Ed (editor), Vi (viewer). B: Bo (admin). ─────────────────────────────────────────────────────────────────
@@ -110,13 +110,13 @@ set local role authenticated;
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-DK')->>'display_state', 'clear',
           '[D07.main] a market with a latest clear check, registered, reads Clear');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-DK')->>'check_id',
-          '70000000-0000-4000-8123-0000000000c1', '[D04.must.3] the verdict names the latest check, never an older one');
+          '70000000-0000-4000-8123-0000000000c1', '[T-1203] the verdict names the latest check, never an older one');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-DK')->>'ruleset_version', 'T1203-V',
           '[T-1203] the verdict pins the check''s ruleset version');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-DK')->>'artwork_sha', repeat('e', 64),
           '[T-1203] and the artwork it judged');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-SE')->>'display_state', 'not_assessed',
-          '[T-1203] Unknown registration is never Clear (non-negotiable 8), whatever the label');
+          '[D06.must.1] Unknown registration is never Clear (non-negotiable 8), whatever the label');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-SE')->>'registration_state', 'unknown',
           '[T-1203] and the registration state is shown apart from the label state');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-DE')->>'display_state', 'not_assessed',
@@ -126,8 +126,17 @@ select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-DE')->>'
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-FR')->>'display_state', 'action',
           '[T-1203] an action-needed market reads Action needed');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU')->'counts',
-          '{"clear": 2, "action_needed": 1, "not_assessed": 1, "blocked": 0}'::jsonb,
-          '[T-1203] a region counts its markets by their display state, as product_nodes holds it');
+          '{"clear": 1, "action_needed": 1, "not_assessed": 2, "blocked": 0}'::jsonb,
+          '[T-1203] a region counts its markets by the state each market''s own verdict shows (DE withheld, not clear)');
+select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU')->'counts',
+          (select jsonb_build_object(
+             'clear', count(*) filter (where v->>'display_state' = 'clear'),
+             'action_needed', count(*) filter (where v->>'display_state' = 'action'),
+             'not_assessed', count(*) filter (where v->>'display_state' = 'not_assessed'),
+             'blocked', count(*) filter (where v->>'display_state' = 'blocked'))
+           from (select app.market_verdict(pn.product_id, pn.node_id) as v from app.product_nodes pn
+                 where pn.product_id = '40000000-0000-4000-8123-0000000000a1') per),
+          '[T-1203] the counts never say more than the per-market verdicts: they are exactly those verdicts, counted');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU')->>'display_state', 'action',
           '[T-1203] and rolls them up as app.rollup_state does');
 select is(app.market_verdict('40000000-0000-4000-8123-0000000000a1','EU-IT'), null,
