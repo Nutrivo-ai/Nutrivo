@@ -78,6 +78,8 @@ export type AuditRow = {
   actorName: string | null;
   /** Stamped when the event was written (contract 7). */
   actorIsExternal: boolean;
+  /** How the event came in (T-1204, D-44): ui, or assistant for a confirmed proposal; absent reads as ui. */
+  channel?: string;
 };
 
 export type AuditEvent = {
@@ -142,11 +144,15 @@ export function shortName(name: string): string {
   return `${parts[0][0]}. ${parts.slice(1).join(" ")}`;
 }
 
-/** The Who column: the actor, marked external when the event was stamped so, or System when no person acted. */
-export function whoText(row: Pick<AuditRow, "actorId" | "actorName" | "actorIsExternal">): string {
-  if (!row.actorId) return "System";
+/**
+ * The Who column: the actor, marked external when the event was stamped so, or System when no person acted. An event
+ * from a confirmed assistant proposal says so (T-1204): the person acted, through the assistant.
+ */
+export function whoText(row: Pick<AuditRow, "actorId" | "actorName" | "actorIsExternal" | "channel">): string {
+  const via = row.channel === "assistant" ? " · via assistant" : "";
+  if (!row.actorId) return `System${via}`;
   const name = row.actorName ? shortName(row.actorName) : "A former member";
-  return row.actorIsExternal ? `${name} (external)` : name;
+  return `${row.actorIsExternal ? `${name} (external)` : name}${via}`;
 }
 
 type Obj = Record<string, Json | undefined>;
@@ -318,7 +324,7 @@ export async function readAudit(
 
   let page = app
     .from("audit_events")
-    .select("id, at, kind, object_type, object_id, before, after, ruleset_version, actor_id, actor_is_external, people(display_name, email)")
+    .select("id, at, kind, object_type, object_id, before, after, ruleset_version, actor_id, actor_is_external, channel, people(display_name, email)")
     .eq("workspace_id", workspaceId);
   let count = app.from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId);
   let first = app.from("audit_events").select("at").eq("workspace_id", workspaceId);
@@ -351,6 +357,7 @@ export async function readAudit(
     actorId: r.actor_id,
     actorName: r.people?.display_name ?? r.people?.email ?? null,
     actorIsExternal: r.actor_is_external,
+    channel: r.channel,
   }));
 
   // Membership events are about a person other than the actor: read the names RLS lets this admin read.
