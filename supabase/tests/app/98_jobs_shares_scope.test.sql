@@ -103,6 +103,11 @@ set local role authenticated;
 insert into t (name, id) values ('av', app.register_artwork('40000000-0000-4000-8409-00000000000a',
   '20000000-0000-4000-8409-00000000000a/40000000-0000-4000-8409-00000000000a/' || repeat('c', 64) || '.pdf',
   repeat('c', 64), 'label.pdf', 'application/pdf'));
+-- T-1203: a check waits for the extraction (P0053), so the worker's part is played here.
+reset role;
+update app.jobs set status = 'succeeded' where kind = 'extract' and product_id = '40000000-0000-4000-8409-00000000000a';
+select pg_temp.as_user('c1');
+set local role authenticated;
 insert into t (name, id) values ('job:check_se', app.request_check('40000000-0000-4000-8409-00000000000a', '{EU-SE}'));
 insert into t (name, id) values ('job:report', app.request_report('50000000-0000-4000-8409-0000000000a1', 'req-t409-0001'));
 insert into t (name, v) values ('share', app.create_share('60000000-0000-4000-8409-0000000000a1', 'email', 'buyer@shop.test', 30));
