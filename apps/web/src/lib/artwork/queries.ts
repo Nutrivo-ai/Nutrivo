@@ -205,3 +205,22 @@ export async function readPanelChecks(db: Db, workspaceId: string, panelIds: str
     reasonCodes: reasons.get(c.id) ?? [],
   }));
 }
+
+export type MarketLanguages = { nodeId: string; languages: string[] };
+
+/**
+ * T-307 (#194): the product's markets and each market's official labelling languages (ref.jurisdictions.languages),
+ * read under RLS, so a person scoped to some markets sees only those. As readPanelChecks, a market whose region the
+ * workspace's plan does not hold is left out (J04.must.1).
+ */
+export async function readMarketLanguages(db: Db, workspaceId: string, productId: string): Promise<MarketLanguages[]> {
+  const plan = await readPlan(db, workspaceId);
+  if (!plan) return [];
+  const { data: nodes, error } = await db.schema("app").from("product_nodes").select("node_id").eq("product_id", productId);
+  if (error) throw new ShellReadError("product markets", error);
+  const ids = (nodes ?? []).map((n) => n.node_id).filter((id) => inPlan(plan, id));
+  if (!ids.length) return [];
+  const { data: rows, error: je } = await db.schema("ref").from("jurisdictions").select("id, languages").in("id", ids).order("id");
+  if (je) throw new ShellReadError("market languages", je);
+  return (rows ?? []).map((r) => ({ nodeId: r.id, languages: r.languages ?? [] }));
+}

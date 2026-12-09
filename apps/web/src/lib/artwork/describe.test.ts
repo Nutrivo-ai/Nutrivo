@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { FAILURE_REMEDY, cardStatus, fileLine, languageName, panelVerdict, reasonLabel, runHeadline } from "./describe";
+import {
+  FAILURE_REMEDY,
+  cardStatus,
+  fileLine,
+  languageName,
+  missingLanguages,
+  panelVerdict,
+  reasonLabel,
+  runHeadline,
+} from "./describe";
 import type { ArtworkSummary, PanelCheck, PanelRow, RunSummary } from "./queries";
 
 const run = (status: RunSummary["status"], failureCodes: string[] = []): RunSummary => ({
@@ -82,5 +91,29 @@ describe("what a person can do about a photo", () => {
   it("says photos and flat images are not read yet, and asks for the print PDF with live text", () => {
     expect(FAILURE_REMEDY.rasterised).toContain("Photos and flat images are not read yet at launch");
     expect(FAILURE_REMEDY.rasterised).toContain("Upload the print PDF with live text.");
+  });
+});
+
+describe("T-307 Missing from file (option 1 on #194)", () => {
+  const on = (...langs: (string | null)[]): PanelRow[] =>
+    langs.map((language, i) => ({ id: String(i), page: 0, index: i, language, status: "extracted", failureCode: null, textObjects: 3 }));
+  const m = (...languages: string[]) => ({ languages });
+
+  it("[T-307] lists a market's language when none of the market's languages is on the file", () => {
+    expect(missingLanguages([m("de"), m("hu")], on("de", "fr"))).toEqual(["hu"]);
+  });
+  it("[T-307] lists nothing for a market with one of its official languages on the file", () => {
+    expect(missingLanguages([m("nl", "fr", "de")], on("nl", "fr"))).toEqual([]);
+    expect(missingLanguages([m("fi", "sv")], on("sv"))).toEqual([]);
+  });
+  it("[T-307] lists every language of a market the file cannot serve at all, once across markets", () => {
+    expect(missingLanguages([m("fr", "de"), m("de"), m("nl", "fr", "de")], on("pl"))).toEqual(["fr", "de", "nl"]);
+  });
+  it("[T-307] reads a regional panel language by its primary subtag and never counts an undetected one", () => {
+    expect(missingLanguages([m("en")], on("en-GB"))).toEqual([]);
+    expect(missingLanguages([m("cs")], on("und", null))).toEqual(["cs"]);
+  });
+  it("[T-307] lists nothing for a market with no languages on record", () => {
+    expect(missingLanguages([m()], on("de"))).toEqual([]);
   });
 });

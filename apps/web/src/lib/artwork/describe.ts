@@ -163,3 +163,25 @@ export function panelVerdict(panel: PanelRow, checks: PanelCheck[]): PanelVerdic
 export function reasonLabel(code: string): string {
   return FAILURE_LABEL[code] ?? code.replace(/_/g, " ");
 }
+
+/** The reason code a missing language panel is Not assessed with (T-307). */
+export const MISSING_LANGUAGE_REASON = "language_not_in_file";
+
+/**
+ * T-307 "Missing from file" (founder, option 1 on #194): a market is listed only when none of its official labelling
+ * languages is on the file, and then each of its languages is missing, once, in the order the markets come. A market
+ * with one of its languages on the file lists nothing: whether it needs more is the language domain's rules to decide
+ * (no rule, no verdict). A market with no languages on record (a region) lists nothing. Panel languages compare by
+ * their primary subtag ("en-GB" carries "en"); a panel whose language was not detected carries none.
+ */
+export function missingLanguages(markets: readonly { languages: readonly string[] }[], panels: readonly PanelRow[]): string[] {
+  const onFile = new Set(
+    panels.flatMap((p) => (p.language && p.language !== "und" ? [p.language.split(/[-_]/)[0].toLowerCase()] : [])),
+  );
+  const out: string[] = [];
+  for (const m of markets) {
+    if (!m.languages.length || m.languages.some((l) => onFile.has(l.toLowerCase()))) continue;
+    for (const l of m.languages) if (!out.includes(l)) out.push(l);
+  }
+  return out;
+}
