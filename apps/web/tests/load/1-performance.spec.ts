@@ -11,6 +11,7 @@ import { FUNCTION_REGION } from "../../src/lib/public/region";
 import { visitorHeaders } from "../../src/lib/public/visitor-proof";
 import { haveStack, signIn } from "../e2e/support/people";
 import { judgeP95, networkFloor, OUT, outcome, p95By, pool, profile, spread, timed, withhold } from "./support/budgets";
+import { tail } from "./support/stats";
 import { finished, issuedReport, loadWorkspace, product, registerArtwork, type LoadWorkspace } from "./support/seed";
 
 const EXTRACT_TIMEOUT_MS = 10 * 60_000;
@@ -104,6 +105,7 @@ test.describe("performance budgets", () => {
     const scaled = profile.recipes === 300 ? undefined : `profile ${profile.name} seeds ${profile.recipes} recipes, not 300: reported, not comparable`;
     judgeP95("performance.board_300_recipes_p95_ms", "ms", ok, {
       recipes: profile.recipes, failed: runs.length - ok.length, p50_ms: spread(ok).p50_ms, vercel_regions: vercel,
+      tail: tail(runs.map((r) => (r.ok ? r.ms : null)), 1500),
       web_floor: { ...spread(floor), n: floor.length, failed: floorFailed, concurrency: 1, cache },
     }, scaled, !scaled);
     expect(runs.length - ok.length, "every board load rendered the grid").toBe(0);
@@ -202,6 +204,7 @@ test.describe("performance budgets", () => {
     const limitedMs = runs.filter((r) => r.ok === null).map((r) => r.ms);
     judgeP95("performance.verify_endpoint_p95_ms", "ms", ok, {
       failed: runs.filter((r) => r.ok === false).length, rate_limited: limited, p50_ms: spread(ok).p50_ms,
+      tail: tail(runs.map((r) => (r.ok ? r.ms : null)), 300),
       rate_limited_latency: { ...spread(limitedMs), n: limitedMs.length }, edge_regions: regions, network_floor: network,
     });
     expect(runs.filter((r) => r.ok === false).length, "every verification answered current").toBe(0);
