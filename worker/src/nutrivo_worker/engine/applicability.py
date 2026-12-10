@@ -14,7 +14,10 @@ from ..errors import SafeError
 Truth = Literal[True, False, "unknown"]
 UNKNOWN: Truth = "unknown"
 FIELDS = ("species", "life_stage", "product_class", "intended_use", "parnut_status", "format", "node_id", "region",
-          "panel_language")
+          "panel_language", "contains_organic_substances", "milk_replacer")
+# T-220: yes/no facts, compared only with a boolean (`in`: a list of booleans), as private.valid_applicability. A
+# string "true" or a 1 is not the language: withheld `evaluator_error`, never false, never true under `not`.
+BOOLEAN_FIELDS = ("contains_organic_substances", "milk_replacer")
 
 
 class InvalidPredicate(SafeError):
@@ -53,6 +56,10 @@ def evaluate(predicate: Any, facts: dict[str, Any]) -> Truth:
         if not isinstance(arg, list) or len(arg) != 2:
             raise InvalidPredicate(f"{op} takes [field, value]")
         name = _field(arg[0])
+        if name in BOOLEAN_FIELDS:
+            values = [arg[1]] if op == "eq" else arg[1] if isinstance(arg[1], list) else None
+            if values is None or not all(isinstance(v, bool) for v in values):
+                raise InvalidPredicate(f"{name} is compared only with true or false")
         if not _present(facts, name):
             return UNKNOWN
         if op == "eq":

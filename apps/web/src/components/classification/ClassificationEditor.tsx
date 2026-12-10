@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/kit";
 import { confirmClassification, type ConfirmRefusal } from "@/lib/classification/actions";
-import { FIELD_LABEL, FIELDS, valueLabel, type Field } from "@/lib/classification/describe";
-import { VOCABULARY } from "@/lib/classification/vocabulary";
+import { FACT_LABEL, FIELD_LABEL, FIELDS, valueLabel, type Field, type FactValues } from "@/lib/classification/describe";
+import { parsePercent, VOCABULARY } from "@/lib/classification/vocabulary";
 
 const REFUSAL: Record<ConfirmRefusal, string> = {
   "no-permission": "Your role cannot confirm a classification. An editor or an admin can.",
@@ -19,16 +19,20 @@ const REFUSAL: Record<ConfirmRefusal, string> = {
  * D03 step 2: a person confirms or edits (T-402). The design's "Challenge this determination" opens it; until a person
  * has confirmed, the same button reads "Confirm or correct these values". Every save is a new row through
  * app.confirm_classification; a value is chosen from the recorded vocabulary or left Not determined, never typed.
+ * T-220: the three facts of Reg. 767/2009 Annex I point 6 follow as Yes / No / Not determined, and the milk-product
+ * content as a percentage; left empty, each stays unknown (null), never No or 0.
  */
 export function ClassificationEditor({
   productId,
   basisId,
   current,
+  currentFacts,
   confirmed,
 }: {
   productId: string;
   basisId: string | null;
   current: Record<Field, string | null>;
+  currentFacts: FactValues;
   confirmed: boolean;
 }) {
   const router = useRouter();
@@ -36,6 +40,11 @@ export function ClassificationEditor({
   const [values, setValues] = useState<Record<Field, string>>(() =>
     Object.fromEntries(FIELDS.map((f) => [f, current[f] ?? ""])) as Record<Field, string>,
   );
+  const [facts, setFacts] = useState(() => ({
+    contains_organic_substances: yesNoText(currentFacts.contains_organic_substances),
+    milk_replacer: yesNoText(currentFacts.milk_replacer),
+    milk_product_content: currentFacts.milk_product_content === null ? "" : String(currentFacts.milk_product_content),
+  }));
   const [refusal, setRefusal] = useState<ConfirmRefusal | null>(null);
   const [pending, start] = useTransition();
 
@@ -54,16 +63,28 @@ export function ClassificationEditor({
   const submit = () =>
     start(async () => {
       setRefusal(null);
-      const result = await confirmClassification(
-        productId,
-        basisId,
-        Object.fromEntries(FIELDS.map((f) => [f, values[f] || null])),
-      );
+      // A content that is not a plain decimal percentage is refused here rather than sent as unknown: the person typed
+      // something.
+      const content = parsePercent(facts.milk_product_content);
+      if (content === "invalid") {
+        setRefusal("invalid");
+        return;
+      }
+      const chosen: FactValues = {
+        contains_organic_substances: yesNoValue(facts.contains_organic_substances),
+        milk_replacer: yesNoValue(facts.milk_replacer),
+        milk_product_content: content,
+      };
+      const result = await confirmClassification(productId, basisId, {
+        ...Object.fromEntries(FIELDS.map((f) => [f, values[f] || null])),
+        ...chosen,
+      });
       if (!result.ok) {
         setRefusal(result.reason);
         return;
       }
-      posthog.capture("classification_confirmed", { edited: FIELDS.filter((f) => (values[f] || null) !== current[f]).length });
+      const editedFacts = (Object.keys(chosen) as (keyof FactValues)[]).filter((f) => chosen[f] !== currentFacts[f]).length;
+      posthog.capture("classification_confirmed", { edited: FIELDS.filter((f) => (values[f] || null) !== current[f]).length + editedFacts });
       setOpen(false);
       router.refresh();
     });
@@ -101,6 +122,35 @@ export function ClassificationEditor({
             )}
           </label>
         ))}
+        {(["contains_organic_substances", "milk_replacer"] as const).map((f) => (
+          <label key={f} className="flex flex-col gap-[3px]">
+            <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL[f]}</span>
+            <select
+              name={f}
+              value={facts[f]}
+              disabled={pending}
+              onChange={(e) => setFacts({ ...facts, [f]: e.target.value })}
+              className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
+            >
+              <option value="">Not determined</option>
+              <option value="yes">Yes</option>
+              <option value="no">No</option>
+            </select>
+          </label>
+        ))}
+        <label className="flex flex-col gap-[3px]">
+          <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL.milk_product_content} (%)</span>
+          <input
+            name="milk_product_content"
+            type="text"
+            inputMode="decimal"
+            placeholder="Not determined"
+            value={facts.milk_product_content}
+            disabled={pending}
+            onChange={(e) => setFacts({ ...facts, milk_product_content: e.target.value })}
+            className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
+          />
+        </label>
       </div>
       {refusal ? (
         <p role="alert" className="mt-[10px] mb-0 text-[12.5px] leading-[1.45] text-blocked">
@@ -120,4 +170,12 @@ export function ClassificationEditor({
       </p>
     </form>
   );
+}
+
+function yesNoText(v: boolean | null): string {
+  return v === null ? "" : v ? "yes" : "no";
+}
+
+function yesNoValue(v: string): boolean | null {
+  return v === "yes" ? true : v === "no" ? false : null;
 }
