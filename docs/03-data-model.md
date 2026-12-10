@@ -125,6 +125,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | P0050 | D-30 (T-604): the workspace has made 50 email shares since 00:00 UTC today (`app.create_share`, channel `email`; revoked and expired ones count, link shares never do). The hint is JSON `{limit, resets_at}` (the next 00:00 UTC); nothing was inserted, queued or sent |
 | P0051 | #360: a rule fixture written outside its review. It was inserted other than proposed, its content changed, it was decided without a person and a time, or a decided (confirmed or rejected) fixture was changed or deleted. A correction is a new fixture, proposed and decided again |
 | P0052 | T-221 (#419, founder decision of 1 Dec 2026): `app.accept_candidate` refuses a rule candidate that a newer row of the same source and rule key supersedes (its `first_value.supersedes` names the candidate; `private.candidate_superseded_by`), whatever that row's decision; the superseded row is not edited. It also refuses while an extraction of the same source and key holds the worker's advisory lock, which may be writing such a row; try again when it ends |
+| P0053 | T-1203 (D-44): `app.request_check` refuses while the latest artwork's extraction (its `extract` job) is queued or running; `app.check_readiness` lists the same blocker. A failed extraction is not refused: the check withholds what was not read |
 
 ## Naming reconciliation
 | Handoff and BE register (5 Sep) | Workflow Register (25 Sep) | This repository |
