@@ -12,6 +12,7 @@ import { parse } from "yaml";
 import { REPO_ROOT } from "../visual/screens";
 import { expectLikeBaseline } from "./support/baseline";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
+import { FALLBACK_POLL_MS, QUIET_RECHECK_MS, SETTLE_READS_MS } from "../../src/lib/jobs/watch";
 
 const SYNTH = path.join(REPO_ROOT, "fixtures/synth/out");
 const EXTRACTION_MS = 90_000;
@@ -494,8 +495,17 @@ test.describe("upload and extract", () => {
     const jobReads: string[] = [];
     let requestId: string | undefined;
     let socket = false;
+    // Joins of the job's channel (topic realtime:job:<id>, lib/jobs/useJob.ts): the first, and one per rejoin after the
+    // channel dropped. Issue #559: on staging the channel dropped once mid-extraction and the watcher, as designed,
+    // read again when it was live (7 reads), which a fixed bound of 4 counted as a steady re-read.
+    let joins = 0;
     page.on("websocket", (w) => {
-      if (w.url().includes("/realtime/v1/websocket")) socket = true;
+      if (!w.url().includes("/realtime/v1/websocket")) return;
+      socket = true;
+      w.on("framesent", (f) => {
+        const text = typeof f.payload === "string" ? f.payload : f.payload.toString("utf8");
+        if (text.includes("phx_join") && text.includes("realtime:job:")) joins++;
+      });
     });
     page.on("request", (r) => {
       if (/\/rest\/v1\/jobs\b/.test(r.url()) && r.method() === "GET") jobReads.push(r.url());
@@ -504,12 +514,21 @@ test.describe("upload and extract", () => {
     await page.goto(`/w/${ws}/products/${productId}/check`);
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Choose a file" }).click();
+    const started = Date.now();
     await (await chooser).setFiles({ name: "realtime-3kg.pdf", mimeType: "application/pdf", buffer: fs.readFileSync(fixture("clean_3lang")) });
     await expect(card(page)).toHaveAttribute("data-artwork-card", "succeeded", { timeout: EXTRACTION_MS });
+    const elapsed = Date.now() - started;
 
     expect(socket).toBe(true);
-    // A read to find the job, one when the subscription is live and at most two settle reads (lib/jobs/watch.ts).
-    expect(jobReads.length).toBeLessThanOrEqual(4);
+    expect(joins).toBeGreaterThanOrEqual(1);
+    // What lib/jobs/watch.ts reads, and nothing more: one read to find the job; per join of its channel, one read when
+    // the subscription is live and the settle reads; one quiet re-check per QUIET_RECHECK_MS without a change; and,
+    // only if the channel dropped, a fallback read per FALLBACK_POLL_MS until it was live again. With one join and an
+    // extraction under 30 s that is the 4 of before; a steady 2 s re-read would exceed it many times over.
+    const perJoin = 1 + SETTLE_READS_MS.length;
+    const quiet = Math.floor(elapsed / QUIET_RECHECK_MS);
+    const fallback = joins > 1 ? Math.floor(elapsed / FALLBACK_POLL_MS) : 0;
+    expect(jobReads.length, `${jobReads.length} reads, ${joins} joins, ${elapsed} ms`).toBeLessThanOrEqual(1 + perJoin * joins + quiet + fallback);
     expect(requestId).toMatch(/^[A-Za-z0-9-]{8,64}$/);
     const service = admin().schema("app");
     const av = await service.from("artwork_versions").select("id").eq("product_id", productId).single();
