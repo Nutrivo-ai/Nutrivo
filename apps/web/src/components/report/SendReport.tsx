@@ -184,11 +184,11 @@ function Loaded({
             <i className="corner br" />
             <p className={cx(mono, "m-0 text-[10px] tracking-[0.13em] text-accent")}>On your free recipe</p>
             <p className="mt-[8px] mb-0 font-head text-[19px] font-semibold leading-[1.25]">
-              Send this one. More pack sizes of this recipe stay free; a second recipe needs Starter.
+              Send this one. A second recipe needs Starter.
             </p>
             <p className="mt-[8px] mb-0 text-[12.5px] leading-[1.55] text-ink">
               Nothing is held back on the free recipe: four states, every finding, export, email, share, provenance and
-              coverage links, every pack size and unlimited re-checks. The only wall is a second recipe.
+              coverage links, unlimited re-checks. More pack sizes of this recipe stay free too, and so does every EU market.
             </p>
             <div className="mt-[14px] flex gap-[8px]">
               <Link

@@ -288,6 +288,10 @@ test.describe("upload and extract", () => {
     if (error) throw error;
     const grant = await service.schema("app").from("memberships").insert({ workspace_id: ws, person_id: v.id, role: "viewer" });
     if (grant.error) throw grant.error;
+    // Each test's product is its own recipe. This spec tests uploads, not the free allowance (B02 is products.spec.ts),
+    // so the workspace gets room for its recipes rather than Free's one (D-34, T-1117).
+    const room = await service.schema("app").from("allowances").update({ recipes_allowed: 100 }).eq("workspace_id", ws);
+    if (room.error) throw room.error;
   });
 
   const card = (page: Page) => page.locator("[data-artwork-card]").filter({ visible: true });

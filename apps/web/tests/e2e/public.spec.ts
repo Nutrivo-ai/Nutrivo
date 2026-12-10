@@ -100,7 +100,9 @@ test.describe("pricing (P02)", () => {
   test("S-PRC-001 /pricing matches its design baseline at 1600 px, region by region", async ({ page }) => {
     await open(page, "/pricing");
     for (const id of ["header", "ladder-head"]) await likeDesign(page, id, "S-PRC-001");
-    await likeDesign(page, "never", "S-PRC-001", { y: 2103 });
+    // The ladder above holds five plans since D-34, so this section starts at another sub-pixel; the design draws it
+    // on a whole pixel.
+    await likeDesign(page, "never", "S-PRC-001", { y: 2103, fractionY: 0 });
     await likeDesign(page, "close", "S-PRC-001", { y: 4725 });
   });
 

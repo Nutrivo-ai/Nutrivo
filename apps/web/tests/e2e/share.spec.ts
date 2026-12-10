@@ -9,7 +9,7 @@ import { settled } from "./support/settled";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../../src/lib/database.types";
-import { expectLikeBaseline, type Region } from "./support/baseline";
+import { excludeInside, expectLikeBaseline, type Region } from "./support/baseline";
 import { haveMail, shareLinkFromEmail } from "./support/mail";
 import { admin, haveStack, person, signIn, testEmail, workspace, type Person } from "./support/people";
 import { maxDiffPixelRatio } from "./support/public";
@@ -147,7 +147,11 @@ test.describe("share a report (I02, S-NV2-026)", () => {
     await expect(s.getByText("Nobody", { exact: true })).toBeVisible();
     await expect(s.locator("[data-shares-empty]")).toBeVisible();
     await axe(page);
-    await expectLikeBaseline(page, s.getByRole("region", { name: "On your free recipe" }), "S-NV2-026", S_NV2_026.freePanel, maxDiffPixelRatio);
+    // The free panel's three lines of copy name the free recipe where the design names three labels (D-34; the design
+    // files get their D-34 pass after launch, docs/02): they are left out, and the panel and its button are compared.
+    const freePanel = s.getByRole("region", { name: "On your free recipe" });
+    const freeCopy = await excludeInside(freePanel, [freePanel.locator("p").nth(0), freePanel.locator("p").nth(1), freePanel.locator("p").nth(2)]);
+    await expectLikeBaseline(page, freePanel, "S-NV2-026", { ...S_NV2_026.freePanel, exclude: freeCopy }, maxDiffPixelRatio);
     await expectLikeBaseline(page, s.getByRole("heading", { name: "Send it" }).locator(".."), "S-NV2-026", S_NV2_026.sendHeading, maxDiffPixelRatio);
 
     // Share by link: the URL is shown once; only its SHA-256 is stored; the screen lists it.

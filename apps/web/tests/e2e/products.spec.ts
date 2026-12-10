@@ -11,7 +11,7 @@ import { settled } from "./support/settled";
 import { expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
 import { REPO_ROOT } from "../visual/screens";
-import { expectLikeBaseline } from "./support/baseline";
+import { excludeInside, expectLikeBaseline } from "./support/baseline";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
 
 const maxDiff = (parse(fs.readFileSync(path.join(REPO_ROOT, "spec/nfr.yaml"), "utf8")) as { quality: { visual_max_diff_pixel_ratio: number } })
@@ -317,7 +317,11 @@ test.describe("products, families, stages and the free allowance", () => {
     await expect(page.locator("[data-allowance-counter]")).toHaveText("1 of 2 free recipes left");
     await expect(page.getByRole("heading", { name: "One free recipe left" })).toBeVisible();
     await axe(page);
-    await expectLikeBaseline(page, page.locator("[data-last-recipe]"), "S-PLN-004", LAST_LABEL, maxDiff);
+    // The panel's heading and paragraph say recipes where the design says labels (D-34; the design files get their
+    // D-34 pass after launch, docs/02): they are left out, and the panel, its edge and its two buttons are compared.
+    const panel = page.locator("[data-last-recipe]");
+    const exclude = await excludeInside(panel, [panel.locator("h2"), panel.locator("p")]);
+    await expectLikeBaseline(page, panel, "S-PLN-004", { ...LAST_LABEL, exclude }, maxDiff);
     expect(errors).toEqual([]);
   });
 
