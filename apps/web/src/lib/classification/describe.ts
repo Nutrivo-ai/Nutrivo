@@ -132,7 +132,8 @@ export function describe(row: ClassificationRow): ClassificationView {
         : confirmed
           ? "Not recorded"
           : "Left for you: a person states it, it is never read from the label";
-    return { field, label: FACT_LABEL[field], value, cite, source: value === null ? "—" : confirmed ? "Person" : "Judgement" };
+    // The model never sets a fact, so an unconfirmed value is no one's judgement: it shows no source until confirmed.
+    return { field, label: FACT_LABEL[field], value, cite, source: value !== null && confirmed ? "Person" : "—" };
   });
   const filled = fields.filter((f) => f.value !== null).length;
   const status = confirmed

@@ -89,5 +89,8 @@ suite("classification view (S-NV2-002, D03)", () => {
     ]);
     const unknown = describe({ ...suggestion, confirmed_at: "2026-12-08T08:00:00Z", citation: "confirmed" });
     expect(unknown.fields[5]).toMatchObject({ value: null, cite: "Not recorded" });
+    // An unconfirmed fact is never the model's judgement (it never sets one): no source until a person confirms.
+    const unconfirmed = describe({ ...suggestion, milk_replacer: true });
+    expect(unconfirmed.fields[6]).toMatchObject({ value: "Yes", cite: "No citation recorded", source: "—" });
   });
 });
