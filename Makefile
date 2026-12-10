@@ -120,6 +120,7 @@ verify-fast: ## what the Claude Code Stop hook runs
 	$(PY) scripts/protocol/validate-plan.py
 	$(PY) -m unittest discover -s scripts/protocol -p 'test_*.py'
 	$(PY) -m unittest discover -s scripts/conformance -p 'test_*.py'
+	$(PY) -m unittest discover -s scripts/content -p 'test_*.py'
 	$(PY) scripts/workflows/render.py --check
 	python3 -m unittest discover -s scripts/env -p 'test_*.py'
 	python3 -m unittest discover -s scripts/doctor -p 'test_*.py'
