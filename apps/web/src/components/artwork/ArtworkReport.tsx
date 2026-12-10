@@ -3,6 +3,7 @@ import { STATE_TEXT } from "@/components/kit/states";
 import {
   FAILURE_LABEL,
   FAILURE_REMEDY,
+  MISSING_LANGUAGE_REASON,
   formatPageSize,
   languageName,
   panelVerdict,
@@ -32,6 +33,7 @@ export function ArtworkReport({
   run,
   panels,
   checks = [],
+  missing = [],
   checkHref,
   reportHref,
 }: {
@@ -40,6 +42,8 @@ export function ArtworkReport({
   panels: PanelRow[];
   /** D02: each market's latest check of these panels; empty before the first check. */
   checks?: PanelCheck[];
+  /** T-307: languages the product's markets need that the file does not carry (missingLanguages), as their own rows. */
+  missing?: string[];
   checkHref: string;
   /** The label report, where each checked panel's findings and their coverage gaps are listed (D07). */
   reportHref?: string;
@@ -169,11 +173,50 @@ export function ArtworkReport({
                       </tr>
                     );
                   })}
+                  {missing.map((lang) => (
+                    // T-307 "Missing from file": a language a market needs and the file does not carry. Not assessed
+                    // with its reason code, as the design's Hungarian row; never Action needed or Clear.
+                    <tr
+                      key={`missing-${lang}`}
+                      className="border-b border-rule"
+                      data-panel-missing={lang}
+                      data-panel-state="not_assessed"
+                      data-reason-codes={MISSING_LANGUAGE_REASON}
+                    >
+                      <th scope="row" className="py-[11px] pl-0 pr-[8px] text-left align-baseline text-[13.5px] font-medium">
+                        {languageName(lang)}
+                      </th>
+                      <td className="py-[11px] pl-0 pr-[8px] align-baseline font-mono text-[10.5px] uppercase text-n600">
+                        Missing from file
+                      </td>
+                      <td className="py-[11px] pl-0 pr-[8px] align-baseline font-mono text-[10px] tracking-[0.06em] uppercase text-n600">
+                        Not supplied
+                      </td>
+                      <td className="py-[11px] pl-0 pr-[8px] align-baseline font-mono text-[10px] tracking-[0.06em] uppercase text-n600">
+                        Not measured
+                      </td>
+                      <td
+                        className={cx(
+                          "py-[11px] pl-0 align-baseline text-right font-mono text-[10px] tracking-[0.06em] uppercase",
+                          VERDICT_TEXT.not_assessed,
+                        )}
+                        title={`Reason: ${MISSING_LANGUAGE_REASON}`}
+                      >
+                        <span className="relative inline-block whitespace-nowrap">
+                          <span className="absolute right-full top-1/2 mr-[5px] -translate-y-1/2 leading-none">
+                            <StateGlyph state="not_assessed" size="sm" />
+                          </span>
+                          Not assessed
+                        </span>
+                        <span className="sr-only"> · reason: not present in the file ({MISSING_LANGUAGE_REASON})</span>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
 
-            {failures.length ? (
+            {failures.length || missing.length ? (
               <div className="mt-[22px] border border-ink py-[16px] px-[18px] bg-na-bg">
                 <p className="m-0 font-mono text-[10px] tracking-[0.13em] uppercase text-na">Not assessed because of this file</p>
                 <ul className="mt-[10px] mb-0 p-0 list-none grid gap-x-[22px] gap-y-[10px] md:grid-cols-2">
@@ -186,6 +229,11 @@ export function ArtworkReport({
                       </li>
                     );
                   })}
+                  {missing.map((lang) => (
+                    <li key={`missing-${lang}`} className="border-l-2 border-l-na pl-[11px] text-[12.5px] leading-[1.5]">
+                      {languageName(lang)} panel entirely — not present in the file
+                    </li>
+                  ))}
                 </ul>
                 <p className="mt-[14px] mb-0 text-[12.5px] leading-[1.55] text-n700">
                   These items appear on the report by name. A reader can see exactly what was measured and what was not,
