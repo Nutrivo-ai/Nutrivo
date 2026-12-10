@@ -288,7 +288,7 @@ set local role authenticated;
 insert into t_ids values ('av1', app.register_artwork(pg_temp.id('fromart'),
   '20000000-0000-4000-8401-00000000000a/' || pg_temp.id('fromart') || '/' || repeat('1', 64) || '.pdf', repeat('1', 64), 'Puppy_Wet  Chicken.pdf', 'application/pdf'));
 select is(app.register_artwork(pg_temp.id('fromart'),
-  '20000000-0000-4000-8401-00000000000a/' || pg_temp.id('fromart') || '/' || repeat('1', 64) || '.pdf', repeat('1', 64)),
+  '20000000-0000-4000-8401-00000000000a/' || pg_temp.id('fromart') || '/' || repeat('1', 64) || '.pdf', repeat('1', 64), null, 'application/pdf'),
   pg_temp.id('av1'), '[C02.must.1] registering the same file again returns the same artwork version (D01)');
 reset role;
 select ok((select is_new_artwork and version = 1 from app.artwork_versions where id = pg_temp.id('av1')),
@@ -306,7 +306,7 @@ select pg_temp.as_user('00000000-0000-4000-8401-0000000000c1');
 set local role authenticated;
 -- B02.must.1: a revised version of the same product never counts
 insert into t_ids values ('av1r', app.register_artwork(pg_temp.id('fromart'),
-  '20000000-0000-4000-8401-00000000000a/' || pg_temp.id('fromart') || '/' || repeat('2', 64) || '.pdf', repeat('2', 64)));
+  '20000000-0000-4000-8401-00000000000a/' || pg_temp.id('fromart') || '/' || repeat('2', 64) || '.pdf', repeat('2', 64), null, 'application/pdf'));
 -- B02.must.1: further markets never count
 select is(app.add_product_markets(pg_temp.id('fromart'), '{EU-DE,EU-NL}'), 2, '[B02.must.1] markets are added to the product');
 select is(app.add_product_markets(pg_temp.id('fromart'), '{EU-DE}'), 0, '[B02.must.1] adding a market twice adds nothing');

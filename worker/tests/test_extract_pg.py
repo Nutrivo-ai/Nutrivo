@@ -73,8 +73,9 @@ def product(c):
 def register(c, uid, ws, prod, data, name="label.pdf", mime="application/pdf"):
     sha = hashlib.sha256(data).hexdigest()
     as_user(c, uid)
-    av = c.execute("select app.register_artwork(%s, %s, %s, %s, %s) as id",
-                   (prod, f"{ws}/{prod}/{sha}.pdf", sha, name, mime)).fetchone()["id"]
+    ext = {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg", "image/heic": "heic", "image/tiff": "tif"}[mime]
+    av = c.execute("select app.register_artwork(%s, %s, %s, %s, %s) as id",       # the web's path (T-1202 requires it)
+                   (prod, f"{ws}/{prod}/{sha}.{ext}", sha, name, mime)).fetchone()["id"]
     as_owner(c)
     return str(av)
 
