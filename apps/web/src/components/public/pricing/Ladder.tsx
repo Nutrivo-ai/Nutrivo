@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CONTACT, START } from "@/lib/public/links";
-import { addonAmount, euros, FREE_ARTWORKS, inWords, monthsFree, plan, priceLabel, type Interval } from "@/lib/public/pricing";
+import { addonAmount, euros, FREE_RECIPES, inWords, monthsFree, plan, priceLabel, type Interval } from "@/lib/public/pricing";
 import { sx } from "@/lib/public/sx";
 
-// S-PRC-001 "Four plans" (P02): the term toggle and the four plan cards. Every figure comes from config/pricing.ts
+// S-PRC-001 "Five plans" (P02): the term toggle and the five plan cards. Departure from the design, which draws four:
+// the Starter card is added and the Free card states one recipe (D-34, D-41, applied in T-1117); their copy was
+// proposed on issue 371 and waits for founder review. Every figure comes from config/pricing.ts
 // through @/lib/public/pricing; the copy is the Pricing Page file's. Omitted from the design (D-19, issue #60): Advanced's
 // "to 100 recipes" and "Above 100 recipes the price is quoted…", which docs/08 and config do not hold; regions named
 // or "sold whole" (D-01, D-22: regions show as config's count); and what comes after launch (docs/00): signing,
@@ -32,20 +34,30 @@ const btn = (primary: boolean) =>
 const count = (n: number | null, none: string) => (n === null ? none : String(n));
 
 export function tiers(interval: Interval): Tier[] {
-  const free = plan("free"), basic = plan("basic"), standard = plan("standard"), advanced = plan("advanced");
+  const free = plan("free"), starter = plan("starter"), basic = plan("basic"), standard = plan("standard"), advanced = plan("advanced");
   const per = interval === "year" ? "PER YEAR · EXCL. VAT" : "PER MONTH · EXCL. VAT";
   const region = addonAmount("region", "standard", interval);
   return [
-    { k: free.name, tag: "NO CARD, NO CLOCK", who: "Three labels, the whole product. For finding out whether the answer is any good.",
-      price: priceLabel("free", interval), per: "THREE LABELS · NOTHING HELD BACK", on: false, primary: false, btn: "Check three labels", href: START,
+    { k: free.name, tag: "NO CARD, NO CLOCK", who: "One recipe, every EU market, the whole product. For finding out whether the answer is any good.",
+      price: priceLabel("free", interval), per: `${inWords(FREE_RECIPES).toUpperCase()} RECIPE · NOTHING HELD BACK`, on: false, primary: false, btn: "Check your first recipe", href: START,
       dials: [
-        { k: "Labels", v: String(FREE_ARTWORKS), color: C.ink },
+        { k: "Recipes", v: String(FREE_RECIPES), color: C.ink },
         { k: "Regions", v: String(free.regionsMax), color: C.n700 },
         { k: "People who edit", v: count(free.editors, "NO LIMIT"), color: C.n700 },
         { k: "Sending", v: "INCLUDED", color: C.clear },
       ],
-      gets: ["Whether your label is compliant, or not", "Every problem we found, in plain terms", "Where each answer came from, and what we could not check", "Reports you can export, email and share", "Re-check the same label as often as you like"],
-      move: "The fourth label is where a plan starts. Nothing you checked is taken away.", moveColor: C.action, tick: "var(--n400)" },
+      gets: ["Whether your label is compliant, or not", "Every problem we found, in plain terms", "Where each answer came from, and what we could not check", "Reports you can export, email and share", "Every pack size of the recipe, and every re-check, free"],
+      move: "More pack sizes of your recipe stay free. A second recipe needs Starter; nothing you checked is taken away.", moveColor: C.action, tick: "var(--n400)" },
+    { k: starter.name, tag: "", who: `A small range in one region: up to ${inWords(starter.recipes ?? 0)} recipes.`,
+      price: priceLabel("starter", interval), per, on: false, primary: false, btn: `Choose ${starter.name}`, href: START,
+      dials: [
+        { k: "Recipes", v: count(starter.recipes, "NO LIMIT"), color: C.ink },
+        { k: "Regions", v: String(starter.regionsMax), color: C.ink },
+        { k: "People who edit", v: count(starter.editors, "FREE"), color: C.ink },
+        { k: "People who read", v: "FREE", color: C.clear },
+      ],
+      gets: ["Everything in Free", `Up to ${inWords(starter.recipes ?? 0)} recipes, every pack size free`, `${inWords(starter.editors ?? 0)[0].toUpperCase()}${inWords(starter.editors ?? 0).slice(1)} person who edits, readers free`],
+      move: `You outgrow it at a ${starter.recipes === 5 ? "sixth" : "further"} recipe or a second person who edits: ${basic.name} is next.`, moveColor: C.n700, tick: "var(--n400)" },
     { k: basic.name, tag: "", who: "One brand, selling into one region. The plan most first customers need.",
       price: priceLabel("basic", interval), per, on: false, primary: false, btn: `Choose ${basic.name}`, href: START,
       dials: [
@@ -54,7 +66,7 @@ export function tiers(interval: Interval): Tier[] {
         { k: "People who edit", v: count(basic.editors, "FREE"), color: C.ink },
         { k: "People who read", v: "FREE", color: C.clear },
       ],
-      gets: ["Everything in Free", "A report you can send, email or share", "Whoever receives it can check it is real", "What you must register, with whom, by when", "Your document pack per market"],
+      gets: ["Everything in Starter", "A report you can send, email or share", "Whoever receives it can check it is real", "What you must register, with whom, by when", "Your document pack per market"],
       move: "You outgrow it at a second region, thirty recipes, or a fourth person who edits.", moveColor: C.n700, tick: "var(--n400)" },
     { k: standard.name, tag: "MOST RANGES", who: "A full range, selling into one region or two. Room to expand without a conversation.",
       price: priceLabel("standard", interval), per, on: true, primary: true, btn: `Choose ${standard.name}`, href: START,
@@ -89,7 +101,7 @@ export function Ladder() {
       <div style={sx("max-width: 1180px; margin: 0 auto; padding: 36px 26px 44px")}>
         <div data-testid="ladder-head" style={sx("display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap")}>
           <div>
-            <h2 style={sx("margin: 0; font-size: 30px; font-weight: 600; line-height: 1.1")}>Four plans</h2>
+            <h2 style={sx("margin: 0; font-size: 30px; font-weight: 600; line-height: 1.1")}>Five plans</h2>
             <p style={sx("margin: 9px 0 0; font-size: 14.5px; line-height: 1.55; color: var(--n700); max-width: 70ch")}>Priced on what you manage — recipes, regions and people who edit. Never on how often you check, and never on tokens.</p>
           </div>
           <div style={sx("display: flex; flex-direction: column; gap: 9px; align-items: flex-end")}>
@@ -113,7 +125,7 @@ export function Ladder() {
           </div>
         </div>
 
-        <div style={sx("margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(252px, 1fr)); gap: 16px; align-items: stretch")}>
+        <div style={sx("margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; align-items: stretch")}>
           {tiers(interval).map((p) => (
             <div key={p.k} data-testid={`plan-${p.k.toLowerCase()}`} className="blueprint" style={sx(card(p.on))}>
               <i className="corner tl" /><i className="corner tr" /><i className="corner bl" /><i className="corner br" />

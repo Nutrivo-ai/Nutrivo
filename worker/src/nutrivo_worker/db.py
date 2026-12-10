@@ -303,7 +303,7 @@ class PgStore:
     def allowance_for_notice(self, workspace_id: str) -> dict[str, Any] | None:
         """The free allowance, the workspace's checks, and its creator while they are still an active member."""
         return self.conn.execute(
-            """select a.labels_used, a.labels_allowed,
+            """select a.recipes_used, a.recipes_allowed,
                       (select count(*) from app.checks c where c.workspace_id = a.workspace_id)::int as checks,
                       p.id::text as creator_person_id, p.email::text as creator_email
                  from app.allowances a

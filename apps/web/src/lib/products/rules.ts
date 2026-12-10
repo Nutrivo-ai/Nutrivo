@@ -21,7 +21,19 @@ export const SPECIES = ["dog", "cat", "other"] as const;
 export type Species = (typeof SPECIES)[number];
 
 /** Plans in the order the next-plan offer climbs (D-03). */
-const NEXT_PLAN: Record<string, string> = { free: "Basic", basic: "Standard", standard: "Advanced", advanced: "Advanced" };
+const NEXT_PLAN: Record<string, string> = { free: "Starter", starter: "Basic", basic: "Standard", standard: "Advanced", advanced: "Advanced" };
+
+const PLAN_NAME: Record<string, string> = { starter: "Starter", basic: "Basic", standard: "Standard", advanced: "Advanced" };
+
+/** The plan a refusal's hint names (P0032 and P0034 carry next_plan, D-34), else the fallback. */
+export function nextPlanFromHint(hint: string | null | undefined, fallback: string): string {
+  try {
+    const h = hint ? (JSON.parse(hint) as { next_plan?: string }) : {};
+    return (h.next_plan && PLAN_NAME[h.next_plan]) || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export type Refusal = { code: string; title: string; body: string; offer?: { label: string; href: string } };
 
@@ -37,8 +49,9 @@ export function productRefusal(code: string | undefined, workspaceId: string, hi
       let plan = "the next plan";
       let included: number | null = null;
       try {
-        const h = hint ? (JSON.parse(hint) as { plan?: string; recipes_included?: number }) : {};
-        if (h.plan) plan = NEXT_PLAN[h.plan] ?? plan;
+        const h = hint ? (JSON.parse(hint) as { plan?: string; next_plan?: string; recipes_included?: number }) : {};
+        if (h.next_plan) plan = PLAN_NAME[h.next_plan] ?? plan;
+        else if (h.plan) plan = NEXT_PLAN[h.plan] ?? plan;
         if (typeof h.recipes_included === "number") included = h.recipes_included;
       } catch {
         // a hint that does not parse changes only the wording
@@ -50,13 +63,15 @@ export function productRefusal(code: string | undefined, workspaceId: string, hi
         offer: { label: `See ${plan === "the next plan" ? "plans" : plan}`, href: plans },
       };
     }
-    case "P0032":
+    case "P0032": {
+      const plan = nextPlanFromHint(hint, "Starter");
       return {
         code,
-        title: "All three free labels are used",
-        body: "Nothing was created. Everything already checked stays readable and re-checking it stays free. A plan adds a fourth label.",
-        offer: { label: "Pick a plan", href: plans },
+        title: "Your free recipe is in use",
+        body: `Nothing was created. The free plan covers one recipe: more pack sizes of it, markets and re-checks stay free, and everything already checked stays readable. A second recipe needs ${plan}.`,
+        offer: { label: `See ${plan}`, href: plans },
       };
+    }
     case "P0036":
       return {
         code,
@@ -125,12 +140,14 @@ export function provisionalName(fileName: string): string {
   return (name || "Untitled label").slice(0, 200);
 }
 
+/** The free allowance in recipes (D-34): Free holds `allowed` recipes (one), of which `used` have had an artwork. */
 export type Allowance = { plan: string; used: number; allowed: number };
 
 /**
- * B02 and the Plans and Checkout moments (S-PLN-004, S-PLN-005). Nothing shows on a paid plan or before the first
- * label is used; from then the header counts; one panel when one label is left; when all are used, a product with no
- * artwork yet shows the fourth-label card, while a product already checked keeps its free re-checks.
+ * B02 and the Plans and Checkout moments (S-PLN-004, S-PLN-005), counted in recipes since D-34. Nothing shows on a
+ * paid plan or before the first recipe is used; from then the header counts; one panel when one recipe is left (never,
+ * while Free holds one); when all are used, a product whose recipe has no artwork yet shows the next-recipe card, while
+ * a pack variant of a recipe already checked keeps its free artworks, revisions and re-checks.
  */
 export type AllowanceMoment =
   | { kind: "none" }
@@ -138,19 +155,22 @@ export type AllowanceMoment =
   | { kind: "last"; left: 1; used: number; allowed: number }
   | { kind: "spent"; used: number; allowed: number; hasArtwork: boolean };
 
-export function allowanceMoment(a: Allowance | null, hasArtwork: boolean): AllowanceMoment {
+/** `recipeHasArtwork`: this product's recipe (family) already has an artwork, so a new one here is free. */
+export function allowanceMoment(a: Allowance | null, recipeHasArtwork: boolean): AllowanceMoment {
   if (!a || a.plan !== "free" || a.used < 1) return { kind: "none" };
   const left = Math.max(0, a.allowed - a.used);
-  if (left === 0) return { kind: "spent", used: a.used, allowed: a.allowed, hasArtwork };
+  if (left === 0) return { kind: "spent", used: a.used, allowed: a.allowed, hasArtwork: recipeHasArtwork };
   if (left === 1) return { kind: "last", left: 1, used: a.used, allowed: a.allowed };
   return { kind: "counter", left, used: a.used, allowed: a.allowed };
 }
 
-/** The header counter's words, as the design writes them: "1 of 3 free labels left", "3 of 3 free labels used". */
+const recipesWord = (n: number) => (n === 1 ? "free recipe" : "free recipes");
+
+/** The header counter's words: "1 of 1 free recipe used", "2 of 3 free recipes left". */
 export function counterText(m: AllowanceMoment): string | null {
   if (m.kind === "none") return null;
-  if (m.kind === "spent") return `${m.used} of ${m.allowed} free labels used`;
-  return `${m.left} of ${m.allowed} free labels left`;
+  if (m.kind === "spent") return `${m.used} of ${m.allowed} ${recipesWord(m.allowed)} used`;
+  return `${m.left} of ${m.allowed} ${recipesWord(m.allowed)} left`;
 }
 
 /** Markets the form offers: the non-region nodes of the workspace's entitled regions, grouped by region. */

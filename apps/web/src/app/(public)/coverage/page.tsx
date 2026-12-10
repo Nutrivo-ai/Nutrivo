@@ -136,7 +136,7 @@ export default function CoveragePage({ searchParams }: { searchParams: Promise<P
                 <Link href={START} className="pub-primary" style={sx("background: var(--accent); color: var(--paper); padding: 13px 22px; border-radius: 3px; font-size: 15px; font-weight: 500")}>{START_LABEL}</Link>
                 <Link href={PUBLIC_ROUTES.pricing} className="pub-secondary" style={sx("border: 1px solid var(--n400); padding: 13px 20px; border-radius: 3px; font-size: 14.5px; color: var(--ink)")}>See the plans</Link>
               </div>
-              <p style={sx("margin: 16px 0 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.05em; color: var(--n600)")}>THREE LABELS FREE · NO CARD · NO SALES CALL</p>
+              <p style={sx("margin: 16px 0 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.05em; color: var(--n600)")}>ONE RECIPE FREE · NO CARD · NO SALES CALL</p>
             </div>
             <div className="blueprint" style={sx("position: relative; border: 1px solid var(--ink); padding: 22px 24px")}>
               {corners}

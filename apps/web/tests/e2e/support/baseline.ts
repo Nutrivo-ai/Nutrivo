@@ -116,3 +116,19 @@ export async function expectLikeBaseline(page: Page, element: Locator, screenId:
     await scratch.close();
   }
 }
+
+/**
+ * Exclusions for parts of `element` whose copy differs from the design on purpose, under a recorded waiver: each inner
+ * locator's box, relative to the element, with a pixel's margin for the fractional nudge (as likeDesign's `ignore`).
+ */
+export async function excludeInside(element: Locator, inner: Locator[]): Promise<Rect[]> {
+  const box = await element.boundingBox();
+  if (!box) throw new Error("the compared element is not rendered");
+  const out: Rect[] = [];
+  for (const l of inner) {
+    const b = await l.boundingBox();
+    if (!b) throw new Error("an excluded element is not rendered");
+    out.push({ x: Math.floor(b.x - box.x) - 1, y: Math.floor(b.y - box.y) - 1, width: Math.ceil(b.width) + 2, height: Math.ceil(b.height) + 2 });
+  }
+  return out;
+}

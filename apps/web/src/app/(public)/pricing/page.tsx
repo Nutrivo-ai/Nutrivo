@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SiteMark } from "@/components/public/Site";
 import { Ladder } from "@/components/public/pricing/Ladder";
 import { CONTACT, PUBLIC_ROUTES, SEGMENTS, START, segmentHref } from "@/lib/public/links";
-import { addonAmount, amount, euros, inWords, PARTNER, plan } from "@/lib/public/pricing";
+import { addonAmount, amount, euros, FREE_RECIPES, inWords, PARTNER, plan } from "@/lib/public/pricing";
 import { sx } from "@/lib/public/sx";
 import { COMPANY_HREF, COMPANY_LINE } from "@/lib/public/company";
 
@@ -16,6 +16,8 @@ export const metadata: Metadata = { title: "Pricing · Nutrivo" };
 // - Advanced's signed certificate and single sign-on, and the plan table's signing and third-region rows, are omitted:
 //   both come after launch (docs/00); so is the Texas answer and "Tells you whether a label is legal" (it overstates).
 // - Partner is labelled after launch, as docs/08 lists it.
+// - D-34, D-41 (T-1117): Free is one recipe and the Starter plan is added; the intro, qualifying rows, answers and close
+//   say so. This copy was proposed on issue 371 and waits for founder review.
 // - Partner keeps what docs/08 holds (€1,499 per 10 client workspaces, question 3); its per-year price, recipes per
 //   client, further-client price, people and "above 25" rows are omitted, because no source on record holds them.
 
@@ -30,7 +32,7 @@ const eyebrow = "margin: 0; font-family: var(--mono); font-size: 10px; letter-sp
 const QUESTIONS = [
   { n: "What it does", k: null, v: "We read your artwork, check it against the rules we hold for every market you sell in, and report four things: what is clear, what needs action, what we did not check, and what is blocked outright." },
   { n: "Who it is for", k: "Pet food and animal nutrition brands, and the people who answer for them", v: "Brands selling into more than one market, their contract manufacturers, and the consultants who do the regulatory work on their behalf." },
-  { n: "What it costs", k: `Three labels free. From ${euros(amount("basic", "month"))} a month after that`, v: `Your first three labels are the full product, sending included. Paid plans start at ${euros(amount("basic", "month"))} a month and are priced on what you manage: recipes, regions and people who edit.` },
+  { n: "What it costs", k: `One recipe free. From ${euros(amount("starter", "month"))} a month after that`, v: `Your first recipe is the full product in every EU market, sending included. Paid plans start at ${euros(amount("starter", "month"))} a month and are priced on what you manage: recipes, regions and people who edit.` },
 ];
 
 const NEVER = ["Checks and re-checks", "Checking in the language the label is printed in", "The four states", "Where each answer came from", "What we could not check, and why", "What you must register, with whom, by when", "Reading your own answer"];
@@ -42,10 +44,10 @@ const NOT_SOLD = [
   "Guaranteeing that anybody will accept your label",
 ];
 
-const basic = plan("basic"), standard = plan("standard");
+const starter = plan("starter"), basic = plan("basic"), standard = plan("standard");
 const QUALIFY = [
-  { who: "You want to see whether this is any good", why: "Three labels, the whole product, sending included. No card, no clock, no sales call.", tier: "FREE", color: C.n700 },
-  { who: "You have a fourth label to check", why: "Three was enough to judge us. A fourth means this is work rather than an evaluation.", tier: "BASIC", color: C.accent },
+  { who: "You want to see whether this is any good", why: `${inWords(FREE_RECIPES)[0].toUpperCase()}${inWords(FREE_RECIPES).slice(1)} recipe in every EU market, every pack size of it, the whole product, sending included. No card, no clock, no sales call.`, tier: "FREE", color: C.n700 },
+  { who: "You have a second recipe to check", why: `Up to ${inWords(starter.recipes ?? 0)} recipes in one region, with one person who edits. A second recipe means this is work rather than an evaluation.`, tier: "STARTER", color: C.accent },
   { who: "One brand, one region, under ten recipes", why: "Ten recipes and three people who edit, with every pack size and artwork version free.", tier: "BASIC", color: C.accent },
   { who: "A range, or a second region coming", why: "A second region is the reason most brands move here. Thirty recipes and five people who edit.", tier: "STANDARD", color: C.accent },
   { who: "You work inside your clients' workspaces", why: "Scoped access to named recipes, every action attributed to you. Your client pays for their own plan.", tier: "STANDARD", color: C.accent },
@@ -74,7 +76,7 @@ const GROW = [
 ];
 
 const ANSWERS = [
-  { q: "Is there a catch in the three free labels?", a: "No feature is held back. You get every finding, every market in your region, the provenance on each answer, and reports you can export, email and share. The limit is the count, not the product — and there is no clock, so a label you upload in three months still counts as one of the three.", bar: C.accent },
+  { q: "Is there a catch in the free recipe?", a: "No feature is held back. You get every finding, every EU market, the provenance on each answer, and reports you can export, email and share. Every pack size and artwork version of the recipe, and every re-check, is free. The limit is one recipe, not the product — and there is no clock.", bar: C.accent },
   { q: "Why is checking never charged for?", a: "Because a meter on a compliance check is a reason not to run one, and the check somebody skipped is the one that costs money. It also means a rule change never costs you anything to respond to.", bar: C.clear },
   { q: "What happens if I stop paying?", a: "Your workspace stops accepting new labels. Nothing is deleted, everything you have already checked stays readable, and every report you sent stays verifiable by whoever holds it. We do not hold a compliance history hostage, and we never break a document somebody else is relying on.", bar: C.clear },
   { q: "Can I get my data out?", a: "Yes, on every plan including the free one, at no charge, with the ruleset version on every row. If you leave, you leave with everything.", bar: C.clear },
@@ -91,7 +93,7 @@ export default function PricingPage() {
           <div style={sx("flex: 1")} />
           <Link href={PUBLIC_ROUTES.coverage} style={sx("font-size: 13.5px")}>Coverage</Link>
           <Link href={segmentHref(SEGMENTS[0].slug)} style={sx("font-size: 13.5px")}>Who it is for</Link>
-          <Link href={START} className="pub-tab" style={sx("border: 1px solid var(--accent); color: var(--accent-700); border-radius: 3px; padding: 8px 15px; font-size: 13.5px")}>Check three labels free</Link>
+          <Link href={START} className="pub-tab" style={sx("border: 1px solid var(--accent); color: var(--accent-700); border-radius: 3px; padding: 8px 15px; font-size: 13.5px")}>Check one recipe free</Link>
         </div>
       </header>
 
@@ -99,8 +101,8 @@ export default function PricingPage() {
         <section data-testid="intro" style={sx("border-bottom: 1px solid var(--ink)")}>
           <div style={sx("max-width: 1180px; margin: 0 auto; padding: 44px 26px 38px")}>
             <p style={sx("margin: 0; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent)")}>Pricing</p>
-            <h1 style={sx("margin: 14px 0 0; font-size: 46px; font-weight: 600; line-height: 1.03; max-width: 22ch; text-wrap: pretty")}>Check three labels free. Then decide.</h1>
-            <p style={sx("margin: 16px 0 0; font-size: 17px; line-height: 1.55; color: var(--n700); max-width: 74ch; text-wrap: pretty")}>The whole product for your first three labels, with no card and no clock: every finding, every market, and reports you can export, email and share. If it is any good you will know by the third one.</p>
+            <h1 style={sx("margin: 14px 0 0; font-size: 46px; font-weight: 600; line-height: 1.03; max-width: 22ch; text-wrap: pretty")}>Check one recipe free. Then decide.</h1>
+            <p style={sx("margin: 16px 0 0; font-size: 17px; line-height: 1.55; color: var(--n700); max-width: 74ch; text-wrap: pretty")}>The whole product for your first recipe, with no card and no clock: every finding, every EU market, every pack size, and reports you can export, email and share. If it is any good you will know by the first one.</p>
             <div style={sx("margin-top: 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px")}>
               {QUESTIONS.map((q, i) => (
                 <div key={q.n} className="blueprint" style={sx(`position: relative; border: 1px solid var(--ink); border-top: 4px solid ${i === 2 ? "var(--accent)" : "var(--n400)"}; background: var(--paper); padding: 20px 22px`)}>
@@ -250,10 +252,10 @@ export default function PricingPage() {
 
         <section data-testid="close">
           <div style={sx("max-width: 1180px; margin: 0 auto; padding: 46px 26px 56px; text-align: center")}>
-            <h2 style={sx("margin: 0 auto; font-size: 34px; font-weight: 600; line-height: 1.1; max-width: 24ch; text-wrap: pretty")}>Three labels. Then decide.</h2>
-            <p style={sx("margin: 14px auto 0; font-size: 16px; line-height: 1.6; color: var(--n700); max-width: 62ch")}>The whole product, no card, no sales call, no company-size field. No countdown either — the three labels wait for you, because artwork does not arrive on our schedule.</p>
+            <h2 style={sx("margin: 0 auto; font-size: 34px; font-weight: 600; line-height: 1.1; max-width: 24ch; text-wrap: pretty")}>One recipe. Then decide.</h2>
+            <p style={sx("margin: 14px auto 0; font-size: 16px; line-height: 1.6; color: var(--n700); max-width: 62ch")}>The whole product, no card, no sales call, no company-size field. No countdown either — the free recipe waits for you, because artwork does not arrive on our schedule.</p>
             <div style={sx("margin-top: 24px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap")}>
-              <Link href={START} className="pub-primary" style={sx("background: var(--accent); color: var(--paper); border-radius: 3px; padding: 14px 26px; font-size: 15.5px; font-weight: 500")}>Check three labels free</Link>
+              <Link href={START} className="pub-primary" style={sx("background: var(--accent); color: var(--paper); border-radius: 3px; padding: 14px 26px; font-size: 15.5px; font-weight: 500")}>Check one recipe free</Link>
               <Link href={PUBLIC_ROUTES.coverage} className="pub-secondary" style={sx("border: 1px solid var(--n400); border-radius: 3px; padding: 14px 22px; font-size: 15.5px; color: var(--n800)")}>See what we cover first</Link>
             </div>
             <p style={sx("margin: 22px auto 0; font-size: 12.5px; line-height: 1.6; color: var(--n600); max-width: 76ch")}>Nutrivo names regulatory obligations and checks label artwork against encoded rules. It does not file registrations, pay fees, correspond with authorities, confirm that a registration is valid, or guarantee acceptance.</p>

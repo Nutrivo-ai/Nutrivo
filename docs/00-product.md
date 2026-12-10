@@ -27,7 +27,7 @@ The full table is in `docs/workflows/README.md`.
 | Artwork | Vector print PDFs. Photos and flattened images are accepted, but every check on them is withheld as rasterised, text checks as well as geometry, with a request for the print PDF; no OCR (D-15). |
 | Checks | Mandatory particulars, composition and additives, prescribed wording, language, net-quantity figure height, registration state, general claims judgement (model, with abstention). |
 | Documents | Pinned PDF reports, share links, public verification. Signed certificates come after launch (database ready). |
-| Billing | Free (three new label artworks), Basic, Standard, Advanced through Stripe, with VAT by place of supply. |
+| Billing | Free (one recipe, D-34), Starter, Basic, Standard, Advanced through Stripe, with VAT by place of supply. |
 
 ## After launch
 **The assistant (D-44), a beta for paying pilots after G9:** a second client of the same actions as the UI. It runs

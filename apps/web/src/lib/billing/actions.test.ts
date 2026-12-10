@@ -59,7 +59,7 @@ beforeEach(() => {
   vi.stubEnv("NUTRIVO_ENV", "ci");
   vi.stubEnv("APP_BASE_URL", "");
   context = ctx();
-  counts = { recipes: 8, regions: ["EU"], editor_seats: 3, labels_used: 3, labels_allowed: 3 };
+  counts = { recipes: 8, regions: ["EU"], editor_seats: 3, recipes_used: 1, recipes_allowed: 1 };
   audited = { data: null, error: null };
   rpc.mockClear();
 });
@@ -139,6 +139,8 @@ describe("billing actions (T-703)", () => {
     const features = fake.portalConfigs[0].features as Json;
     expect(features.subscription_cancel).toMatchObject({ enabled: "true", mode: "at_period_end", cancellation_reason: { enabled: "false" } });
     expect((features.subscription_update as Json).schedule_at_period_end).toMatchObject({ conditions: [{ type: "decreasing_item_amount" }, { type: "shortening_interval" }] });
+    // Starter, Basic and Standard switch in the portal (T-1117); Advanced is quoted.
+    expect(((features.subscription_update as Json).products as Json[]).map((p) => p.product)).toEqual(["nutrivo_plan_starter", "nutrivo_plan_basic", "nutrivo_plan_standard"]);
     // The configuration is made once and found again.
     await redirectOf(openPortal(WS, "subscription_cancel"));
     expect(fake.portalConfigs).toHaveLength(1);
@@ -171,7 +173,7 @@ describe("billing actions (T-703)", () => {
   });
   it("[M02.main] Checkout charges the add-ons that cover the counts, and refuses a plan past its ceiling (BE-34)", async () => {
     // Twelve recipes and four editors on Basic: two recipes at €15 and one seat at €50 on top of €249 (€329 ≤ €374).
-    counts = { recipes: 12, regions: ["EU"], editor_seats: 4, labels_used: 3, labels_allowed: 3 };
+    counts = { recipes: 12, regions: ["EU"], editor_seats: 4, recipes_used: 1, recipes_allowed: 1 };
     await redirectOf(startCheckout(WS, { plan: "basic", term: "monthly" }));
     expect(sessionParams().line_items).toEqual([
       { price: "price_nutrivo_plan_basic_eur_month", quantity: "1" },
@@ -179,7 +181,7 @@ describe("billing actions (T-703)", () => {
       { price: "price_nutrivo_addon_editor_seat_basic_eur_month", quantity: "1" },
     ]);
     // Nineteen recipes would pass €374 on Basic: refused before Stripe opens a session.
-    counts = { recipes: 19, regions: ["EU"], editor_seats: 1, labels_used: 3, labels_allowed: 3 };
+    counts = { recipes: 19, regions: ["EU"], editor_seats: 1, recipes_used: 1, recipes_allowed: 1 };
     const before = fake.sessions.size;
     expect(await startCheckout(WS, { plan: "basic", term: "monthly" })).toEqual({ ok: false, reason: "invalid", problem: "does_not_fit" });
     expect(fake.sessions.size).toBe(before);

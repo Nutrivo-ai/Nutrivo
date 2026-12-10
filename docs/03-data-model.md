@@ -109,7 +109,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | P0008 | BE-08: accepted rule version edited or deleted |
 | P0010 | BE-10: coverage set complete where no accepted, tested member rule covers the node and domain |
 | P0021 | BE-21: Clear where coverage is incomplete (any of the six domains not complete), or an action or not_assessed finding under a clear check |
-| P0032 / P0033 / P0036 | Free allowance used / no editor seat / new artworks paused by dunning |
+| P0032 / P0033 / P0036 | Free allowance used: an artwork for a recipe beyond the free one (D-34; hint names `next_plan`) / no editor seat / new artworks paused by dunning |
 | P0034 | BE-34: a new recipe (family) that the paid plan cannot take: its paid recipes are all live and one more would pass the 1.5x overage cap (monthly terms only; annual terms take no overage). The hint is JSON `{plan, recipes_included, overage_cap, term, next_plan}` (T-401, T-704) |
 | P0038 | Ruleset member is not an accepted version |
 | P0039 | K05: release refused: a member without fixtures, or no passing fixture run that matches the draft's members and fixtures |

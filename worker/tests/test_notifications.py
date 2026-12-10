@@ -321,32 +321,34 @@ def test_a_report_retried_after_its_email_went_never_mints_a_new_link(mailer):
 
 
 # ── Template 05 ────────────────────────────────────────────────────────────────────────────────────────
-def allowance_world(used=3):
+def allowance_world(used=1):
     store = FakeStore()
     store.members.add(ANNA)
-    store.allowances[WS] = {"labels_used": used, "labels_allowed": 3, "checks": 61, "creator_person_id": ANNA,
+    store.allowances[WS] = {"recipes_used": used, "recipes_allowed": 1, "checks": 61, "creator_person_id": ANNA,
                             "creator_email": "anna@halden.test"}
     return store
 
 
-def test_the_third_free_label_email_goes_once_to_the_creator_with_the_configured_prices(mailer):
+def test_T1117_the_free_recipe_email_goes_once_to_the_creator_with_the_configured_prices(mailer):
     store = allowance_world()
     assert run(store, {"template": "allowance_used"}) == "succeeded"
     [e] = mailer.sent
-    assert e.to == "anna@halden.test" and e.subject == "That was your third free label"
+    assert e.to == "anna@halden.test" and e.subject == "Your free recipe is in use"
     assert [n["kind"] for n in store.notifications] == ["allowance_used"]
-    for part in ("You have used all three free labels", "All three labels stay, the 61 checks you have run stay",
-                 "What stops is adding a fourth label.",
-                 ("Basic is €249 a month and covers ten recipes in one region. Standard is €499 and covers thirty in "
-                  "one region. Both exclude VAT, and an annual term is ten months for twelve."),
+    for part in ("Your free plan covers one recipe",
+                 "More pack sizes and artwork versions of it stay free, and so do every EU market and every re-check",
+                 "the 61 checks you have run stay", "A second recipe needs Starter, which covers five.",
+                 ("Starter is €99 a month and covers five recipes in one region. Basic is €249 and covers ten in one "
+                  "region. Standard is €499 and covers thirty in one region. All exclude VAT, and an annual term is "
+                  "ten months for twelve."),
                  f"See your plan: http://localhost:3000/w/{WS}/billing/plans"):
         assert part in e.text
-    for dropped in ("trial", "three days", "stays open", "Blocked", "7 September"):
+    for dropped in ("trial", "three days", "stays open", "Blocked", "7 September", "label"):
         assert dropped not in e.text
 
 
-def test_the_allowance_email_waits_for_the_last_label():
-    store = allowance_world(used=2)
+def test_the_allowance_email_waits_for_the_free_recipe():
+    store = allowance_world(used=0)
     assert run(store, {"template": "allowance_used"}) == "succeeded"
     assert store.jobs["job-1"].progress == {"outcome": "skipped_not_used_up"} and store.notifications == []
 

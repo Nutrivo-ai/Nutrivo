@@ -68,7 +68,7 @@ function Picker({ view }: { view: Extract<PlansView, { kind: "loaded" }> }) {
         </dl>
       </Blueprint>
 
-      <div data-testid="plan-cards" className="mt-[20px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-[14px] items-stretch">
+      <div data-testid="plan-cards" className="mt-[20px] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-[14px] items-stretch">
         {p.cards.map((c) => (
           <PlanCard key={c.key} card={c} workspaceId={view.workspaceId} term={term} />
         ))}

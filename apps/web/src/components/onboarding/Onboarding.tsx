@@ -215,8 +215,8 @@ function Problem({ children }: { children: ReactNode }) {
 
 const NOT_ASKED = ["Card details", "Company size", "Phone number", "Job title", "Number of SKUs", "How you heard about us", "A sales call"];
 const FREE_ROWS = [
-  { k: "First three labels", v: "The whole product, sending included" },
-  { k: "Region", v: "One, sold whole" },
+  { k: "One recipe", v: "The whole product, sending included" },
+  { k: "Markets", v: "Every EU market" },
   { k: "Re-checks", v: "Never counted" },
   { k: "Card", v: "None" },
 ];
@@ -331,7 +331,7 @@ function AccountStep({ action, pending, problem }: { action: (form: FormData) =>
           </ul>
         </section>
         <section aria-labelledby="onb-free" className={cx(CARD, "py-[20px] px-[22px]")}>
-          <h2 id="onb-free" className={cx(MONO_TAG, "text-accent font-normal")}>Free, three labels</h2>
+          <h2 id="onb-free" className={cx(MONO_TAG, "text-accent font-normal")}>Free, one recipe</h2>
           <dl className="mt-[10px] mb-0">
             {FREE_ROWS.map((fr) => (
               <div key={fr.k} className="flex justify-between gap-[12px] items-baseline border-b border-n200 py-[8px]">
@@ -340,7 +340,7 @@ function AccountStep({ action, pending, problem }: { action: (form: FormData) =>
               </div>
             ))}
           </dl>
-          <p className="mt-[12px] mb-0 text-[12px] leading-[1.5] text-n600">Three labels, no card and no clock. Nothing is taken away when they are used.</p>
+          <p className="mt-[12px] mb-0 text-[12px] leading-[1.5] text-n600">One recipe with every pack size, no card and no clock. Nothing is taken away when it is in use.</p>
         </section>
       </div>
     </div>

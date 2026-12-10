@@ -74,7 +74,7 @@ export default function FaqPage() {
                 </div>
                 <div style={sx("display: flex; flex-direction: column; gap: 10px")}>
                   <Link href={START} className="pub-primary" style={sx("background: var(--accent); color: var(--paper); border-radius: 3px; padding: 13px 22px; font-size: 15px; font-weight: 500; text-align: center")}>
-                    Check three labels free
+                    Check one recipe free
                   </Link>
                   <a href={CONTACT} style={sx("border: 1px solid var(--n400); border-radius: 3px; padding: 13px 22px; font-size: 15px; text-align: center; color: var(--n800)")}>hello@nutrivo.ai</a>
                 </div>

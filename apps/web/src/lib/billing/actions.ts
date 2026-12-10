@@ -206,11 +206,12 @@ export async function openPortal(ws: string, flow: PortalFlow, returnTo: "billin
   });
 }
 
-const PORTAL_MARK = "portal-v1";
+// v2 (T-1117): Starter joins the plan switches, so a configuration made before it is not reused.
+const PORTAL_MARK = "portal-v2";
 
 /**
  * The portal's configuration, made once and found again by its metadata (a re-run changes nothing). Plans switch
- * between Basic and Standard (Advanced is quoted, so it is reached by talking to us); a downgrade waits for the
+ * between Starter, Basic and Standard (Advanced is quoted, so it is reached by talking to us); a downgrade waits for the
  * next renewal; cancelling ends at the period's end and asks no reason; customers may change their address, name
  * and VAT number, which Stripe validates.
  */
@@ -218,7 +219,7 @@ async function portalConfiguration(): Promise<string> {
   const list = await stripe<{ data: { id: string; active: boolean; metadata: Record<string, string> }[] }>("GET", "/v1/billing_portal/configurations", { active: true, limit: 100 });
   const found = list.data.find((c) => c.active && c.metadata?.nutrivo === PORTAL_MARK);
   if (found) return found.id;
-  const plans: PaidPlanKey[] = ["basic", "standard"];
+  const plans: PaidPlanKey[] = ["starter", "basic", "standard"];
   const products = await Promise.all(
     plans.map(async (p) => {
       const prices = await Promise.all((["monthly", "annual"] as Term[]).map((t) => priceByKey(planLookupKey(p, t))));

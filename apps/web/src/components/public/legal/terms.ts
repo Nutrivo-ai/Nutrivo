@@ -6,8 +6,8 @@ import { LEGAL_VERSION, sec, type LegalDoc } from "./types";
 // product does not do today (docs/20-frontend.md, "Legal 2.0"). It has not been reviewed by counsel. Change the wording
 // only on the founder's instruction, and give a changed text a new version and date.
 //
-// Plans and prices in 7.1 and 8.1 are what config/pricing.ts and docs/08-billing.md hold today (D-03): the
-// one-product Free plan and Starter of D-34 apply only once T-1117 merges. legal.test.ts compares the figures with
+// Plans and prices in 7.1 and 8.1 are what config/pricing.ts and docs/08-billing.md hold (D-03 as revised by D-34,
+// applied in T-1117, version 2.3): the one-recipe Free plan and Starter. legal.test.ts compares the figures with
 // config/pricing.ts.
 export const TERMS: LegalDoc = {
   tab: "Terms of Service",
@@ -75,7 +75,7 @@ export const TERMS: LegalDoc = {
       [
         { n: "7.1", v: "Plans and net prices (euro, excluding VAT):" },
         // Unnumbered in the source: the add-ons line follows the plan table inside 7.1.
-        { n: "", v: "Add-ons: Basic recipe €15/month (€150/year), Standard recipe €12/month (€120/year), editor seat €50/month (€500/year). Standard second region: €199/month (€1,990/year), available once a second region exists. Advanced work above the floor is quoted. You are never charged per check." },
+        { n: "", v: "Add-ons (Starter has none): Basic recipe €15/month (€150/year), Standard recipe €12/month (€120/year), editor seat €50/month (€500/year). Standard second region: €199/month (€1,990/year), available once a second region exists. Advanced work above the floor is quoted. You are never charged per check." },
         { n: "7.2", v: "Fees are billed in advance, monthly or yearly. A yearly term costs ten months for twelve. Invoices are issued by our payment provider and sent to your finance email." },
         { n: "7.3", v: "Tax: Swedish VAT for Swedish customers; EU reverse charge on a validated VAT number; one-stop-shop VAT for EU customers without one; no VAT outside the EU." },
         { n: "7.4", v: "Overage applies only to recipes, only on monthly terms, and only to a paying subscription that is not overdue. Overage is capped at 1.5 times the plan's list price; above the cap we offer the next plan. A yearly term has no overage." },
@@ -86,7 +86,8 @@ export const TERMS: LegalDoc = {
       {
         head: ["Plan", "Price", "Products / recipes", "Editor seats", "Yearly"],
         rows: [
-          ["Free", "€0", "three new label artworks per workspace", "—", "—"],
+          ["Free", "€0", "one recipe per workspace", "—", "—"],
+          ["Starter", "€99/month", "5", "1", "€990"],
           ["Basic", "€249/month", "10", "3", "€2,490"],
           ["Standard", "€499/month", "30", "5", "€4,990"],
           ["Advanced", "from €999/month", "no limit", "no limit", "from €9,990"],
@@ -95,7 +96,7 @@ export const TERMS: LegalDoc = {
       "7.1",
     ),
     sec("08", "Free allowance", null, [
-      { n: "8.1", v: "The Free plan covers three new label artworks per workspace, with the whole product: every finding, every market in the EU region, and reports you can export, email and share. Re-checks do not count against it. It needs no card and has no time limit. Nothing is charged automatically." },
+      { n: "8.1", v: "The Free plan covers one recipe per workspace, with any number of pack sizes and artwork versions of it and the whole product: every finding, every market in the EU region, and reports you can export, email and share. Re-checks and further markets do not count against it. It needs no card and has no time limit. Nothing is charged automatically. A second recipe needs a paid plan; a workspace that already holds more recipes keeps all of them." },
     ]),
     sec("09", "Your material and our property", null, [
       { n: "9.1", v: "You own your material (products, artwork, recipes, documents and results). You give us the rights needed to provide the service to you." },

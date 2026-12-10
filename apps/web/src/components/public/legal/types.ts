@@ -18,7 +18,7 @@ export type LegalDoc = {
 };
 
 /** The version every published document carries (founder, 1 Dec 2026). A changed text gets a new version and date. */
-export const LEGAL_VERSION = "Version 2.4 · 8 December 2026";
+export const LEGAL_VERSION = "Version 2.5 · 8 December 2026";
 
 /**
  * The design's own helper, so the data modules read like the design file. The table follows the clause numbered
