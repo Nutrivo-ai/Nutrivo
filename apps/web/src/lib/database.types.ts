@@ -175,14 +175,14 @@ isOneToOne: false
                   ]
                 },"audit_events": {
                   Row: {
-                    "actor_id": string | null,"actor_is_external": boolean,"after": Json | null,"at": string,"before": Json | null,"id": number,"kind": string,"object_id": string | null,"object_type": string | null,"ruleset_version": string | null,"workspace_id": string | null
+                    "actor_id": string | null,"actor_is_external": boolean,"after": Json | null,"at": string,"before": Json | null,"channel": string,"id": number,"kind": string,"object_id": string | null,"object_type": string | null,"ruleset_version": string | null,"workspace_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "actor_id"?: string | null,"actor_is_external"?: boolean,"after"?: Json | null,"at"?: string,"before"?: Json | null,"id"?: never,"kind": string,"object_id"?: string | null,"object_type"?: string | null,"ruleset_version"?: string | null,"workspace_id"?: string | null
+                    "actor_id"?: string | null,"actor_is_external"?: boolean,"after"?: Json | null,"at"?: string,"before"?: Json | null,"channel"?: string,"id"?: never,"kind": string,"object_id"?: string | null,"object_type"?: string | null,"ruleset_version"?: string | null,"workspace_id"?: string | null
                   }
                   Update: {
-                    "actor_id"?: string | null,"actor_is_external"?: boolean,"after"?: Json | null,"at"?: string,"before"?: Json | null,"id"?: never,"kind"?: string,"object_id"?: string | null,"object_type"?: string | null,"ruleset_version"?: string | null,"workspace_id"?: string | null
+                    "actor_id"?: string | null,"actor_is_external"?: boolean,"after"?: Json | null,"at"?: string,"before"?: Json | null,"channel"?: string,"id"?: never,"kind"?: string,"object_id"?: string | null,"object_type"?: string | null,"ruleset_version"?: string | null,"workspace_id"?: string | null
                   }
                   Relationships: [
                     {
