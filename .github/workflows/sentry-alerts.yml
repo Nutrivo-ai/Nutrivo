@@ -1,8 +1,9 @@
 name: sentry-alerts
-# T-1102 (docs/17 "Alerts"): Sentry alert routing from config/sentry-alerts.yaml. By hand only: a founder runs
-# `check` (read-only, fails when a rule is missing or differs) and, after reading its output, `apply` (creates or
-# updates the rules the file names, leaves every other rule alone). Uses the production identity, because the prod
-# Infisical environment holds the Sentry token with alerts:write; Sentry projects carry every environment.
+# T-1102 (docs/17 "Alerts"): Sentry alert routing from config/sentry-alerts.yaml, on Sentry's Monitors API. By hand
+# only: a founder runs `check` (read-only, fails when an alert or monitor is missing or differs) and, after reading its
+# output, `apply` (creates or updates the alerts and monitors the file names, leaves every other one alone). Uses the
+# production identity, because the prod Infisical environment holds the Sentry token (alerts:write, project:read,
+# team:read, org:read); Sentry projects carry every environment.
 on:
   workflow_dispatch:
     inputs:
