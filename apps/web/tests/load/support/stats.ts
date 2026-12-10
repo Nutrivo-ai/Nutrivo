@@ -18,6 +18,26 @@ export function spread(samples: number[]): { p50_ms: number | null; p95_ms: numb
   return { p50_ms: roundTo(percentile(samples, 50), 0.1), p95_ms: roundTo(percentile(samples, 95), 0.1) };
 }
 
+/**
+ * Where a p95 above its budget comes from (#560): the tail's shape and when in the run the slow calls fell. `samples`
+ * are in run order (null for a call left out, such as a 429); slow means above `limit`. Slow calls bunched in the first
+ * quarter point to instances starting up; spread evenly, to a steady cost on some calls.
+ */
+export function tail(samples: (number | null)[], limit: number): {
+  p90_ms: number | null; p99_ms: number | null; max_ms: number | null; slow: number; slow_by_quarter: number[];
+} {
+  const kept = samples.filter((s): s is number => s != null);
+  const quarters = [0, 0, 0, 0];
+  samples.forEach((s, i) => {
+    if (s != null && s > limit) quarters[Math.min(3, Math.floor((i * 4) / Math.max(1, samples.length)))]++;
+  });
+  return {
+    p90_ms: roundTo(percentile(kept, 90), 0.1), p99_ms: roundTo(percentile(kept, 99), 0.1),
+    max_ms: kept.length ? roundTo(Math.max(...kept), 0.1) : null,
+    slow: quarters.reduce((a, b) => a + b, 0), slow_by_quarter: quarters,
+  };
+}
+
 /** The edge location in a cf-ray header ("8f1c2d3e4a5b6c7d-SEA" is SEA); "none" without one. */
 export function edgeOf(ray: string | null | undefined): string {
   const m = /-([A-Z]{3})$/.exec(ray ?? "");

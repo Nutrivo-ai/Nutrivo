@@ -87,10 +87,13 @@ revoke all on function private.require_free_recipe(uuid, uuid, int) from public,
 grant execute on function private.require_free_recipe(uuid, uuid, int) to service_role;
 
 -- ─── D01, B02: a new artwork on Free must fit the free recipe ────────────────────────────────────────────────────
+-- Body as 20261209210409 (T-1202: the app's own <ws>/<product>/<sha256>.<ext> path and the MIME check), with only the
+-- free branch changed: one recipe instead of three labels.
 create or replace function app.register_artwork(p_product uuid, p_storage_path text, p_sha256 text,
-                                                p_file_name text default null, p_mime text default null) returns uuid
-language plpgsql security definer set search_path = '' as $$
-declare v_ws uuid; v_status text; v_plan text; v_new boolean; v_version int; v_av uuid; v_path text; v_family uuid;
+                                                 p_file_name text default null, p_mime text default null)
+returns uuid language plpgsql security definer set search_path = '' as $fn$
+declare v_ws uuid; v_status text; v_plan text; v_new boolean; v_version int; v_av uuid; v_family uuid;
+        v_path text; v_file text; v_mime text;
 begin
   if not private.can_edit_product(p_product) then raise exception 'not permitted' using errcode = '42501'; end if;
   select pr.workspace_id into v_ws from app.products pr where pr.id = p_product;
@@ -105,6 +108,24 @@ begin
   if p_storage_path ~* '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
      and left(v_path, 74) <> v_ws::text || '/' || p_product::text || '/' then
     raise exception 'the artwork path must be in this workspace''s folder for this product' using errcode = '42501';
+  end if;
+  -- T-1202 (D-44, option 1 on #502): a path in a workspace's folder is the one the app writes,
+  -- <ws>/<product>/<sha256>.<ext>, its name the file's own hash and its extension the declared MIME type's.
+  if p_storage_path ~* '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' then
+    v_file := substr(v_path, 75);
+    if p_sha256 is null or p_sha256 !~ '^[0-9a-f]{64}$' or v_file !~ '^[0-9a-f]{64}\.[a-z]+$'
+       or split_part(v_file, '.', 1) <> p_sha256 then
+      raise exception 'the artwork path must be <workspace_id>/<product_id>/<sha256>.<ext>, named by the file''s sha256'
+        using errcode = '22023';
+    end if;
+    v_mime := case split_part(v_file, '.', 2)
+                when 'pdf' then 'application/pdf' when 'png' then 'image/png'
+                when 'jpg' then 'image/jpeg' when 'jpeg' then 'image/jpeg'
+                when 'heic' then 'image/heic' when 'heif' then 'image/heic'
+                when 'tif' then 'image/tiff' when 'tiff' then 'image/tiff' end;
+    if v_mime is null or p_mime is distinct from v_mime then
+      raise exception 'the artwork''s MIME type must match its extension (pdf, png, jpg, heic, tif)' using errcode = '22023';
+    end if;
   end if;
   select w.status, w.plan into v_status, v_plan from app.workspaces w where w.id = v_ws;
 
@@ -133,7 +154,7 @@ begin
   perform private.write_audit(v_ws, 'artwork.registered', 'artwork_version', v_av::text, null,
                               jsonb_build_object('version', v_version, 'is_new_artwork', v_new, 'sha256', p_sha256));
   return v_av;
-end $$;
+end $fn$;
 revoke all on function app.register_artwork(uuid, text, text, text, text) from public, anon;
 grant execute on function app.register_artwork(uuid, text, text, text, text) to authenticated, service_role;
 

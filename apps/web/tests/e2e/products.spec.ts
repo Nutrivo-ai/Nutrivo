@@ -287,7 +287,7 @@ test.describe("products, families, stages and the free allowance", () => {
     expect(notify).toEqual([
       { idempotency_key: `allowance:${free}`, payload: { template: "allowance_used", request_id: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/) } },
     ]);
-    const revised = await owner.db.schema("app").rpc("register_artwork", { p_product: first, p_storage_path: `${free}/${first}/${"b".repeat(64)}.pdf`, p_sha256: "b".repeat(64) });
+    const revised = await owner.db.schema("app").rpc("register_artwork", { p_product: first, p_storage_path: `${free}/${first}/${"b".repeat(64)}.pdf`, p_sha256: "b".repeat(64), p_mime: "application/pdf" });
     expect(revised.error).toBeNull();
     await page.reload();
     await expect(page.locator("[data-allowance-counter]")).toHaveText("1 of 1 free recipe used");
@@ -298,7 +298,7 @@ test.describe("products, families, stages and the free allowance", () => {
     await page.goto(`/w/${free}/products/${variant}/check`);
     await expect(page.locator("[data-artwork-upload]")).toBeVisible();
     await expect(page.locator("[data-next-recipe]")).toHaveCount(0);
-    const own = await owner.db.schema("app").rpc("register_artwork", { p_product: variant, p_storage_path: `${free}/${variant}/${"e".repeat(64)}.pdf`, p_sha256: "e".repeat(64) });
+    const own = await owner.db.schema("app").rpc("register_artwork", { p_product: variant, p_storage_path: `${free}/${variant}/${"e".repeat(64)}.pdf`, p_sha256: "e".repeat(64), p_mime: "application/pdf" });
     expect(own.error).toBeNull();
     expect(await recipesUsed(free)).toBe(1);
     expect(await labelsUsed(free)).toBe(2);
@@ -325,7 +325,7 @@ test.describe("products, families, stages and the free allowance", () => {
     const owner = await person("t401-spent");
     const spent = await workspace(owner, "Spent Allowance");
     const checked = await createAs(owner, spent, "Checked label");
-    const reg = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"c".repeat(64)}.pdf`, p_sha256: "c".repeat(64) });
+    const reg = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"c".repeat(64)}.pdf`, p_sha256: "c".repeat(64), p_mime: "application/pdf" });
     expect(reg.error).toBeNull();
     const fresh = await createAs(owner, spent, "A second recipe");
     await signIn(context, owner, baseURL!);
@@ -342,7 +342,7 @@ test.describe("products, families, stages and the free allowance", () => {
     await page.goto(`/w/${spent}/products/${checked}/check`);
     await expect(page.locator("[data-artwork-upload]")).toBeVisible();
     await expect(page.getByRole("heading", { name: "You are using your free recipe" })).toHaveCount(0);
-    const again = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"d".repeat(64)}.pdf`, p_sha256: "d".repeat(64) });
+    const again = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"d".repeat(64)}.pdf`, p_sha256: "d".repeat(64), p_mime: "application/pdf" });
     expect(again.error).toBeNull();
 
     // A label file for a new recipe is refused with P0032, naming Starter, before any product exists.
