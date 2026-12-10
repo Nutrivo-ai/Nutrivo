@@ -43,6 +43,13 @@ describe("audit log wording (S-WSS-005)", () => {
     expect(whoText(row({ actorId: null, actorName: null }))).toBe("System");
   });
 
+  it("[O02.main] the Who column says when a person acted through the assistant, beside the external flag (T-1204)", () => {
+    expect(whoText(row({ actorName: "Karin Reuter", channel: "ui" }))).toBe("K. Reuter");
+    expect(whoText(row({ actorName: "Karin Reuter" }))).toBe("K. Reuter");
+    expect(whoText(row({ actorName: "Karin Reuter", actorIsExternal: true, channel: "assistant" })))
+      .toBe("K. Reuter (external) · via assistant");
+  });
+
   it("formats the time as the design does, in UTC, with the year only when it is not this year", () => {
     expect(formatWhen("2026-09-04T09:41:00Z", NOW)).toBe("4 Sep · 09:41");
     expect(formatWhen("2025-12-31T23:05:00Z", NOW)).toBe("31 Dec 2025 · 23:05");

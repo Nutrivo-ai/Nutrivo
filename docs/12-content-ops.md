@@ -380,3 +380,11 @@ called under the person's own session, so the database names them as the decider
 `content/candidates/eu-core.yaml` lists the first targets. **Every citation there is a candidate written from
 general knowledge: paragraph letters especially must be confirmed against the consolidated text before any
 extraction is accepted.** The sources to store first are in `content/sources.yaml`.
+
+## Nutrion as research input (D-45)
+
+The Nutrion repository (Retzlik/nutrion) is a checklist, not a source. T-222 lists the articles it covers that we have
+no target for (`content/candidates/research/nutrion-targets.md`); a person confirms each pointer against our stored text before it joins `content/candidates/eu-core.yaml` or
+`eu-core-terms.yaml` (T-223), and from there it goes through K01/K02 and K03 like any other target. Nutrion statements, values, quotes,
+verification flags and counts are never content and never coverage. Its conflict and REPORT notes reach the accepting
+person only as a hint sheet after both keys have run (T-224), never in a prompt.
