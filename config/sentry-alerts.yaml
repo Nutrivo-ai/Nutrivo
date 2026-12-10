@@ -1,6 +1,7 @@
 # Sentry alert routing (T-1102, docs/17 "Alerts"). Applied by scripts/sentry/alerts.py from the dispatch-only workflow
-# sentry-alerts.yml (production environment): `check` reports drift and changes nothing, `apply` creates or updates
-# each rule by name. Rules this file does not name are left alone.
+# sentry-alerts.yml (production environment) through Sentry's Monitors API: an issue alert is a Sentry alert (workflow)
+# on each named project's Issue Stream monitor; a metric alert is a metric_issue monitor plus an alert of the same name.
+# `check` reports drift and changes nothing, `apply` creates or updates each by name. Others are left alone.
 #
 # Recipients: the members of one Sentry team, by email. The team's slug is the repository variable SENTRY_ALERT_TEAM,
 # else `team` below. No Slack until a founder names a workspace and channel (#80: Slack would be a new recipient of
@@ -24,7 +25,8 @@ issue_alerts:
     when: first_seen
     notify: [email, github_issue]
     frequency_min: 30
-  # "A missed cron": a monitor opens an issue (category Cron) after failure_issue_threshold missed or error check-ins.
+  # "A missed cron": a monitor opens an issue (category Outage, which also holds uptime failures) after
+  # failure_issue_threshold missed or error check-ins.
   # Every environment, so a missed staging night (nightly-staging) reaches the team too; email only.
   - name: "Missed or failed cron"
     projects: [web, worker]
