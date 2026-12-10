@@ -92,6 +92,13 @@ class Grouping(unittest.TestCase):
         self.assertEqual(wl.proposed[0]["group"].act, (2009, 767))
         self.assertEqual(wl.proposed[0]["domain"], "composition")
 
+    def test_T222_a_uid_that_would_break_the_table_stops_the_run(self):
+        for bad in ["A|B", "A`B", "A\nB", "", " A"]:
+            with self.assertRaises(ValueError):
+                nt.rule_from_json(rec(bad, "32009R0767", "Art. 17(1)"))
+        self.assertEqual(nt.rule_from_json(rec("EU-767-ART17.1:a/b_c", "32009R0767", "Art. 17(1)")).uid,
+                         "EU-767-ART17.1:a/b_c")
+
 
 class Scope(unittest.TestCase):
     def test_T222_drops_acts_not_in_sources(self):

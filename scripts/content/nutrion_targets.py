@@ -222,8 +222,15 @@ class Target:
     refs: tuple[tuple[tuple[int, int], tuple], ...]
 
 
+# A uid goes into a Markdown table cell as code; a '|', a backtick or a line break would break the table and the
+# exactly-once check, so a uid outside this set stops the run instead of being escaped into a different string.
+UID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]*")
+
+
 def rule_from_json(d: dict) -> Rule:
     """Only the fields this worklist may use. Anything else in the record is never read."""
+    if not isinstance(d.get("rule_uid"), str) or not UID_RE.fullmatch(d["rule_uid"]):
+        raise ValueError(f"a Nutrion rule_uid this worklist cannot print safely: {d.get('rule_uid')!r}")
     src = d["source"]
     celex = src["celex"]
     act = celex_id(celex)
