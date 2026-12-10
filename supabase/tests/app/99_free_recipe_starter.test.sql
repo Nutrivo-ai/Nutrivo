@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(33);
+select plan(38);
 set local client_min_messages = warning;
 
 -- ─── G: Free with artworks for three recipes before D-34 (Gina, admin). E: Free and empty (Elle, admin).
@@ -127,6 +127,33 @@ select is((select recipes_used from app.allowances where workspace_id = '2000000
 select is((select count(*)::int from app.jobs where kind = 'notify' and workspace_id = '20000000-0000-4000-8117-00000000000e'
            and idempotency_key = 'allowance:20000000-0000-4000-8117-00000000000e'), 1,
           '[T-1117][B02.main] the free recipe in use queues the one allowance_used email');
+
+-- ─── Third review, B1: an abandoned drop is released by discontinuing it ─────────────────────────────────────────
+insert into auth.users (id, email) values ('00000000-0000-4000-8117-0000000000f1','fay@f.test');
+insert into app.people (id, user_id, display_name, email)
+values ('10000000-0000-4000-8117-0000000000f1','00000000-0000-4000-8117-0000000000f1','fay','fay@f.test');
+insert into app.workspaces (id, name, plan, status, entitled_regions)
+values ('20000000-0000-4000-8117-00000000000f','Workspace F','free','active','{EU}');
+insert into app.allowances (workspace_id) values ('20000000-0000-4000-8117-00000000000f');
+insert into app.memberships (workspace_id, person_id, role)
+values ('20000000-0000-4000-8117-00000000000f','10000000-0000-4000-8117-0000000000f1','admin');
+select pg_temp.as_user('00000000-0000-4000-8117-0000000000f1');
+set local role authenticated;
+-- The drop whose upload never arrived, then a product made in a form in another recipe.
+insert into t_e values ('stray', app.create_product_from_artwork('20000000-0000-4000-8117-00000000000f', 'stray.pdf'));
+insert into t_e values ('fform', app.create_product('20000000-0000-4000-8117-00000000000f', 'F form', null, 'F recipe'));
+select throws_ok($$select app.register_artwork((select id from t_e where k = 'fform'), 'f/1.pdf', repeat('1', 64))$$,
+                 'P0032', null, '[T-1117][C02.must.1] while the abandoned drop waits, it holds the free recipe');
+select lives_ok($$select app.set_product_stage((select id from t_e where k = 'stray'), 'discontinued', 'abandoned drop')$$,
+                '[T-1117][C02.must.1] the abandoned drop is discontinued');
+select lives_ok($$select app.register_artwork((select id from t_e where k = 'fform'), 'f/1.pdf', repeat('1', 64))$$,
+                '[T-1117][B02.main] then the form-made product''s first artwork takes the free recipe');
+select throws_ok($$select app.create_product_from_artwork('20000000-0000-4000-8117-00000000000f', 'again.pdf',
+                     (select family_id from app.products where id = (select id from t_e where k = 'stray')))$$,
+                 'P0032', null, '[T-1117][C02.must.1] and a discontinued drop''s family counts as a new recipe again');
+reset role;
+select is((select recipes_used from app.allowances where workspace_id = '20000000-0000-4000-8117-00000000000f'), 1,
+          '[T-1117][B02.main] one recipe used, the one that has an artwork');
 
 -- ─── Decision 3: Starter holds five recipes, then names Basic ────────────────────────────────────────────────────
 select pg_temp.as_user('00000000-0000-4000-8117-0000000000b1');

@@ -46,12 +46,14 @@ update app.allowances a set recipes_used = private.recipes_with_artwork(a.worksp
 -- Recipes a product made from an artwork (C02) is still waiting to start: families other than p_family whose
 -- from-artwork product has no artwork yet anywhere in the family. Both app.create_product_from_artwork and
 -- app.register_artwork count them against what Free has left, so a waiting product's upload is never refused after
--- its product was made (T-1117 review, bug 3).
+-- its product was made (T-1117 review, bug 3). A discontinued product holds nothing, so an abandoned drop is released
+-- by discontinuing it (third review, B1).
 create function private.free_recipes_waiting(ws uuid, p_family uuid) returns int
 language sql stable security definer set search_path = '' as $$
   select count(distinct pr.family_id)::int from app.products pr
   where pr.workspace_id = ws
     and pr.family_id is distinct from p_family
+    and pr.stage <> 'discontinued'
     and not exists (select 1 from app.artwork_versions av join app.products p2 on p2.id = av.product_id
                     where p2.family_id = pr.family_id)
     and exists (select 1 from app.audit_events e where e.workspace_id = ws and e.kind = 'product.created'
@@ -159,8 +161,9 @@ begin
     if p_family is null or not exists (
          select 1 from app.products pr where pr.family_id = p_family
            and (exists (select 1 from app.artwork_versions av where av.product_id = pr.id)
-                or exists (select 1 from app.audit_events e where e.workspace_id = p_ws and e.kind = 'product.created'
-                           and e.object_id = pr.id::text and e.after ->> 'source' = 'artwork'))) then
+                or (pr.stage <> 'discontinued'
+                    and exists (select 1 from app.audit_events e where e.workspace_id = p_ws and e.kind = 'product.created'
+                                and e.object_id = pr.id::text and e.after ->> 'source' = 'artwork')))) then
       perform private.require_free_recipe(p_ws, p_family, v_pending);
     end if;
   end if;
