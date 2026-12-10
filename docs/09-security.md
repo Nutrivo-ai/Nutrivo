@@ -130,7 +130,7 @@ and audit events carry ids only. The scan is `clamscan` inside the worker contai
 at image build); no outside scanning service is used. A file that cannot be scanned is never promoted. Reads of artwork, documents and reports follow the record, not the folder: `private.can_read_object` finds the row
 that names the object, requires the object's folder to be that row's workspace, and applies the row's product and
 market scope, so a family- or market-scoped member never lists the rest of the workspace's files (#179 DB-5).
-`app.register_artwork` refuses a path outside the caller's workspace and product folder (#179 DB-7). Signed URLs are short-lived (minutes for viewing, 7 days for exports): a report's PDF, for the editor and for a share's recipient, is signed for 300 s.
+`app.register_artwork` refuses a path outside the caller's workspace and product folder (#179 DB-7), and, in that folder, any name but the file's own `<sha256>.<ext>` with the extension's MIME type (T-1202). The artwork bucket allows only PDF, PNG, JPEG, HEIC and TIFF, up to 50 MiB (T-1202, D-44). Signed URLs are short-lived (minutes for viewing, 7 days for exports): a report's PDF, for the editor and for a share's recipient, is signed for 300 s.
 
 ## Authentication
 Email and password or magic link with email confirmation; TOTP MFA. Signing requires `aal2`, checked in the
@@ -198,7 +198,13 @@ label text, model output, names or emails, docs/17). Entities from the founder's
 Langfuse/ClickHouse DPA review, 8 Dec 2026 (D-17). Transfer safeguards, each from the vendor's own DPA (same tracker): EU SCCs only for
 Supabase, AWS and Vercel; the EU–US Data Privacy Framework with SCCs for Render (SCCs as fallback), Sentry, PostHog,
 Stripe and Langfuse (SCCs if the Data Privacy Framework lapses; its DPA applies without a signature, founder's note
-of 8 Dec 2026; the contracting entity is still open with Langfuse Legal). Published in Annex III, DPA 6.5 and privacy 5.3. Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
+of 8 Dec 2026; the contracting entity is still open with Langfuse Legal). Copies of every vendor DPA are kept in
+the founders' Google Drive folder "Nutrivo – vendor DPAs" (never in this repository), as of 9 Dec 2026: Supabase
+v2.1 (7 Dec 2026); AWS (part of the AWS Service Terms, no signature); Vercel (17 Mar 2026, covers the Pro and
+Enterprise plans only, so it applies only while the team is on Pro: founder check open); Render (undated, saved
+9 Dec 2026); Sentry (revision May 2024, signed by DocuSign on 9 Dec 2026 and naming Sunny Ventures AB); PostHog
+(signed, naming Sunny Ventures AB); Langfuse Cloud Addendum and ClickHouse Customer DPA (both v20260410); Stripe
+(28 Sep 2026). Published in Annex III, DPA 6.5 and privacy 5.3. Anthropic is not a sub-processor: the API is used only in development (D-11). Naming one you
 do not use is a contractual problem.
 
 ## Before the first paid contract
