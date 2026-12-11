@@ -1315,15 +1315,15 @@ wheels = [
 
 [[package]]
 name = "pgmq"
-version = "1.1.4"
+version = "1.1.5"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "orjson" },
     { name = "psycopg", extra = ["binary", "pool"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fc/5e/63d8ba7a6cdec6389d23e5372f2012f4d9d78db64849ed6762b238badbd6/pgmq-1.1.4.tar.gz", hash = "sha256:bbbe21ea69a7a574ed691f7dac62a485cad0e7e1c0dee6dc8daaf6e23cf3ada6", size = 61596, upload-time = "2026-09-20T17:42:14.336Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/95/d2/f71764402592601d9b0c199fadcee59c480747ed908c5b17aef5669de1c4/pgmq-1.1.5.tar.gz", hash = "sha256:dd4a64371e0147fa6ddda1cb5f024774d3df93c85bd6e4fb44cb68f6338e590e", size = 64114, upload-time = "2026-11-19T10:44:57.101Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/54/ab/8a862610348af8a14a7b4238de233bb798eb6cc6d975f17297834c4eea31/pgmq-1.1.4-py3-none-any.whl", hash = "sha256:4d9e7aa517295669d46a11d3d13106efbdc738d0e127d84c567b6d4c936e7d1d", size = 73840, upload-time = "2026-09-20T17:42:13.199Z" },
+    { url = "https://files.pythonhosted.org/packages/66/57/f5455729bc0f02f64d17262171d3f55b60d1f86e1d2127c9ba832da91458/pgmq-1.1.5-py3-none-any.whl", hash = "sha256:b50ac1ac77fbac16a272e76c26085d3063b7e7dee55e562a2f89c363980fa310", size = 76547, upload-time = "2026-11-19T10:44:56.046Z" },
 ]
 
 [[package]]
