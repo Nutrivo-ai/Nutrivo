@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0 }
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # The base commit's checker and migration guard, before any of the PR's code runs in this job (an earlier step
       # could rewrite $GITHUB_ENV or the runner), so a PR cannot loosen the rules it is checked by. scripts/protocol/
       # is replaced whole (a module the PR adds there would shadow an import); uv starts outside the checkout with no
@@ -58,6 +58,6 @@ jobs:
       # T-1105: every budget in spec/nfr.yaml has a test that names it; the budgets the repository holds are met.
       - run: uv run --no-project --with pyyaml python -m unittest discover -s scripts/load -p 'test_*.py'
       # The Stripe catalogue script (config/pricing.ts) against an in-memory Stripe: Node 22 strips the types.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
       - run: node --no-warnings --test scripts/stripe/*.test.ts
