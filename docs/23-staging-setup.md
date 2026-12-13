@@ -9,7 +9,9 @@ Every name below is canonical (`config/secrets.yaml`). If you already use anothe
 - **Vercel:** preview deploys reported "Account is blocked" on 3 Nov. Clear that first (billing or account status).
 - **AWS:** add `bedrock:GetInferenceProfile` and `bedrock:GetAccountDataRetention` (both read only) to the IAM
   policy of the identity whose keys go into staging. The doctor's `bedrock-retention` check needs them. Then set
-  Bedrock data retention to **none** in each EU Region (D-11).
+  Bedrock data retention to **none** in each EU Region (D-11). The staging worker's identity is the IAM user
+  `nutrivo-staging-worker`; since 9 Dec 2026 its policy also has the statement `ServiceQuotasReadOnly`
+  (`servicequotas:ListServiceQuotas`, resource `*`) for `bedrock-quota` (founder; doctor runs #17 and #18 green).
 
 ## 2. Create the resources
 | Service | Create | Notes |

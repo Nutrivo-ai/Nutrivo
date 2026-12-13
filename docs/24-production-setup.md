@@ -11,8 +11,10 @@ Every name below is canonical (`config/secrets.yaml`). Doors stay closed until Â
   on a paid plan with physical backups, because PITR needs both (docs/runbooks/restore-drill.md). The organisation's
   only other project is `nutrivo-staging` (eu-central-1). An early unused project "Nutrivo.ai" in eu-west-1, whose ref
   this line once named by mistake (issue 365), never held customer data and was deleted on 6 Dec 2026 (founder).
-- **AWS:** the production IAM identity has Bedrock invoke on the EU inference profiles, `bedrock:GetInferenceProfile`
-  and `bedrock:GetAccountDataRetention` (read only), and SES send. Bedrock data retention is **none** in every EU
+- **AWS:** the production IAM identity, the IAM user `nutrivo-prod-worker`, has Bedrock invoke on the EU inference
+  profiles, `bedrock:GetInferenceProfile` and `bedrock:GetAccountDataRetention` (read only), SES send and, since
+  9 Dec 2026, the statement `ServiceQuotasReadOnly` (`servicequotas:ListServiceQuotas`, resource `*`) for
+  `bedrock-quota` (founder; doctor runs #17 and #18 green). Bedrock data retention is **none** in every EU
   Region (D-11). SES has **production access** for the sending domain; in the sandbox it only sends to verified
   addresses, so invitations and reports would not reach customers.
 - **Vercel:** production deploys to the existing project `nutrivo` (team Nutrivoai). Staging has its own project,
