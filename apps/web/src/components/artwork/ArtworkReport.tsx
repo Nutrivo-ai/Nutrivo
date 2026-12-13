@@ -200,7 +200,8 @@ export function ArtworkReport({
                           "py-[11px] pl-0 align-baseline text-right font-mono text-[10px] tracking-[0.06em] uppercase",
                           VERDICT_TEXT.not_assessed,
                         )}
-                        title={`Reason: ${MISSING_LANGUAGE_REASON}`}
+                        title={`Reason: ${MISSING_LANGUAGE_REASON} · no coverage gap recorded`}
+                        data-gap-id=""
                       >
                         <span className="relative inline-block whitespace-nowrap">
                           <span className="absolute right-full top-1/2 mr-[5px] -translate-y-1/2 leading-none">
@@ -208,7 +209,10 @@ export function ArtworkReport({
                           </span>
                           Not assessed
                         </span>
-                        <span className="sr-only"> · reason: not present in the file ({MISSING_LANGUAGE_REASON})</span>
+                        <span className="sr-only">
+                          {" "}
+                          · reason: not present in the file ({MISSING_LANGUAGE_REASON}) · no coverage gap recorded
+                        </span>
                       </td>
                     </tr>
                   ))}

@@ -425,6 +425,9 @@ test.describe("upload and extract", () => {
     await expect(missing).toContainText("Hungarian");
     await expect(missing).toContainText("Missing from file");
     await expect(missing).toContainText("Not supplied");
+    // Contract 4 exception (founder, 13 Dec 2026, #194): no stored finding, so no gap_id; it says so, like the engine's withholds.
+    await expect(missing.locator("td[data-gap-id]")).toHaveAttribute("data-gap-id", "");
+    await expect(missing).toContainText("no coverage gap recorded");
     await expect(page.getByText("Hungarian panel entirely — not present in the file")).toBeVisible();
     await axe(page);
     await expectLikeBaseline(page, page.locator("[data-artwork-headline]"), "S-NV2-025", S_NV2_025.headline, maxDiff);
