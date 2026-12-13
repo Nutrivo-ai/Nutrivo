@@ -45,7 +45,8 @@ log = get_logger(__name__)
 
 OUTCOMES: tuple[fr.Outcome, ...] = ("passed", "failed", "withheld")
 UNDETERMINED = "und"                           # the extraction's code for a language it could not tell
-CLASSIFICATION_FIELDS = ("species", "life_stage", "product_class", "intended_use", "parnut_status", "format")
+CLASSIFICATION_FIELDS = ("species", "life_stage", "product_class", "intended_use", "parnut_status", "format",
+                         "contains_organic_substances", "milk_replacer")
 MAX_FACT_COMBINATIONS = 4096
 
 # Reasons a fixture is not proposed.
