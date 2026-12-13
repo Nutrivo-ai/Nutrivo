@@ -18,7 +18,8 @@ const EXTRACTION_MS = 90_000;
 const maxDiff = (parse(fs.readFileSync(path.join(REPO_ROOT, "spec/nfr.yaml"), "utf8")) as { quality: { visual_max_diff_pixel_ratio: number } })
   .quality.visual_max_diff_pixel_ratio;
 // S-NV2-002 at 1600 px: the "3 · Which rulebook applies" frame is the box at x 870, y 90.6875, 320 wide; its top 100 px
-// (frame, label and heading) are compared. The five rows below carry the design's sample product.
+// (frame, label and heading) are compared. The rows below carry the design's sample product; T-220 adds three rows in
+// the design's own row pattern, below the compared area.
 const RULEBOOK_HEAD = { x: 870, y: 90, width: 320, height: 100, fractionY: 0.6875 };
 
 function fixture(name: string) {
@@ -134,6 +135,26 @@ test.describe("classify the product", () => {
     expect(after.data![0].confirmed_at).not.toBeNull();
     expect(JSON.parse(after.data![0].citation)).toMatchObject({ basis_classification_id: c.id, edited: ["life_stage"] });
     expect(after.data![1]).toMatchObject({ id: c.id, confirmed_at: null });   // the suggestion itself is never changed
+
+    // T-220: the suggestion never states the facts the moisture tiers turn on; a person does. No is a fact, an empty
+    // field stays unknown (null), and a content that is not a percentage is refused before anything is saved.
+    expect(c).toMatchObject({ contains_organic_substances: null, milk_replacer: null, milk_product_content: null });
+    await panel(page).getByRole("button", { name: "Challenge this determination" }).click();
+    const facts = page.getByRole("form", { name: "Confirm the classification" });
+    await facts.getByLabel("Contains organic substances").selectOption("no");
+    await facts.getByLabel("Milk-product content (%)").fill("140");
+    await facts.getByRole("button", { name: "Confirm" }).click();
+    await expect(facts.getByRole("alert")).toContainText("not a recorded value");
+    await facts.getByLabel("Milk-product content (%)").fill("12,5");
+    await axe(page);
+    await facts.getByRole("button", { name: "Confirm" }).click();
+    await expect(row(page, "contains_organic_substances")).toContainText("No");
+    await expect(row(page, "milk_product_content")).toContainText("12.5 %");
+    await expect(row(page, "milk_replacer")).toContainText("Not determined");
+    const latest = await service.from("classifications").select("*").eq("product_id", productId).order("created_at", { ascending: false });
+    expect(latest.data).toHaveLength(3);
+    expect(latest.data![0]).toMatchObject({ contains_organic_substances: false, milk_replacer: null, milk_product_content: 12.5, life_stage: "senior" });
+    expect(JSON.parse(latest.data![0].citation)).toMatchObject({ edited: ["contains_organic_substances", "milk_product_content"] });
     expect(errors).toEqual([]);
   });
 
@@ -154,7 +175,9 @@ test.describe("classify the product", () => {
     await signIn(context, editor, baseURL!);
     const errors = watch(page);
     await page.goto(`/w/${ws}/products/${productId}/check`);
-    await expect(panel(page).getByText("Not determined")).toHaveCount(5);
+    // Five fields the model left empty, and the three facts (T-220), which only a person ever states.
+    await expect(panel(page).getByText("Not determined")).toHaveCount(8);
+    await expect(row(page, "milk_replacer")).toContainText("Left for you: a person states it, it is never read from the label");
     await expect(row(page, "species")).toContainText("Left for you: the suggestion was not sure enough");
     await expect(row(page, "product_class")).toContainText("Left for you: the quoted words are not on the label");
     await expect(panel(page).getByTestId("classification-status")).toContainText("0 of 5 filled");
