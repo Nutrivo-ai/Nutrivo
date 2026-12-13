@@ -365,14 +365,14 @@ isOneToOne: false
                   ]
                 },"classifications": {
                   Row: {
-                    "citation": string,"confirmed_at": string | null,"confirmed_by": string | null,"created_at": string,"id": string,"intended_use": string | null,"life_stage": string | null,"model_call_id": string | null,"parnut_status": string | null,"product_class": string | null,"product_id": string,"provenance": string,"species": string | null,"workspace_id": string
+                    "citation": string,"confirmed_at": string | null,"confirmed_by": string | null,"contains_organic_substances": boolean | null,"created_at": string,"id": string,"intended_use": string | null,"life_stage": string | null,"milk_product_content": number | null,"milk_replacer": boolean | null,"model_call_id": string | null,"parnut_status": string | null,"product_class": string | null,"product_id": string,"provenance": string,"species": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "citation": string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id": string,"provenance": string,"species"?: string | null,"workspace_id": string
+                    "citation": string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"contains_organic_substances"?: boolean | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"milk_product_content"?: number | null,"milk_replacer"?: boolean | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id": string,"provenance": string,"species"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "citation"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id"?: string,"provenance"?: string,"species"?: string | null,"workspace_id"?: string
+                    "citation"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"contains_organic_substances"?: boolean | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"milk_product_content"?: number | null,"milk_replacer"?: boolean | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id"?: string,"provenance"?: string,"species"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -1332,6 +1332,8 @@ isOneToOne: false
                            },
 "confirm_classification":
 { Args: { "p_basis": string,"p_intended_use": string,"p_life_stage": string,"p_parnut_status": string,"p_product": string,"p_product_class": string,"p_species": string }; Returns: string
+                           } |
+{ Args: { "p_basis": string,"p_contains_organic_substances": boolean,"p_intended_use": string,"p_life_stage": string,"p_milk_product_content": number,"p_milk_replacer": boolean,"p_parnut_status": string,"p_product": string,"p_product_class": string,"p_species": string }; Returns: string
                            },
 "create_product":
 { Args: { "p_family"?: string,"p_family_name"?: string,"p_format"?: string,"p_life_stage"?: string,"p_name": string,"p_nodes"?: (string)[],"p_operator"?: Json,"p_species"?: string,"p_stage"?: string,"p_ws": string }; Returns: string
