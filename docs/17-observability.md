@@ -44,7 +44,7 @@ Every failure is seen within minutes, every model call can be explained later, a
   | `nightly-staging` | workflow `nightly.yml`, its last job: ok only when the acceptance and load jobs passed; once `STAGING_DEPLOY_ENABLED` | 02:00 daily, margin 19 h (GitHub starts it 7.5–10 h late, then both jobs run in turn for up to about 8 h 40 min at worst, each including up to 130 min waiting for earlier staging deploys); a failed night still reports at once, but a night that never runs surfaces only at 21:00 UTC | web |
   | `restore-drill-prod` | the restore drill (`restore-drill.yml`, T-1101), started by a founder; the workflow's own schedule (the 2nd) only opens a reminder issue | the 1st monthly, margin 14 days | web |
 
-  A missed or error check-in opens an issue (category Cron), which the "Missed or failed cron" alert routes. Workflows
+  A missed or error check-in opens an issue (category Outage), which the "Missed or failed cron" alert routes. Workflows
   check in with `sentry-cli monitors run <slug>`, authorised by the web project's DSN, and declare their schedule on
   every run, so the monitor exists from the first run and never before.
 - **Synthetic check (T-1102).** `scripts/synthetic/check.py`, every 15 minutes in the `production` environment, only
@@ -65,8 +65,12 @@ Every failure is seen within minutes, every model call can be explained later, a
   It prints one line per path (ok or FAILED, status, time), never a key, the bypass value, a reference, URL or body.
 - **Alerts (T-1102).** Routing is code: `config/sentry-alerts.yaml`, applied by `scripts/sentry/alerts.py` from the
   dispatch-only workflow `sentry-alerts.yml` (production environment; `check` is read-only, `apply` creates or updates
-  the rules it names by name). The Sentry token needs alerts:write. Recipients are the members of one Sentry team, by
-  email; its slug is the repository variable `SENTRY_ALERT_TEAM` (default `nutrivo`). No Slack until a founder names a
+  the alerts and monitors it names, by name). The Sentry token needs alerts:write, project:read, team:read and
+  org:read. The organisation is on Sentry's Monitors API (the legacy issue-rule and metric alert-rule endpoints answer
+  404): an issue alert is one Sentry alert (workflow) connected to each named project's Issue Stream monitor; a metric
+  alert is a `metric_issue` monitor (the threshold, opening a high-priority issue, resolving at or below it) plus an
+  alert of the same name that emails the team. The endpoints and their docs are listed at the top of `alerts.py`.
+  Recipients are the members of one Sentry team, by email; its slug is the repository variable `SENTRY_ALERT_TEAM` (default `nutrivo`). No Slack until a founder names a
   workspace and channel (#80).
   - a new issue in production (web, worker, functions) goes to the team by email, and to a GitHub issue through
     Sentry's GitHub integration;
@@ -74,7 +78,7 @@ Every failure is seen within minutes, every model call can be explained later, a
   - metric alerts read the spans dataset, where a transaction is a segment span (`is_transaction:true`, duration
     `span.duration`): Sentry retired the transactions dataset from its API on 3 Dec 2026, and the worker's
     sentry-sdk 3 streams spans (#494);
-  - a missed or failed cron, in any environment, by email;
+  - a missed or failed cron, in any environment, by email (Sentry's Outage category, so an uptime failure too);
   - p95 latency over the budgets in spec/nfr.yaml: the `/verify/[ref]` page (`verify_endpoint_p95_ms`), the board
     (`board_300_recipes_p95_ms`) and the `job:check` transaction (`check_completion_p95_s`), each over 60 minutes in
     production. Budgets with no production metric are listed under `not_alerted` with the reason and are measured by
