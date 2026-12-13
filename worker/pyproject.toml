@@ -9,8 +9,8 @@ dependencies = [
   "pypdfium2>=5.14",                 # BSD-3 / Apache-2.0: the extraction engine (characters, glyph boxes, objects)
   "fonttools>=4.66",                 # MIT: embedded font programmes, glyph metrics
   "lingua-language-detector>=2.2",   # Apache-2.0: language per panel (needs Python 3.12)
-  "psycopg[binary]>=3.3",            # LGPL-3.0
-  "pgmq>=1.1",                       # Apache-2.0: Supabase Queues client
+  "psycopg[binary]>=3.3",            # LGPL-3.0: also Supabase Queues, as SQL (pgmq.read/send/...) in db.py.
+                                     # No pgmq Python client: it was never imported and its orjson failed the audit.
   "pydantic>=2.14",                  # MIT
   "anthropic>=2.4",                  # Apache-2.0 from 2.0 (was MIT): Bedrock and direct API
   "boto3>=1.43",                     # Apache-2.0: Bedrock (EU) and SES
