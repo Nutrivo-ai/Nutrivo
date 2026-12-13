@@ -361,6 +361,9 @@ def test_each_case_is_a_trace_holding_the_models_generation(tmp_path):
 
 # ── The command line ────────────────────────────────────────────────────────────────────────────────
 def test_cli_runs_the_synthetic_harness_and_prints_the_report(tmp_path, monkeypatch, capsys):
+    # As the other CLI tests: a session holding the dev identity must not send this run to the real Langfuse.
+    for name in ("SENTRY_DSN_WORKER", "LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY"):
+        monkeypatch.delenv(name, raising=False)
     sets = claims.load_sets(claims.SYNTHETIC_DIR, ["sv", "de"], synthetic=True)
     script = {c.text: answer(c.label) for cs in sets.values() for c in cs}
     provider = ScriptedModel(script)
