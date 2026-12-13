@@ -6,6 +6,18 @@
 export const FIELDS = ["species", "life_stage", "product_class", "intended_use", "parnut_status"] as const;
 export type Field = (typeof FIELDS)[number];
 
+// T-220: the facts the moisture tiers of Reg. 767/2009 Annex I point 6 turn on, named after the act's own words. Only a
+// person states them: the model's suggestion never sets them (D1 on issue 429). Null is unknown, never "No" or 0.
+export const FACTS = ["contains_organic_substances", "milk_replacer", "milk_product_content"] as const;
+export type Fact = (typeof FACTS)[number];
+export type FactValues = { contains_organic_substances: boolean | null; milk_replacer: boolean | null; milk_product_content: number | null };
+
+export const FACT_LABEL: Record<Fact, string> = {
+  contains_organic_substances: "Contains organic substances",
+  milk_replacer: "Milk replacer feed",
+  milk_product_content: "Milk-product content",
+};
+
 export const FIELD_LABEL: Record<Field, string> = {
   species: "Species",
   life_stage: "Life stage",
@@ -46,6 +58,9 @@ export type ClassificationRow = {
   product_class: string | null;
   intended_use: string | null;
   parnut_status: string | null;
+  contains_organic_substances: boolean | null;
+  milk_replacer: boolean | null;
+  milk_product_content: number | null;
   citation: string;
   provenance: string;
   confirmed_at: string | null;
@@ -55,7 +70,7 @@ export type ClassificationRow = {
 type FieldCite = { quote?: string; panel_index?: number; language?: string | null };
 type Citation = { basis?: string; fields?: Partial<Record<Field, FieldCite>>; empty?: Partial<Record<Field, string>> };
 
-export type FieldView = { field: Field; label: string; value: string | null; cite: string; source: string };
+export type FieldView = { field: Field | Fact; label: string; value: string | null; cite: string; source: string };
 
 export type ClassificationView = {
   id: string;
@@ -84,6 +99,13 @@ function quoteLine(c: FieldCite): string {
   return `“${c.quote}”${where ? ` · ${where}` : ""}`;
 }
 
+/** A fact as it reads: Yes, No, a percentage, or null when unknown. */
+export function factLabel(value: boolean | number | null): string | null {
+  if (value === null) return null;
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return `${value} %`;
+}
+
 /** One line per field: value or "Not determined", its citation (or why it is empty) and where it came from. */
 export function describe(row: ClassificationRow): ClassificationView {
   const confirmed = row.confirmed_at !== null;
@@ -100,9 +122,22 @@ export function describe(row: ClassificationRow): ClassificationView {
     const source = value === null ? "—" : confirmed ? (cite?.quote ? "Confirmed" : "Person") : "Judgement";
     return { field, label: FIELD_LABEL[field], value, cite: line, source };
   });
+  const facts = FACTS.map((field): FieldView => {
+    const value = factLabel(row[field] ?? null);
+    const cite =
+      value !== null
+        ? confirmed
+          ? "Confirmed by a person"
+          : "No citation recorded"
+        : confirmed
+          ? "Not recorded"
+          : "Left for you: a person states it, it is never read from the label";
+    // The model never sets a fact, so an unconfirmed value is no one's judgement: it shows no source until confirmed.
+    return { field, label: FACT_LABEL[field], value, cite, source: value !== null && confirmed ? "Person" : "—" };
+  });
   const filled = fields.filter((f) => f.value !== null).length;
   const status = confirmed
     ? `Confirmed ${row.confirmed_at!.slice(0, 10)}`
     : `Suggested from the label · ${filled} of ${FIELDS.length} filled · not confirmed`;
-  return { id: row.id, confirmed, status, fields };
+  return { id: row.id, confirmed, status, fields: [...fields, ...facts] };
 }
