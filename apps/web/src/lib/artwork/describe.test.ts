@@ -123,4 +123,8 @@ describe("T-307 Missing from file (option 1 on #194)", () => {
   it("[T-307] lists nothing for a market with no languages on record", () => {
     expect(missingLanguages([m()], on("de"))).toEqual([]);
   });
+  it("[T-307] never lists a market with a language the detector cannot name (Maltese): it may be on the file", () => {
+    expect(missingLanguages([m("mt", "en"), m("hu")], on("pl"))).toEqual(["hu"]);
+    expect(missingLanguages([m("mt", "en")], on("it"))).toEqual([]);
+  });
 });

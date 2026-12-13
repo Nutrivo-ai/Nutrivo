@@ -236,8 +236,11 @@ export function ArtworkReport({
                   ))}
                 </ul>
                 <p className="mt-[14px] mb-0 text-[12.5px] leading-[1.55] text-n700">
-                  These items appear on the report by name. A reader can see exactly what was measured and what was not,
-                  and no node reads clear on the strength of a panel we could not read.
+                  {missing.length
+                    ? "The panel items above appear on the report by name; a language missing from the file is shown on this screen only. "
+                    : "These items appear on the report by name. "}
+                  A reader can see exactly what was measured and what was not, and no node reads clear on the strength of
+                  a panel we could not read.
                 </p>
               </div>
             ) : null}

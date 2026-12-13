@@ -168,6 +168,16 @@ export function reasonLabel(code: string): string {
 export const MISSING_LANGUAGE_REASON = "language_not_in_file";
 
 /**
+ * The languages the worker's detector can name (worker/src/nutrivo_worker/extraction/language.py, CANDIDATES, as ISO
+ * 639-1). Keep the two lists together. A market language outside it (Maltese: lingua has no model for it) could be on
+ * the file under another label, so such a market is never listed as missing (withhold rather than guess).
+ */
+export const DETECTABLE_LANGUAGES: ReadonlySet<string> = new Set([
+  "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "ga", "it", "lv", "lt", "pl", "pt", "ro",
+  "sk", "sl", "es", "sv", "nb", "nn", "is",
+]);
+
+/**
  * T-307 "Missing from file" (founder, option 1 on issue 194): a market is listed only when none of its official labelling
  * languages is on the file, and then each of its languages is missing, once, in the order the markets come. A market
  * with one of its languages on the file lists nothing: whether it needs more is the language domain's rules to decide
@@ -175,7 +185,8 @@ export const MISSING_LANGUAGE_REASON = "language_not_in_file";
  * their primary subtag ("en-GB" carries "en"). "Not present in the file" is known only when every panel's language
  * was detected: the worker gives an outlined, rasterised or unreadable panel 'und', and such a panel may well be the
  * missing language, so while any panel is undetected nothing is listed (withhold rather than guess). That panel is
- * already named under Not assessed because of this file.
+ * already named under Not assessed because of this file. A market with a language the detector cannot name is withheld
+ * the same way (DETECTABLE_LANGUAGES).
  */
 export function missingLanguages(markets: readonly { languages: readonly string[] }[], panels: readonly PanelRow[]): string[] {
   if (!panels.length || panels.some((p) => !p.language || p.language === "und")) return [];
@@ -183,6 +194,7 @@ export function missingLanguages(markets: readonly { languages: readonly string[
   const out: string[] = [];
   for (const m of markets) {
     if (!m.languages.length || m.languages.some((l) => onFile.has(l.toLowerCase()))) continue;
+    if (m.languages.some((l) => !DETECTABLE_LANGUAGES.has(l.toLowerCase()))) continue;
     for (const l of m.languages) if (!out.includes(l)) out.push(l);
   }
   return out;
