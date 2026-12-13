@@ -11,7 +11,7 @@ export async function readClassification(db: Db, productId: string): Promise<Cla
   const { data, error } = await db
     .schema("app")
     .from("classifications")
-    .select("id, species, life_stage, product_class, intended_use, parnut_status, citation, provenance, confirmed_at, created_at")
+    .select("id, species, life_stage, product_class, intended_use, parnut_status, contains_organic_substances, milk_replacer, milk_product_content, citation, provenance, confirmed_at, created_at")
     .eq("product_id", productId)
     .order("created_at", { ascending: false })
     .limit(1)
