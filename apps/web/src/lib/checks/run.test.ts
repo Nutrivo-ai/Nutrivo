@@ -50,9 +50,18 @@ describe("checkRefusal", () => {
     ["22023", /no markets/],
     ["P0002", /no artwork/],
     ["P0003", /No ruleset/],
+    ["P0053", /still being read/],
     [undefined, /not started/],
   ])("%s is shown as itself", (code, title) => {
     expect(checkRefusal(code).title).toMatch(title);
+  });
+});
+
+describe("[T-1203] checkRefusal", () => {
+  it("[D04.main] an artwork whose extraction has not finished is refused with P0053, and the person is told to wait", () => {
+    const r = checkRefusal({ code: "P0053" });
+    expect(r).toMatchObject({ code: "P0053", title: "The artwork is still being read" });
+    expect(r.body).toMatch(/Nothing was run and nothing was counted/);
   });
 });
 

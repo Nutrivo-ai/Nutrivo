@@ -44,6 +44,12 @@ export function checkRefusal(input: string | RpcErrorLike | null | undefined): C
         title: "No ruleset has been released yet",
         body: "A check is always pinned to a released ruleset, and none exists yet. Nothing was run and nothing was counted.",
       };
+    case "P0053":
+      return {
+        code,
+        title: "The artwork is still being read",
+        body: "A check reads the extracted panels, so it starts once the extraction has finished. Nothing was run and nothing was counted. Run the check again in a moment.",
+      };
     default:
       return {
         code: code ?? "unknown",

@@ -59,7 +59,8 @@ export async function readVerdict(supabase: Client, workspaceId: string, product
       .select("node_id, label_state, registration_state, display_state, open_actions, last_check_job_id")
       .eq("product_id", productId)
       .in("node_id", nodeIds),
-    app.rpc("rollup_state", { p_product: productId, p_node: nodeId }),
+    // T-1203: the shared read contract (D-44): the same states the assistant reads, never recomputed here.
+    app.rpc("market_verdict", { p_product: productId, p_node: nodeId }),
     ref.from("ruleset_versions").select("id").not("released_at", "is", null).order("released_at", { ascending: false }).limit(1),
   ]);
   const nodes = ok("markets", nodeRows) ?? [];
@@ -78,16 +79,23 @@ export async function readVerdict(supabase: Client, workspaceId: string, product
             .in("job_id", jobIds)
         : none,
     ) ?? [];
-  const findings =
-    ok(
-      "findings",
-      checks.length
-        ? await app
-            .from("check_findings")
-            .select("id, check_id, node_id, rule_key, gap_id, state, kind, provenance, citation, message, recommended_action, confidence")
-            .in("check_id", checks.map((c) => c.id))
-        : none,
-    ) ?? [];
+  // T-1203: every finding of each market's latest check job, through app.report_findings (RLS, scope and the plan).
+  const findings = (
+    ok("findings", checks.length ? await app.rpc("report_findings", { p_product: productId, p_node: nodeId }) : none) ?? []
+  ).map((f) => ({
+    id: f.id,
+    check_id: f.check_id,
+    node_id: f.node_id,
+    rule_key: f.rule_key,
+    gap_id: f.gap_id,
+    state: f.state,
+    kind: f.kind,
+    provenance: f.provenance,
+    citation: f.citation,
+    message: f.message,
+    recommended_action: f.recommended_action,
+    confidence: f.confidence,
+  }));
   const gapIds = [...new Set(findings.map((f) => f.gap_id).filter((g): g is string => !!g))];
   const gaps = ok("gaps", gapIds.length ? await ref.from("coverage_gaps").select("gap_id, node_id").in("gap_id", gapIds) : none) ?? [];
 
@@ -97,7 +105,7 @@ export async function readVerdict(supabase: Client, workspaceId: string, product
     nodeId,
     jurisdictions,
     nodes,
-    rollup: ok("roll-up", rollup),
+    rollup: (ok("verdict", rollup) as { display_state?: string } | null)?.display_state ?? null,
     checks,
     findings,
     gaps,
