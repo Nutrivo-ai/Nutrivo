@@ -102,7 +102,13 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
   const panelIds = [...new Set(checks.map((c) => c.panel_id).filter((p): p is string => !!p))];
   const rulesets = [...new Set(checks.map((c) => c.ruleset_version))];
 
-  const [findingRows, panelRows, objectRows] = await Promise.all([
+  // T-1203: the action-needed findings of each market's latest check job come through app.fix_items, the read the
+  // assistant shares (D-44); the rest (not assessed, info, and an older job viewed read-only) are read as before.
+  const latestIds = new Set(
+    checks.filter((c) => marketRows.some((m) => m.node_id === c.node_id && m.last_check_job_id === c.job_id)).map((c) => c.id),
+  );
+  const olderIds = checkIds.filter((id) => !latestIds.has(id));
+  const [findingRows, fixRows, panelRows, objectRows] = await Promise.all([
     checkIds.length
       ? app
           .from("check_findings")
@@ -110,7 +116,9 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
             "id, check_id, node_id, rule_key, rule_version, gap_id, state, provenance, citation, message, recommended_action, panel_id, language, text_object_id, bbox_mm, measured_mm, required_mm, reason_code, confidence, created_at",
           )
           .in("check_id", checkIds)
+          .or(olderIds.length ? `state.neq.action,check_id.in.(${olderIds.join(",")})` : "state.neq.action")
       : Promise.resolve(none),
+    latestIds.size ? app.rpc("fix_items", { p_product: productId }) : Promise.resolve(none),
     panelIds.length
       ? app.from("artwork_panels").select("id, page, panel_index, bbox_mm, language, status, failure_code").in("id", panelIds)
       : Promise.resolve(none),
@@ -118,7 +126,31 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
       ? app.from("text_objects").select("id, panel_id, text, bbox_mm, is_ocr, reading_order").in("panel_id", panelIds)
       : Promise.resolve(none),
   ]);
-  const findings = ok("findings", findingRows) ?? [];
+  const fixItems = (ok("fix items", fixRows) ?? [])
+    .filter((f) => latestIds.has(f.check_id))
+    .map((f) => ({
+      id: f.id,
+      check_id: f.check_id,
+      node_id: f.node_id,
+      rule_key: f.rule_key,
+      rule_version: f.rule_version,
+      gap_id: f.gap_id,
+      state: f.state,
+      provenance: f.provenance,
+      citation: f.citation,
+      message: f.message,
+      recommended_action: f.recommended_action,
+      panel_id: f.panel_id,
+      language: f.language,
+      text_object_id: f.text_object_id,
+      bbox_mm: f.bbox_mm,
+      measured_mm: f.measured_mm,
+      required_mm: f.required_mm,
+      reason_code: f.reason_code,
+      confidence: f.confidence,
+      created_at: f.created_at,
+    }));
+  const findings = [...(ok("findings", findingRows) ?? []), ...fixItems];
   const gapIds = [...new Set(findings.map((f) => f.gap_id).filter((g): g is string => !!g))];
   const ruleKeys = [...new Set(findings.filter((f) => f.state === "action").map((f) => f.rule_key).filter((k): k is string => !!k))];
 
