@@ -38,7 +38,7 @@ class BaselineConn:
         if "from ref.jurisdictions" in s:
             node = args[0]
             return _Rows([{"id": node, "node_type": "country", "parent_id": "EU", "languages": list(NAMES[node][1])}])
-        if "from ref.ruleset_members" in s or "from ref.term_entries" in s:
+        if "from ref.ruleset_members" in s or "from ref.term_entries" in s or "from ref.particular_detectors" in s:
             return _Rows([])
         if "from ref.coverage_nodes" in s:
             node = args[1]

@@ -12,7 +12,7 @@ one version of each member rule. **A rule of an existing shape needs no code. A 
 ## Shapes and their params (validated by JSON Schema at acceptance)
 | Shape | Params (values always come from an extraction of a stored source) | Fails when |
 |---|---|---|
-| mandatory_particular | `particular`, `conditions` (extraction); `detect.term_keys`, `scope` (each panel in a node language, or any panel) (links) | The particular is absent from the panel |
+| mandatory_particular | `particular`, `conditions` (extraction); `detect.term_keys` and/or `detect.detector_keys` (D-46), `scope` (each panel in a node language, or any panel) (links) | The particular is absent from the panel; never when it links a detector (a miss is withheld `not_detected`) or is conditional (`conditions` not empty) |
 | prescribed_wording | `wordings`, `alternatives` (extraction, source text only); `term_key`, `alternative_term_keys`, `match` (exact, case-folded) (links) | The printed wording differs from the term register entry for that language |
 | threshold | `quantity`, `operator`, `value`, `unit`, `then` (what becomes required), `conditions` (the case and any proviso, verbatim source text, never read against a panel) | The condition holds and the consequence is missing |
 | character_height | `target`, `height_definition` (x_height, cap_height or figure_height), `bands` (quantity range to minimum mm) | Measured height below the band minimum |
@@ -48,6 +48,39 @@ Complete while a member's linked key has no accepted entry in one of the node's 
 and the database (T-209: `app.accept_candidate` with `p_links`, `app.relink_rule`) are built; the console (T-211)
 follows. The draft digest also covers the accepted entries of every linked key, so a term changed after a fixture run
 makes the run stale.
+
+## Structured detectors (D-46, T-218)
+Four Art. 17 particulars of Reg. 767/2009 print no term (T-214, #418). A detector is accepted reference data in
+`ref.particular_detectors`, never a code path or model output: its `kind` picks one fixed matcher in
+`nutrivo_worker.engine.detectors`, and its `params` only parameterise it, with values copied verbatim from a stored
+official source by K01/K02 (docs/12). No param is a pattern or code. Matching is on NFC text with whitespace
+collapsed, one text object first (its pin), then the panel's lines joined by one space, as for terms.
+
+| Kind | Params | Matches |
+|---|---|---|
+| quantity_with_unit | `units`: [strings] | A number (ASCII digits, optionally one `,` or `.` decimal part), an optional space, then one of the units exactly, as whole words |
+| identifier_pattern | `segments`: [`{"literal": s}` · `{"letters": [min, max]}` · `{"digits": [min, max]}` · `{"alnum": [min, max]}`], 1 ≤ min ≤ max ≤ 64 | The segments in order as one whole token |
+| presence_of_code | `prefixes`: [strings] | A prefix (case-folded, whole words), an optional `:` or `.`, then a token of letters, digits, `-` or `/` holding at least one digit |
+
+A detector has a `language`: null serves every panel language; otherwise only panels in its language, and it comes
+only from the stored official text in that language (BE-11). Operator name and address keep no detector.
+
+**Outcomes.** A rule links detectors as `detect.detector_keys`, added by the accepting person (D-31 extended), with
+or without `detect.term_keys`. A linked term printed, or a linked detector matching, passes the rule; a detector's
+match is recorded as an `info` finding with provenance `deterministic_rule`, the rule key and the matched text object.
+A miss of every detector that serves the panel is withheld `not_detected` (provenance `not_assessed`), never failed:
+a miss proves nothing. A rule whose linked keys serve the panel's language with no accepted detector or term is
+withheld `data_missing`, as are the four particulars until a detector is accepted (#422). A conditional particular
+(its extraction's `conditions` are not empty, as "if available") never fails on absence: withheld `data_missing`.
+Only an unconditional particular linking terms alone fails when none is printed. Params outside the kind's form are
+refused by the database and withheld `evaluator_error` by the engine.
+
+**Coverage and pinning.** A node × domain cannot be Complete while a member's linked detector key has no accepted
+detector for one of the node's languages (own language or language-neutral; P0054), on the draft and again at
+release. A release snapshots every accepted detector into `ref.ruleset_detectors` (insert-only, the release's
+trigger), and a released ruleset reads only its snapshot, so two checks pinned to it read the same detectors
+(non-negotiable 5); drafts read the live accepted set. The draft digest covers the accepted detectors of every linked
+key. A scoped re-check (J05) always evaluates a rule that links detectors again.
 
 ## Applicability
 A small predicate language: `{"all": [...]}`, `{"any": [...]}`, `{"not": X}`, `{"eq": [field, value]}`,

@@ -87,7 +87,8 @@ select throws_ok($$select app.accept_candidate('70000000-0000-4000-8209-00000000
 select throws_ok($$select app.accept_candidate('70000000-0000-4000-8209-0000000000a1', 'first', 'MP', 'mandatory_particular',
                     'mandatory_particulars', 'EU', '{"all": []}', 'new_obligation', null, null,
                     '{"scope":"any_panel"}')$$,
-                 '22023', 'a mandatory_particular rule links detect.term_keys', '[D-31] a mode without its key is refused');
+                 '22023', 'a mandatory_particular rule links detect.term_keys or detect.detector_keys',
+                 '[D-31] a mode without its key is refused');
 select lives_ok($$select app.accept_candidate('70000000-0000-4000-8209-0000000000a1', 'first', 'MP', 'mandatory_particular',
                     'mandatory_particulars', 'EU', '{"all": []}', 'new_obligation', null, null,
                     '{"detect":{"term_keys":["test_t209_batch"]},"scope":"each_panel_in_node_language"}')$$,

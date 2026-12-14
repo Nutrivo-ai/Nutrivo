@@ -30,6 +30,7 @@ audit_events.
 **Insert-only:** checks, check_findings, reports, certificates, supersessions, supplier_documents, audit_events,
 payment_events, dunning_steps, allowance_consumptions, classifications, model_calls, share_access_log, ref.ruleset_versions,
 ref.ruleset_members, ref.term_decisions, ref.fixture_runs, ref.ruleset_seals, ref.ruleset_term_snapshots,
+ref.particular_detectors, ref.particular_detector_decisions, ref.ruleset_detectors,
 ref.ruleset_terms, envelopes, envelope_items,
 envelope_nodes, private.alert_sweeps. Privileges are revoked and a trigger rejects UPDATE, DELETE and TRUNCATE,
 including for the table owner (BE-05). Accepted `ref.rule_versions` rows are permanent (BE-08). Products have no
@@ -96,7 +97,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | panel failure_code | outlined_text · rasterised · missing_font · colour_space · no_true_scale · unreadable |
 | audit_events.kind (access) | `session.started` (one row per active membership at every sign-in, `after` = `{aal}`) · `access.password_changed` (no before or after: never the secret). Written by triggers on `auth.sessions` and `auth.users`, so no client can skip or forge them; the actor is always the account holder, also when the hash changes through the admin API (T-103) |
 | audit_events.channel | `ui` (default; every row before T-1204, and rows written directly such as the access events above) · `assistant` (a confirmed proposal only, T-1208: it sets the transaction-local `nutrivo.audit_channel` before the same RPC the UI calls) · `mcp` reserved, refused by `private.write_audit` until MCP is specified. Set by `private.write_audit` with no caller change (T-1204, D-44); shown in the audit log's Who column as "· via assistant" |
-| withheld reason_code | coverage: not_encoded · partially_encoded · out_of_scope · pending_acceptance (need gap_id); extraction: the failure codes (need panel_id); data_missing · model_abstained · model_unavailable · model_refused · model_output_invalid; engine (T-403, #45): evaluator_missing (no evaluator for the rule's shape yet) · evaluator_error (the rule's params or applicability cannot be evaluated); claims (T-503, #53): claim_not_evaluated (no claims harness threshold record for the rule version and panel language) |
+| withheld reason_code | coverage: not_encoded · partially_encoded · out_of_scope · pending_acceptance (need gap_id); extraction: the failure codes (need panel_id); data_missing · model_abstained · model_unavailable · model_refused · model_output_invalid; engine (T-403, #45): evaluator_missing (no evaluator for the rule's shape yet) · evaluator_error (the rule's params or applicability cannot be evaluated) · not_detected (D-46, T-218: no accepted structured detector matched the panel; never failed); claims (T-503, #53): claim_not_evaluated (no claims harness threshold record for the rule version and panel language) |
 
 ## Error codes raised by the database
 | Code | Meaning |
@@ -127,6 +128,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | P0051 | #360: a rule fixture written outside its review. It was inserted other than proposed, its content changed, it was decided without a person and a time, or a decided (confirmed or rejected) fixture was changed or deleted. A correction is a new fixture, proposed and decided again |
 | P0052 | T-221 (#419, founder decision of 1 Dec 2026): `app.accept_candidate` refuses a rule candidate that a newer row of the same source and rule key supersedes (its `first_value.supersedes` names the candidate; `private.candidate_superseded_by`), whatever that row's decision; the superseded row is not edited. It also refuses while an extraction of the same source and key holds the worker's advisory lock, which may be writing such a row; try again when it ends |
 | P0053 | T-1203 (D-44): `app.request_check` refuses while the latest artwork's extraction (its `extract` job) is queued or running; `app.check_readiness` lists the same blocker. A failed extraction is not refused: the check withholds what was not read |
+| P0054 | D-46 (T-218): a draft's node × domain set complete, or a member set under complete coverage, or a release carrying complete coverage, while a held member's linked detector key has no accepted detector for one of the node's languages (its own or language-neutral) |
 
 ## Naming reconciliation
 | Handoff and BE register (5 Sep) | Workflow Register (25 Sep) | This repository |
@@ -139,6 +141,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | artworks | artwork_versions, artwork_panels, text_objects | as the register, plus extraction_runs |
 | coverage | coverage_nodes, coverage_gaps | ref.coverage_nodes (versioned per ruleset), ref.coverage_gaps |
 | terms · glossary | term_entries, term_decisions | ref.term_entries, ref.term_decisions, ref.glossary_entries |
+| detectors (D-46, T-218) | particular_detectors, particular_detector_decisions, ruleset_detectors | ref.particular_detectors (insert-only candidates from K01/K02: `detector_key`, `kind` quantity_with_unit · identifier_pattern · presence_of_code, `params`, `language` (null: language-neutral), `source_id`, `article_ref`, verbatim `excerpt`, `extraction_a`, `extraction_b`; refused unless both extractions agree on kind and params and the source is a stored official text in the detector's language; one kind per key), ref.particular_detector_decisions (insert-only, one per detector, `decided_by`; status is candidate until then), ref.ruleset_detectors (insert-only release snapshot). Members read accepted detectors; candidates and decisions are staff tooling only |
 | rule_key, supersedes_rule_id | rules, rule_versions (supersedes) | ref.rules(rule_key), ref.rule_versions(version, supersedes_version) |
 | node_type region · country · state · federal | kind region · state · node | BE-07 values |
 | lifecycle brief · in_development · active · discontinued | products.stage | BE-13 values |

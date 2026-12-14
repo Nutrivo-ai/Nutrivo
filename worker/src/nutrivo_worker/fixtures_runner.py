@@ -78,6 +78,7 @@ class RuleFixture:
     params: dict[str, Any] = field(default_factory=dict)             # the pinned rule version's
     applicability: dict[str, Any] = field(default_factory=lambda: {"all": []})
     terms: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # accepted register, (term_key, language)
+    detectors: dict[str, Any] = field(default_factory=dict)  # D-46: accepted detectors by key (engine.detectors)
 
 
 @dataclass(frozen=True)
@@ -182,9 +183,10 @@ class PgFixtureStore:
                  join ref.rules r on r.rule_key = m.rule_key
                 where m.ruleset_version = %s order by f.rule_key, f.name, f.id""", (ruleset_version,)).fetchall()
         terms = accepted_terms(self.conn, ruleset_version) if rows else {}
+        dets = _accepted_detectors(self.conn, ruleset_version) if rows else {}
         return [RuleFixture(str(r["id"]), r["rule_key"], r["version"], r["shape"], r["name"], r["input"] or {},
                             r["expected_outcome"], r["expected"], r["params"] or {},
-                            r["applicability"] or {"all": []}, terms) for r in rows]
+                            r["applicability"] or {"all": []}, terms, dets) for r in rows]
 
 
 class DraftFixtureStore:
@@ -229,9 +231,15 @@ class DraftFixtureStore:
         # Nothing can be pinned to the draft's id before its release (the foreign key names ruleset_versions), so
         # this is the accepted register pinned to no ruleset: what the release would carry.
         terms = accepted_terms(self.conn, draft_id) if rows else {}
+        dets = _accepted_detectors(self.conn, draft_id) if rows else {}
         return [RuleFixture(str(r["id"]), r["rule_key"], r["version"], r["shape"], r["name"], r["input"] or {},
                             r["expected_outcome"], r["expected"], r["params"] or {},
-                            r["applicability"] or {"all": []}, terms) for r in rows]
+                            r["applicability"] or {"all": []}, terms, dets) for r in rows]
+
+
+def _accepted_detectors(conn: Any, ruleset_version: str) -> dict[str, Any]:
+    from .engine import detectors  # the engine imports this module; imported here to avoid the cycle
+    return detectors.accepted(conn, ruleset_version)
 
 
 def accepted_terms(conn: Any, ruleset_version: str) -> dict[tuple[str, str], list[str]]:

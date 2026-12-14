@@ -333,9 +333,20 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
   fixtures (the next `nutrivo fixtures draft` proposes them), and it reaches checks only through the next release.
 - **Terms** are accepted or rejected with `app.decide_term`, only from the stored official text in the term's own
   language. The candidates come from `nutrivo content terms` (above).
+- **Detectors** (D-46, T-218) are accepted or rejected once with `app.decide_detector` (staff at aal2), only from a
+  stored official text in the detector's own language (or any stored official text for a language-neutral one).
+  A detector row exists only when both extraction keys agreed on its kind and params; the database refuses anything
+  else, and every new row is a candidate. Detector params come only from stored official sources (D-46: units and
+  number formats from Directive 80/181/EEC, identifier formats from the Reg. 183/2005 annex, a prefix only where a
+  stored official text in that language prints it), never from memory or label convention. **Not built yet:** the
+  K01/K02 detector extraction (prompts and `nutrivo content` command) waits on the params form and on those sources
+  being stored (#418, T-218); until then no detector exists and the four particulars stay withheld `data_missing`.
+  The person links accepted detectors on a mandatory_particular as `detect.detector_keys` when accepting or
+  re-linking it; the console is T-219.
 - **Coverage** is edited on a draft (`app.create_ruleset_draft`, `app.set_draft_member`, `app.set_draft_coverage`,
-  gaps with `app.open_coverage_gap`). Complete needs every member rule of that node and domain tested (P0010), and
-  every term they link accepted in each of the node's languages (P0048).
+  gaps with `app.open_coverage_gap`). Complete needs every member rule of that node and domain tested (P0010),
+  every term they link accepted in each of the node's languages (P0048), and every detector they link accepted for
+  each of the node's languages (P0054).
 - **Release** with `app.release_ruleset` once the fixture run for the draft passed (docs/05 §The release gate). It
   writes the diffs, and alerts follow only for non-editorial ones.
 - **A release is sealed (#197).** When the releasing transaction commits, `ref.ruleset_seals` records it. From then on

@@ -4,10 +4,13 @@ against the accepted term register entries for that language (BE-11, BE-22). Not
 rule or the register does not give is withheld with `data_missing`, never assumed.
 
 mandatory_particular
-  params: `particular`, `detect.term_keys` (term register keys whose printed term shows the particular is present),
-  `scope`: `each_panel_in_node_language` (default: judged on each panel printed in one of the node's languages; not
+  params: `particular`, `conditions` (extraction), `detect.term_keys` (term register keys whose printed term shows the
+  particular is present) and/or `detect.detector_keys` (accepted structured detectors, D-46), `scope`:
+  `each_panel_in_node_language` (default: judged on each panel printed in one of the node's languages; not
   applicable on other panels) or `any_panel` (present when printed on any panel of the artwork, each in its own
-  language). Failed when no term is printed.
+  language). Passed when a linked term is printed or a linked detector matches (an info finding records the
+  detector's match and its text object). Failed only when the rule links terms alone, is not conditional, and no
+  term is printed; a detector's miss is withheld `not_detected`, and a conditional particular never fails.
 prescribed_wording
   params: `term_key`, `alternative_term_keys` (register keys of wordings also permitted), `match`: `case_folded`
   (default) or `exact`. Judged on each panel printed in one of the node's languages (not applicable on other panels).
@@ -21,8 +24,10 @@ from typing import Any
 
 from .. import fixtures_runner as fr
 from ..errors import SafeError
+from . import detectors
 from .core import (
     DATA_MISSING,
+    NOT_DETECTED,
     Coverage,
     Node,
     Panel,
@@ -58,41 +63,96 @@ def _passed(line: TextLine | None) -> RuleResult:
     return RuleResult("passed", text_object_id=line.id if line else None, bbox_mm=line.bbox_mm if line else None)
 
 
+def _key_list(detect: dict[str, Any], field: str) -> list[str] | None:
+    """detect's term_keys or detector_keys: None when absent; [] (unusable) when not a non-empty list of keys."""
+    if field not in detect:
+        return None
+    keys = detect[field]
+    if not isinstance(keys, list) or not keys or not all(isinstance(k, str) and k for k in keys):
+        return []
+    return keys
+
+
+def _absent(ctx: RuleContext, particular: str, tried_detectors: bool, where: str) -> RuleResult:
+    """What a panel that shows none of the linked evidence gets. A detector's miss proves nothing (D-46): withheld
+    `not_detected`, never failed. A rule that links detectors none of which serves the panel, or a conditional
+    particular (its extraction `conditions` are not empty: "if available"), never fails on absence either: withheld
+    `data_missing`. Only a term-linked, unconditional particular fails."""
+    params = ctx.rule.params
+    if tried_detectors:
+        return _withheld(NOT_DETECTED)
+    if "detector_keys" in params["detect"] or params.get("conditions"):
+        return _withheld()
+    return RuleResult("failed", message=f"{particular}: not found {where}.")
+
+
+def _evidence(ctx: RuleContext, panel: Panel, term_keys: list[str], detector_keys: list[str]
+              ) -> tuple[bool | None, TextLine | None, str | None, bool]:
+    """(found, line, detected_by, tried_detectors) on one panel; found is None when nothing linked serves its
+    language (no accepted term entry and no accepted detector)."""
+    wordings = _terms(ctx, term_keys, panel.language)
+    dets = detectors.for_language(ctx.detectors, detector_keys, panel.language)
+    if not wordings and not dets:
+        return None, None, None, False
+    if wordings:
+        found, line = find_printed(panel, wordings)
+        if found:
+            return True, line, None, bool(dets)
+    for d in dets:
+        found, line = detectors.find(panel, [d])
+        if found:
+            return True, line, d.kind, True
+    return False, None, None, bool(dets)
+
+
+def _passed_by(line: TextLine | None, detected_by: str | None) -> RuleResult:
+    r = _passed(line)
+    r.detected_by = detected_by
+    return r
+
+
 @evaluator("mandatory_particular")
 def mandatory_particular(ctx: RuleContext) -> RuleResult:
     params = ctx.rule.params
     detect = params.get("detect")
-    keys = detect.get("term_keys") if isinstance(detect, dict) else None
-    if not isinstance(keys, list) or not keys or not all(isinstance(k, str) for k in keys):
+    if not isinstance(detect, dict):
         return _withheld()
+    term_keys, detector_keys = _key_list(detect, "term_keys"), _key_list(detect, "detector_keys")
+    if (term_keys is None and detector_keys is None) or term_keys == [] or detector_keys == [] \
+            or set(detect) - {"term_keys", "detector_keys"}:
+        return _withheld()
+    term_keys, detector_keys = term_keys or [], detector_keys or []
     scope = params.get("scope", SCOPES[0])
     if scope not in SCOPES:
         raise InvalidParams(f"{ctx.rule.rule_key}: unknown scope")
     particular = params.get("particular") or ctx.rule.title
-    failed = RuleResult("failed", message=f"{particular}: not found on the {ctx.panel.language} panel.")
     if scope == "each_panel_in_node_language":
         if not ctx.panel.language:
             return _withheld()
         if ctx.panel.language not in ctx.node.languages:
             return RuleResult("not_applicable")
-        wordings = _terms(ctx, keys, ctx.panel.language)
-        if not wordings:
+        found, line, by, tried = _evidence(ctx, ctx.panel, term_keys, detector_keys)
+        if found is None:
             return _withheld()
-        found, line = find_printed(ctx.panel, wordings)
-        return _passed(line) if found else failed
+        if found:
+            return _passed_by(line, by)
+        return _absent(ctx, particular, tried, f"on the {ctx.panel.language} panel")
     # any_panel: printed on any panel of the artwork, each panel read in its own language.
-    unknown = False
+    unknown = tried_any = False
     for p in ctx.panels:
-        wordings = _terms(ctx, keys, p.language)
-        if not p.assessable or not wordings:
+        if not p.assessable:
             unknown = True
             continue
-        found, line = find_printed(p, wordings)
+        found, line, by, tried = _evidence(ctx, p, term_keys, detector_keys)
+        tried_any = tried_any or tried
+        if found is None:
+            unknown = True
+            continue
         if found:
-            return _passed(line if p.id == ctx.panel.id else None)
+            return _passed_by(line if p.id == ctx.panel.id else None, by)
     if unknown:
         return _withheld()
-    return RuleResult("failed", message=f"{particular}: not found on any panel.")
+    return _absent(ctx, particular, tried_any, "on any panel")
 
 
 @evaluator("prescribed_wording")
@@ -154,7 +214,7 @@ def evaluate_fixture(f: fr.RuleFixture) -> fr.Evaluation:
     rule = Rule(f.rule_key, f.version, f.shape, "", node.id, f.name, f.params or {}, f.applicability or {"all": []},
                 "")
     terms = {(k, lang): tuple(v) for (k, lang), v in (f.terms or {}).items()}
-    ctx = RuleContext(rule, panel, panels, node, terms, facts_for(base, node, panel))
+    ctx = RuleContext(rule, panel, panels, node, terms, facts_for(base, node, panel), detectors=f.detectors or {})
     r = evaluate_rule(ctx)
     if r.outcome == "not_applicable":
         return fr.Evaluation("withheld", reason=r.reason or "not_applicable")
