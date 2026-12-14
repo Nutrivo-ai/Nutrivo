@@ -51,7 +51,7 @@ Decided on #371 (abnutrivo, 1 Dec 2026):
 5. On Free, artworks for one recipe are allowed (any pack variants of it); an artwork for a second recipe is refused
    with P0032. Re-checks, extra markets and revisions never count (BE-32, gate 04).
 
-How the database holds it (migration `20261210150101_free_recipe_and_starter`):
+How the database holds it (migration `20261214231846_free_recipe_and_starter`):
 - **Counting.** `app.allowances.recipes_used` counts a recipe once, when the first artwork of any of its products is
   registered (`private.consume_allowance`). `recipes_allowed` is 1. The migration backfilled `recipes_used` from the
   recipes that already had an artwork, which is how decision 2 holds.
@@ -64,7 +64,8 @@ How the database holds it (migration `20261210150101_free_recipe_and_starter`):
 - **The email.** The one `allowance_used` email (template 05) is queued when the free recipe gets its first artwork
   (kept there by the founder, 8 Dec 2026). It says that more pack sizes of that recipe stay free and that a second
   recipe needs Starter.
-  A refusal rolls back, so it cannot send anything.
+  A refusal rolls back, so it cannot send anything. Workspaces whose `recipes_used` the migration backfilled get no
+  email: there were no Free workspaces when D-34 was applied, so none is grandfathered (founder, 13 Dec 2026, B2 on #551).
 - **Starter.** Starter's five recipes reach `app.subscriptions.recipes_included` from the Stripe product's metadata,
   like every plan's. `private.require_recipe_room` refuses the sixth with P0034 and `next_plan: "basic"`. It queues
   no overage, because Starter's product has no `overage_cap`.

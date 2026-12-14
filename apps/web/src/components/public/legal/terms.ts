@@ -7,7 +7,7 @@ import { LEGAL_VERSION, sec, type LegalDoc } from "./types";
 // only on the founder's instruction, and give a changed text a new version and date.
 //
 // Plans and prices in 7.1 and 8.1 are what config/pricing.ts and docs/08-billing.md hold (D-03 as revised by D-34,
-// applied in T-1117, version 2.3): the one-recipe Free plan and Starter. legal.test.ts compares the figures with
+// applied in T-1117, version 2.5): the one-recipe Free plan and Starter. legal.test.ts compares the figures with
 // config/pricing.ts.
 export const TERMS: LegalDoc = {
   tab: "Terms of Service",

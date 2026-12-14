@@ -161,7 +161,11 @@ export async function readAllowance(db: Db, workspaceId: string): Promise<Allowa
   return { plan: w.data.plan, used: a.data.recipes_used, allowed: a.data.recipes_allowed };
 }
 
-/** Whether any product of this recipe (family) has an artwork: on Free a new artwork for it is then free (D-34). */
+/**
+ * Whether any product of this recipe (family) has an artwork: on Free a new artwork for it is then free (D-34).
+ * Display only: it reads under the person's RLS, so for a member scoped to some families it can miss an artwork and
+ * show the next-recipe card where the upload would be accepted. app.register_artwork decides, never this.
+ */
 export async function recipeHasArtwork(db: Db, familyId: string): Promise<boolean> {
   const { data, error } = await db
     .schema("app")
