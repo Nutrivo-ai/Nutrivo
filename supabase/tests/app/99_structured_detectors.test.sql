@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(44);
+select plan(47);
 set local client_min_messages = warning;
 
 -- ─── People, sources, candidates ────────────────────────────────────────────────────────────────
@@ -72,6 +72,9 @@ select throws_ok($$select pg_temp.detector(gen_random_uuid(), 'test_t218_qty', '
 select throws_ok($$select pg_temp.detector(gen_random_uuid(), 'test_t218_id', 'identifier_pattern',
                     '{"segments":[{"digits":[0,3]}]}', null)$$,
                  '22023', null, '[T-218] an identifier segment needs a length range of at least one');
+select throws_ok($$select pg_temp.detector(gen_random_uuid(), 'test_t218_id', 'identifier_pattern',
+                    '{"segments":[{"digits":[1,99999999999]}]}', null)$$,
+                 '22023', null, '[T-218] an oversized segment length is refused as params, never a cast error');
 select throws_ok($$select pg_temp.detector(gen_random_uuid(), 'test_t218_qty', 'quantity_with_unit',
                     '{"units":["sq"]}', null, '60000000-0000-4000-8218-0000000000a2')$$,
                  '22023', 'D-46: a detector comes only from a stored official text',
@@ -169,6 +172,10 @@ select lives_ok($$select app.accept_candidate('70000000-0000-4000-8218-000000000
                     '{"detect":{"detector_keys":["test_t218_qty"]}}')$$,
                 '[T-218] a person accepts a rule linking an accepted detector');
 reset role;
+select throws_ok($$select private.check_term_links('threshold', '{"detect":{"detector_keys":["test_t218_qty"]}}')$$,
+                 '22023', null, '[T-218] a threshold still links detect.term_keys; detectors are for mandatory_particular only');
+select throws_ok($$select private.check_term_links('character_height', '{"scope":"any_panel"}')$$,
+                 '22023', null, '[D-31] character_height without detect.term_keys is still refused');
 select is((select params from ref.rule_versions where rule_key = 'TEST.T218.QTY' and version = 1),
           '{"particular":"synthetic quantity","conditions":[],"detect":{"detector_keys":["test_t218_qty"]}}'::jsonb,
           '[T-218] the version holds the extraction''s params plus the person''s detector link');

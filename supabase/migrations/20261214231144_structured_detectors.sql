@@ -91,7 +91,8 @@ begin
            or jsonb_typeof(v_rng -> 0) <> 'number' or jsonb_typeof(v_rng -> 1) <> 'number'
            or (v_rng ->> 0)::numeric <> trunc((v_rng ->> 0)::numeric)
            or (v_rng ->> 1)::numeric <> trunc((v_rng ->> 1)::numeric)
-           or (v_rng ->> 0)::int < 1 or (v_rng ->> 1)::int < (v_rng ->> 0)::int or (v_rng ->> 1)::int > 64 then
+           or (v_rng ->> 0)::numeric < 1 or (v_rng ->> 1)::numeric < (v_rng ->> 0)::numeric
+           or (v_rng ->> 1)::numeric > 64 then
           return false;
         end if;
       else
@@ -128,6 +129,7 @@ begin
     raise exception 'BE-11: a % detector comes only from the stored official % text', new.language, new.language
       using errcode = '22023';
   end if;
+  perform pg_advisory_xact_lock(hashtext('ref.particular_detectors:kind:' || new.detector_key));
   if exists (select 1 from ref.particular_detectors d where d.detector_key = new.detector_key and d.kind <> new.kind) then
     raise exception 'D-46: detector % is of one kind', new.detector_key using errcode = '22023';
   end if;
@@ -422,7 +424,7 @@ begin
 end $$;
 
 revoke all on function app.decide_detector(uuid,text,text) from public, anon;
-grant execute on function app.decide_detector(uuid,text,text) to authenticated, service_role;
+grant execute on function app.decide_detector(uuid,text,text) to authenticated;
 revoke all on function private.detector_status(uuid), private.valid_detector_params(text,jsonb),
                        private.particular_detector_guard(), private.linked_detector_keys(jsonb),
                        private.detector_accepted_for(text,text), private.coverage_detectors_missing(text,text,text),
