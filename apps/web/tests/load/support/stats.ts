@@ -38,6 +38,23 @@ export function tail(samples: (number | null)[], limit: number): {
   };
 }
 
+/**
+ * The slowest calls above `limit`, slowest first, with when each started and its request id (issue 580): slow calls
+ * bunch into one stretch of a run, and their times and ids are what the staging Edge Function and Postgres logs can be
+ * searched by. `first_at` and `last_at` bound every slow call, not only the listed ones.
+ */
+export function slowCalls(calls: { ms: number | null; at: string; request_id: string }[], limit: number, keep = 10): {
+  first_at: string | null; last_at: string | null; slowest: { at: string; ms: number; request_id: string }[];
+} {
+  const slow = calls.filter((c): c is { ms: number; at: string; request_id: string } => c.ms != null && c.ms > limit);
+  const ats = slow.map((c) => c.at).sort();
+  return {
+    first_at: ats[0] ?? null, last_at: ats[ats.length - 1] ?? null,
+    slowest: [...slow].sort((a, b) => b.ms - a.ms).slice(0, keep)
+      .map((c) => ({ at: c.at, ms: roundTo(c.ms, 0.1) as number, request_id: c.request_id })),
+  };
+}
+
 /** The edge location in a cf-ray header ("8f1c2d3e4a5b6c7d-SEA" is SEA); "none" without one. */
 export function edgeOf(ray: string | null | undefined): string {
   const m = /-([A-Z]{3})$/.exec(ray ?? "");

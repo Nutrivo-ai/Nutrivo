@@ -11,7 +11,7 @@ import { FUNCTION_REGION } from "../../src/lib/public/region";
 import { visitorHeaders } from "../../src/lib/public/visitor-proof";
 import { haveStack, signIn } from "../e2e/support/people";
 import { budget, judgeP95, networkFloor, OUT, outcome, p95By, pool, profile, spread, timed, withhold } from "./support/budgets";
-import { tail } from "./support/stats";
+import { slowCalls, tail } from "./support/stats";
 import { finished, issuedReport, loadWorkspace, product, registerArtwork, type LoadWorkspace } from "./support/seed";
 
 const EXTRACT_TIMEOUT_MS = 10 * 60_000;
@@ -182,6 +182,7 @@ test.describe("performance budgets", () => {
     const runs = await pool(profile.verify_calls, profile.concurrency, async (i) => {
       const due = started + (i * 60_000) / perMinute;
       if (due > Date.now()) await new Promise((r) => setTimeout(r, due - Date.now()));
+      const at = new Date().toISOString();
       const started1 = performance.now();
       const res = await call(i).catch(() => null);
       const ms = performance.now() - started1;
@@ -189,11 +190,11 @@ test.describe("performance budgets", () => {
       regions[region] = (regions[region] ?? 0) + 1;
       if (res?.status === 429) {
         limited++;
-        return { ms, ok: null as boolean | null };
+        return { ms, ok: null as boolean | null, at, i };
       }
       const body = res ? ((await res.json().catch(() => null)) as { status?: string } | null) : null;
       const ok = res?.status === 200 && body?.status === "current";
-      return { ms, ok };
+      return { ms, ok, at, i };
     });
     // 429 is the rate limiter doing its job (I04): neither a success nor an outage, so it is left out of both.
     for (const r of runs) if (r.ok !== null) outcome("verify", r.ok);
@@ -206,6 +207,8 @@ test.describe("performance budgets", () => {
       failed: runs.filter((r) => r.ok === false).length, rate_limited: limited, p50_ms: spread(ok).p50_ms,
       tail: tail(runs.map((r) => (r.ok ? r.ms : null)), budget("performance.verify_endpoint_p95_ms")),
       rate_limited_latency: { ...spread(limitedMs), n: limitedMs.length }, edge_regions: regions, network_floor: network,
+      slow_calls: slowCalls(runs.map((r) => ({ ms: r.ok ? r.ms : null, at: r.at, request_id: `load-${r.i}` })),
+        budget("performance.verify_endpoint_p95_ms")),
     });
     expect(runs.filter((r) => r.ok === false).length, "every verification answered current").toBe(0);
   });
