@@ -365,14 +365,14 @@ isOneToOne: false
                   ]
                 },"classifications": {
                   Row: {
-                    "citation": string,"confirmed_at": string | null,"confirmed_by": string | null,"created_at": string,"id": string,"intended_use": string | null,"life_stage": string | null,"model_call_id": string | null,"parnut_status": string | null,"product_class": string | null,"product_id": string,"provenance": string,"species": string | null,"workspace_id": string
+                    "citation": string,"confirmed_at": string | null,"confirmed_by": string | null,"contains_organic_substances": boolean | null,"created_at": string,"id": string,"intended_use": string | null,"life_stage": string | null,"milk_product_content": number | null,"milk_replacer": boolean | null,"model_call_id": string | null,"parnut_status": string | null,"product_class": string | null,"product_id": string,"provenance": string,"species": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "citation": string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id": string,"provenance": string,"species"?: string | null,"workspace_id": string
+                    "citation": string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"contains_organic_substances"?: boolean | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"milk_product_content"?: number | null,"milk_replacer"?: boolean | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id": string,"provenance": string,"species"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "citation"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id"?: string,"provenance"?: string,"species"?: string | null,"workspace_id"?: string
+                    "citation"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"contains_organic_substances"?: boolean | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"milk_product_content"?: number | null,"milk_replacer"?: boolean | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id"?: string,"provenance"?: string,"species"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -1330,8 +1330,13 @@ isOneToOne: false
 "change_member":
 { Args: { "p_access_ends_at": string,"p_is_external": boolean,"p_membership": string,"p_role": string,"p_scope_family_ids": (string)[],"p_scope_node_ids": (string)[] }; Returns: string
                            },
+"check_readiness":
+{ Args: { "p_product": string }; Returns: Json
+                           },
 "confirm_classification":
 { Args: { "p_basis": string,"p_intended_use": string,"p_life_stage": string,"p_parnut_status": string,"p_product": string,"p_product_class": string,"p_species": string }; Returns: string
+                           } |
+{ Args: { "p_basis": string,"p_contains_organic_substances": boolean,"p_intended_use": string,"p_life_stage": string,"p_milk_product_content": number,"p_milk_replacer": boolean,"p_parnut_status": string,"p_product": string,"p_product_class": string,"p_species": string }; Returns: string
                            },
 "create_product":
 { Args: { "p_family"?: string,"p_family_name"?: string,"p_format"?: string,"p_life_stage"?: string,"p_name": string,"p_nodes"?: (string)[],"p_operator"?: Json,"p_species"?: string,"p_stage"?: string,"p_ws": string }; Returns: string
@@ -1365,6 +1370,11 @@ isOneToOne: false
 "fan_out_rule_diff":
 { Args: { "p_rule_diff": string }; Returns: Json
                            },
+"fix_items":
+{ Args: { "p_product": string }; Returns: {
+              "bbox_mm": (number)[],"check_id": string,"citation": string,"confidence": number,"created_at": string,"gap_id": string,"id": string,"language": string,"measured_mm": number,"message": string,"node_id": string,"panel_id": string,"panel_language": string,"provenance": string,"reason_code": string,"recommended_action": string,"required_mm": number,"rule_key": string,"rule_version": number,"state": string,"text_object_id": string
+            }[]
+                           },
 "invite_member":
 { Args: { "p_access_ends_at"?: string,"p_email": string,"p_is_external"?: boolean,"p_role": string,"p_scope_family_ids"?: (string)[],"p_scope_node_ids"?: (string)[],"p_ws": string }; Returns: string
                            },
@@ -1376,6 +1386,9 @@ isOneToOne: false
                            },
 "mark_alerts_read":
 { Args: { "p_alerts": (string)[] }; Returns: number
+                           },
+"market_verdict":
+{ Args: { "p_node": string,"p_product": string }; Returns: Json
                            },
 "my_ended_access":
 { Args: { "p_ws": string }; Returns: Json
@@ -1427,6 +1440,11 @@ isOneToOne: false
                            },
 "remove_member":
 { Args: { "p_membership": string,"p_reason"?: string }; Returns: string
+                           },
+"report_findings":
+{ Args: { "p_node": string,"p_product": string }; Returns: {
+              "check_id": string,"citation": string,"confidence": number,"gap_id": string,"id": string,"kind": string,"message": string,"node_id": string,"panel_language": string,"provenance": string,"reason_code": string,"recommended_action": string,"rule_key": string,"state": string
+            }[]
                            },
 "request_check":
 { Args: { "p_nodes"?: (string)[],"p_product": string }; Returns: string
