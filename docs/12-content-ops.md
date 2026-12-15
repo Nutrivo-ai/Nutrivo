@@ -340,11 +340,27 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
   A detector row exists only when both extraction keys agreed on its kind and params; the database refuses anything
   else, and every new row is a candidate. Detector params come only from stored official sources (D-46: units and
   number formats from Directive 80/181/EEC, identifier formats from the Reg. 183/2005 annex, a prefix only where a
-  stored official text in that language prints it), never from memory or label convention. **Not built yet:** the
-  K01/K02 detector extraction (prompts and `nutrivo content` command) waits on the params form and on those sources
-  being stored (#418, T-218); until then no detector exists and the four particulars stay withheld `data_missing`.
-  The person links accepted detectors on a mandatory_particular as `detect.detector_keys` when accepting or
-  re-linking it; the console is T-219.
+  stored official text in that language prints it), never from memory or label convention. The candidates come from
+  `nutrivo content detectors` (K01/K02 for detectors, `content/detectors.py`): for each target in
+  content/candidates/eu-core-detectors.yaml (pointers only: act, units, kind, key) × stored source, two independent
+  keys (`detector_extraction_primary.v1`, `detector_extraction_secondary.v1`) read the named units; a candidate is
+  written only when both return identical params, every unit, prefix or identifier literal is printed as whole words
+  in the units, and an excerpt locates a passage that itself prints every value. The excerpt stored is that passage
+  as the official text prints it, never the model's copy. Anything else is withheld with a reason and writes nothing:
+  a disagreement reaches a person only as a `withheld` line in the run's output, as for terms, and is re-run after the
+  targets or prompts are corrected. The two keys' article references are not compared; the stored one is shown
+  beside the excerpt. A language-neutral quantity detector takes unit symbols only, never unit names (a name is a
+  word of one language). An identifier's segment lengths are not printed as such: the accepting person checks them
+  against the excerpt. The
+  targets are net quantity units (Dir. 80/181/EEC Annex, once it is stored, #596) and the establishment identifying
+  number (Reg. 183/2005 Annex V Chapter II); batch or lot has no target until a stored official text prints the word
+  that introduces it. Until a person accepts a detector the four particulars stay withheld `data_missing`.
+  The person decides each candidate in /admin/detectors (T-219), which shows its key, kind, params, language, stored
+  source, article reference, verbatim excerpt and both keys' reads; Accept is offered only where `app.decide_detector`
+  would take it (a stored official text in the detector's language, no other accepted detector for the key and
+  language), and Hold writes nothing. The person then links accepted detectors on a mandatory_particular as
+  `detect.detector_keys` in /admin/rules, when accepting or re-linking it, beside its term links; a candidate or
+  rejected detector is never offered.
 - **Coverage** is edited on a draft (`app.create_ruleset_draft`, `app.set_draft_member`, `app.set_draft_coverage`,
   gaps with `app.open_coverage_gap`). Complete needs every member rule of that node and domain tested (P0010),
   every term they link accepted in each of the node's languages (P0048), and every detector they link accepted for

@@ -8,6 +8,7 @@ import { Wordmark } from "@/components/shell";
 // The staff console's own navigation (#35 question 5): /admin is internal (K03), so it has no workspace rail.
 export const ADMIN_NAV = [
   { href: "/admin/terms", label: "Term acceptance queue" },
+  { href: "/admin/detectors", label: "Detector acceptance queue" },
   { href: "/admin/rules", label: "Rule review queue" },
   { href: "/admin/coverage", label: "Coverage and release" },
   { href: "/admin/glossary", label: "Glossary" },

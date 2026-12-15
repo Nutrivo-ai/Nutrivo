@@ -1,0 +1,21 @@
+# Structured detector targets (D-46, T-218; K01/K02 for detectors, docs/12). NOT accepted content.
+# Written on 15 Dec 2026 by reading the consolidated English texts fetched from CELLAR: 01980L0181-20200613 (Annex,
+# Chapter I: the legal units of measurement) and 02005R0183-20220128 (Annex V Chapter II: "The identifying number must
+# have the following structure"). Each entry names where a stored official text states what a detector needs, and a
+# detector key. `find` is an English pointer for the model, never a value: units, literals and lengths are extracted
+# verbatim by two independent keys from the stored text, and a person accepts each detector (app.decide_detector).
+# Operator name and address keep no detector (D-46). Batch or lot (presence_of_code) has no target: no stored official
+# text found so far prints the word that introduces the code, and a label convention is never a source.
+detectors:
+  - key: net_quantity_units
+    kind: quantity_with_unit
+    candidate_source: Dir. 80/181/EEC, Annex (Chapter I, the legal units of measurement)
+    find: "the unit symbols the Annex gives for the quantities mass and volume (Reg. 767/2009 Art. 15(e) expresses the net quantity in units of mass or volume)"
+    language_bound: false
+    languages: [en]
+  - key: establishment_identifying_number
+    kind: identifier_pattern
+    candidate_source: Reg. 183/2005, Annex V (Chapter II, the structure of the identifying number)
+    find: "the structure the identifying number must have, part by part, as Chapter II states it"
+    language_bound: false
+    languages: [en]
