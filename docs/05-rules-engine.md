@@ -221,8 +221,17 @@ while the questions on #45 are open; each is the conservative option.
     every panel and market. The check job heartbeats after each panel. A withheld abstention keeps its `confidence`
     and `model_call_id`.
   - Invalid params, or a failure without an `app.model_calls` id, give `evaluator_error`.
-  - The fixtures runner still withholds claim_judgement fixtures `evaluator_missing`, because it calls no model
-    (#209 Q4).
+  - **A cap per job (#209 Q5, T-227).** A check job (and a recheck job) makes at most 200 claim judgements, counted
+    after de-duplication (`engine.claims.MAX_MODEL_CALLS_PER_CHECK_JOB`). Each further distinct string is withheld
+    `model_budget_exceeded` with no model call, never passed; a failure judged within the cap still fails the rule.
+    The job sends one Sentry warning (counts only, no printed text) and logs `model_calls` and
+    `model_budget_exceeded`.
+  - **Fixtures (#209 Q4, T-227).** The fixtures runner judges claim_judgement fixtures with this evaluator on
+    recorded judgements: `nutrivo_worker.models` in replay mode, reading `worker/tests/cassettes/claim_judgement/`,
+    whatever `MODELS_MODE` says except `record` (a person recording on dev). A fixture run never calls a live model.
+    A fixture any of whose judgements has no cassette stays withheld `evaluator_missing` by the runner and never
+    matches, even a fixture that expects that withhold. The check-time harness threshold (#209 Q1) is not asked in a
+    fixture run; a real check still withholds the rule `claim_not_evaluated` until a threshold record exists.
 - **Withholds.**
   - A shape with no evaluator yet gives `evaluator_missing`.
   - An evaluator fault gives `evaluator_error` and is reported to Sentry.
@@ -386,7 +395,7 @@ expected and actual.
 
 Evaluators register in `nutrivo_worker.fixtures_runner.EVALUATORS` by shape, and the label path in `LABEL_EVALUATOR`.
 T-403 registers mandatory_particular and prescribed_wording, and T-502 registers character_height, threshold and
-additive_condition (§The engine). claim_judgement (it would need a model, #209 Q4) and every label are still
-withheld; `LABEL_EVALUATOR` is unset, so from the 30th golden label no run passes until it is. The golden
+additive_condition (§The engine), and T-227 registers claim_judgement on recorded cassettes (#209 Q4; a fixture with no
+cassette stays `evaluator_missing`). Every label is still withheld; `LABEL_EVALUATOR` is unset, so from the 30th golden label no run passes until it is. The golden
 expected-results file format stays OPEN until then; meanwhile a golden JSON file with a `panels` list is reported per
 panel.

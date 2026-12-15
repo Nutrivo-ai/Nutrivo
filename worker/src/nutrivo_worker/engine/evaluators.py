@@ -17,13 +17,23 @@ prescribed_wording
   Failed when neither the register entry for the panel's language nor an alternative's entry in that language is
   printed. The extraction's own `wordings` and `alternatives` are source text and are never matched (D-31): only
   register entries in the panel's language are, so a wording in another language can never pass a panel.
-Matching is on NFC text with whitespace collapsed."""
+Matching is on NFC text with whitespace collapsed.
+
+claim_judgement fixtures (#209 Q4, decided 7 Nov 2026; D-47, T-227) are judged by the engine's own claim_judgement
+evaluator on recorded judgements: `nutrivo_worker.models` in replay mode (worker/tests/cassettes/claim_judgement/), so a
+fixture run never calls a live model and gives the same result everywhere. `MODELS_MODE=record` is the only override, for
+a person recording cassettes on dev. A fixture any of whose judgements has no cassette is withheld `evaluator_missing`,
+never matched. The check-time harness threshold (#209 Q1, open) is not asked here: a fixture run proves the rule's
+params on recorded judgements for the release gate (K05), and a real check still withholds the rule
+`claim_not_evaluated` until a threshold record exists."""
 from __future__ import annotations
 
 from typing import Any
 
 from .. import fixtures_runner as fr
-from ..errors import SafeError
+from ..config import Settings
+from ..errors import CassetteMissing, SafeError
+from ..models import Models
 from . import detectors
 from .core import (
     DATA_MISSING,
@@ -199,7 +209,8 @@ def _panel(data: Any, index: int = 0) -> Panel:
                  data.get("failure_code"), lines, str(data.get("id", f"panel-{data.get('index', index)}")))
 
 
-def evaluate_fixture(f: fr.RuleFixture) -> fr.Evaluation:
+def evaluate_fixture(f: fr.RuleFixture, *, models: Any = None, model_store: Any = None,
+                     claim_thresholds: Any = None) -> fr.Evaluation:
     data = f.input or {}
     panel = _panel(data.get("panel"))
     panels = tuple(_panel(p, i) for i, p in enumerate(data.get("panels") or [])) or (panel,)
@@ -214,7 +225,8 @@ def evaluate_fixture(f: fr.RuleFixture) -> fr.Evaluation:
     rule = Rule(f.rule_key, f.version, f.shape, "", node.id, f.name, f.params or {}, f.applicability or {"all": []},
                 "")
     terms = {(k, lang): tuple(v) for (k, lang), v in (f.terms or {}).items()}
-    ctx = RuleContext(rule, panel, panels, node, terms, facts_for(base, node, panel), detectors=f.detectors or {})
+    ctx = RuleContext(rule, panel, panels, node, terms, facts_for(base, node, panel), models=models,
+                      model_store=model_store, claim_thresholds=claim_thresholds, detectors=f.detectors or {})
     r = evaluate_rule(ctx)
     if r.outcome == "not_applicable":
         return fr.Evaluation("withheld", reason=r.reason or "not_applicable")
@@ -227,4 +239,71 @@ def evaluate_fixture(f: fr.RuleFixture) -> fr.Evaluation:
 for _shape in ("mandatory_particular", "prescribed_wording", "character_height", "threshold", "additive_condition"):
     fr.EVALUATORS[_shape] = evaluate_fixture
 
-__all__ = ["Coverage", "evaluate_fixture", "mandatory_particular", "prescribed_wording"]
+
+# ─── claim_judgement fixtures on recorded judgements (#209 Q4, T-227) ──────────────────────────────────────────────
+
+class _FixtureRun:
+    """The check-time harness threshold (#209 Q1) is not a fixture's question: a fixture run judges the rule on recorded
+    judgements, so every (rule version, language) is judged here. Real checks keep their own ThresholdRecords."""
+
+    def passed(self, rule_key: str, version: int, lang: str) -> bool:
+        return True
+
+
+class _CassetteCallIds:
+    """A fixture run writes no app.model_calls row (it reads in a read-only snapshot): a judgement's id is its cassette,
+    so a model_judgement failure still names the call it rests on."""
+
+    def insert_model_call(self, row: dict[str, Any]) -> str:
+        return f"cassette:{row['input_hash']}"
+
+
+class _Replayed:
+    """Counts the judgements a fixture needed that have no cassette."""
+
+    def __init__(self, inner: Any):
+        self.inner, self.missing = inner, 0
+
+    def call(self, *args: Any, **kwargs: Any) -> Any:
+        try:
+            return self.inner.call(*args, **kwargs)
+        except CassetteMissing:
+            self.missing += 1
+            raise
+
+
+def replay_models(settings: Settings | None = None) -> Models:
+    """`nutrivo_worker.models` replaying cassettes, whatever MODELS_MODE says, except `record` (a person on dev)."""
+    s = settings or Settings.from_env()
+    return Models(s.model_copy(update={"models_mode": "record" if s.models_mode == "record" else "replay"}))
+
+
+def claim_fixture_evaluator(models: Any) -> fr.Evaluator:
+    """A fixtures-runner evaluator for claim_judgement on `models` (replay_models in a real run)."""
+
+    def evaluate(f: fr.RuleFixture) -> fr.Evaluation:
+        replayed = _Replayed(models)
+        got = evaluate_fixture(f, models=replayed, model_store=_CassetteCallIds(), claim_thresholds=_FixtureRun())
+        if replayed.missing:
+            # No recorded judgement for part of the input: nothing judged it, so the runner withholds it
+            # evaluator_missing as before (#209 Q4), and it never matches, even a fixture expecting that withhold.
+            raise fr.EvaluatorUnavailable(fr.EVALUATOR_MISSING)
+        return got
+
+    return evaluate
+
+
+_replay: Models | None = None
+
+
+def evaluate_claim_fixture(f: fr.RuleFixture) -> fr.Evaluation:
+    global _replay
+    if _replay is None:
+        _replay = replay_models()
+    return claim_fixture_evaluator(_replay)(f)
+
+
+fr.EVALUATORS["claim_judgement"] = evaluate_claim_fixture
+
+__all__ = ["Coverage", "claim_fixture_evaluator", "evaluate_claim_fixture", "evaluate_fixture", "mandatory_particular",
+           "prescribed_wording", "replay_models"]
