@@ -89,8 +89,7 @@ begin
         v_rng := v_seg -> v_key;
         if jsonb_typeof(v_rng) <> 'array' or jsonb_array_length(v_rng) <> 2
            or jsonb_typeof(v_rng -> 0) <> 'number' or jsonb_typeof(v_rng -> 1) <> 'number'
-           or (v_rng ->> 0)::numeric <> trunc((v_rng ->> 0)::numeric)
-           or (v_rng ->> 1)::numeric <> trunc((v_rng ->> 1)::numeric)
+           or (v_rng ->> 0) !~ '^[0-9]+$' or (v_rng ->> 1) !~ '^[0-9]+$'   -- integers as written: 2.0 is refused, as the engine refuses it
            or (v_rng ->> 0)::numeric < 1 or (v_rng ->> 1)::numeric < (v_rng ->> 0)::numeric
            or (v_rng ->> 1)::numeric > 64 then
           return false;
