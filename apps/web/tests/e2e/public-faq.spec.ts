@@ -23,9 +23,10 @@ const FAQ: Record<string, Region> = {
   "faq-q-what-happens-if-you-do-not-cover-something": { x: 811, y: 1424, width: 523, height: 196, fractionY: 0.5 },
   "faq-q-do-you-check-in-the-local-language": { x: 266, y: 1906, width: 523, height: 128, fractionY: 0 },
   "faq-q-can-you-guarantee-an-authority-will-accept-my-label": { x: 811, y: 1906, width: 523, height: 128, fractionY: 0 },
-  // Group 03: the heading and the first two rows. The third row is not compared: "Why can I not buy a single
+  // Group 03 is not compared since D-34: its questions are about the free recipe where the design asks about three
+  // labels, and the design files get their D-34 pass after launch (docs/02). Was: the heading and the first two rows,
+  // the third not compared because "Why can I not buy a single
   // country?" is omitted, so "What happens if I stop paying?" and "Do you offer a discount?" move.
-  "faq-group-trying": { x: 0, y: 2075, width: 1600, height: 435, fractionY: 0.625 },
   // Group 04: "How long does a check take?" and "Who can sign a certificate?" are omitted, so the kept questions
   // move between columns; each is compared with where the design draws it.
   "faq-group-using": { x: 0, y: 2869, width: 1600, height: 88, fractionY: 0.297 },
@@ -44,12 +45,13 @@ const FAQ: Record<string, Region> = {
 // Not compared on /about: the draft banner (omitted), the hero (its heading and first paragraph are omitted), the
 // left column of "The line we will not sell past" (a sentence of regulation omitted), "How this started" and "Who
 // does this" (omitted placeholders), "The company" (its items are the founder's provider information of 30 Nov 2026,
-// not the design's four), and the footer on both pages (its company line now reads company.ts and links to it).
+// not the design's four), the footer on both pages (its company line now reads company.ts and links to it), and the
+// closing call to action, which offers one free recipe where the design offers three labels (D-34; the design files
+// get their D-34 pass after launch, docs/02).
 const ABOUT: Record<string, Region> = {
   "faq-header": { x: 0, y: 0, width: 1600, height: 69 },
   "about-beliefs": { x: 0, y: 585, width: 1600, height: 637, fractionY: 0 },
   "about-never": { x: 813, y: 1258, width: 521, height: 223, fractionY: 0.125 },
-  "about-cta": { x: 0, y: 2515, width: 1600, height: 311, fractionY: 0.578 },
 };
 
 const ROUTES = [

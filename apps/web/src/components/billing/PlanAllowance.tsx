@@ -106,7 +106,7 @@ function Loaded({ view }: { view: Extract<PlanAllowanceView, { kind: "loaded" }>
               ? ` Recipes ${p.recipes + 1} and beyond are ${euros(recipeAddon)} each per month, and the bill stops at ${euros(p.overageCap)}.`
               : ""),
         }
-    : { count: `${c.recipes} · no limit`, pct: 0, v: "Pack sizes, artwork versions and recipe variants hang off these and are never counted. The free plan counts labels, not recipes." };
+    : { count: `${c.recipes} · no limit`, pct: 0, v: "Pack sizes, artwork versions and recipe variants hang off these and are never counted. The free plan holds one recipe." };
   const regionMax = p ? p.regionsIncluded : 1;
   const editors = p && seats !== null
     ? { count: `${c.editorSeats} of ${seats}`, pct: (c.editorSeats / Math.max(1, seats)) * 100 }
@@ -117,7 +117,7 @@ function Loaded({ view }: { view: Extract<PlanAllowanceView, { kind: "loaded" }>
     {view.returning && live && p ? (
       <div data-testid="live-banner" role="status" className="border border-clear bg-clear-bg py-[16px] px-[20px] flex items-center gap-[14px] mb-[20px]">
         <span aria-hidden className="w-[12px] h-[12px] flex-none bg-clear" />
-        <p className="m-0 text-[14.5px] font-semibold leading-[1.55]">{p.name} is live. New labels are no longer limited to the free three, for every recipe in this workspace.</p>
+        <p className="m-0 text-[14.5px] font-semibold leading-[1.55]">{p.name} is live. New recipes are no longer limited to the free one{p.recipes !== null ? `: up to ${p.recipes} in this workspace` : ""}.</p>
       </div>
     ) : null}
     {view.returning && !live ? <Applying /> : null}
@@ -129,12 +129,12 @@ function Loaded({ view }: { view: Extract<PlanAllowanceView, { kind: "loaded" }>
           <div className="mt-[20px] flex flex-col gap-[18px]">
             {!p ? (
               <Dial
-                testId="dial-labels"
-                k="Free labels"
-                count={`${c.labelsUsed} of ${c.labelsAllowed}`}
-                pct={(c.labelsUsed / Math.max(1, c.labelsAllowed)) * 100}
-                tone={c.labelsUsed >= c.labelsAllowed ? "action" : "ink"}
-                v="Three new label artworks, the whole product, no card and no clock. Re-checking them is always free; a fourth label needs a plan."
+                testId="dial-free-recipe"
+                k="Free recipe"
+                count={`${c.recipesUsed} of ${c.recipesAllowed}`}
+                pct={(c.recipesUsed / Math.max(1, c.recipesAllowed)) * 100}
+                tone={c.recipesUsed >= c.recipesAllowed ? "action" : "ink"}
+                v="One recipe with every pack size, every EU market and the whole product, no card and no clock. More pack sizes of it and every re-check stay free; a second recipe needs Starter."
               />
             ) : null}
             <Dial testId="dial-recipes" k="Recipes" count={recipes.count} pct={recipes.pct} tone={fit && fit.extraRecipes ? (fit.pastCap ? "blocked" : "action") : "ink"} v={recipes.v} />
@@ -183,7 +183,7 @@ function Loaded({ view }: { view: Extract<PlanAllowanceView, { kind: "loaded" }>
                 ? s!.term === "annual"
                   ? `${euros(amount(key, "year"))} per year · two months free`
                   : `${euros(amount(key, "month"))} per month · excl. VAT`
-                : "€0 · three labels, no card, no clock"}
+                : "€0 · one recipe, no card, no clock"}
             </p>
             <div className="mt-[16px] flex flex-col gap-[6px]">
               {p && key && s ? (
@@ -202,7 +202,7 @@ function Loaded({ view }: { view: Extract<PlanAllowanceView, { kind: "loaded" }>
                 </>
               ) : (
                 <>
-                  <Row k="Labels" v={`${c.labelsUsed} OF ${c.labelsAllowed}`} tone={c.labelsUsed >= c.labelsAllowed ? "action" : "n700"} />
+                  <Row k="Recipes" v={`${c.recipesUsed} OF ${c.recipesAllowed}`} tone={c.recipesUsed >= c.recipesAllowed ? "action" : "n700"} />
                   <Row k="Card" v="NONE NEEDED" />
                 </>
               )}
