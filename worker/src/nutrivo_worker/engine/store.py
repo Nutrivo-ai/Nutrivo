@@ -59,9 +59,9 @@ class CheckInputs:
     detectors: dict[str, tuple[Any, ...]] = field(default_factory=dict)   # D-46, engine.detectors.accepted
 
 
-# T-220: the two yes/no facts of Reg. 767/2009 Annex I point 6 a person confirms (null is unknown, never false).
+# T-220, T-225: the yes/no facts of Reg. 767/2009 Annex I point 6 a person confirms (null is unknown, never false).
 CLASSIFICATION_FIELDS = ("species", "life_stage", "product_class", "intended_use", "parnut_status",
-                         "contains_organic_substances", "milk_replacer")
+                         "contains_organic_substances", "milk_replacer", "milk_product_content_exceeding")
 
 
 def _num(v: Any) -> float | None:

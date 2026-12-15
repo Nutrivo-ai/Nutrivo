@@ -40,7 +40,12 @@ export function ClassificationPanel({ state, productId }: { state: Classificatio
 }
 
 const NOTHING = Object.fromEntries(FIELDS.map((f) => [f, null])) as Record<Field, string | null>;
-const NO_FACTS: FactValues = { contains_organic_substances: null, milk_replacer: null, milk_product_content: null };
+const NO_FACTS: FactValues = {
+  contains_organic_substances: null,
+  milk_replacer: null,
+  milk_product_content: null,
+  milk_product_content_exceeding: null,
+};
 
 function Body({ state, productId }: { state: ClassificationState; productId: string }) {
   if (state.kind === "loading") {
@@ -114,6 +119,7 @@ function Body({ state, productId }: { state: ClassificationState; productId: str
           contains_organic_substances: state.row.contains_organic_substances ?? null,
           milk_replacer: state.row.milk_replacer ?? null,
           milk_product_content: state.row.milk_product_content ?? null,
+          milk_product_content_exceeding: state.row.milk_product_content_exceeding ?? null,
         }}
         confirmed={view.confirmed}
       />

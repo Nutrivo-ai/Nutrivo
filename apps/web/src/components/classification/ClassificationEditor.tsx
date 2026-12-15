@@ -20,7 +20,9 @@ const REFUSAL: Record<ConfirmRefusal, string> = {
  * has confirmed, the same button reads "Confirm or correct these values". Every save is a new row through
  * app.confirm_classification; a value is chosen from the recorded vocabulary or left Not determined, never typed.
  * T-220: the three facts of Reg. 767/2009 Annex I point 6 follow as Yes / No / Not determined, and the milk-product
- * content as a percentage; left empty, each stays unknown (null), never No or 0.
+ * content as a percentage; left empty, each stays unknown (null), never No or 0. T-225: the milk tier's case
+ * (milk_product_content_exceeding) follows the percentage as its own Yes / No / Not determined row; the percentage row
+ * stays as it was (issue 605 Q1).
  */
 export function ClassificationEditor({
   productId,
@@ -44,6 +46,7 @@ export function ClassificationEditor({
     contains_organic_substances: yesNoText(currentFacts.contains_organic_substances),
     milk_replacer: yesNoText(currentFacts.milk_replacer),
     milk_product_content: currentFacts.milk_product_content === null ? "" : String(currentFacts.milk_product_content),
+    milk_product_content_exceeding: yesNoText(currentFacts.milk_product_content_exceeding),
   }));
   const [refusal, setRefusal] = useState<ConfirmRefusal | null>(null);
   const [pending, start] = useTransition();
@@ -74,6 +77,7 @@ export function ClassificationEditor({
         contains_organic_substances: yesNoValue(facts.contains_organic_substances),
         milk_replacer: yesNoValue(facts.milk_replacer),
         milk_product_content: content,
+        milk_product_content_exceeding: yesNoValue(facts.milk_product_content_exceeding),
       };
       const result = await confirmClassification(productId, basisId, {
         ...Object.fromEntries(FIELDS.map((f) => [f, values[f] || null])),
@@ -122,22 +126,8 @@ export function ClassificationEditor({
             )}
           </label>
         ))}
-        {(["contains_organic_substances", "milk_replacer"] as const).map((f) => (
-          <label key={f} className="flex flex-col gap-[3px]">
-            <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL[f]}</span>
-            <select
-              name={f}
-              value={facts[f]}
-              disabled={pending}
-              onChange={(e) => setFacts({ ...facts, [f]: e.target.value })}
-              className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
-            >
-              <option value="">Not determined</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-            </select>
-          </label>
-        ))}
+        <YesNoSelect fact="contains_organic_substances" value={facts.contains_organic_substances} disabled={pending} onChange={(v) => setFacts({ ...facts, contains_organic_substances: v })} />
+        <YesNoSelect fact="milk_replacer" value={facts.milk_replacer} disabled={pending} onChange={(v) => setFacts({ ...facts, milk_replacer: v })} />
         <label className="flex flex-col gap-[3px]">
           <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL.milk_product_content} (%)</span>
           <input
@@ -151,6 +141,7 @@ export function ClassificationEditor({
             className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
           />
         </label>
+        <YesNoSelect fact="milk_product_content_exceeding" value={facts.milk_product_content_exceeding} disabled={pending} onChange={(v) => setFacts({ ...facts, milk_product_content_exceeding: v })} />
       </div>
       {refusal ? (
         <p role="alert" className="mt-[10px] mb-0 text-[12.5px] leading-[1.45] text-blocked">
@@ -169,6 +160,28 @@ export function ClassificationEditor({
         Confirming starts a new check scope: the next check uses these values, and earlier results are not reused.
       </p>
     </form>
+  );
+}
+
+type YesNoFact = "contains_organic_substances" | "milk_replacer" | "milk_product_content_exceeding";
+
+/** One yes/no fact as Not determined / Yes / No: empty stays unknown (null), never No (T-220, T-225). */
+function YesNoSelect({ fact, value, disabled, onChange }: { fact: YesNoFact; value: string; disabled: boolean; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-[3px]">
+      <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL[fact]}</span>
+      <select
+        name={fact}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
+      >
+        <option value="">Not determined</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+    </label>
   );
 }
 
