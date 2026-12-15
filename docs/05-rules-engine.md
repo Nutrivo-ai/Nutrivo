@@ -85,14 +85,15 @@ key. A scoped re-check (J05) always evaluates a rule that links detectors again.
 ## Applicability
 A small predicate language: `{"all": [...]}`, `{"any": [...]}`, `{"not": X}`, `{"eq": [field, value]}`,
 `{"in": [field, [values]]}`, `{"has": field}`. Fields: species, life_stage, product_class, intended_use,
-parnut_status, format, node_id, region, panel_language, contains_organic_substances, milk_replacer. **A missing field
+parnut_status, format, node_id, region, panel_language, contains_organic_substances, milk_replacer,
+milk_product_content_exceeding. **A missing field
 never evaluates to true or false: the rule is withheld with `data_missing`.**
 
-The last two are confirmed classification facts (T-220, docs/03), compared with `eq` or `in` against `true` or
+The last three are confirmed classification facts (T-220, T-225, docs/03), compared with `eq` or `in` against `true` or
 `false` only: any other value (`"true"`, `1`, null) is outside the language, refused by `private.valid_applicability`
 and withheld `evaluator_error` by the engine. `false` is an answer, as in "containing no organic substances"; only a
-null fact is unknown. `milk_product_content`
-is stored but is not a field yet: the language has no numeric comparison, which is asked on #429 (Q1). The same list
+null fact is unknown. `milk_product_content` (a percentage) is stored but is not a field: the language has no numeric
+comparison, and D-47 item 1 states the milk tier's case on the yes/no `milk_product_content_exceeding` instead (T-225). The same list
 is in `private.valid_applicability`, `engine/applicability.py` `FIELDS` and the fact loaders (`engine/store.py`
 `CLASSIFICATION_FIELDS`, `fixtures_draft.py`).
 
@@ -175,11 +176,13 @@ while the questions on #45 are open; each is the conservative option.
       state (organic substances, milk replacer, milk-product content) is not accepted until they can (decided on #419,
       1 Dec 2026). T-220 adds them as confirmed classification facts. `contains_organic_substances` and `milk_replacer`
       are predicate fields, so the two mineral cases can be stated. The milk tier's case names both milk replacer
-      feeds and compound feed "with a milk-product content exceeding" a level, and the second part cannot be stated
-      until #429 Q1 is decided, so that tier stays a candidate; a partial case would judge such a feed on another
-      tier's level. A fact set back to Not determined is unknown again. Only a person sets the facts: the model's
+      feeds and "other compound feed with a milk-product content exceeding" a level; T-225 (D-47 item 1) states the
+      second part as the yes/no fact `milk_product_content_exceeding`, which a person confirms, so the accepting
+      person can write the tier as `{"any": [{"eq": ["milk_replacer", true]}, {"eq":
+      ["milk_product_content_exceeding", true]}]}` and the other-feed tier can exclude it with both `false`. The level
+      stays source text and no percentage is compared. A fact set back to Not determined is unknown again. Only a person sets the facts: the model's
       suggestion leaves them unknown, so every tier that turns on one is withheld `data_missing` until a person
-      states it (worker/tests/test_classification_facts_t220.py). The Annex V / Catalogue proviso is held as source
+      states it (worker/tests/test_classification_facts_t220.py, test_classification_facts_t225.py). The Annex V / Catalogue proviso is held as source
       text only, also decided on #419.
       A residual tier ("other feed") is defined by excluding every other case, so it is accepted only once every
       other tier's case can be stated; it is never written as a partial exclusion, which would judge a product on
@@ -221,8 +224,17 @@ while the questions on #45 are open; each is the conservative option.
     every panel and market. The check job heartbeats after each panel. A withheld abstention keeps its `confidence`
     and `model_call_id`.
   - Invalid params, or a failure without an `app.model_calls` id, give `evaluator_error`.
-  - The fixtures runner still withholds claim_judgement fixtures `evaluator_missing`, because it calls no model
-    (#209 Q4).
+  - **A cap per job (#209 Q5, T-227).** A check job (and a recheck job) makes at most 200 claim judgements, counted
+    after de-duplication (`engine.claims.MAX_MODEL_CALLS_PER_CHECK_JOB`). Each further distinct string is withheld
+    `model_budget_exceeded` with no model call, never passed; a failure judged within the cap still fails the rule.
+    The job sends one Sentry warning (counts only, no printed text) and logs `model_calls` and
+    `model_budget_exceeded`.
+  - **Fixtures (#209 Q4, T-227).** The fixtures runner judges claim_judgement fixtures with this evaluator on
+    recorded judgements: `nutrivo_worker.models` in replay mode, reading `worker/tests/cassettes/claim_judgement/`,
+    whatever `MODELS_MODE` says except `record` (a person recording on dev). A fixture run never calls a live model.
+    A fixture any of whose judgements has no cassette stays withheld `evaluator_missing` by the runner and never
+    matches, even a fixture that expects that withhold. The check-time harness threshold (#209 Q1) is not asked in a
+    fixture run; a real check still withholds the rule `claim_not_evaluated` until a threshold record exists.
 - **Withholds.**
   - A shape with no evaluator yet gives `evaluator_missing`.
   - An evaluator fault gives `evaluator_error` and is reported to Sentry.
@@ -386,7 +398,7 @@ expected and actual.
 
 Evaluators register in `nutrivo_worker.fixtures_runner.EVALUATORS` by shape, and the label path in `LABEL_EVALUATOR`.
 T-403 registers mandatory_particular and prescribed_wording, and T-502 registers character_height, threshold and
-additive_condition (§The engine). claim_judgement (it would need a model, #209 Q4) and every label are still
-withheld; `LABEL_EVALUATOR` is unset, so from the 30th golden label no run passes until it is. The golden
+additive_condition (§The engine), and T-227 registers claim_judgement on recorded cassettes (#209 Q4; a fixture with no
+cassette stays `evaluator_missing`). Every label is still withheld; `LABEL_EVALUATOR` is unset, so from the 30th golden label no run passes until it is. The golden
 expected-results file format stays OPEN until then; meanwhile a golden JSON file with a `panels` list is reported per
 panel.

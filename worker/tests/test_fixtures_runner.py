@@ -36,7 +36,8 @@ def fixture(name, outcome="failed", shape="mandatory_particular", rule_key="TEST
 
 MEMBER = fr.Member("TEST.RULE.A", 1, "mandatory_particular")
 # The CLI registers the engine's evaluators (T-403); a shape without one still shows how withholds are reported.
-NO_EVALUATOR = fr.Member("TEST.RULE.A", 1, "claim_judgement")   # no evaluator until T-503
+# claim_judgement has one since T-227 (#209 Q4), so a shape no evaluator is registered for stands in.
+NO_EVALUATOR = fr.Member("TEST.RULE.A", 1, "test_unregistered_shape")
 
 
 def write_synth(d: Path) -> Path:
@@ -234,7 +235,7 @@ def cli_env(monkeypatch, tmp_path):
 def test_cli_prints_json_on_stdout_and_exits_1_when_not_passed(cli_env, monkeypatch, capsys, tmp_path):
     golden = cli_env
     monkeypatch.setattr(fr, "PgFixtureStore",
-                        lambda conn: FakeStore([NO_EVALUATOR], [fixture("a", shape="claim_judgement")]))
+                        lambda conn: FakeStore([NO_EVALUATOR], [fixture("a", shape=NO_EVALUATOR.shape)]))
     out, junit = tmp_path / "r.json", tmp_path / "r.xml"
     code = cli.main(["fixtures", "run", "--ruleset", RULESET, "--format", "json", "--out", str(out),
                      "--junit", str(junit), "--golden", str(golden)])
@@ -261,7 +262,7 @@ def test_cli_exits_2_without_a_database(monkeypatch, capsys):
 def test_cli_text_output_names_every_withhold(cli_env, monkeypatch, capsys):
     golden = cli_env
     monkeypatch.setattr(fr, "PgFixtureStore",
-                        lambda conn: FakeStore([NO_EVALUATOR], [fixture("a", shape="claim_judgement")]))
+                        lambda conn: FakeStore([NO_EVALUATOR], [fixture("a", shape=NO_EVALUATOR.shape)]))
     assert cli.main(["fixtures", "run", "--ruleset", RULESET, "--golden", str(golden)]) == 1
     text = capsys.readouterr().out
     assert text.startswith(f"ruleset {RULESET}: NOT PASSED (0 matched, 0 differed, 1 withheld of 1)")

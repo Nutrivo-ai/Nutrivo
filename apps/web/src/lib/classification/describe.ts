@@ -8,14 +8,23 @@ export type Field = (typeof FIELDS)[number];
 
 // T-220: the facts the moisture tiers of Reg. 767/2009 Annex I point 6 turn on, named after the act's own words. Only a
 // person states them: the model's suggestion never sets them (D1 on issue 429). Null is unknown, never "No" or 0.
-export const FACTS = ["contains_organic_substances", "milk_replacer", "milk_product_content"] as const;
+// T-225 (D-47 item 1, issue 605): milk_product_content_exceeding is the milk tier's case as a yes/no fact; the
+// percentage stays shown and editable beside it, and no rule compares it.
+export const FACTS = ["contains_organic_substances", "milk_replacer", "milk_product_content", "milk_product_content_exceeding"] as const;
 export type Fact = (typeof FACTS)[number];
-export type FactValues = { contains_organic_substances: boolean | null; milk_replacer: boolean | null; milk_product_content: number | null };
+export type FactValues = {
+  contains_organic_substances: boolean | null;
+  milk_replacer: boolean | null;
+  milk_product_content: number | null;
+  milk_product_content_exceeding: boolean | null;
+};
 
 export const FACT_LABEL: Record<Fact, string> = {
   contains_organic_substances: "Contains organic substances",
   milk_replacer: "Milk replacer feed",
   milk_product_content: "Milk-product content",
+  // The act's own phrase (Reg. 767/2009 Annex I point 6); the level stays in the act, never on this screen.
+  milk_product_content_exceeding: "Compound feed with a milk-product content exceeding the Annex I point 6 level",
 };
 
 export const FIELD_LABEL: Record<Field, string> = {
@@ -61,6 +70,7 @@ export type ClassificationRow = {
   contains_organic_substances: boolean | null;
   milk_replacer: boolean | null;
   milk_product_content: number | null;
+  milk_product_content_exceeding: boolean | null;
   citation: string;
   provenance: string;
   confirmed_at: string | null;

@@ -15,7 +15,11 @@ question, criteria, examples and min_confidence (never this module's):
   reason; withheld is never passed, but a failure elsewhere on the panel still fails the rule;
 - the rule passes only when every text object was judged `permitted` at >= min_confidence.
 The model never decides whether the rule applies (applicability did), never names a rule, and its finding is always
-under this rule's rule_key (CLAUDE.md 6)."""
+under this rule's rule_key (CLAUDE.md 6).
+
+A check job's model calls are capped (#209 Q5, decided 7 Nov 2026; D-47, T-227): at most MAX_MODEL_CALLS_PER_CHECK_JOB
+judgements per job, counted after de-duplication. A string past the cap is withheld `model_budget_exceeded` without a
+model call, never passed, and the job sends one Sentry warning. Outside a job (no ModelBudget) nothing is capped."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -32,6 +36,8 @@ log = get_logger(__name__)
 
 CLAIM_NOT_EVALUATED = "claim_not_evaluated"   # no harness threshold record, or no example, for the version and language
 MODEL_ABSTAINED = "model_abstained"
+MODEL_BUDGET_EXCEEDED = "model_budget_exceeded"   # past the job's model call cap (#209 Q5, T-227)
+MAX_MODEL_CALLS_PER_CHECK_JOB = 200               # decided on #209 (Q5, 7 Nov 2026), counted after de-duplication
 FAILING = frozenset({"prohibited", "needs_evidence"})
 
 
@@ -56,6 +62,28 @@ class StaticThresholdRecords:
 
     def passed(self, rule_key: str, version: int, lang: str) -> bool:
         return (rule_key, version, lang) in self.passes
+
+
+@dataclass
+class ModelBudget:
+    """The model calls one check job may still make (#209 Q5). Shared by every market and panel of the job, like the
+    judgement cache, so a string judged once is never counted twice. `take` is asked before each new judgement."""
+
+    limit: int = MAX_MODEL_CALLS_PER_CHECK_JOB
+    used: int = 0
+    refused: int = 0            # distinct strings withheld model_budget_exceeded
+
+    def take(self) -> bool:
+        if self.used < self.limit:
+            self.used += 1
+            return True
+        self.refused += 1
+        if self.refused == 1:
+            # Once per job, ids and counts only: never the printed text.
+            log.warning("model call budget exceeded", extra=kv(limit=self.limit))
+            sentry_sdk.capture_message(f"check job reached its model call cap ({self.limit}); further claims are "
+                                       f"withheld {MODEL_BUDGET_EXCEEDED}", level="warning")
+        return False
 
 
 class _CaptureCallId:
@@ -133,7 +161,11 @@ def claim_judgement(ctx: RuleContext) -> RuleResult:
         key = (rule.rule_key, rule.version, lang, normalise(line.text, fold=False))
         j = seen.get(key)
         if j is None:
-            j = seen[key] = _judge(ctx, spec, line, lang)
+            if ctx.model_budget is not None and not ctx.model_budget.take():
+                # Past the job's cap: not judged, so withheld, never passed; a failure elsewhere still fails the rule.
+                j = seen[key] = _Judged(line, "withheld", MODEL_BUDGET_EXCEEDED)
+            else:
+                j = seen[key] = _judge(ctx, spec, line, lang)
             log.info("claim judged", extra=kv(rule_key=rule.rule_key, lang=lang, text_object_id=line.id,
                                               outcome=j.outcome, reason=j.reason))
         if j.outcome == "failed":
@@ -154,5 +186,6 @@ def claim_judgement(ctx: RuleContext) -> RuleResult:
     return RuleResult("passed")
 
 
-__all__ = ["CLAIM_NOT_EVALUATED", "NoThresholdRecords", "StaticThresholdRecords", "ThresholdRecords",
+__all__ = ["CLAIM_NOT_EVALUATED", "MAX_MODEL_CALLS_PER_CHECK_JOB", "MODEL_BUDGET_EXCEEDED", "ModelBudget",
+           "NoThresholdRecords", "StaticThresholdRecords", "ThresholdRecords",
            "claim_judgement"]
