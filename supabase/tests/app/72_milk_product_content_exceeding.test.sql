@@ -58,8 +58,10 @@ select ok((select a.atttypid = 'numeric'::regtype from pg_attribute a
 select ok(not has_function_privilege('anon', 'app.confirm_classification(uuid,uuid,text,text,text,text,text,boolean,boolean,numeric,boolean)', 'execute')
           and has_function_privilege('authenticated', 'app.confirm_classification(uuid,uuid,text,text,text,text,text,boolean,boolean,numeric,boolean)', 'execute')
           and not has_function_privilege('anon', 'app.confirm_classification(uuid,uuid,text,text,text,text,text,boolean,boolean,numeric)', 'execute')
-          and has_function_privilege('authenticated', 'app.confirm_classification(uuid,uuid,text,text,text,text,text,boolean,boolean,numeric)', 'execute'),
-          '[T-225] the 11-argument app.confirm_classification is for authenticated users, never anon; the 10-argument form stays');
+          and has_function_privilege('authenticated', 'app.confirm_classification(uuid,uuid,text,text,text,text,text,boolean,boolean,numeric)', 'execute')
+          and not has_function_privilege('anon', 'app.confirm_classification(uuid,uuid,text,text,text,text,text)', 'execute')
+          and has_function_privilege('authenticated', 'app.confirm_classification(uuid,uuid,text,text,text,text,text)', 'execute'),
+          '[T-225] the 11-argument app.confirm_classification is for authenticated users, never anon; the 10- and 7-argument forms stay');
 
 -- ─── D03.fail.1: the suggestion leaves the fact for a person ──────────────────────────────────────────────────
 select ok((select milk_product_content_exceeding is null from app.classifications
