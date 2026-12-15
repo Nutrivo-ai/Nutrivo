@@ -205,9 +205,11 @@ def test_I01_must_1_same_model_renders_to_the_same_bytes_in_a_fresh_process(tmp_
 # sha256 of fixture_model() rendered by each released template, with fontTools, WeasyPrint and pydyf as uv.lock pins
 # them (#574). A dependency bump that changes these bytes would stop issued references re-rendering to their stored
 # PDF: it must not merge by updating the hashes. Version the renderer instead and keep these passing (BE-26).
+# The bytes are CI's (ubuntu-24.04, Python's stock zlib). A Python built on zlib-ng compresses differently and gets
+# other hashes from the same packages, so this test pins the CI environment as well.
 GOLDEN_SHA256 = {
-    "label_report.v1": "d236ec3fa0c88d0d4fe18f1fb1d0e207acd27e2ed0e9c999e21c91e66864cea5",
-    "label_report.v2": "0967e84bba47e57bd75f5132ca7a8d675b2c95925dfca151593e7084377939a0",
+    "label_report.v1": "c098b67f53e00eec3c1099183f4316fdfa13689ab8c91a67da630097b7d62953",
+    "label_report.v2": "6eeee8353899dae3dfa2252c1ed9f7eac1674e73f03b57c061ffb7886f3e71ec",
 }
 
 
