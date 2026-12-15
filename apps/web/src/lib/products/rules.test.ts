@@ -28,8 +28,15 @@ describe("productRefusal (T-401)", () => {
 
   it("[B02.fail.1] allowance used: P0032 with the upsell, and says what stays", () => {
     const r = productRefusal("P0032", ws);
-    expect(r.body).toContain("Everything already checked stays readable and re-checking it stays free");
-    expect(r.offer?.href).toBe(`/w/${ws}/billing/plans`);
+    expect(r.title).toBe("Your free recipe is in use");
+    expect(r.body).toContain("more pack sizes of it, markets and re-checks stay free, and everything already checked stays readable");
+    expect(r.offer).toEqual({ label: "See Starter", href: `/w/${ws}/billing/plans` });
+  });
+
+  it("[T-1117] the refusals name the plan the database's hint names: Starter after Free, Basic after Starter", () => {
+    expect(productRefusal("P0032", ws, JSON.stringify({ plan: "free", next_plan: "starter" })).offer?.label).toBe("See Starter");
+    expect(productRefusal("P0034", ws, JSON.stringify({ plan: "starter", recipes_included: 5, next_plan: "basic" })).offer?.label).toBe("See Basic");
+    expect(productRefusal("P0034", ws, JSON.stringify({ plan: "starter" })).offer?.label).toBe("See Basic");
   });
 
   it("names permission and unknown failures without blaming the person", () => {
@@ -55,25 +62,31 @@ describe("provisionalName (C02)", () => {
   });
 });
 
-describe("allowanceMoment (B02, S-PLN-004, S-PLN-005)", () => {
-  it("[B02.main] nothing on the first label; the header counts from the second; one panel when one is left", () => {
-    expect(allowanceMoment({ plan: "free", used: 0, allowed: 3 }, false)).toEqual({ kind: "none" });
-    const one = allowanceMoment({ plan: "free", used: 1, allowed: 3 }, true);
-    expect(one.kind).toBe("counter");
-    expect(counterText(one)).toBe("2 of 3 free labels left");
-    const two = allowanceMoment({ plan: "free", used: 2, allowed: 3 }, true);
-    expect(two.kind).toBe("last");
-    expect(counterText(two)).toBe("1 of 3 free labels left");
+describe("allowanceMoment (B02, S-PLN-004, S-PLN-005), in recipes since D-34", () => {
+  it("[B02.main] nothing before the free recipe is used; then the header counts it", () => {
+    expect(allowanceMoment({ plan: "free", used: 0, allowed: 1 }, false)).toEqual({ kind: "none" });
+    const inUse = allowanceMoment({ plan: "free", used: 1, allowed: 1 }, true);
+    expect(inUse.kind).toBe("spent");
+    expect(counterText(inUse)).toBe("1 of 1 free recipe used");
   });
 
-  it("[B02.fail.1] all used: a product without artwork gets the fourth-label card, a checked one keeps re-checking", () => {
-    expect(allowanceMoment({ plan: "free", used: 3, allowed: 3 }, false)).toEqual({ kind: "spent", used: 3, allowed: 3, hasArtwork: false });
-    expect(allowanceMoment({ plan: "free", used: 3, allowed: 3 }, true)).toMatchObject({ kind: "spent", hasArtwork: true });
-    expect(counterText(allowanceMoment({ plan: "free", used: 3, allowed: 3 }, true))).toBe("3 of 3 free labels used");
+  it("[B02.main] with more than one free recipe the counter and the one-left panel still work", () => {
+    const one = allowanceMoment({ plan: "free", used: 1, allowed: 3 }, true);
+    expect(one.kind).toBe("counter");
+    expect(counterText(one)).toBe("2 of 3 free recipes left");
+    const two = allowanceMoment({ plan: "free", used: 1, allowed: 2 }, true);
+    expect(two.kind).toBe("last");
+    expect(counterText(two)).toBe("1 of 2 free recipes left");
+  });
+
+  it("[B02.fail.1] free recipe in use: another recipe without artwork gets the plan card; a variant of the free recipe does not", () => {
+    expect(allowanceMoment({ plan: "free", used: 1, allowed: 1 }, false)).toEqual({ kind: "spent", used: 1, allowed: 1, hasArtwork: false });
+    expect(allowanceMoment({ plan: "free", used: 1, allowed: 1 }, true)).toMatchObject({ kind: "spent", hasArtwork: true });
   });
 
   it("[B02.must.2] a paid workspace never sees the free allowance", () => {
-    expect(allowanceMoment({ plan: "basic", used: 3, allowed: 3 }, false)).toEqual({ kind: "none" });
+    expect(allowanceMoment({ plan: "starter", used: 3, allowed: 1 }, false)).toEqual({ kind: "none" });
+    expect(allowanceMoment({ plan: "basic", used: 3, allowed: 1 }, false)).toEqual({ kind: "none" });
   });
 });
 
