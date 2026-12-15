@@ -2,10 +2,12 @@
 
 Rules, findings and names are synthetic (TEST.T405.*), never law."""
 import base64
+import hashlib
 import io
 import json
 import subprocess
 import sys
+import time
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -199,6 +201,33 @@ def test_I01_must_1_same_model_renders_to_the_same_bytes_in_a_fresh_process(tmp_
                           timeout=120, check=True)
     assert out.read_bytes() == first
     assert proc.stdout.strip() == __import__("hashlib").sha256(first).hexdigest()
+
+
+# sha256 of fixture_model() rendered by each released template, with fontTools, WeasyPrint and pydyf as uv.lock pins
+# them (#574). A dependency bump that changes these bytes would stop issued references re-rendering to their stored
+# PDF: it must not merge by updating the hashes. Version the renderer instead and keep these passing (BE-26).
+# The bytes are the production worker image's (worker/Dockerfile, python:3.12-slim with Debian's pango, harfbuzz and
+# zlib): the founders made it the canonical environment for BE-26 on 15 Dec 2026 (#598), because issued PDFs are
+# rendered there. CI builds that image and runs this test inside it (.github/workflows/ci.yml, job worker, with
+# NUTRIVO_CANONICAL_RENDER=1). Anywhere else (the CI runner, a laptop, a Claude session) the system libraries differ
+# and so do the bytes, so tests/conftest.py deselects it there rather than pinning the wrong environment. Deselected,
+# not skipped: a skipped I01.must.1 case would count as failing in the conformance report.
+GOLDEN_SHA256 = {
+    "label_report.v1": "612d4192f38214a19570ac68d7ba86db019d9b0a622bafe23bdcaa67af7ea9a6",
+    "label_report.v2": "ed9503838033802ea83abfb789f3ca0c116e370644e0b29878580033a6791c57",
+}
+
+
+@pytest.mark.canonical_render
+@pytest.mark.parametrize("template", sorted(GOLDEN_SHA256))
+def test_I01_must_1_released_templates_render_to_their_pinned_bytes(template, monkeypatch):
+    """[I01.must.1] Each released template still renders the fixture to the bytes pinned above in the production
+    image, so a fontTools, WeasyPrint, pydyf or system-library change that alters report bytes fails CI instead of
+    relying on review (BE-26, #574, #598)."""
+    monkeypatch.setattr(time, "time", lambda: 1_830_000_000.0)   # as in the fresh-process test: no clock in the bytes
+    doc = fixture_model()
+    doc["template"] = template
+    assert hashlib.sha256(r.render(doc)).hexdigest() == GOLDEN_SHA256[template]
 
 
 def test_I01_must_1_a_different_reference_gives_a_different_document():
