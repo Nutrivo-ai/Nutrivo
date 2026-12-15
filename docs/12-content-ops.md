@@ -307,6 +307,11 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   fail a correct label, because `mandatory_particular` fails a panel that prints none of its terms. These four rules
   stay withheld `data_missing` until a founder decides how they are detected (structured detectors, proposed on the
   T-214 issue; D-31 allows term entries only). `worker/tests/test_engine_t214.py` holds that.
+- **Four more particulars with no term (T-226, D-47 item 3).** The same stored text quotes no wording for Art. 17(1)(a)
+  and (b) (with Annex II point 4), Art. 19, Art. 17(2)(a) or Art. 14(1) in en, sv, da, fi or de
+  (content/candidates/research/t226-term-groups.md, which quotes each one). So EU.767.SPECIES_AND_USE,
+  PET_FOOD_CONTACT, EMPHASIS_PERCENTAGE and LANGUAGE have no group in `eu-core-terms.yaml`, and none may be added from
+  label convention. Each stays withheld `data_missing`, and its node × domain partial with a gap (D-47).
 
 ## Running the pipeline on staging
 Sessions hold only the dev identity, and staging's secrets are in the GitHub environment `staging` (docs/16), so the
