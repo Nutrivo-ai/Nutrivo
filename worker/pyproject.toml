@@ -37,7 +37,10 @@ packages = ["src/nutrivo_worker"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["milestone(n): the test activates when the repository's .milestone file is >= n"]
+markers = [
+    "milestone(n): the test activates when the repository's .milestone file is >= n",
+    "canonical_render: runs only with NUTRIVO_CANONICAL_RENDER=1, inside the production worker image (BE-26)",
+]
 
 [tool.ruff]
 line-length = 120

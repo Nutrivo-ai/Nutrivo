@@ -72,8 +72,9 @@ jobs:
         run: |
           docker build -q -f worker/Dockerfile -t nutrivo-worker:ci .
           docker run --rm --user root -e NUTRIVO_CANONICAL_RENDER=1 -v "$PWD/worker/tests:/app/worker/tests:ro" \
-            nutrivo-worker:ci sh -c 'uv sync --frozen -q && .venv/bin/python -m pytest -q -rs \
-              -p no:cacheprovider tests/test_report.py -k pinned_bytes' | tee reports/render-canonical.txt
+            -v "$PWD/reports:/reports" nutrivo-worker:ci sh -c 'uv sync --frozen -q && .venv/bin/python -m pytest -q -rs \
+              -p no:cacheprovider --junitxml=/reports/worker-canonical.xml tests/test_report.py -k pinned_bytes' \
+            | tee reports/render-canonical.txt
           grep -q "2 passed" reports/render-canonical.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
