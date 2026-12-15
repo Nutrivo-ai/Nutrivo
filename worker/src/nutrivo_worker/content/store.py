@@ -141,3 +141,41 @@ class PgTermStore:
 
     def insert_model_call(self, row: dict[str, Any]) -> None:
         PgStore(self.conn).insert_model_call(row)
+
+
+class PgDetectorStore:
+    """ref.particular_detectors over DATABASE_URL (service role): inserts candidates only. The table has no status
+    column and the service role cannot write ref.particular_detector_decisions, so a person accepts or rejects each
+    one through app.decide_detector (D-46). The database refuses a row whose two extractions differ."""
+
+    def __init__(self, conn):  # type: ignore[no-untyped-def]
+        self.conn = conn
+
+    @contextlib.contextmanager
+    def locked(self, source_id: str, key: str) -> Iterator[None]:
+        lock = f"ref.particular_detectors:{source_id}:{key}"
+        self.conn.execute("select pg_advisory_lock(hashtextextended(%s, 0))", (lock,))
+        try:
+            yield
+        finally:
+            self.conn.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", (lock,))
+
+    def existing(self, source_id: str, key: str) -> str | None:
+        """A detector already read from this source for the key, in any status."""
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            r = cur.execute("""select id from ref.particular_detectors where source_id = %s and detector_key = %s
+                                order by created_at limit 1""", (source_id, key)).fetchone()
+        return str(r["id"]) if r else None
+
+    def insert(self, key: str, kind: str, params: dict[str, Any], language: str | None, source_id: str,
+               article_ref: str, excerpt: str, extraction_a: dict[str, Any], extraction_b: dict[str, Any]) -> str:
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            r = cur.execute("""insert into ref.particular_detectors (detector_key, kind, params, language, source_id,
+                                 article_ref, excerpt, extraction_a, extraction_b)
+                               values (%s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+                            (key, kind, Jsonb(params), language, source_id, article_ref, excerpt,
+                             Jsonb(extraction_a), Jsonb(extraction_b))).fetchone()
+        return str(r["id"])
+
+    def insert_model_call(self, row: dict[str, Any]) -> None:
+        PgStore(self.conn).insert_model_call(row)

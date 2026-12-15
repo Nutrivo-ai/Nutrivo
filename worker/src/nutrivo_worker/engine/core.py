@@ -38,6 +38,7 @@ DATA_MISSING = "data_missing"
 EVALUATOR_MISSING = "evaluator_missing"
 EVALUATOR_ERROR = "evaluator_error"
 NOT_DETECTED = "not_detected"        # D-46: no accepted detector matched; never failed
+DETECTOR_AMBIGUOUS = "detector_ambiguous"   # #418, 15 Dec 2026: several quantities where one is needed; never passed
 NOT_APPLICABLE = "not_applicable"     # only reported by the fixtures adapter; never written as a finding
 
 # Every shape reads printed panel text today, so a not-assessable panel withholds them all.

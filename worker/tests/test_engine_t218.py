@@ -80,6 +80,49 @@ def test_t218_a_linked_term_still_passes_alongside_a_detector():
     assert res.passed == ["TEST.T218.MP"] and res.findings == []      # a term match is not a detector's evidence
 
 
+# ── A quantity passes only when exactly one is printed (founder answer on #418, 15 Dec 2026, relayed) ──────────────
+def test_D04_must_1_t218_exactly_one_quantity_passes_with_its_text_object():
+    """[D04.must.1] One quantity on the panel: passed, pinned to the text object that prints it."""
+    res = _check(_rule({"detector_keys": ["test_qty"]}), _panel("Synthetic header", "Netto 2,5 zq", "Synthetic"))
+    assert res.passed == ["TEST.T218.MP"]
+    [f] = res.findings
+    assert (f["state"], f["provenance"], f["text_object_id"]) == ("info", "deterministic_rule", "p-sv-t1")
+
+
+@pytest.mark.parametrize("texts", [("Netto 2 zq", "50 zq per dag"),          # a net quantity and a feeding guide
+                                   ("2 zq 500 mzq",),                         # two in one text object
+                                   ("2 zq", "2 zq")])                          # the same quantity printed twice
+def test_D04_must_1_t218_several_quantities_are_withheld_ambiguous_never_passed(texts):
+    """[D04.must.1] No rule, no verdict: two or more quantities cannot tell which is the net quantity."""
+    res = _check(_rule({"detector_keys": ["test_qty"]}), _panel(*texts))
+    assert res.passed == [] and res.withheld == ["TEST.T218.MP"] and res.open_actions == 0
+    [f] = res.findings
+    assert (f["state"], f["provenance"], f["reason_code"]) == ("not_assessed", "not_assessed", "detector_ambiguous")
+    assert res.label_state == "not_assessed"
+
+
+def test_D04_must_1_t218_no_quantity_is_withheld_not_detected():
+    """[D04.must.1] No quantity printed: withheld not_detected, as before."""
+    res = _check(_rule({"detector_keys": ["test_qty"]}), _panel("Synthetic header", "no amount"))
+    assert res.findings[0]["reason_code"] == "not_detected" and res.passed == []
+
+
+def test_t218_a_quantity_split_across_lines_counts_once_and_has_no_pin():
+    res = _check(_rule({"detector_keys": ["test_qty"]}), _panel("Netto 2", "zq"))
+    assert res.passed == ["TEST.T218.MP"] and res.findings[0]["text_object_id"] is None
+
+
+def test_t218_the_count_is_per_panel_and_other_kinds_are_unchanged():
+    a, b = _panel("1 zq", pid="pa"), _panel("2 zq", pid="pb")
+    rule = _rule({"detector_keys": ["test_qty"]}, scope="any_panel")
+    assert _check(rule, a, panels=(a, b)).passed == ["TEST.T218.MP"]   # one on each panel: each panel passes
+    both = _panel("1 zq", "2 zq", pid="pc")
+    amb = _check(rule, both, panels=(both, _panel("none", pid="pd")))
+    assert amb.findings[0]["reason_code"] == "detector_ambiguous"
+    lots = _check(_rule({"detector_keys": ["test_lot"]}), _panel("SYN 1234", "SYN 5678"))
+    assert lots.passed == ["TEST.T218.MP"]                              # the guard is for quantities only
+
+
 # ── Language: a language-bound detector serves only its own panels ─────────────────────────────────────────────────
 def test_K03_must_1_t218_a_language_bound_detector_never_serves_another_language():
     """[K03.must.1] Never translated: the Swedish lot detector does not read a Finnish panel."""
