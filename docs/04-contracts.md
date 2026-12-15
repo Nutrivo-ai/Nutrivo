@@ -20,7 +20,9 @@ results are never mixed in. Pins come from the checked panel's `app.text_objects
 origin, drawn relative to the panel's own `bbox_mm`); a finding is pinned when it carries `text_object_id`. A Not
 assessed finding links to `ref.coverage_gaps` by its `gap_id`. The engine's rule-level withholds (`data_missing`,
 `evaluator_*`, `model_*`) carry no `gap_id` today; the report shows them as Not assessed with "no coverage gap
-recorded" and reports them to Sentry (open on #46).
+recorded" and reports them to Sentry (open on #46). The same exception holds for a language missing from the file on S-NV2-025 (T-307,
+`language_not_in_file`): it is a screen reason, not a stored finding, so it has no `gap_id` and reads Not assessed with
+"no coverage gap recorded" (founder decision, 13 Dec 2026, on #194); it never makes a market Clear or Action needed.
 
 **How the mobile verdict reads contracts 1, 2 and 4 (T-507).** S-MOB-003 (`/products/[product]/nodes/[node]`) takes its
 state from `app.product_nodes.display_state`, rolled up by `app.rollup_state` for a node with children (BE-15), so an
