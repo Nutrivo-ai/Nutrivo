@@ -64,6 +64,18 @@ jobs:
       - run: cd worker && uv sync
       - run: cd worker && uv run python ../fixtures/synth/generate.py --out ../fixtures/synth/out
       - run: cd worker && uv run ruff check . && mkdir -p ../reports && uv run pytest -q -rs --junitxml=../reports/worker.xml
+      # BE-26: report bytes are pinned as the production worker image renders them, the canonical environment the
+      # founders chose on 15 Dec 2026 (#598). Build that image from worker/Dockerfile and run the pinned-bytes test
+      # inside it, adding only the dev group (the frozen lock keeps every production package as deployed). The step
+      # fails unless both templates passed, so the check can never be skipped silently here.
+      - name: Report bytes in the production image (BE-26)
+        run: |
+          docker build -q -f worker/Dockerfile -t nutrivo-worker:ci .
+          docker run --rm --user root -e NUTRIVO_CANONICAL_RENDER=1 -v "$PWD/worker/tests:/app/worker/tests:ro" \
+            -v "$PWD/reports:/reports" nutrivo-worker:ci sh -c 'uv sync --frozen -q && .venv/bin/python -m pytest -q -rs \
+              -p no:cacheprovider --junitxml=/reports/worker-canonical.xml tests/test_report.py -k pinned_bytes' \
+            | tee reports/render-canonical.txt
+          grep -q "2 passed" reports/render-canonical.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "reports-worker-attempt-${{ github.run_attempt }}", path: reports/ }

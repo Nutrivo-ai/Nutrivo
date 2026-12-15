@@ -1085,7 +1085,7 @@ dev = [
 requires-dist = [
     { name = "anthropic", specifier = ">=2.4" },
     { name = "boto3", specifier = ">=1.43" },
-    { name = "fonttools", specifier = ">=4.66" },
+    { name = "fonttools", specifier = ">=4.66,<4.69" },
     { name = "langfuse", specifier = ">=4.17" },
     { name = "lingua-language-detector", specifier = ">=2.2" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3" },
