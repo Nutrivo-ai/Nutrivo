@@ -199,6 +199,10 @@ declare
   sup uuid := gen_random_uuid();
   shr uuid := gen_random_uuid();
   grant_id uuid := gen_random_uuid();
+  deck uuid := gen_random_uuid();
+  deck_read uuid := gen_random_uuid();
+  deck_text uuid := gen_random_uuid();
+  deck_conf uuid := gen_random_uuid();
   sha text := encode(extensions.digest(tag || ':artwork', 'sha256'), 'hex');
 begin
   update app.workspaces set name = tag || ' workspace' where id = ws;
@@ -223,6 +227,18 @@ begin
     values (panel, ws, prod, av, run, 1, 0, '{0,0,105,297}', 'de', 0.99, 'extracted');
   insert into app.text_objects (workspace_id, product_id, panel_id, text, bbox_mm, font_name, font_size_pt, x_height_mm, cap_height_mm, is_ocr, confidence, reading_order)
     values (ws, prod, panel, tag || ' Alleinfuttermittel', '{8,14,97,22}', 'Inter', 12, 2.2, 3.0, false, 1, 1);
+  -- T-308: a copy deck of the artwork, read (one text placed in German) and confirmed by a person.
+  insert into app.copy_decks (id, workspace_id, product_id, artwork_version_id, file_sha256, storage_path, file_name, file_format, uploaded_by)
+    values (deck, ws, prod, av, sha, ws::text || '/' || prod::text || '/' || av::text || '/' || sha || '.pdf', tag || ' deck.pdf', 'pdf', me);
+  insert into app.copy_deck_reads (id, workspace_id, product_id, copy_deck_id, status, text_count, languages, reader_version)
+    values (deck_read, ws, prod, deck, 'read', 1, '{de}', 'tenant-isolation');
+  insert into app.copy_deck_texts (id, workspace_id, product_id, copy_deck_id, read_id, ordinal, text, location, language, section, confidence)
+    values (deck_text, ws, prod, deck, deck_read, 0, tag || ' Zusammensetzung', jsonb_build_object('kind', 'pdf_line', 'page', 1, 'line', 0),
+            'de', 'composition', 0.95);
+  insert into app.copy_deck_confirmations (id, workspace_id, product_id, copy_deck_id, read_id, languages, corrected, confirmed_by)
+    values (deck_conf, ws, prod, deck, deck_read, '{de}', 0, me);
+  insert into app.copy_deck_mappings (workspace_id, product_id, copy_deck_id, confirmation_id, text_id, language, section, corrected)
+    values (ws, prod, deck, deck_conf, deck_text, 'de', 'composition', false);
   insert into app.jobs (id, workspace_id, kind, idempotency_key, status, payload, progress, attempts, requested_by, product_id, node_ids)
     values (job, ws, 'check', 'tenant-isolation:' || tag, 'succeeded',
             jsonb_build_object('product_id', prod, 'artwork_version_id', av, 'ruleset_version', baseline, 'node_ids', jsonb_build_array('EU-DE')),

@@ -68,6 +68,8 @@ const PARAM_TABLE: Record<string, string> = {
   p_membership: "memberships",
   p_invitation: "invitations",
   p_artwork: "artwork_versions",
+  p_artwork_version: "artwork_versions", // app.register_copy_deck (T-308)
+  p_copy_deck: "copy_decks", // app.confirm_copy_deck (T-308)
   p_supplier: "suppliers",
   p_evidence_doc: "supplier_documents",
   p_basis: "classifications",
@@ -182,11 +184,12 @@ test.describe("@local-only tenant isolation sweep", () => {
     aIds = idsOf(A, aRows);
 
     // A's files, at the paths A's records name where a bucket's read policy follows a record (artwork, reports,
-    // documents), under A's prefix elsewhere. Uploaded as the service role, as tests/load/support/seed.ts does.
+    // documents, copy_decks), under A's prefix elsewhere. Uploaded as the service role, as tests/load/support/seed.ts does.
     const recordPath: Record<string, string> = {
       artwork: String(aRows.artwork_versions[0].storage_path),
       reports: String(aRows.reports[0].pdf_path),
       documents: String(aRows.supplier_documents[0].storage_path),
+      copy_decks: String(aRows.copy_decks[0].storage_path),
     };
     const pdf = Buffer.from(`%PDF-1.7\n% tenant isolation ${A.tag}\n%%EOF\n`);
     for (const bucket of buckets()) {
