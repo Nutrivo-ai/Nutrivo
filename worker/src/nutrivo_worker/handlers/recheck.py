@@ -16,7 +16,9 @@ gives missing data (withheld), never a guess.
 A market with no base check, a base check without a panel, or one already on the target ruleset or a later one is
 skipped and named in the progress. All checks of the job are written in one transaction with trigger 'rule_diff' and
 one 'check.completed' audit event: one event per recipe (BE-42). Idempotent: a retry finds the job's checks and
-writes nothing. Model calls go through nutrivo_worker.models only, inside the job's Langfuse trace."""
+writes nothing. Model calls go through nutrivo_worker.models only, inside the job's Langfuse trace, capped per job as in
+a check (#209 Q5, T-227): past MAX_MODEL_CALLS_PER_CHECK_JOB distinct judgements a claim is withheld
+`model_budget_exceeded`."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -25,6 +27,7 @@ from typing import Any
 from .. import models
 from .. import observability as obs
 from ..engine import detectors
+from ..engine.claims import ModelBudget
 from ..engine.core import CheckResult, Coverage, Node, Panel, Rule, coverage_incomplete, evaluate_check, label_state
 from ..engine.store import CheckRow, PgCheckStore
 from ..errors import PermanentJobError
@@ -260,6 +263,7 @@ def run_recheck(job: Job, ctx: JobContext, store: PgRecheckStore, model_client: 
     skipped: dict[str, str] = {}
     evaluated: set[str] = set()
     judgements: dict[Any, Any] = {}
+    budget = ModelBudget()                # the job's model call cap, as in a check (#209 Q5)
     for node_id in sorted(set(node_ids)):
         plan = plan_market(store, product_id, node_id, diff, target_members, target_terms)
         if isinstance(plan, str):
@@ -274,7 +278,7 @@ def run_recheck(job: Job, ctx: JobContext, store: PgRecheckStore, model_client: 
                                        plan.facts, models=model_client, workspace_id=job.workspace_id,
                                        model_store=ctx.store, claim_thresholds=claim_thresholds,
                                        judgement_cache=judgements,
-                                       detectors=target_detectors)
+                                       detectors=target_detectors, model_budget=budget)
                 rows.append(CheckRow(merge(fresh, base, plan.unchanged, plan.coverage), plan.artwork_version_id,
                                      plan.artwork_sha, plan.classification_id))
                 ctx.heartbeat(checks=len(rows))
@@ -293,7 +297,8 @@ def run_recheck(job: Job, ctx: JobContext, store: PgRecheckStore, model_client: 
                 "evaluated_rule_keys": sorted(evaluated), "skipped": skipped}
     ctx.heartbeat(**progress)
     log.info("recheck finished", extra=kv(outcome=outcome, checks=len(rows), evaluated=len(evaluated),
-                                          skipped=len(skipped), ruleset_version=ruleset))
+                                          skipped=len(skipped), ruleset_version=ruleset, model_calls=budget.used,
+                                          model_budget_exceeded=budget.refused))
     return progress
 
 
