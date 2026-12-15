@@ -27,6 +27,15 @@ def task_by_id(p, tid):
     return next((t for t in p["tasks"] if t["id"] == tid), None)
 
 
+ISSUE_TITLE_MAX = 256  # GitHub refuses a longer issue title ("Title is too long", tracker runs of 13 and 14 Dec 2026)
+
+
+def issue_title(task):
+    """'T-123: title', cut to GitHub's limit with an ellipsis; sync-issues keys issues on the id before the colon."""
+    title = f"{task['id']}: {task['title']}"
+    return title if len(title) <= ISSUE_TITLE_MAX else title[:ISSUE_TITLE_MAX - 1].rstrip() + "…"
+
+
 def acceptance_ids(task, acc):
     ids = []
     for wf in task.get("wf", []):
