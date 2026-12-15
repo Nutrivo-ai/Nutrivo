@@ -123,7 +123,7 @@ class KeyRead:
     article_ref: str
     excerpt: str
     printed: bool                   # every printed value is printed as whole words in the units
-    located: bool                   # the excerpt locates a passage of one unit
+    located: bool                   # the excerpt locates a passage of one unit, and that passage prints every value
 
 
 def params_of(kind: str, answer: DetectorAnswer) -> dict[str, Any] | None:
@@ -161,8 +161,14 @@ def verify(kind: str, answer: DetectorAnswer, units: list[str]) -> KeyRead:
     printed = bool(found and ref and params is not None and all(
         any(articles.printed_as_words(line, v) for u in units for line in u.split("\n"))
         for v in _printed_values(params)))
-    located = bool(printed and answer.excerpt.strip() and any(articles.locate(u, answer.excerpt) for u in units))
-    return KeyRead(found, params, ref, answer.excerpt, printed, located)
+    # The excerpt is a locator: what is kept is the passage as the official text prints it (articles.locate), never
+    # the model's copy, and that passage must itself print every value, so the person checks the right lines.
+    passage = None
+    if printed and answer.excerpt.strip():
+        passage = next((p for p in (articles.locate(u, answer.excerpt) for u in units) if p), None)
+    located = bool(passage and params is not None
+                   and all(articles.printed_as_words(passage, v) for v in _printed_values(params)))
+    return KeyRead(found, params, ref, passage or "", printed, located)
 
 
 def decide(first: KeyRead | None, second: KeyRead | None) -> str | None:
@@ -172,7 +178,7 @@ def decide(first: KeyRead | None, second: KeyRead | None) -> str | None:
     if not (first and first.found) or not (second and second.found):
         return "keys_disagree"
     if not first.printed:
-        return "excerpt_not_in_source"
+        return "first_not_verbatim"
     if not second.printed:
         return "second_not_verbatim"
     if first.params != second.params:
@@ -208,7 +214,8 @@ class Result:
 
 # ── the run ─────────────────────────────────────────────────────────────────────────────────────────
 def _inputs(t: DetectorTarget, row: SourceRow, units: dict[str, articles.Unit]) -> dict[str, Any]:
-    return {"detector": {"key": t.key, "kind": t.kind, "named_in": t.candidate_source, "find": t.find},
+    return {"detector": {"key": t.key, "kind": t.kind, "named_in": t.candidate_source, "find": t.find,
+                         "language_bound": t.language_bound},
             "language": row.language or "",
             "units": "\n\n".join(f"[{u.label}]\n{u.text}" for u in units.values())}
 
@@ -261,7 +268,8 @@ def extract_target(t: DetectorTarget, row: SourceRow, reader: SourceReader, stor
         if store is None:
             return Result(**base, status="extracted")  # type: ignore[arg-type]
         assert first.params is not None
-        # The excerpt kept is the one that locates a passage of the units (the first key's when both do).
+        # The excerpt kept is the printed passage a key's excerpt located (the first key's when both do). The two keys'
+        # article references are not compared: the kept one is shown to the accepting person beside the excerpt.
         keep = first if first.located else second
         detector_id = store.insert(t.key, t.kind, first.params, row.language if t.language_bound else None, row.id,
                                    keep.article_ref, keep.excerpt, rec_a, rec_b)

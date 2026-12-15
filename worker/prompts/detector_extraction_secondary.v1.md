@@ -14,7 +14,8 @@ Read the data blocks:
 - `language`: the language the units are written in.
 
 Answer by `kind`:
-- `quantity_with_unit`: in `values`, every unit the text states for the quantity, exactly as printed; `segments` empty.
+- `quantity_with_unit`: in `values`, every unit the text states for the quantity, exactly as printed; when
+  `detector.language_bound` is false, unit symbols only, never unit names; `segments` empty.
 - `presence_of_code`: in `values`, every word or abbreviation the text prints to introduce the code, exactly as
   printed; `segments` empty.
 - `identifier_pattern`: in `segments`, the stated format in order. A `literal` carries the printed characters in

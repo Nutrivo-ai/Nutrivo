@@ -106,7 +106,9 @@ def test_K01_main_t218_two_agreeing_keys_write_a_candidate_detector(tmp_path):
     (ans(["mass"]), ans(["mass", "volume"]), "keys_disagree"),
     (ans(["mass"]), ans(found=False), "keys_disagree"),
     (ans(found=False), ans(found=False), "not_found"),
-    (ans(["kilogram"]), ans(["kilogram"]), "excerpt_not_in_source"),       # not printed in the stored units
+    (ans(["kilogram"]), ans(["kilogram"]), "first_not_verbatim"),          # not printed in the stored units
+    (ans(["mass"], excerpt="the batch or lot reference number;"),           # located, but it does not print the value
+     ans(["mass"], excerpt="the batch or lot reference number;"), "excerpt_not_in_source"),
     (ans(["mass"]), ans(["mas"]), "second_not_verbatim"),                   # not printed as whole words
     (ans(["mass"], excerpt="a passage the act never prints"), ans(["mass"], excerpt="nor this one"),
      "excerpt_not_in_source"),
@@ -149,7 +151,17 @@ def test_t218_identifier_segments_agree_and_their_literals_are_printed(tmp_path)
     m2, _ = models(tmp_path, ans(segments=bad, ref="Art. 15(c)", excerpt=line),
                    ans(segments=bad, ref="Art. 15(c)", excerpt=line), key=IDENT.key)
     [r2] = detectors.run([IDENT], Reader(), Store(), m2)
-    assert (r2.status, r2.reason) == ("withheld", "excerpt_not_in_source")
+    assert (r2.status, r2.reason) == ("withheld", "first_not_verbatim")
+
+
+def test_t218_the_stored_excerpt_is_the_printed_passage_never_the_models_copy(tmp_path):
+    copied = "the type of feed: 'feed material', 'complete feed'"            # straight quotes, as models write
+    m, _ = models(tmp_path, ans(["feed material"], ref="Art. 15(a)", excerpt=copied),
+                  ans(["feed material"], ref="Art. 15(a)", excerpt=copied), key=LOT.key)
+    store = Store()
+    [r] = detectors.run([LOT], Reader(), store, m)
+    assert r.status == "stored"
+    assert store.rows[("src-en", "test_lot")]["excerpt"] == "the type of feed: ‘feed material’, ‘complete feed’"
 
 
 def test_t218_idempotent_and_dry_run(tmp_path):

@@ -13,8 +13,9 @@ The data blocks give you:
 - `units`: the articles and annexes of the stored official text, each headed by its label in square brackets.
 
 What to return depends on `kind`:
-- `quantity_with_unit`: `values` lists each unit the text states for the quantity, exactly as printed (its symbol or
-  name, whichever the text prints). `segments` is empty.
+- `quantity_with_unit`: `values` lists each unit the text states for the quantity, exactly as printed. When
+  `detector.language_bound` is false, return unit symbols only, never unit names: a name is a word of the text's
+  language. `segments` is empty.
 - `presence_of_code`: `values` lists each word or abbreviation the text prints to introduce the code, exactly as
   printed. `segments` is empty.
 - `identifier_pattern`: `segments` gives the format the text states, in order: `literal` for characters printed as
