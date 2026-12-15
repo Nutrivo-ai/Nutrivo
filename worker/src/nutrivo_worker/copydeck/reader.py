@@ -3,7 +3,8 @@
 - **The bytes decide the format**, never the name or the MIME type the browser sent: a PDF by its header, a .docx or
   .xlsx by the parts inside the zip. A legacy .doc or .xls is `unsupported_format`; an encrypted Office file (a
   compound file holding an EncryptedPackage) or a password-protected PDF is `encrypted`.
-- **All or nothing (Q4 on #584).** A file over 25 MiB (or expanding past MAX_UNZIPPED_BYTES) is `too_large`, one
+- **All or nothing (Q4 on #584).** A file over 25 MiB (or expanding past MAX_UNZIPPED_BYTES, or a workbook spanning
+  more than MAX_SHEET_CELLS cells, or holding a text over MAX_TEXT_CHARS) is `too_large`, one
   with more than 2,000 texts is `too_many_texts`, one with none is `no_text`, one that cannot be parsed is `corrupt`.
   A failure is a ReadFailure with its code; no text of a failed read is kept.
 - **Texts.** Each non-empty paragraph, table cell (a merged cell once), content control, text box and nested table
@@ -27,7 +28,8 @@ READER_VERSION = "copydeck.r1"
 MAX_BYTES = 25 * 1024 * 1024
 MAX_UNZIPPED_BYTES = 200 * 1024 * 1024
 MAX_TEXTS = 2000
-MAX_TEXT_CHARS = 20000          # app.copy_deck_texts.text
+MAX_TEXT_CHARS = 20000          # app.copy_deck_texts.text: a longer text fails the read (too_large), never cut
+MAX_SHEET_CELLS = 1_000_000     # cells a workbook may span (empty ones included): a sparse sheet is bounded too
 MAX_CONTEXT_CHARS = 120
 
 READ_FAILURES = ("unsupported_format", "too_large", "encrypted", "no_text", "corrupt", "too_many_texts")
@@ -106,7 +108,9 @@ class _Collector:
             return
         if len(self.texts) >= MAX_TEXTS:
             raise ReadFailure("too_many_texts")
-        self.texts.append(DeckText(len(self.texts), s[:MAX_TEXT_CHARS],
+        if len(s) > MAX_TEXT_CHARS:           # never read in part: a cut text would read as "changed" later (T-309)
+            raise ReadFailure("too_large")
+        self.texts.append(DeckText(len(self.texts), s,
                                    {k: v for k, v in location.items() if v is not None}))
 
 
@@ -225,12 +229,20 @@ def _xlsx(data: bytes) -> list[DeckText]:
     except Exception:  # noqa: BLE001 - a parser error of any type means the file cannot be read
         raise ReadFailure("corrupt") from None
     out = _Collector()
+    cells = 0
     try:
         for ws in wb.worksheets:
+            # A sheet's declared extent counts empty cells too: one cell at A1 and one at XFD1048576 span 17 billion,
+            # which iterating would never finish. Over the bound the read fails at once, as too_large.
+            if (ws.max_row or 0) * (ws.max_column or 0) > MAX_SHEET_CELLS - cells:
+                raise ReadFailure("too_large")
             headers: list[str | None] = []
             header_row = 0
             for r, row in enumerate(ws.iter_rows(values_only=True), start=1):
                 values = list(row)
+                cells += max(len(values), 1)  # the bound holds even when the declared extent is missing or wrong
+                if cells > MAX_SHEET_CELLS:
+                    raise ReadFailure("too_large")
                 if not headers and any(clean(v) for v in values):
                     headers = [_short(v) for v in values]
                     header_row = r

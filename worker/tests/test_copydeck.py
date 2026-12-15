@@ -222,3 +222,27 @@ def test_T308_docx_content_controls_text_boxes_and_nested_tables_are_read_never_
     assert box.location["kind"] == "text_box"
     nested = next(t for t in texts if t.text == "Nested cell")
     assert nested.location["kind"] == "table_cell" and nested.location["table"] == 1
+
+
+def test_T308_a_sparse_workbook_is_bounded_not_walked_cell_by_cell():
+    """[T-308] A workbook whose extent spans more cells than the bound (one cell at A1, one at XFD1048576) fails at
+    once as too_large: the read stays bounded (docs/18) and is never partial."""
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws["A1"] = "Saumon"
+    ws["XFD1048576"] = "far away"
+    buf = io.BytesIO()
+    wb.save(buf)
+    assert len(buf.getvalue()) < 64 * 1024
+    assert failure(buf.getvalue()) == "too_large"
+
+
+def test_T308_a_text_too_long_to_store_fails_the_read_never_cut():
+    """[T-308] Q4, never in part: a text over 20,000 characters is not cut (a cut text would later read as changed);
+    the read fails as too_large."""
+    assert reader.MAX_TEXT_CHARS == 20000
+    assert failure(xlsx_bytes({**DECK, "rows": [{"field": "Feeding", "fr": "x" * 20001, "de": "kurz"}]})) == "too_large"
+    _, texts = read_deck(xlsx_bytes({**DECK, "rows": [{"field": "Feeding", "fr": "x" * 20000, "de": "kurz"}]}))
+    assert any(len(t.text) == 20000 for t in texts)
