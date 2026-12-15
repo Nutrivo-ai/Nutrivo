@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(47);
+select plan(48);
 set local client_min_messages = warning;
 
 -- ─── People, sources, candidates ────────────────────────────────────────────────────────────────
@@ -75,6 +75,9 @@ select throws_ok($$select pg_temp.detector(gen_random_uuid(), 'test_t218_id', 'i
 select throws_ok($$select pg_temp.detector(gen_random_uuid(), 'test_t218_id', 'identifier_pattern',
                     '{"segments":[{"digits":[1,99999999999]}]}', null)$$,
                  '22023', null, '[T-218] an oversized segment length is refused as params, never a cast error');
+select throws_ok($$select pg_temp.detector(gen_random_uuid(), 'test_t218_id', 'identifier_pattern',
+                    '{"segments":[{"digits":[2.0,3]}]}', null)$$,
+                 '22023', null, '[T-218] a segment length written as a decimal is refused, as the engine refuses it');
 select throws_ok($$select pg_temp.detector(gen_random_uuid(), 'test_t218_qty', 'quantity_with_unit',
                     '{"units":["sq"]}', null, '60000000-0000-4000-8218-0000000000a2')$$,
                  '22023', 'D-46: a detector comes only from a stored official text',
