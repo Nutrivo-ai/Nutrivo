@@ -370,7 +370,7 @@ on conflict (kind) do nothing;
 -- ─── 6 · app.register_copy_deck ─────────────────────────────────────────────────────────────────────────────────
 -- An editor of the product registers the file the browser stored at <ws>/<product>/<artwork_version>/<sha256>.<ext>
 -- in the copy_decks bucket, with the extension of the declared MIME type (docx, xlsx, pdf; 22023 otherwise). The same
--- file as the current deck returns it (unless its read failed); any other file becomes the current deck, superseding the previous one, and
+-- file as the current deck returns it (unless its read or its job failed); any other file becomes the current deck, superseding the previous one, and
 -- queues its read (job copy_deck, ids only). Returns the deck id.
 create function app.register_copy_deck(p_artwork_version uuid, p_storage_path text, p_sha256 text,
                                        p_file_name text default null, p_mime text default null)
@@ -408,9 +408,14 @@ begin
   select c.* into v_current from app.copy_decks c
   where c.artwork_version_id = v_av.id
     and not exists (select 1 from app.copy_decks n where n.supersedes = c.id);
-  -- The same file is the same deck, unless its read failed: then uploading it again reads it again, as a new deck.
+  -- The same file is the same deck, unless it can no longer be read: its read failed, or its job failed with no read
+  -- (the file was missing from storage or did not match its hash). Then uploading it again reads it again, as a new
+  -- deck, so no upload is ever stuck (docs/18).
   if v_current.id is not null and v_current.file_sha256 = p_sha256
-     and not exists (select 1 from app.copy_deck_reads r where r.copy_deck_id = v_current.id and r.status = 'failed') then
+     and not exists (select 1 from app.copy_deck_reads r where r.copy_deck_id = v_current.id and r.status = 'failed')
+     and not (not exists (select 1 from app.copy_deck_reads r where r.copy_deck_id = v_current.id)
+              and exists (select 1 from app.jobs j where j.idempotency_key = 'copy_deck:' || v_current.id::text
+                            and j.status = 'failed')) then
     return v_current.id;
   end if;
 

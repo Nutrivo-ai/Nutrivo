@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(73);
+select plan(74);
 set local client_min_messages = warning;
 
 -- ─── A: Alice (admin), Carl (editor), Vera (viewer), Sid (editor scoped to family A2). B: Bob (admin). ──────────────
@@ -394,6 +394,26 @@ select throws_ok($$insert into app.copy_deck_mappings (workspace_id, product_id,
                    select m.workspace_id, m.product_id, m.copy_deck_id, m.confirmation_id, m.text_id, 'fr', null, true
                    from app.copy_deck_mappings m limit 1$$,
                  '23514', null, '[T-308] a confirmed mapping row is placed in a language and a section, or neither');
+
+-- A deck whose job failed before any read (its file missing or altered): the same file again is a new deck, read again.
+set local role authenticated;
+select pg_temp.as_user('00000000-0000-4000-8308-0000000000c1');
+insert into t values ('deck5', to_jsonb(app.register_copy_deck('50000000-0000-4000-8308-00000000000a',
+                        pg_temp.path(repeat('5', 64), 'xlsx'), repeat('5', 64), 'Deck.xlsx',
+                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')));
+reset role;
+update app.jobs set status = 'failed', last_error = 'PermanentJobError: copy deck: the file is missing from storage'
+where idempotency_key = 'copy_deck:' || pg_temp.id('deck5');
+set local role authenticated;
+select pg_temp.as_user('00000000-0000-4000-8308-0000000000c1');
+insert into t values ('deck5b', to_jsonb(app.register_copy_deck('50000000-0000-4000-8308-00000000000a',
+                        pg_temp.path(repeat('5', 64), 'xlsx'), repeat('5', 64), 'Deck.xlsx',
+                        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')));
+select ok(pg_temp.id('deck5b') <> pg_temp.id('deck5')
+          and (select supersedes from app.copy_decks where id = pg_temp.id('deck5b')) = pg_temp.id('deck5')
+          and (select count(*) from app.jobs where idempotency_key = 'copy_deck:' || pg_temp.id('deck5b')) = 1,
+          '[T-308] a deck whose job failed before any read is never stuck: the same file again is read again');
+reset role;
 
 -- ─── Storage ──────────────────────────────────────────────────────────────────────────────────────────────────────
 select ok(to_regclass('storage.buckets') is null

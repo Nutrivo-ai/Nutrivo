@@ -6,7 +6,8 @@
 - **All or nothing (Q4 on #584).** A file over 25 MiB (or expanding past MAX_UNZIPPED_BYTES) is `too_large`, one
   with more than 2,000 texts is `too_many_texts`, one with none is `no_text`, one that cannot be parsed is `corrupt`.
   A failure is a ReadFailure with its code; no text of a failed read is kept.
-- **Texts.** Each non-empty paragraph and table cell of a .docx (a merged cell once), each non-empty cell of every
+- **Texts.** Each non-empty paragraph, table cell (a merged cell once), content control, text box and nested table
+  cell of a .docx body (headers, footers and comments are not the deck), each non-empty cell of every
   sheet of an .xlsx (cached values, never formulas), and each non-empty line of a PDF's text layer (no OCR in 1.0:
   a scan has no text). Text is NFC with runs of whitespace collapsed.
 - **Location** says where the text is (paragraph, table cell, sheet cell, page line) and, for tables and sheets, the
@@ -109,37 +110,109 @@ class _Collector:
                                    {k: v for k, v in location.items() if v is not None}))
 
 
+_W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+_MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+_WRAPPERS = (_W + "sdt", _W + "sdtContent", _W + "customXml", _W + "smartTag", _W + "ins")
+_TEXT: dict[str, str | None] = {_W + "t": None, _W + "tab": " ", _W + "br": " ", _W + "cr": " ", _W + "noBreakHyphen": "-"}
+
+
+def _within(el: Any, stop: Any, tags: tuple[str, ...]) -> bool:
+    """Whether `el` sits inside one of `tags` below `stop`."""
+    for a in el.iterancestors():
+        if a is stop:
+            return False
+        if a.tag in tags:
+            return True
+    return False
+
+
+def _paragraph_text(p: Any) -> str:
+    """A paragraph's own text: its runs (inline content controls, hyperlinks and fields included), never the text
+    boxes anchored in it, which are texts of their own."""
+    parts: list[str] = []
+    for el in p.iter(*_TEXT):
+        if _within(el, p, (_W + "txbxContent", _MC_FALLBACK)):
+            continue
+        fixed = _TEXT[el.tag]
+        parts.append(fixed if fixed is not None else (el.text or ""))
+    return "".join(parts)
+
+
+def _text_boxes(p: Any) -> list[Any]:
+    """The text boxes anchored in a paragraph, once each: Word stores a text box twice (mc:Choice and an mc:Fallback
+    copy), so the fallback copy is skipped; a box inside a box is reached from its own box."""
+    return [b for b in p.iter(_W + "txbxContent")
+            if not _within(b, p, (_MC_FALLBACK, _W + "txbxContent"))]
+
+
+def _children(el: Any, tag: str) -> list[Any]:
+    """Direct children with `tag`, looking through content controls and other wrappers (a row or cell may be one)."""
+    out = []
+    for child in el:
+        if child.tag == tag:
+            out.append(child)
+        elif child.tag in _WRAPPERS:
+            out.extend(_children(child, tag))
+    return out
+
+
+class _DocxWalker:
+    """Every text of a .docx body in document order (Q4: never in part): paragraphs, table cells (a merged cell once:
+    a vertically merged continuation cell is empty), block content controls, text boxes and tables nested in cells."""
+
+    def __init__(self, out: _Collector):
+        self.out = out
+        self.paragraph = 0
+        self.box = 0
+        self.table = 0
+
+    def block(self, el: Any, where: dict[str, Any]) -> None:
+        for child in el:
+            if child.tag == _W + "p":
+                kind = where.get("kind", "paragraph")
+                index = self.box if kind == "text_box" else self.paragraph
+                self.out.add(_paragraph_text(child), {**where, "kind": kind, "index": index})
+                if kind == "text_box":
+                    self.box += 1
+                else:
+                    self.paragraph += 1
+                self.boxes(child)
+            elif child.tag == _W + "tbl":
+                self.tbl(child)
+            elif child.tag in _WRAPPERS:
+                self.block(child, where)
+
+    def boxes(self, p: Any) -> None:
+        for box in _text_boxes(p):
+            self.block(box, {"kind": "text_box"})
+
+    def tbl(self, tbl: Any) -> None:
+        table = self.table
+        self.table += 1
+        rows = [_children(tr, _W + "tc") for tr in _children(tbl, _W + "tr")]
+        own = [[" ".join(_paragraph_text(p) for p in _children(tc, _W + "p")) for tc in cells] for cells in rows]
+        headers = [_short(t) for t in own[0]] if own else []
+        for r, cells in enumerate(rows):
+            row_label = _short(own[r][0]) if own[r] else None
+            for c, tc in enumerate(cells):
+                self.out.add(own[r][c], {"kind": "table_cell", "table": table, "row": r, "column": c,
+                                         "column_header": headers[c] if r and c < len(headers) else None,
+                                         "row_label": row_label if c else None})
+                for p in _children(tc, _W + "p"):      # the cell's paragraphs, content controls included, are its text
+                    self.boxes(p)
+                for nested in _children(tc, _W + "tbl"):
+                    self.tbl(nested)
+
+
 def _docx(data: bytes) -> list[DeckText]:
     import docx
-    from docx.table import Table
-    from docx.text.paragraph import Paragraph
 
     try:
         document = docx.Document(io.BytesIO(data))
     except Exception:  # noqa: BLE001 - python-docx raises many types for a damaged package; all mean corrupt
         raise ReadFailure("corrupt") from None
     out = _Collector()
-    paragraph = table_no = 0
-    for el in document.element.body.iterchildren():
-        tag = el.tag.rsplit("}", 1)[-1]
-        if tag == "p":
-            out.add(Paragraph(el, document).text, {"kind": "paragraph", "index": paragraph})
-            paragraph += 1
-        elif tag == "tbl":
-            table = Table(el, document)
-            rows = [row.cells for row in table.rows]
-            headers = [_short(c.text) for c in rows[0]] if rows else []
-            seen: set[int] = set()
-            for r, cells in enumerate(rows):
-                row_label = _short(cells[0].text) if cells else None
-                for c, cell in enumerate(cells):
-                    if id(cell._tc) in seen:        # a merged cell repeats in every grid position it spans
-                        continue
-                    seen.add(id(cell._tc))
-                    out.add(cell.text, {"kind": "table_cell", "table": table_no, "row": r, "column": c,
-                                        "column_header": headers[c] if r and c < len(headers) else None,
-                                        "row_label": row_label if c else None})
-            table_no += 1
+    _DocxWalker(out).block(document.element.body, {"kind": "paragraph"})
     return out.texts
 
 

@@ -104,7 +104,7 @@ def run(c, deck, data):
                     (f"copy_deck:{deck}",)).fetchone()
     job = Job(str(row["id"]), row["kind"], str(row["workspace_id"]), row["payload"], row["attempts"])
     read = h.run_copy_deck(job, JobContext(job, PgStore(c), S), h.PgCopyDeckStore(c), lambda b, p: data,
-                           call_store=c)
+                           call_store=PgStore(c))
     c.execute("set constraints all immediate")      # the read's counts, checked now instead of at commit
     c.execute("set constraints all deferred")
     return read

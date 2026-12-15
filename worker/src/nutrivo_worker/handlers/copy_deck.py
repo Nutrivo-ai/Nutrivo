@@ -138,21 +138,16 @@ def run_copy_deck(job: Job, ctx: JobContext, store: CopyDeckStore, fetch: Any, c
 
 
 class _CaptureCallIds:
-    """Writes each app.model_calls row and keeps its id for app.copy_deck_reads.model_call_ids."""
+    """Writes each app.model_calls row through the job store (PgStore.insert_model_call) and keeps its id for
+    app.copy_deck_reads.model_call_ids."""
 
-    def __init__(self, conn: Any, ids: list[str]):
-        self.conn, self.ids = conn, ids
+    def __init__(self, store: Any, ids: list[str]):
+        self.store, self.ids = store, ids
 
     def insert_model_call(self, row: dict[str, Any]) -> str:
-        r = self.conn.execute(
-            """insert into app.model_calls (workspace_id, purpose, provider, model_id, prompt_version, input_hash,
-                                            output, input_tokens, output_tokens, cost_eur, latency_ms)
-               values (%(workspace_id)s, %(purpose)s, %(provider)s, %(model_id)s, %(prompt_version)s,
-                       %(input_hash)s, %(output)s, %(input_tokens)s, %(output_tokens)s, %(cost_eur)s,
-                       %(latency_ms)s) returning id""",
-            {**row, "output": Jsonb(row.get("output"))}).fetchone()
-        self.ids.append(str(r["id"]))
-        return str(r["id"])
+        call_id = str(self.store.insert_model_call(row))
+        self.ids.append(call_id)
+        return call_id
 
 
 class PgCopyDeckStore:
@@ -219,4 +214,4 @@ def copy_deck(job: Job, ctx: JobContext) -> None:
     if conn is None:
         raise PermanentJobError("the copy_deck handler needs the Postgres store")
     storage = StorageClient(*ctx.settings.require_storage())
-    run_copy_deck(job, ctx, PgCopyDeckStore(conn), storage.get, call_store=conn)
+    run_copy_deck(job, ctx, PgCopyDeckStore(conn), storage.get, call_store=ctx.store)

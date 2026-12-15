@@ -171,3 +171,54 @@ def test_T308_the_prompt_is_the_purpose_s_and_names_every_section():
     p = load_prompt("copy_deck_mapping", "v1", PROMPTS)
     assert PURPOSES["copy_deck_mapping"] == p.header["model class"] == "judgement"
     assert all(f"- {s}:" in p.system for s in SECTIONS)
+
+
+def _docx_with_every_structure() -> bytes:
+    """A .docx holding what copy-deck templates use besides plain paragraphs and tables: a block content control, a text
+    box (stored by Word twice, as mc:Choice and an mc:Fallback copy), a content control and a table nested in a cell,
+    and a vertically merged cell."""
+    import docx
+    from docx.oxml import parse_xml
+    from docx.oxml.ns import nsdecls
+
+    d = docx.Document()
+    d.add_paragraph("Intro")
+    body = d.element.body
+    sect = body[-1]                                   # w:sectPr stays last
+    sect.addprevious(parse_xml(
+        f'<w:sdt {nsdecls("w")}><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>Controlled text</w:t></w:r></w:p>'
+        f'</w:sdtContent></w:sdt>'))
+    sect.addprevious(parse_xml(
+        f'<w:p {nsdecls("w")} xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"'
+        f' xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"'
+        f' xmlns:v="urn:schemas-microsoft-com:vml"><w:r><w:t>Anchor</w:t></w:r><w:r><mc:AlternateContent>'
+        f'<mc:Choice Requires="wps"><w:drawing><wps:txbx><w:txbxContent><w:p><w:r><w:t>Boxed text</w:t></w:r></w:p>'
+        f'</w:txbxContent></wps:txbx></w:drawing></mc:Choice>'
+        f'<mc:Fallback><w:pict><v:textbox><w:txbxContent><w:p><w:r><w:t>Boxed text</w:t></w:r></w:p></w:txbxContent>'
+        f'</v:textbox></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>'))
+    table = d.add_table(rows=3, cols=2)
+    table.cell(0, 0).text, table.cell(0, 1).text = "Field", "FR"
+    table.cell(1, 0).merge(table.cell(2, 0)).text = "Merged label"
+    table.cell(1, 1).text = "Saumon"
+    inner = table.cell(2, 1)._tc
+    inner.append(parse_xml(f'<w:sdt {nsdecls("w")}><w:sdtContent><w:p><w:r><w:t>Riz</w:t></w:r></w:p></w:sdtContent>'
+                           f'</w:sdt>'))
+    nested = table.cell(2, 1).add_table(rows=1, cols=1)
+    nested.cell(0, 0).text = "Nested cell"
+    buf = io.BytesIO()
+    d.save(buf)
+    return buf.getvalue()
+
+
+def test_T308_docx_content_controls_text_boxes_and_nested_tables_are_read_never_skipped():
+    """[T-308] Q4, never in part: block and cell content controls, text boxes and nested tables are read, each once
+    (a text box is not read twice from its fallback copy, a merged cell not once per row)."""
+    _, texts = read_deck(_docx_with_every_structure())
+    got = [t.text for t in texts]
+    for text in ("Intro", "Controlled text", "Anchor", "Boxed text", "Merged label", "Saumon", "Nested cell"):
+        assert got.count(text) == 1, (text, got)
+    assert any("Riz" in t for t in got) and sum("Riz" in t for t in got) == 1
+    box = next(t for t in texts if t.text == "Boxed text")
+    assert box.location["kind"] == "text_box"
+    nested = next(t for t in texts if t.text == "Nested cell")
+    assert nested.location["kind"] == "table_cell" and nested.location["table"] == 1
