@@ -6,6 +6,7 @@ import io
 import json
 import subprocess
 import sys
+import time
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -199,6 +200,25 @@ def test_I01_must_1_same_model_renders_to_the_same_bytes_in_a_fresh_process(tmp_
                           timeout=120, check=True)
     assert out.read_bytes() == first
     assert proc.stdout.strip() == __import__("hashlib").sha256(first).hexdigest()
+
+
+# sha256 of fixture_model() rendered by each released template, with fontTools, WeasyPrint and pydyf as uv.lock pins
+# them (#574). A dependency bump that changes these bytes would stop issued references re-rendering to their stored
+# PDF: it must not merge by updating the hashes. Version the renderer instead and keep these passing (BE-26).
+GOLDEN_SHA256 = {
+    "label_report.v1": "d236ec3fa0c88d0d4fe18f1fb1d0e207acd27e2ed0e9c999e21c91e66864cea5",
+    "label_report.v2": "0967e84bba47e57bd75f5132ca7a8d675b2c95925dfca151593e7084377939a0",
+}
+
+
+@pytest.mark.parametrize("template", sorted(GOLDEN_SHA256))
+def test_I01_must_1_released_templates_render_to_their_pinned_bytes(template, monkeypatch):
+    """[I01.must.1] Each released template still renders the fixture to the bytes pinned above, so a fontTools,
+    WeasyPrint or pydyf upgrade that changes report bytes fails CI instead of relying on review (BE-26, #574)."""
+    monkeypatch.setattr(time, "time", lambda: 1_830_000_000.0)   # as in the fresh-process test: no clock in the bytes
+    doc = fixture_model()
+    doc["template"] = template
+    assert __import__("hashlib").sha256(r.render(doc)).hexdigest() == GOLDEN_SHA256[template]
 
 
 def test_I01_must_1_a_different_reference_gives_a_different_document():
