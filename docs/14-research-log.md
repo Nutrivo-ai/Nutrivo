@@ -88,7 +88,9 @@ from the Publications Office (the EUR-Lex back end): its SPARQL endpoint publica
 the consolidated texts at publications.europa.eu/resource/celex/{id}. Reader links:
 eur-lex.europa.eu/legal-content/EN/ALL/?uri=CELEX:{celex}. A cross-check on the EUR-Lex pages themselves is still to do.
 
-T-201 (23 Oct 2026, own run of `nutrivo sources fetch --dry-run`) confirms every row below and fetched all 40 texts.
+T-201 (23 Oct 2026, own run of `nutrivo sources fetch --dry-run`) confirms every row below except 31980L0181 and fetched
+all 40 texts. The 31980L0181 row (D-46, 15 Dec 2026) is confirmed from the CELLAR record only; its texts follow with
+the next `nutrivo sources fetch`.
 The run covered 8 acts × EN, SV, DA, FI and DE, and each text passed the language check. The challenge is AWS WAF:
 HTTP 202 with an empty body and `x-amzn-waf-action: challenge`. The fetcher fails it as `source_blocked` and does not
 try to pass it. CELLAR needs no key. The text is negotiated with `Accept: application/xhtml+xml` and an ISO 639-2
@@ -105,6 +107,7 @@ manifestation. A version that does not exist answers 404. Recorded responses: wo
 | 31976L0211 | Yes; official wording "certain prepackaged products" | 01976L0211-20190726 |
 | 32020R0354 | Yes (amended by 2024/2899 and 2025/639) | 02020R0354-20250422 |
 | 32005R0183 | Yes | 02005R0183-20220128 |
+| 31980L0181 | Yes; "Council Directive 80/181/EEC of 20 December 1979 on the approximation of the laws of the Member States relating to units of measurement and on the repeal of Directive 71/354/EEC" (CELLAR SPARQL, 15 Dec 2026, D-46); the act's own CELEX holds no XHTML manifestation, so its consolidated text is fetched | 01980L0181-20200613 |
 
 EU Register of Feed Additives: since 5 April 2023 the PDF register has been replaced by an online database in the
 Food and Feed Information Portal (ec.europa.eu/food/food-feed-portal/screen/feed-additives/search, with a "latest

@@ -1,5 +1,6 @@
 # Acts to fetch, store (sha256) and extract from first. CELEX numbers were written on 8 Oct 2026 without web access
-# and confirmed on 21 Oct 2026 with their latest consolidated versions (docs/14 §6).
+# and confirmed on 21 Oct 2026 with their latest consolidated versions; a row added later states its own confirmation
+# (docs/14 §6).
 # EUR-Lex URL pattern: https://eur-lex.europa.eu/legal-content/{LANG}/TXT/?uri=CELEX:{celex}
 languages: [en, sv, da, fi, de]
 licence: eu_reuse
@@ -27,7 +28,15 @@ acts:
     why: Dietetic feed classification (PARNUT status)
   - celex: 32005R0183
     title: Regulation (EC) No 183/2005 laying down requirements for feed hygiene
-    why: Establishment registration and approval (registration domain)
+    why: Establishment registration and approval (registration domain); its annexes are the source of identifier formats for
+      structured detectors (D-46)
+  - celex: 31980L0181
+    title: >-
+      Council Directive 80/181/EEC of 20 December 1979 on the approximation of the laws of the Member States relating to
+      units of measurement and on the repeal of Directive 71/354/EEC
+    why: >-
+      Units of mass and volume for the net-quantity structured detector (D-46, T-218). CELEX and title taken from the
+      CELLAR record on 15 Dec 2026 (latest consolidation 01980L0181-20200613), not from memory
 registers:
   - title: European Union Register of Feed Additives (online database in the Food and Feed Information Portal)
     url: https://ec.europa.eu/food/food-feed-portal/screen/feed-additives/search
