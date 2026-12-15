@@ -8,7 +8,8 @@ Every item ends in one of three results:
   withheld  nothing judged it, with a reason code (no rule, no verdict)
 
 Evaluators come from EVALUATORS, keyed by rule shape; the rules engine registers them when nutrivo_worker.engine is
-imported (T-403: mandatory_particular and prescribed_wording). A shape without one is
+imported (T-403: mandatory_particular and prescribed_wording; T-227: claim_judgement on recorded cassettes, #209 Q4).
+A shape without one, or an evaluator that raises EvaluatorUnavailable (a claim fixture with no cassette), is
 withheld with `evaluator_missing`, never passed, and a runner-level withhold never counts as a match even when the
 fixture expects `withheld`. Labels need extraction and the engine, so until LABEL_EVALUATOR is set they are withheld
 with `engine_unavailable`. The run passes only when every item matched and at least one rule fixture ran.
@@ -55,6 +56,15 @@ FIXTURE_INVALID = "fixture_invalid"         # a fixture file or row the runner c
 EVALUATOR_ERROR = "evaluator_error"         # an evaluator raised: withheld, never passed
 FIXTURE_REASON_MISSING = "fixture_reason_missing"   # a withheld fixture that names no reason proves nothing (#38)
 NOT_APPLICABLE = "not_applicable"           # the engine's reason when a rule does not apply to the input
+
+
+class EvaluatorUnavailable(Exception):
+    """An evaluator cannot judge this fixture's input at all (a claim_judgement fixture with no recorded judgement,
+    #209 Q4): a runner-level withhold with its reason, which never counts as a match."""
+
+    def __init__(self, reason: str = EVALUATOR_MISSING):
+        super().__init__(reason)
+        self.reason = reason
 
 
 class UnknownRuleset(SafeError):
@@ -315,6 +325,10 @@ def run_rule_fixtures(store: FixtureStore, ruleset_version: str,
             continue
         try:
             actual = evaluator(f)
+        except EvaluatorUnavailable as exc:
+            results.append(ItemResult("rule_fixture", f.name, None, lang, "withheld", expected, None, exc.reason,
+                                      f.rule_key, f.version))
+            continue
         except Exception as exc:  # noqa: BLE001  an evaluator fault is a withhold with a reason, never a pass
             sentry_sdk.capture_exception(exc)
             results.append(ItemResult("rule_fixture", f.name, None, lang, "withheld", expected, None,
