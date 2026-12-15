@@ -118,6 +118,29 @@ def find(panel: Panel, detectors: list[Detector]) -> tuple[bool, TextLine | None
     return any(p.search(joined) for p in patterns), None
 
 
+def match(panel: Panel, d: Detector) -> tuple[str, TextLine | None]:
+    """One detector on one panel: ("one", line), ("several", None) or ("none", None).
+
+    quantity_with_unit (founder answer on #418, 15 Dec 2026, relayed by the coordinator session): a panel matches only
+    when exactly one mass or volume quantity (a number with an accepted unit) is printed on it; two or more are
+    ambiguous (the engine withholds them `detector_ambiguous`), never passed, because a feeding guide or a pack claim
+    prints quantities too. The guard is structural only: no wording or context is consulted. The count is taken over
+    the panel's lines joined by one space, so a quantity split across a line end counts once; the pin is the one text
+    object that prints it, when one does. The other kinds match on any occurrence, as before."""
+    if d.kind != "quantity_with_unit":
+        found, line = find(panel, [d])
+        return ("one", line) if found else ("none", None)
+    p = pattern(d)
+    joined = normalise(" ".join(line.text for line in panel.lines), fold=False)
+    count = sum(1 for _ in p.finditer(joined))
+    if count == 0:
+        return "none", None
+    if count > 1:
+        return "several", None
+    pins = [line for line in panel.lines if p.search(normalise(line.text, fold=False))]
+    return "one", pins[0] if len(pins) == 1 else None
+
+
 def for_language(detectors: dict[str, tuple[Detector, ...]], keys: list[str], language: str | None) -> list[Detector]:
     """The accepted detectors of the keys that serve a panel language: its own, or language-neutral. A panel whose
     language is undetermined gets none."""
@@ -148,4 +171,4 @@ def accepted(conn: Any, ruleset_version: str) -> dict[str, tuple[Detector, ...]]
     return {k: tuple(v) for k, v in out.items()}
 
 
-__all__ = ["KINDS", "Detector", "InvalidDetector", "accepted", "find", "for_language", "pattern"]
+__all__ = ["KINDS", "Detector", "InvalidDetector", "accepted", "find", "for_language", "match", "pattern"]

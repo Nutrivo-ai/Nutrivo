@@ -27,6 +27,7 @@ from ..errors import SafeError
 from . import detectors
 from .core import (
     DATA_MISSING,
+    DETECTOR_AMBIGUOUS,
     NOT_DETECTED,
     Coverage,
     Node,
@@ -73,36 +74,42 @@ def _key_list(detect: dict[str, Any], field: str) -> list[str] | None:
     return keys
 
 
-def _absent(ctx: RuleContext, particular: str, tried_detectors: bool, where: str) -> RuleResult:
+def _absent(ctx: RuleContext, particular: str, detector_reason: str | None, where: str) -> RuleResult:
     """What a panel that shows none of the linked evidence gets. A detector's miss proves nothing (D-46): withheld
-    `not_detected`, never failed. A rule that links detectors none of which serves the panel, or a conditional
-    particular (its extraction `conditions` are not empty: "if available"), never fails on absence either: withheld
-    `data_missing`. Only a term-linked, unconditional particular fails."""
+    `not_detected`, never failed; several quantities where one is needed are withheld `detector_ambiguous` (#418,
+    15 Dec 2026). A rule that links detectors none of which serves the panel, or a conditional particular (its
+    extraction `conditions` are not empty: "if available"), never fails on absence either: withheld `data_missing`.
+    Only a term-linked, unconditional particular fails."""
     params = ctx.rule.params
-    if tried_detectors:
-        return _withheld(NOT_DETECTED)
+    if detector_reason:
+        return _withheld(detector_reason)
     if "detector_keys" in params["detect"] or params.get("conditions"):
         return _withheld()
     return RuleResult("failed", message=f"{particular}: not found {where}.")
 
 
 def _evidence(ctx: RuleContext, panel: Panel, term_keys: list[str], detector_keys: list[str]
-              ) -> tuple[bool | None, TextLine | None, str | None, bool]:
-    """(found, line, detected_by, tried_detectors) on one panel; found is None when nothing linked serves its
-    language (no accepted term entry and no accepted detector)."""
+              ) -> tuple[bool | None, TextLine | None, str | None, str | None]:
+    """(found, line, detected_by, detector_reason) on one panel; found is None when nothing linked serves its
+    language (no accepted term entry and no accepted detector). detector_reason, when detectors were tried and none
+    matched once: `detector_ambiguous` if one matched several times, else `not_detected`."""
     wordings = _terms(ctx, term_keys, panel.language)
     dets = detectors.for_language(ctx.detectors, detector_keys, panel.language)
     if not wordings and not dets:
-        return None, None, None, False
+        return None, None, None, None
     if wordings:
         found, line = find_printed(panel, wordings)
         if found:
-            return True, line, None, bool(dets)
+            return True, line, None, None
+    ambiguous = False
     for d in dets:
-        found, line = detectors.find(panel, [d])
-        if found:
-            return True, line, d.kind, True
-    return False, None, None, bool(dets)
+        outcome, line = detectors.match(panel, d)
+        if outcome == "one":
+            return True, line, d.kind, None
+        ambiguous = ambiguous or outcome == "several"
+    if not dets:
+        return False, None, None, None
+    return False, None, None, DETECTOR_AMBIGUOUS if ambiguous else NOT_DETECTED
 
 
 def _passed_by(line: TextLine | None, detected_by: str | None) -> RuleResult:
@@ -138,13 +145,14 @@ def mandatory_particular(ctx: RuleContext) -> RuleResult:
             return _passed_by(line, by)
         return _absent(ctx, particular, tried, f"on the {ctx.panel.language} panel")
     # any_panel: printed on any panel of the artwork, each panel read in its own language.
-    unknown = tried_any = False
+    unknown, reason_any = False, None
     for p in ctx.panels:
         if not p.assessable:
             unknown = True
             continue
         found, line, by, tried = _evidence(ctx, p, term_keys, detector_keys)
-        tried_any = tried_any or tried
+        if tried and reason_any != DETECTOR_AMBIGUOUS:
+            reason_any = tried
         if found is None:
             unknown = True
             continue
@@ -152,7 +160,7 @@ def mandatory_particular(ctx: RuleContext) -> RuleResult:
             return _passed_by(line if p.id == ctx.panel.id else None, by)
     if unknown:
         return _withheld()
-    return _absent(ctx, particular, tried_any, "on any panel")
+    return _absent(ctx, particular, reason_any, "on any panel")
 
 
 @evaluator("prescribed_wording")

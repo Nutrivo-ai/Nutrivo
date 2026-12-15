@@ -58,7 +58,7 @@ collapsed, one text object first (its pin), then the panel's lines joined by one
 
 | Kind | Params | Matches |
 |---|---|---|
-| quantity_with_unit | `units`: [strings] | A number (ASCII digits, optionally one `,` or `.` decimal part), an optional space, then one of the units exactly, as whole words |
+| quantity_with_unit | `units`: [strings] | A number (ASCII digits, optionally one `,` or `.` decimal part), an optional space, then one of the units exactly, as whole words; a panel matches only when exactly one such quantity is printed on it (counted over its lines joined), two or more are withheld `detector_ambiguous` |
 | identifier_pattern | `segments`: [`{"literal": s}` · `{"letters": [min, max]}` · `{"digits": [min, max]}` · `{"alnum": [min, max]}`], 1 ≤ min ≤ max ≤ 64 | The segments in order as one whole token |
 | presence_of_code | `prefixes`: [strings] | A prefix (case-folded, whole words), an optional `:` or `.`, then a token of letters, digits, `-` or `/` holding at least one digit |
 
@@ -68,6 +68,9 @@ only from the stored official text in that language (BE-11). Operator name and a
 **Outcomes.** A rule links detectors as `detect.detector_keys`, added by the accepting person (D-31 extended), with
 or without `detect.term_keys`. A linked term printed, or a linked detector matching, passes the rule; a detector's
 match is recorded as an `info` finding with provenance `deterministic_rule`, the rule key and the matched text object.
+A quantity detector needs exactly one quantity on the panel: a feeding guide or a pack claim prints quantities too,
+so two or more are withheld `detector_ambiguous`, never passed (founder answer on #418, 15 Dec 2026, relayed by the
+coordinator session; structural only, no wording or context is consulted).
 A miss of every detector that serves the panel is withheld `not_detected` (provenance `not_assessed`), never failed:
 a miss proves nothing. A rule whose linked keys serve the panel's language with no accepted detector or term is
 withheld `data_missing`, as are the four particulars until a detector is accepted (#422). A conditional particular
