@@ -1,5 +1,6 @@
 # Acts to fetch, store (sha256) and extract from first. CELEX numbers were written on 8 Oct 2026 without web access
-# and confirmed on 21 Oct 2026 with their latest consolidated versions (docs/14 §6).
+# and confirmed on 21 Oct 2026 with their latest consolidated versions; a row added later states its own confirmation
+# (docs/14 §6).
 # EUR-Lex URL pattern: https://eur-lex.europa.eu/legal-content/{LANG}/TXT/?uri=CELEX:{celex}
 languages: [en, sv, da, fi, de]
 licence: eu_reuse

@@ -88,7 +88,9 @@ from the Publications Office (the EUR-Lex back end): its SPARQL endpoint publica
 the consolidated texts at publications.europa.eu/resource/celex/{id}. Reader links:
 eur-lex.europa.eu/legal-content/EN/ALL/?uri=CELEX:{celex}. A cross-check on the EUR-Lex pages themselves is still to do.
 
-T-201 (23 Oct 2026, own run of `nutrivo sources fetch --dry-run`) confirms every row below and fetched all 40 texts.
+T-201 (23 Oct 2026, own run of `nutrivo sources fetch --dry-run`) confirms every row below except 31980L0181 and fetched
+all 40 texts. The 31980L0181 row (D-46, 15 Dec 2026) is confirmed from the CELLAR record only; its texts follow with
+the next `nutrivo sources fetch`.
 The run covered 8 acts × EN, SV, DA, FI and DE, and each text passed the language check. The challenge is AWS WAF:
 HTTP 202 with an empty body and `x-amzn-waf-action: challenge`. The fetcher fails it as `source_blocked` and does not
 try to pass it. CELLAR needs no key. The text is negotiated with `Accept: application/xhtml+xml` and an ISO 639-2
