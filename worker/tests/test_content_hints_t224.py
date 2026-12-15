@@ -5,6 +5,7 @@ import ast
 import gzip
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -85,7 +86,7 @@ WORKLIST = f"""# Nutrion target worklist (T-222, D-45)
 
 | Act | Article or paragraph | Shape | Existing target | Nutrion check types | Nutrion uids |
 |---|---|---|---|---|---|
-| Reg. 767/2009 (32009R0767) | Art. 13(3)(a) | claim_judgement | EU.767.CLAIMS_GENERAL | llm_judgement | `SYN-DISEASE`, `SYN-NO-QUOTE` |
+| Reg. 767/2009 (32009R0767) | Art. 13(3)(a) | claim_judgement | EU.767.CLAIMS_GENERAL | llm_judgement | `SYN-DISEASE`, `SYN-NO-QUOTE`, `SYN-PARNUT-DISEASE`, `SYN-SUPPLEMENT-DISEASE` |
 """
 
 
@@ -109,8 +110,14 @@ def nutrion(tmp_path: Path) -> Path:
          "verifier_value": "SYNTHETIC VALUE NEVER COPIED", "encoder_note": None, "verifier_note": "under-scoped"}],
         "candidate": {"rule": {"statement": "SYNTHETIC STATEMENT NEVER COPIED"}}}))
     (factory / "REPORT-synthetic.md").write_text(
-        "# Report\n\n| SYN-SUBST | 13(1) | claims |\n\nA paragraph about SYN-DISEASE\nover two lines.\n\n"
-        "- a list item naming SYN-DISEASE-LONGER only\n- another\n")
+        "# Report\n\n| rule_uid | article | domain | check_type | tier | severity |\n|---|---|---|---|---|---|\n"
+        "| SYN-SUBST | 13(1) | claims | llm_judgement | T2 | warning |\n"
+        "| SYN-DISEASE | presence | T1 | blocker |\n\n"
+        "A paragraph about SYN-DISEASE\nover two lines.\n\n"
+        "- a list item naming SYN-DISEASE-LONGER only\n- another\n\n"
+        "- **Recommendation (for Alex):** adopt the verifier's anchor for SYN-DISEASE and re-encode.\n\n"
+        "SYN-DISEASE is STILL encoded conditional and degrades to needs_review.\n\n"
+        "SYN-DISEASE is a T2/WARNING rule.\n")
     return root
 
 
@@ -157,9 +164,44 @@ def test_K02_main_T224_the_quote_is_rechecked_against_the_stored_text_and_drift_
 def test_K02_main_T224_conflict_and_report_notes_are_notes_only(tmp_path):
     h = by_uid(sheet(tmp_path), "EU.767.CLAIMS_GENERAL")["SYN-DISEASE"]
     assert h["conflict_notes"] == [{"field": "source.cited_text", "encoder_note": None, "verifier_note": "under-scoped"}]
-    assert h["report_notes"] == [{"file": "REPORT-synthetic.md", "text": "A paragraph about SYN-DISEASE over two lines."}]
-    assert by_uid(sheet(tmp_path / "b"), "EU.767.CLAIMS_SUBSTANTIATION")["SYN-SUBST"]["report_notes"][0]["text"] == \
-        "| SYN-SUBST | 13(1) | claims |"
+    # The table row reduced to uid only (its next cell is a check type, not a locus); the recommendation, the
+    # encoding-state paragraph and the severity paragraph are left out whole.
+    assert h["report_notes"] == [{"file": "REPORT-synthetic.md", "text": "SYN-DISEASE"},
+                                 {"file": "REPORT-synthetic.md", "text": "A paragraph about SYN-DISEASE over two lines."}]
+    assert by_uid(sheet(tmp_path / "b"), "EU.767.CLAIMS_SUBSTANTIATION")["SYN-SUBST"]["report_notes"] == [
+        {"file": "REPORT-synthetic.md", "text": "SYN-SUBST · 13(1)"}]
+
+
+# The review of #614: no note may carry Nutrion's severity, tier or check type (D-45), checked with patterns of this
+# test's own, not the module's.
+NO_SEVERITY = re.compile(r"\b(blocker|warning|T[0-9])\b", re.IGNORECASE)
+NO_CHECK_TYPE = re.compile(r"\b(presence|conditional|llm_judgement)\b", re.IGNORECASE)
+
+
+def _notes(s):
+    for t in s["targets"].values():
+        for h in t["hints"]:
+            yield from (n["text"] for n in h["report_notes"])
+            for n in h["conflict_notes"]:
+                yield from (v for v in (n["encoder_note"], n["verifier_note"]) if v)
+
+
+def test_K02_must_1_T224_no_note_carries_nutrion_severity_tier_check_type_or_recommendation(tmp_path):
+    repo = json.loads((REPO / "content/candidates/research/nutrion-hints.json").read_text(encoding="utf-8"))
+    for s in (sheet(tmp_path), repo):
+        for text in _notes(s):
+            assert not NO_SEVERITY.search(text), text
+            assert not NO_CHECK_TYPE.search(text), text
+            assert "Recommendation (for" not in text and "encoded" not in text, text
+
+
+def test_K03_main_T224_parnut_and_supplement_copies_are_not_in_the_1_0_sheet(tmp_path):
+    """D-45 keeps PARNUT-specific labelling rules out of 1.0; per-class copies only repeat the base uid."""
+    assert sorted(by_uid(sheet(tmp_path), "EU.767.CLAIMS_GENERAL")) == ["SYN-DISEASE", "SYN-NO-QUOTE"]
+    repo = json.loads((REPO / "content/candidates/research/nutrion-hints.json").read_text(encoding="utf-8"))
+    for t in repo["targets"].values():
+        for h in t["hints"]:
+            assert "-PARNUT-" not in h["hint"] and "-SUPPLEMENT-" not in h["hint"], h["hint"]
 
 
 # ── K02.must.1: nothing reaches the rules ──────────────────────────────────────────────────────────────────────────

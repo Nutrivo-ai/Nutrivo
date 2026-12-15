@@ -20,9 +20,13 @@ Per uid, the sheet holds, each tagged `hint: nutrion:<uid>`:
   when there is no stored text or no quote. The stored text's consolidated CELEX id and sha256 are recorded.
 - the conflict notes: per disagreeing field of conflicts/<uid>.conflict.json, the field name and the encoder's and
   verifier's notes. Never the rule's statement, params, values or severity.
-- the REPORT notes: each block (paragraph, list item or table row) of factory/REPORT-*.md that names the uid.
+- the REPORT notes: each paragraph or list item of factory/REPORT-*.md that names the uid, and of each table row
+  naming it only the uid and its locus. A block carrying Nutrion's severity, tier or check type, or Nutrion's own
+  encoding, verification or adjudication narrative (including its recommendations to its owner), is left out whole.
 
-Nutrion's verification flags, statements, values and counts are never read into the sheet (D-45).
+Nutrion's verification flags, statements, values, severities, tiers, check types and counts are never read into the
+sheet (D-45). PARNUT and SUPPLEMENT copies (uids with a `-PARNUT-` or `-SUPPLEMENT-` part) are left out: D-45 keeps
+PARNUT-specific labelling rules out of 1.0, and the per-class copies only repeat the base uid's quote.
 """
 from __future__ import annotations
 
@@ -48,6 +52,25 @@ _UID = re.compile(r"^[A-Z0-9][A-Z0-9-]*$")
 _CODE = re.compile(r"`([^`]+)`")
 _COMMIT = re.compile(r"Nutrion commit `([0-9a-f]{40})`")
 _KEY = re.compile(r"^EU\.[A-Z0-9._-]+$")
+# Per-class copies left out of the 1.0 sheet (D-45: PARNUT-specific rules are not in 1.0).
+_COPY = re.compile(r"(?:^|-)(?:PARNUT|SUPPLEMENT)(?:-|$)")
+# What a REPORT note may never carry: Nutrion's severity, tier and check types, and its own encoding, verification
+# and adjudication narrative. A block that matches is dropped whole, never edited.
+SEVERITY = re.compile(r"\b(?:blocker|warning|T[0-9])\b|\bT[0-9]/", re.IGNORECASE)
+CHECK_TYPES = re.compile(r"\b(?:presence|conditional|llm_judgement|numeric_threshold|language_coverage|format)\b",
+                         re.IGNORECASE)
+NARRATIVE = re.compile(r"encod|verif|adjudicat|recommendation|re-anchor|dual[- ]pass|agreement|subagent|\bWS-[A-Z]\b"
+                       r"|\bPLAN\b|\bPR #|\bconflicts/|\bstatus\b|founder|\bAlex\b|\bqueued\b|\bbatch\b"
+                       r"|\bshipped\b|duplicat",
+                       re.IGNORECASE)
+
+
+def forbidden(text: str) -> bool:
+    return bool(SEVERITY.search(text) or CHECK_TYPES.search(text) or NARRATIVE.search(text))
+
+
+def is_copy(uid: str) -> bool:
+    return bool(_COPY.search(uid))
 
 
 class HintError(Exception):
@@ -120,8 +143,8 @@ def shared_targets(links: list[Link], targets: list[Target]) -> dict[str, list[s
         for k in keys:
             if k in by_key:
                 seen = out.setdefault(k, [])
-                seen.extend(u for u in link.uids if u not in seen)
-    return {k: sorted(v) for k, v in sorted(out.items())}
+                seen.extend(u for u in link.uids if u not in seen and not is_copy(u))
+    return {k: sorted(v) for k, v in sorted(out.items()) if v}
 
 
 # ── Nutrion ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -182,13 +205,29 @@ def report_blocks(md: str) -> list[str]:
     return [" ".join(b) for b in blocks]
 
 
+def _row_note(row: str, pat: re.Pattern[str]) -> str | None:
+    """A table row reduced to the uid and the cell after it (the locus), when that cell is a locus and clean."""
+    cells = [c.strip().strip("`*").strip() for c in row.strip().strip("|").split("|")]
+    at = next((i for i, c in enumerate(cells) if pat.fullmatch(c)), None)
+    if at is None:
+        return None
+    uid = cells[at]
+    locus = re.sub(r"\*+", "", cells[at + 1]).strip() if at + 1 < len(cells) else ""
+    if locus and re.search(r"\d|\b(?:Art|Annex|point)\b", locus) and not forbidden(locus):
+        return f"{uid} · {locus}"
+    return uid
+
+
 def report_notes(nutrion: Path, uid: str) -> list[dict[str, str]]:
     pat = re.compile(rf"(?<![A-Z0-9-]){re.escape(uid)}(?![A-Z0-9-])")
     out = []
     for path in sorted((nutrion / FACTORY).glob("REPORT-*.md")):
         for block in report_blocks(path.read_text(encoding="utf-8")):
-            if pat.search(block):
-                out.append({"file": path.name, "text": block})
+            if not pat.search(block):
+                continue
+            text = _row_note(block, re.compile(re.escape(uid))) if block.startswith("|") else block
+            if text and not forbidden(text):
+                out.append({"file": path.name, "text": text})
     return out
 
 

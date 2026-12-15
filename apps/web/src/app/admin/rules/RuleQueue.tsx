@@ -118,8 +118,9 @@ function Candidate({ c, nodes, terms, queued, outcome, setOutcome, hints }: { c:
           <ExtractionColumn name="First key (K01)" x={c.first} lang={lang} />
           <ExtractionColumn name="Second key (K02)" x={c.second} lang={lang} />
         </div>
-        {/* T-224: only once both keys have run (the page passes none otherwise, and this checks again). */}
-        {c.first && c.second ? <ReviewerHints hints={hints} /> : null}
+        {/* T-224: only once both keys have run (the page passes none otherwise, and this checks again), and only on a
+            candidate that can still be accepted: never on a blocked or superseded one. */}
+        {c.first && c.second && !blocked ? <ReviewerHints hints={hints} /> : null}
 
         {blocked ? (
           <p data-blocked="true" data-superseded-by={c.supersededBy ?? undefined} className="mt-[14px] mb-0 text-[13px] text-n700">

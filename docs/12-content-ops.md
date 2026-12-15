@@ -407,9 +407,14 @@ person only as a hint sheet after both keys have run (T-224), never in a prompt.
 by nothing else: no table, no migration, no row under `ref.*`, nothing under `content/accepted/`. A *shared target* is a
 target in `content/candidates/eu-core.yaml` that T-222's worklist ties to a Nutrion uid (its dropped rows, its "Also
 named by" columns, and a proposed row a target now names). Term groups are left out, since their review is
-/admin/terms. Per uid, each tagged `hint: nutrion:<uid>`, the sheet holds Nutrion's quote (`source.cited_text`), the
-disagreeing field names with the encoder's and verifier's notes from its conflict file, and each REPORT block that
-names the uid. It never holds a statement, value, params, severity or verification flag. Each quote is re-checked
+/admin/terms. PARNUT and SUPPLEMENT copies (uids with a `-PARNUT-` or `-SUPPLEMENT-` part) are left out: D-45 keeps
+PARNUT-specific labelling rules out of 1.0, and the per-class copies only repeat the base uid's quote. Per uid, each
+tagged `hint: nutrion:<uid>`, the sheet holds Nutrion's quote (`source.cited_text`), the disagreeing field names with
+the encoder's and verifier's notes from its conflict file, and the REPORT notes that name the uid: a paragraph or list
+item whole, and a table row reduced to the uid and its locus. It never holds a statement, value, params, severity,
+tier, check type or verification flag. A REPORT block that carries Nutrion's severity, tier or check type, or Nutrion's
+own encoding, verification or adjudication narrative (its batch state, what it re-encodes, its recommendations to its
+owner), is left out whole, never edited. Each quote is re-checked
 against Nutrivo's stored English consolidated text of the target's act, in the `articles.normalise` form K01/K02 use:
 `verbatim` (with the unit it was found in), `drift` (not found, usually a first-published wording the consolidated text
 changed) or `not_checked` (no stored text, or no quote). The consolidated CELEX id and sha256 are recorded.
@@ -417,4 +422,5 @@ changed) or `not_checked` (no stored text, or no quote). The consolidated CELEX 
 To regenerate it, fetch the English texts into the local stack first (`nutrivo sources fetch --celex 32009R0767
 --celex 31976L0211 --lang en`). The command refuses a checkout at another Nutrion commit than the worklist's
 (regenerate T-222 first). /admin/rules bundles the file into the build and shows a target's hints, collapsed, only on a
-candidate both keys have read; the K01/K02 code never imports it.
+candidate both keys have read that can still be accepted (never a blocked or superseded one), and says the quotes are
+checked against the English text only; the K01/K02 code never imports it.

@@ -50,6 +50,7 @@ describe("T-224 Nutrion reviewer hints on /admin/rules (D-45)", () => {
     expect(html).toContain("Reviewer hints (Nutrion, non-authoritative)");
     expect(html).toContain("hint: nutrion:SYNTH-UID-1");
     expect(html).toContain("not a source, not content and never a verdict input");
+    expect(html).toContain("checked against the English text only");
     expect(html).toContain('data-quote-status="drift"');
     // [K03.must.1] the quote is labelled in the language it was checked in, never presented as another language's.
     expect(html).toContain('<blockquote lang="en"');

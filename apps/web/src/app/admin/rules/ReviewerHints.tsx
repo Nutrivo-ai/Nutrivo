@@ -13,8 +13,9 @@ export function ReviewerHints({ hints }: { hints: TargetHints | null | undefined
       <summary className="cursor-pointer text-[12.5px] text-ink underline">Reviewer hints (Nutrion, non-authoritative)</summary>
       <p className="mt-[6px] mb-0 text-[12.5px] text-n700">
         Research input only (D-45): not a source, not content and never a verdict input. Accept only from an extraction
-        above, checked against the stored text. Quotes are re-checked against{" "}
-        {at ? `${at.celex ?? "the stored text"} (${at.language}, sha256 ${at.sha256?.slice(0, 12) ?? "unknown"}…)` : "no stored text"}.
+        above, checked against the stored text. Quotes are checked against the English text only
+        {at ? ` (${at.celex ?? "stored text"}, sha256 ${at.sha256?.slice(0, 12) ?? "unknown"}…)` : ", and none is stored yet"}, whatever the
+        language of this candidate.
       </p>
       <ul className="mt-[8px] mb-0 pl-0 list-none flex flex-col gap-[10px]">
         {hints.hints.map((h) => (
