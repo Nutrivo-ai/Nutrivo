@@ -126,22 +126,8 @@ export function ClassificationEditor({
             )}
           </label>
         ))}
-        {(["contains_organic_substances", "milk_replacer"] as const).map((f) => (
-          <label key={f} className="flex flex-col gap-[3px]">
-            <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL[f]}</span>
-            <select
-              name={f}
-              value={facts[f]}
-              disabled={pending}
-              onChange={(e) => setFacts({ ...facts, [f]: e.target.value })}
-              className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
-            >
-              <option value="">Not determined</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-            </select>
-          </label>
-        ))}
+        <YesNoSelect fact="contains_organic_substances" value={facts.contains_organic_substances} disabled={pending} onChange={(v) => setFacts({ ...facts, contains_organic_substances: v })} />
+        <YesNoSelect fact="milk_replacer" value={facts.milk_replacer} disabled={pending} onChange={(v) => setFacts({ ...facts, milk_replacer: v })} />
         <label className="flex flex-col gap-[3px]">
           <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL.milk_product_content} (%)</span>
           <input
@@ -155,22 +141,7 @@ export function ClassificationEditor({
             className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
           />
         </label>
-        {(["milk_product_content_exceeding"] as const).map((f) => (
-          <label key={f} className="flex flex-col gap-[3px]">
-            <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL[f]}</span>
-            <select
-              name={f}
-              value={facts[f]}
-              disabled={pending}
-              onChange={(e) => setFacts({ ...facts, [f]: e.target.value })}
-              className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
-            >
-              <option value="">Not determined</option>
-              <option value="yes">Yes</option>
-              <option value="no">No</option>
-            </select>
-          </label>
-        ))}
+        <YesNoSelect fact="milk_product_content_exceeding" value={facts.milk_product_content_exceeding} disabled={pending} onChange={(v) => setFacts({ ...facts, milk_product_content_exceeding: v })} />
       </div>
       {refusal ? (
         <p role="alert" className="mt-[10px] mb-0 text-[12.5px] leading-[1.45] text-blocked">
@@ -189,6 +160,28 @@ export function ClassificationEditor({
         Confirming starts a new check scope: the next check uses these values, and earlier results are not reused.
       </p>
     </form>
+  );
+}
+
+type YesNoFact = "contains_organic_substances" | "milk_replacer" | "milk_product_content_exceeding";
+
+/** One yes/no fact as Not determined / Yes / No: empty stays unknown (null), never No (T-220, T-225). */
+function YesNoSelect({ fact, value, disabled, onChange }: { fact: YesNoFact; value: string; disabled: boolean; onChange: (v: string) => void }) {
+  return (
+    <label className="flex flex-col gap-[3px]">
+      <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-n700">{FACT_LABEL[fact]}</span>
+      <select
+        name={fact}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        className="border border-rule rounded-control bg-paper px-[8px] py-[6px] text-[13.5px]"
+      >
+        <option value="">Not determined</option>
+        <option value="yes">Yes</option>
+        <option value="no">No</option>
+      </select>
+    </label>
   );
 }
 
