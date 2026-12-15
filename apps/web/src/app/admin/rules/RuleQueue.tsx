@@ -8,7 +8,9 @@ import { languageName } from "@/lib/admin/language";
 import { DOMAINS, EFFECT_TYPES, SHAPES, label } from "@/lib/admin/staff";
 import { acceptCandidate, rejectCandidate } from "../actions";
 import { ClaimJudgementFields } from "./ClaimJudgement";
+import type { TargetHints } from "@/lib/admin/hints";
 import { ProposedFixtures } from "./ProposedFixtures";
+import { ReviewerHints } from "./ReviewerHints";
 import { AcceptedRules, LinkFields } from "./TermLinks";
 
 // docs/12 "Accepting a rule: the checklist", as the person works through it.
@@ -64,7 +66,7 @@ function blockedReason(c: RuleCandidate): string | null {
 
 type Outcome = { tone: "done" | "refused"; text: string; candidate: string } | null;
 
-function Candidate({ c, nodes, terms, queued, outcome, setOutcome }: { c: RuleCandidate; nodes: Jurisdiction[]; terms: LinkableTerm[]; queued: Set<string>; outcome: Outcome; setOutcome: (o: Outcome) => void }) {
+function Candidate({ c, nodes, terms, queued, outcome, setOutcome, hints }: { c: RuleCandidate; nodes: Jurisdiction[]; terms: LinkableTerm[]; queued: Set<string>; outcome: Outcome; setOutcome: (o: Outcome) => void; hints?: TargetHints }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const blocked = blockedReason(c);
@@ -116,6 +118,8 @@ function Candidate({ c, nodes, terms, queued, outcome, setOutcome }: { c: RuleCa
           <ExtractionColumn name="First key (K01)" x={c.first} lang={lang} />
           <ExtractionColumn name="Second key (K02)" x={c.second} lang={lang} />
         </div>
+        {/* T-224: only once both keys have run (the page passes none otherwise, and this checks again). */}
+        {c.first && c.second ? <ReviewerHints hints={hints} /> : null}
 
         {blocked ? (
           <p data-blocked="true" data-superseded-by={c.supersededBy ?? undefined} className="mt-[14px] mb-0 text-[13px] text-n700">
@@ -219,7 +223,7 @@ function Candidate({ c, nodes, terms, queued, outcome, setOutcome }: { c: RuleCa
   );
 }
 
-export function RuleQueue({ candidates, nodes, terms, rules, fixtures }: { candidates: RuleCandidate[]; nodes: Jurisdiction[]; terms: LinkableTerm[]; rules: AcceptedRule[]; fixtures: FixtureReview[] }) {
+export function RuleQueue({ candidates, nodes, terms, rules, fixtures, hints = {} }: { candidates: RuleCandidate[]; nodes: Jurisdiction[]; terms: LinkableTerm[]; rules: AcceptedRule[]; fixtures: FixtureReview[]; hints?: Record<string, TargetHints> }) {
   // Page-level, so the outcome stays on screen after a decided candidate leaves the queue.
   const [outcome, setOutcome] = useState<Outcome>(null);
   const queued = new Set(candidates.map((c) => c.id));
@@ -237,7 +241,7 @@ export function RuleQueue({ candidates, nodes, terms, rules, fixtures }: { candi
               body="Candidates appear here after the K01 and K02 extractions have read a stored official text. Nothing becomes a rule without a person's acceptance."
             />
           ) : (
-            candidates.map((c) => <Candidate key={c.id} c={c} nodes={nodes} terms={terms} queued={queued} outcome={outcome} setOutcome={setOutcome} />)
+            candidates.map((c) => <Candidate key={c.id} c={c} nodes={nodes} terms={terms} queued={queued} outcome={outcome} setOutcome={setOutcome} hints={hints[c.id]} />)
           )}
           <AcceptedRules rules={rules} terms={terms} />
           <ProposedFixtures reviews={fixtures} />

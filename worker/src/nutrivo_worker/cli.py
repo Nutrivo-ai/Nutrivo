@@ -346,6 +346,39 @@ def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
     return 1 if counts.get("failed") else 0
 
 
+def cmd_content_nutrion_hints(settings: Settings, args: argparse.Namespace) -> int:
+    """T-224 (D-45): write the Nutrion reviewer hint sheet. Reads the Nutrion checkout, T-222's worklist, the targets
+    and Nutrivo's stored English texts (read only); writes only the JSON file, never the database."""
+    from .content import hints, targets
+    from .content.store import PgSourceReader
+    from .db import connect
+    from .logs import log_context
+    from .sources import fetch
+    from .sources.store import StorageClient
+
+    acts, _, _ = fetch.load_sources(Path(args.sources))
+    chosen = targets.load_targets(Path(args.targets), {a.celex for a in acts})
+    conn = connect(settings.require_database())
+    try:
+        reader = PgSourceReader(conn, StorageClient(*settings.require_storage()))
+        with log_context(request_id=str(uuid.uuid4())), \
+                observability.transaction("content", "content:nutrion-hints"):
+            sheet = hints.build(Path(args.nutrion), Path(args.worklist).read_text(encoding="utf-8"), chosen, reader)
+    except hints.HintError as exc:
+        print(f"nutrivo: refused: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        conn.close()
+    hints.write(sheet, Path(args.out))
+    counts: dict[str, int] = {}
+    for t in sheet["targets"].values():
+        for h in t["hints"]:
+            counts[h["quote"]["status"]] = counts.get(h["quote"]["status"], 0) + 1
+    print(json.dumps({"targets": len(sheet["targets"]), "quotes": counts, "out": args.out}))
+    observability.flush()
+    return 0
+
+
 def cmd_content_terms(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every term is stored, unchanged, extracted (dry run), skipped or withheld; 1 when any failed.
     Writes candidate ref.term_entries only; a person accepts each language in /admin/terms (K03)."""
@@ -588,6 +621,12 @@ def main(argv: list[str] | None = None) -> int:
     tm.add_argument("--group", action="append", help="only this term group (repeatable)")
     tm.add_argument("--lang", action="append", help="only this language (repeatable)")
     tm.add_argument("--dry-run", action="store_true", help="extract and compare; write no term entry")
+    nh = content_sub.add_parser("nutrion-hints", help="T-224: the Nutrion reviewer hint sheet (D-45; never content)")
+    nh.add_argument("--nutrion", required=True, help="a checkout of Retzlik/nutrion (read only)")
+    nh.add_argument("--worklist", default=str(WORKER_ROOT.parent / "content" / "candidates" / "research" / "nutrion-targets.md"))
+    nh.add_argument("--targets", default=str(WORKER_ROOT.parent / "content" / "candidates" / "eu-core.yaml"))
+    nh.add_argument("--sources", default=str(WORKER_ROOT.parent / "content" / "sources.yaml"))
+    nh.add_argument("--out", default=str(WORKER_ROOT.parent / "content" / "candidates" / "research" / "nutrion-hints.json"))
     evals = sub.add_parser("evals", help="model evaluation harnesses (docs/07)")
     evals_sub = evals.add_subparsers(dest="evals_command", metavar="command", required=True)
     ev = evals_sub.add_parser("claims", help="judge a claim rule's evaluation sets; a Langfuse dataset run")
@@ -650,6 +689,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "content":
             if args.content_command == "terms":
                 return cmd_content_terms(settings, args)
+            if args.content_command == "nutrion-hints":
+                return cmd_content_nutrion_hints(settings, args)
             return cmd_content_extract(settings, args)
         if args.command == "report":
             return cmd_report_rerender(settings, args)

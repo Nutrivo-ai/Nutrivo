@@ -1,0 +1,1933 @@
+{
+  "about": "Reviewer hints from the Nutrion repository (Retzlik/nutrion). Research input only (D-45): not content, not a source, never a verdict input and never in a prompt. Nothing here is a rule, a term, a value or an acceptance, and nothing marks coverage. Shown on /admin only after both K01 and K02 have run. Do not edit by hand: regenerate with `nutrivo content nutrion-hints`.",
+  "nutrion_commit": "876f6db8f31f147ecd95e1fff51f2904bbfc7ec2",
+  "worklist": "content/candidates/research/nutrion-targets.md",
+  "targets": {
+    "EU.76-211.FIGURE_HEIGHT": {
+      "candidate_source": "Dir. 76/211/EEC, Annex I point 3.1, as amended (minimum height of the figures of the nominal quantity)",
+      "checked_against": {
+        "celex": "01976L0211-20190726",
+        "language": "en",
+        "sha256": "4f089484a24d92deeab4d12cd374a01c109b9719d1a9232d21975c4dce8ae515"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-NET-QUANTITY-FONT-4MM",
+          "quote": {
+            "text": "4 mm high if it is from 1 000 g or 100 cl inclusive down to but not including 200 g or 20 cl",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex I"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-NET-QUANTITY-FONT-6MM",
+          "quote": {
+            "text": "6 mm high if the nominal quantity exceeds 1 000 g or 100 cl",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex I"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-NET-QUANTITY-FONT-MIN",
+          "quote": {
+            "text": "3 mm high if it is not more than 200 g or 20 cl",
+            "language": "en",
+            "status": "drift",
+            "found_in": [],
+            "reason": "not a verbatim substring of the stored consolidated text"
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-NET-QUANTITY-UNIT-MARKING",
+          "quote": {
+            "text": "the nominal quantity (nominal weight or nominal volume), expressed in kilogrammes, grammes, litres, centilitres or millilitres, and marked in figures",
+            "language": "en",
+            "status": "drift",
+            "found_in": [],
+            "reason": "not a verbatim substring of the stored consolidated text"
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-PARNUT-NET-QUANTITY-FONT-4MM",
+          "quote": {
+            "text": "4 mm high if it is from 1 000 g or 100 cl inclusive down to but not including 200 g or 20 cl",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex I"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-PARNUT-NET-QUANTITY-FONT-6MM",
+          "quote": {
+            "text": "6 mm high if the nominal quantity exceeds 1 000 g or 100 cl",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex I"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-PARNUT-NET-QUANTITY-FONT-MIN",
+          "quote": {
+            "text": "3 mm high if it is not more than 200 g or 20 cl",
+            "language": "en",
+            "status": "drift",
+            "found_in": [],
+            "reason": "not a verbatim substring of the stored consolidated text"
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-PARNUT-NET-QUANTITY-UNIT-MARKING",
+          "quote": {
+            "text": "the nominal quantity (nominal weight or nominal volume), expressed in kilogrammes, grammes, litres, centilitres or millilitres, and marked in figures",
+            "language": "en",
+            "status": "drift",
+            "found_in": [],
+            "reason": "not a verbatim substring of the stored consolidated text"
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-SUPPLEMENT-NET-QUANTITY-FONT-4MM",
+          "quote": {
+            "text": "4 mm high if it is from 1 000 g or 100 cl inclusive down to but not including 200 g or 20 cl",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex I"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-SUPPLEMENT-NET-QUANTITY-FONT-6MM",
+          "quote": {
+            "text": "6 mm high if the nominal quantity exceeds 1 000 g or 100 cl",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex I"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-SUPPLEMENT-NET-QUANTITY-FONT-MIN",
+          "quote": {
+            "text": "3 mm high if it is not more than 200 g or 20 cl",
+            "language": "en",
+            "status": "drift",
+            "found_in": [],
+            "reason": "not a verbatim substring of the stored consolidated text"
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-76-211-EEC-ANNEX1-3-1-SUPPLEMENT-NET-QUANTITY-UNIT-MARKING",
+          "quote": {
+            "text": "the nominal quantity (nominal weight or nominal volume), expressed in kilogrammes, grammes, litres, centilitres or millilitres, and marked in figures",
+            "language": "en",
+            "status": "drift",
+            "found_in": [],
+            "reason": "not a verbatim substring of the stored consolidated text"
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.ADDITIVES_DECLARATION": {
+      "candidate_source": "Reg. 767/2009, Art. 15(f) with Annex VII Chapter I (non-food producing animals), as amended by Reg. 2017/2279 and Reg. 2018/1903",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ANNEX7-ADDITIVE-DECLARATION",
+          "quote": {
+            "text": "The following additives shall be listed, along with their specific names and/or identification numbers, added amount and the name of the functional group as laid down in Annex I to Regulation (EC) No 1831/2003 or the category referred to in Article 6(1) of that Regulation:",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex VII"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-annex7-additives.md",
+              "text": "| EU-767-2009-ANNEX7-ADDITIVE-DECLARATION | Reg (EC) 767/2009 Annex VII Ch I pt 1, **as replaced by Reg (EU) 2017/2279** (celex 32017R2279) | additives | conditional | T2 | warning |"
+            },
+            {
+              "file": "REPORT-annex7-pts49.md",
+              "text": "WS-A EU-core batch · PLAN §4.2 (additives). Completes the pet-food additives-declaration set started by EU-767-2009-ANNEX7-ADDITIVE-DECLARATION (point 1, PR #17). Encoder + verifier in separate subagent contexts; verifier on the stripped packet (§4.1). Anchored per **ADR-0006** to the in-force replacement Annex VII in `32017R2279.txt`."
+            },
+            {
+              "file": "REPORT-annex7-pts49.md",
+              "text": "- **WS-B / WS-A follow-up:** the **point-1 sibling** `EU-767-2009-ANNEX7-ADDITIVE-DECLARATION` is STILL encoded `conditional` with the same free-text `{element, condition, ...}` shape that this PR corrects for pts 4/9 — so it too is unevaluable by the `{if, then}` engine and degrades to needs_review by accident. **Out of scope here** (this PR is pts 4 & 9 only); flagged for a follow-up adjudication: either re-encode it `llm_judgement` (if its trigger is judgement-bound) or give it a real `{if, then}` predicate. (Founder/QA-merge-lead decision — not self-decided.)"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ANNEX7-ADDITIVE-USE-PARTICULARS",
+          "quote": {
+            "text": "10. \n \n \n Labelling particulars concerning the proper use of feed materials and compound feed which are laid down in the legal act authorising the feed additive in question shall be indicated.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex VII"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ANNEX7-EMPHASISED-ADDITIVE",
+          "quote": {
+            "text": "Feed additives emphasised on the labelling in words, pictures or graphics shall be indicated in accordance with point 1 or 2, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex VI",
+              "Annex VII"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-annex7-pts49.md",
+              "text": "| EU-767-2009-ANNEX7-EMPHASISED-ADDITIVE | point 4 | llm_judgement | T2/WARNING |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ANNEX7-MULTI-FUNCTIONAL-GROUP",
+          "quote": {
+            "text": "If an additive belongs to more than one of the functional groups, the functional group or category appropriate to its principal function in the case of the feed in question shall be indicated.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex VI",
+              "Annex VII"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-annex7-pts49.md",
+              "text": "| EU-767-2009-ANNEX7-MULTI-FUNCTIONAL-GROUP | point 9 | llm_judgement | T2/WARNING |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ANNEX7-VITAMIN-SHELF-LIFE-DECLARATION",
+          "quote": {
+            "text": "For feed additives of the functional group vitamins, pro-vitamins and chemically well-defined substances having similar effect which must be listed pursuant to point 1, the labelling may indicate the total amount guaranteed during the complete shelf-life under the heading “Analytical constituents” instead of indicating the added amount under the heading “Additives”. \n \n \n \n \n \n \n \n \n \n \n \n \n 3. \n \n \n The name of the functional group as referred to in point 1, 5 and 7",
+            "language": "en",
+            "status": "drift",
+            "found_in": [],
+            "reason": "not a verbatim substring of the stored consolidated text"
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ANNEX7-VOLUNTARY-ADDITIVE-AMOUNT",
+          "quote": {
+            "text": "The added amount of a sensory or nutritional feed additive shall be indicated in accordance with points 1 or 2, as applicable, if it is labelled on a voluntary basis.",
+            "language": "en",
+            "status": "drift",
+            "found_in": [],
+            "reason": "not a verbatim substring of the stored consolidated text"
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-ADDITIVES-HEADING",
+          "quote": {
+            "text": "the list of feed additives preceded by the heading ‘additives’",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-15.md",
+              "text": "| EU-767-2009-ART15-ADDITIVES-HEADING | 15(f) | additives | presence | T1 | blocker |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-SUPPLEMENT-ADDITIVES-HEADING",
+          "quote": {
+            "text": "the list of feed additives preceded by the heading ‘additives’",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-ADDITIVES-HEADING",
+          "quote": {
+            "text": "the list of feed additives preceded by the heading ‘additives’",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.ANALYTICAL_CONSTITUENTS": {
+      "candidate_source": "Reg. 767/2009, Art. 17(1)(f) (the compulsory declarations of Chapter II of Annex VI or VII)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-SUPPLEMENT-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.BATCH": {
+      "candidate_source": "Reg. 767/2009, Art. 15(d) (batch or lot reference number)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-BATCH",
+          "quote": {
+            "text": "the batch or lot reference number",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-15.md",
+              "text": "| EU-767-2009-ART15-BATCH | 15(d) | feed_labelling | presence | T1 | blocker |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-SUPPLEMENT-BATCH",
+          "quote": {
+            "text": "the batch or lot reference number",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-BATCH",
+          "quote": {
+            "text": "the batch or lot reference number",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.CLAIMS_GENERAL": {
+      "candidate_source": "Reg. 767/2009, Art. 11(1) (no misleading labelling) and Art. 13(3)(a) (no prevention, treatment or cure claims, with the exceptions in that paragraph)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART11-MISLEADING",
+          "quote": {
+            "text": "The labelling and the presentation of feed shall not mislead the user",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 11"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-11-14-17.md",
+              "text": "| EU-767-2009-ART11-MISLEADING | 11(1) | claims | llm_judgement | T2 | warning |"
+            },
+            {
+              "file": "REPORT-vet-borderline.md",
+              "text": "- **NOT duplicating the shipped 767/2009 claims rules** — `EU-767-2009-ART11-MISLEADING`, `-ART13-CLAIM-SUBSTANTIATION`, `-ART13-PARNUT-CLAIM` are CLAIMS-domain obligations that police whether a *feed* claim is misleading / objective / substantiated / a permitted PARNUT claim; they presuppose the product IS feed. The vet rules test the classification from the OTHER side of the border: does the label present the product *as a medicine*, so it is not feed at all? Different instrument (2019/6 vs 767/2009), different domain, different operative test."
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART13-DISEASE-CLAIM",
+          "quote": {
+            "text": "it will prevent, treat or cure a disease, except for coccidiostats and histomonostats as authorised under Regulation (EC) No 1831/2003; this point shall not, however, apply to claims concerning nutritional imbalances provided that there is no pathological symptom associated therewith",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 13"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [
+            {
+              "field": "source.cited_text",
+              "encoder_note": null,
+              "verifier_note": "Under-scoped relative to the statement. The candidate anchor stops at '...No 1831/2003' (the coccidiostat carve-out) and omits the nutritional-imbalance proviso that the statement asserts. A single CONTINUOUS verbatim substring covering the whole clause (prohibition + carve-out + proviso) exists at [47318, 47602]; that is the appropriately-scoped anchor for this statement."
+            },
+            {
+              "field": "source.char_span",
+              "encoder_note": "it will prevent, treat or cure a disease, except for coccidiostats and histomonostats as authorised under Regulation (EC) No 1831/2003",
+              "verifier_note": "it will prevent, treat or cure a disease, except for coccidiostats and histomonostats as authorised under Regulation (EC) No 1831/2003; this point shall not, however, apply to claims concerning nutritional imbalances provided that there is no pathological symptom associated therewith"
+            }
+          ],
+          "report_notes": [
+            {
+              "file": "REPORT-art-13-claims.md",
+              "text": "**EU-767-2009-ART13-DISEASE-CLAIM (13(3)(a)) — anchor-scope disagreement.**"
+            },
+            {
+              "file": "REPORT-art-13-claims.md",
+              "text": "- **Recommendation (for Alex):** adopt the verifier's broader anchor `[47318, 47602]` and re-encode 13(3)(a) with the full clause (the encoder under-scoped its own statement). On approval I'll re-encode → re-verify → land. The queued conflict carries both readings: `conflicts/EU-767-2009-ART13-DISEASE-CLAIM.conflict.json`."
+            },
+            {
+              "file": "REPORT-vet-borderline.md",
+              "text": "- **NOT touching the queued `conflicts/EU-767-2009-ART13-DISEASE-CLAIM`** — the 767/2009 Art 13(3)(a) disease-claim prohibition (an anchor-scope disagreement queued from the art-13-claims batch). This batch does NOT resolve, re-anchor, re-encode, or adjudicate it — it remains in `conflicts/` for the founder (PLAN §4.1). A test (`test_vet_rules_do_not_re_encode_the_queued_767_disease_claim`) asserts no vet rule anchors to 767/2009 and that the conflict uid is never loaded to `rules/`."
+            },
+            {
+              "file": "REPORT-vet-borderline.md",
+              "text": "**No new conflicts** from this batch (agreement 2/2). The pre-existing `conflicts/EU-767-2009-ART13-DISEASE-CLAIM` is left untouched (status `open`)."
+            }
+          ]
+        }
+      ]
+    },
+    "EU.767.CLAIMS_SUBSTANTIATION": {
+      "candidate_source": "Reg. 767/2009, Art. 13(1)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART13-CLAIM-SUBSTANTIATION",
+          "quote": {
+            "text": "the claim is objective, verifiable by the competent authorities and understandable by the user of the feed",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 13"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-13-claims.md",
+              "text": "| EU-767-2009-ART13-CLAIM-SUBSTANTIATION | 13(1) | claims | llm_judgement |"
+            }
+          ]
+        }
+      ]
+    },
+    "EU.767.COMPOSITION": {
+      "candidate_source": "Reg. 767/2009, Art. 17(1)(e) (composition list, descending order by weight)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION-HEADING",
+          "quote": {
+            "text": "bearing the heading ‘composition’",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION-ORDER",
+          "quote": {
+            "text": "listing those feed materials in descending order by weight calculated on the moisture content in the compound feed",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-SUPPLEMENT-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.EMPHASIS_PERCENTAGE": {
+      "candidate_source": "Reg. 767/2009, Art. 17(2)(a) (name and percentage when labelling emphasises a feed material)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-2A-EMPHASISED-PERCENTAGE",
+          "quote": {
+            "text": "the name and percentage by weight of a feed material shall be indicated if its presence is emphasised on the labelling in words, pictures or graphics;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.ESTABLISHMENT_NUMBER": {
+      "candidate_source": "Reg. 767/2009, Art. 15(c) (establishment approval number, if available, with Reg. 183/2005 Art. 10) and Art. 17(1)(c) (the producer's name or number where the producer is not the person responsible for labelling)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-APPROVAL-NUMBER",
+          "quote": {
+            "text": "if available, the establishment approval number of the person responsible for the labelling granted in accordance with Article 13 of Regulation (EC) No 1774/2002 for establishments authorised in accordance with Article 23(2)(a), (b) and (c) of Regulation (EC) No 1774/2002 or Article 17 of Regulation (EC) No 1774/2002 or with Article 10 of Regulation (EC) No 183/2005. If a person responsible for the labelling has several approval numbers he shall use the one granted in accordance with Regulation (EC) No 183/2005",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-PRODUCER-PARTICULARS",
+          "quote": {
+            "text": "in cases where the producer is not the person responsible for the labelling, the following shall be provided: \n \n \n \n \n \n \n — \n \n \n the name or business name and address of the producer, or \n \n \n \n \n \n \n \n \n \n \n — \n \n \n the approval number of the producer as referred to in Article 15(c) or an identifying number in accordance with Articles 9, 23 or 24 of Regulation (EC) No 183/2005; if such number is not available, an identifying number allocated at the request of the producers or the importing feed business operator, which shall be in accordance with the format laid down in Chapter II of Annex V to Regulation (EC) No 183/2005",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.LANGUAGE": {
+      "candidate_source": "Reg. 767/2009, Art. 14(1) (official language or languages of the Member State of marketing)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-11-14-17.md",
+              "text": "| EU-767-2009-ART14-LANGUAGE | 14(1) | language | presence | T2 | warning |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-AT",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-BE",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-BG",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-CH",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-CY",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-CZ",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-DE",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-DK",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-EE",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-EL",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-ES",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-FI",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-FR",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-HR",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-HU",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-IE",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-IT",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-LT",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-LU",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-LV",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-MT",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-NI",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-NL",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-PL",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-PT",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-RO",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-SE",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-SI",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-SK",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LANGUAGE-COVERAGE-UK-GB",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-LEGIBILITY",
+          "quote": {
+            "text": "in a conspicuous, clearly legible and indelible manner",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14",
+              "Art. 29"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-11-14-17.md",
+              "text": "| EU-767-2009-ART14-LEGIBILITY | 14(1)/(2) | feed_labelling | llm_judgement | T2 | warning |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-PARNUT-LANGUAGE",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART14-SUPPLEMENT-LANGUAGE",
+          "quote": {
+            "text": "in the official language or at least one of the official languages of the Member State or region in which it is placed on the market",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 14"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.MINIMUM_STORAGE_LIFE": {
+      "candidate_source": "Reg. 767/2009, Art. 17(1)(d) (minimum storage life)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-STORAGE-LIFE",
+          "quote": {
+            "text": "the indication of the minimum storage life in accordance with the following requirements",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-11-14-17.md",
+              "text": "| EU-767-2009-ART17-STORAGE-LIFE | 17(1)(d) | feed_labelling | presence | T1 | blocker |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-STORAGE-LIFE-DATE-FORMAT",
+          "quote": {
+            "text": "‘best before …’ followed by the date indicating a certain month in the case of other feed.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-SUPPLEMENT-STORAGE-DATE-FORMAT",
+          "quote": {
+            "text": "‘best before …’ followed by the date indicating a certain month in the case of other feed.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-SUPPLEMENT-STORAGE-LIFE",
+          "quote": {
+            "text": "the indication of the minimum storage life in accordance with the following requirements",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-STORAGE-DATE-FORMAT",
+          "quote": {
+            "text": "‘best before …’ followed by the date indicating a certain month in the case of other feed.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-STORAGE-LIFE",
+          "quote": {
+            "text": "the indication of the minimum storage life in accordance with the following requirements",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.MOISTURE": {
+      "candidate_source": "Reg. 767/2009, Art. 15(g) with Annex I point 6 (moisture content declaration)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.MOISTURE_MILK": {
+      "candidate_source": "Reg. 767/2009, Art. 15(g) with Annex I point 6 (moisture content declaration)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.MOISTURE_MINERAL_NO_ORGANIC": {
+      "candidate_source": "Reg. 767/2009, Art. 15(g) with Annex I point 6 (moisture content declaration)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.MOISTURE_MINERAL_ORGANIC": {
+      "candidate_source": "Reg. 767/2009, Art. 15(g) with Annex I point 6 (moisture content declaration)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.NET_QUANTITY": {
+      "candidate_source": "Reg. 767/2009, Art. 15(e) (net quantity and units)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-SUPPLEMENT-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.OPERATOR": {
+      "candidate_source": "Reg. 767/2009, Art. 15(b) (name or business name and address of the operator responsible for labelling)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-FBO-ADDRESS",
+          "quote": {
+            "text": "the name or business name and the address of the feed business operator responsible for the labelling",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-15.md",
+              "text": "| EU-767-2009-ART15-FBO-ADDRESS | 15(b) | feed_labelling | presence | T1 | blocker |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-SUPPLEMENT-FBO-ADDRESS",
+          "quote": {
+            "text": "the name or business name and the address of the feed business operator responsible for the labelling",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-FBO-ADDRESS",
+          "quote": {
+            "text": "the name or business name and the address of the feed business operator responsible for the labelling",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.PET_FOOD_CONTACT": {
+      "candidate_source": "Reg. 767/2009, Art. 19 (free telephone number or other appropriate means of communication, for information on additives and on feed materials designated by category)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART19-FREE-PHONE-INFO",
+          "quote": {
+            "text": "a free telephone number or other appropriate means of communication",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 19"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART19-PARNUT-FREE-PHONE",
+          "quote": {
+            "text": "a free telephone number or other appropriate means of communication",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 19"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART19-SUPPLEMENT-FREE-PHONE",
+          "quote": {
+            "text": "a free telephone number or other appropriate means of communication",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 19"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.SPECIES_AND_USE": {
+      "candidate_source": "Reg. 767/2009, Art. 17(1)(a) (species or category) and 17(1)(b) (instructions for proper use, with Annex II point 4 where applicable)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ANNEX2-PT4-MAX-INCLUSION-INSTRUCTIONS",
+          "quote": {
+            "text": "The instructions for proper use of complementary feed and feed materials containing additives in excess of the maximum levels fixed for complete feed shall state the maximum quantity:",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Annex II"
+            ],
+            "in_target_units": false
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-INSTRUCTIONS",
+          "quote": {
+            "text": "the instructions for proper use indicating the purpose for which the feed is intended",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-11-14-17.md",
+              "text": "| EU-767-2009-ART17-INSTRUCTIONS | 17(1)(b) | feed_labelling | presence | T1 | blocker |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-SPECIES",
+          "quote": {
+            "text": "the species or categories of animals for which the compound feed is intended",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-11-14-17.md",
+              "text": "| EU-767-2009-ART17-SPECIES | 17(1)(a) | feed_labelling | presence | T1 | blocker |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-SUPPLEMENT-INSTRUCTIONS",
+          "quote": {
+            "text": "the instructions for proper use indicating the purpose for which the feed is intended",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-SUPPLEMENT-SPECIES",
+          "quote": {
+            "text": "the species or categories of animals for which the compound feed is intended",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-INSTRUCTIONS",
+          "quote": {
+            "text": "the instructions for proper use indicating the purpose for which the feed is intended",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-parnut.md",
+              "text": "| `EU-767-2009-ART18-PARNUT-INSTRUCTIONS` | 767/2009 Art 18->17(1)(b) | presence (`feeding_instructions`) | 2 | warning | accepted |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-SPECIES",
+          "quote": {
+            "text": "the species or categories of animals for which the compound feed is intended",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.TYPE_OF_FEED": {
+      "candidate_source": "Reg. 767/2009, Art. 15(a) (type of feed)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-NET-QUANTITY",
+          "quote": {
+            "text": "the net quantity expressed in units of mass in the case of solid products, and in units of mass or volume in the case of liquid products;",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-SUPPLEMENT-TYPE-OF-FEED",
+          "quote": {
+            "text": "the type of feed: ‘feed material’, ‘complete feed’ or ‘complementary feed’, as appropriate",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART15-TYPE-OF-FEED",
+          "quote": {
+            "text": "the type of feed: ‘feed material’, ‘complete feed’ or ‘complementary feed’, as appropriate",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": [
+            {
+              "file": "REPORT-art-15.md",
+              "text": "| EU-767-2009-ART15-TYPE-OF-FEED | 15(a) | feed_labelling | presence | T1 | blocker |"
+            }
+          ]
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART18-PARNUT-TYPE-OF-FEED",
+          "quote": {
+            "text": "the type of feed: ‘feed material’, ‘complete feed’ or ‘complementary feed’, as appropriate",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 15"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    }
+  }
+}
