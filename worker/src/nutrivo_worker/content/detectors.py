@@ -85,8 +85,12 @@ def load_targets(path: Path, listed_acts: set[str]) -> list[DetectorTarget]:
                               "find or language_bound, or is named twice")
         seen.add(key)
         langs = t.get("languages")
-        if langs is not None and (not isinstance(langs, list) or not all(isinstance(x, str) for x in langs)):
+        if langs is not None and (not isinstance(langs, list) or not langs
+                                  or not all(isinstance(x, str) for x in langs)):
             raise TargetError(f"detector target {key!r}: languages is a list of language codes")
+        if not t["language_bound"] and not langs:
+            # A language-neutral detector is read once: without `languages` every stored language would write one.
+            raise TargetError(f"detector target {key!r}: a language-neutral target names its languages")
         act, units = resolve(str(t["candidate_source"]))
         out.append(DetectorTarget(key, str(t["kind"]), str(t["candidate_source"]), str(t["find"]),
                                   act if act in listed_acts else None, units, bool(t["language_bound"]),
@@ -207,6 +211,8 @@ class Result:
     detector_id: str | None = None
     reason: str | None = None
     missing_units: list[str] | None = None
+    first: dict[str, Any] | None = None    # each key's params, shown only when the keys disagree (official text)
+    second: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -264,7 +270,10 @@ def extract_target(t: DetectorTarget, row: SourceRow, reader: SourceReader, stor
             second, rec_b = _read(models, SECONDARY, t.kind, inputs, store, texts)
         reason = decide(first, second)
         if reason:
-            return Result(**base, status="withheld", reason=reason)  # type: ignore[arg-type]
+            # As terms: a disagreement shows both keys' reads, so a person can see what to correct before a re-run.
+            shown = ({"first": first.params, "second": second.params}
+                     if reason == "keys_disagree" and first.found and second.found else {})
+            return Result(**base, status="withheld", reason=reason, **shown)  # type: ignore[arg-type]
         if store is None:
             return Result(**base, status="extracted")  # type: ignore[arg-type]
         assert first.params is not None

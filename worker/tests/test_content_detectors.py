@@ -122,6 +122,13 @@ def test_K02_must_1_t218_nothing_reaches_the_detectors_on_one_key_or_unprinted_v
     store = Store()
     [r] = detectors.run([QTY], Reader(), store, m)
     assert (r.status, r.reason) == ("withheld", reason) and store.rows == {}
+    pa, pb = (detectors.params_of("quantity_with_unit", detectors.DetectorAnswer.model_validate(a)) if a["found"]
+              else None for a in (first, second))
+    if reason == "keys_disagree" and pa is not None and pb is not None:
+        # Both keys' reads are shown, normalised, so a person can see what to correct (as for terms).
+        assert (r.first, r.second) == (pa, pb) and pa != pb
+    else:
+        assert r.first is None and r.second is None
 
 
 def test_K03_must_1_t218_a_language_bound_detector_takes_its_sources_language(tmp_path):
@@ -196,6 +203,10 @@ def test_t218_load_targets_validates_the_file(tmp_path):
                  encoding="utf-8")
     with pytest.raises(TargetError):
         detectors.load_targets(p, {ACT})
+    p.write_text("detectors:\n  - {key: test_q, kind: quantity_with_unit, candidate_source: 'Reg. 767/2009, Art. 15(e)',"
+                 " find: units, language_bound: false}\n", encoding="utf-8")
+    with pytest.raises(TargetError, match="language-neutral"):
+        detectors.load_targets(p, {ACT})                               # read once: it must name its languages
 
 
 def test_t218_the_targets_file_names_only_listed_acts():
