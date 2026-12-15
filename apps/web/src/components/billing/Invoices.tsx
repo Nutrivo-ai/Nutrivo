@@ -9,6 +9,7 @@ import { saveFinanceEmail } from "@/lib/billing/actions";
 import type { Invoice } from "@/lib/billing/invoices";
 import { PROBLEM_TEXT } from "@/lib/billing/rules";
 import { plan as planOf } from "@/lib/public/pricing";
+import { isPaidPlan } from "@/lib/billing/plans";
 import { hrefFor, routeFor } from "@/lib/shell/routes";
 import { BillingNoPermission, day, exact, period, refusalText, TONE, type Tone } from "./shared";
 
@@ -73,7 +74,7 @@ function Loaded({ view }: { view: Extract<InvoicesView, { kind: "loaded" }> }) {
             <tbody>
               {view.invoices.map((inv, i, a) => {
                 const st = stateOf(inv);
-                const p = inv.plan === "basic" || inv.plan === "standard" || inv.plan === "advanced" ? planOf(inv.plan) : null;
+                const p = isPaidPlan(inv.plan) ? planOf(inv.plan) : null;
                 return (
                   <tr key={inv.id} data-invoice={inv.id} className={cx(i < a.length - 1 && "border-b border-n200", i % 2 === 1 && "bg-panel")}>
                     <td className="py-[12px] px-[14px] font-mono text-[12px]">

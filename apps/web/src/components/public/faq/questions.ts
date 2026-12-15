@@ -71,17 +71,17 @@ export const GROUPS: Group[] = [
   ] },
   { n: "03", id: "trying", k: "Trying it and paying for it", qs: [
     { slug: "do-i-need-to-enter-a-card-to-start", bar: C.clear, q: "Do I need to enter a card to start?",
-      a: "No. Three labels, no card, no clock, no sales call, and no company-size field.",
+      a: "No. One recipe, no card, no clock, no sales call, and no company-size field.",
       more: "You will not be asked for a card until you choose a plan, and nothing charges automatically at the end of anything." },
-    { slug: "what-is-in-the-three-free-labels", bar: C.clear, q: "What is in the three free labels?",
-      a: "The whole product. Every finding, every market in your region, where each answer came from, the coverage links, and reports you can export, email and share with somebody who has no account.",
-      more: "Nothing is held back to make the trial feel limited. The limit is the count, not the features." },
-    { slug: "what-happens-after-the-third-label", bar: C.accent, q: "What happens after the third label?",
-      a: "The workspace stops accepting a new label until a plan starts. Nothing is removed: all three labels stay, every answer stays readable, the reports you sent stay verifiable, and re-checking them stays free.",
-      more: "Re-checks, adding further markets in your region, and revised versions of the same artwork do not count against the three. Only a new artwork does." },
-    // The three prices come from config/pricing.ts (docs/08), the design's own figures: "€249", "€499", "from €999".
+    { slug: "what-is-in-the-free-recipe", bar: C.clear, q: "What is in the free recipe?",
+      a: "The whole product, for one recipe. Every finding, every EU market, every pack size and artwork version of the recipe, where each answer came from, the coverage links, and reports you can export, email and share with somebody who has no account.",
+      more: "Nothing is held back to make the trial feel limited. The limit is one recipe, not the features." },
+    { slug: "what-happens-at-a-second-recipe", bar: C.accent, q: "What happens at a second recipe?",
+      a: "A label for a second recipe needs a plan; Starter is the first. Nothing is removed: the recipe you checked stays, every answer stays readable, the reports you sent stay verifiable, and re-checking it stays free.",
+      more: "Re-checks, further markets, revised versions and new pack sizes of the same recipe never count. Only a label for another recipe does." },
+    // The prices come from config/pricing.ts (docs/08): Starter (D-34), then the design's own "€249", "€499", "from €999".
     { slug: "how-is-it-priced", bar: C.accent, q: "How is it priced?",
-      a: `On what you manage: recipes, regions, and people who edit. Never on how often you check and never on tokens. Basic is ${priceLabel("basic", "month")} a month, Standard ${priceLabel("standard", "month")}, Advanced ${priceLabel("advanced", "month")}, all excluding VAT.`,
+      a: `On what you manage: recipes, regions, and people who edit. Never on how often you check and never on tokens. Starter is ${priceLabel("starter", "month")} a month, Basic ${priceLabel("basic", "month")}, Standard ${priceLabel("standard", "month")}, Advanced ${priceLabel("advanced", "month")}, all excluding VAT.`,
       more: "A recipe is the thing you formulate. Pack sizes, artwork versions and label variants of the same recipe are free, so an eight-recipe brand is billed for eight rather than for its twenty-four pack codes." },
     // Omitted whole: "Why can I not buy a single country?" (regulation: "a member state or a US state is one edition of a
     // national rulebook…", federal law; coverage: "the EU means all twenty-seven, the US means every state", against
