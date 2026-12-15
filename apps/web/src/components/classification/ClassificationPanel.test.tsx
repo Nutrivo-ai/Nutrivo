@@ -21,6 +21,7 @@ const row: ClassificationRow = {
   contains_organic_substances: null,
   milk_replacer: null,
   milk_product_content: null,
+  milk_product_content_exceeding: null,
   provenance: "model_judgement",
   confirmed_at: null,
   created_at: "2026-11-02T10:00:00Z",
@@ -47,7 +48,7 @@ describe("ClassificationPanel", () => {
 
   it("[D03.fail.1] an unsure field reads Not determined with why it was left empty", () => {
     const html = renderToStaticMarkup(<ClassificationPanel state={{ kind: "loaded", row }} />);
-    expect(html.match(/Not determined/g)).toHaveLength(6); // three suggested fields and the three facts (T-220)
+    expect(html.match(/Not determined/g)).toHaveLength(7); // three suggested fields and the four facts (T-220, T-225)
     expect(html).toContain("Left for you: the suggestion was not sure enough");
   });
 
@@ -77,5 +78,21 @@ describe("ClassificationPanel", () => {
     for (const state of [{ kind: "loading" } as const, { kind: "error" } as const]) {
       expect(renderToStaticMarkup(<ClassificationPanel state={state} />)).not.toMatch(/<button|<select/);
     }
+  });
+
+  it("[D03.main] T-225: the milk tier's case has its own row after the milk-product content, which stays", () => {
+    const html = renderToStaticMarkup(
+      <ClassificationPanel
+        state={{
+          kind: "loaded",
+          row: { ...row, confirmed_at: "2026-12-15T08:00:00Z", milk_product_content: 55, milk_product_content_exceeding: true },
+        }}
+      />,
+    );
+    const pct = html.indexOf("Milk-product content</");
+    const fact = html.indexOf("Compound feed with a milk-product content exceeding the Annex I point 6 level");
+    expect(pct).toBeGreaterThan(-1);
+    expect(fact).toBeGreaterThan(pct);
+    expect(html).toContain("55 %");
   });
 });

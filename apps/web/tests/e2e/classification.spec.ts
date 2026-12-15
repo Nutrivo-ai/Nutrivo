@@ -138,7 +138,7 @@ test.describe("classify the product", () => {
 
     // T-220: the suggestion never states the facts the moisture tiers turn on; a person does. No is a fact, an empty
     // field stays unknown (null), and a content that is not a percentage is refused before anything is saved.
-    expect(c).toMatchObject({ contains_organic_substances: null, milk_replacer: null, milk_product_content: null });
+    expect(c).toMatchObject({ contains_organic_substances: null, milk_replacer: null, milk_product_content: null, milk_product_content_exceeding: null });
     await panel(page).getByRole("button", { name: "Challenge this determination" }).click();
     const facts = page.getByRole("form", { name: "Confirm the classification" });
     await facts.getByLabel("Contains organic substances").selectOption("no");
@@ -155,6 +155,20 @@ test.describe("classify the product", () => {
     expect(latest.data).toHaveLength(3);
     expect(latest.data![0]).toMatchObject({ contains_organic_substances: false, milk_replacer: null, milk_product_content: 12.5, life_stage: "senior" });
     expect(JSON.parse(latest.data![0].citation)).toMatchObject({ edited: ["contains_organic_substances", "milk_product_content"] });
+
+    // T-225: the milk tier's case is its own Yes / No row after the percentage, which stays as it was (issue 605 Q1).
+    await expect(row(page, "milk_product_content_exceeding")).toContainText("Not determined");
+    await panel(page).getByRole("button", { name: "Challenge this determination" }).click();
+    const milk = page.getByRole("form", { name: "Confirm the classification" });
+    await milk.getByLabel("Compound feed with a milk-product content exceeding the Annex I point 6 level").selectOption("yes");
+    await axe(page);
+    await milk.getByRole("button", { name: "Confirm" }).click();
+    await expect(row(page, "milk_product_content_exceeding")).toContainText("Yes");
+    await expect(row(page, "milk_product_content")).toContainText("12.5 %");
+    const milkRows = await service.from("classifications").select("*").eq("product_id", productId).order("created_at", { ascending: false });
+    expect(milkRows.data).toHaveLength(4);
+    expect(milkRows.data![0]).toMatchObject({ milk_product_content_exceeding: true, milk_product_content: 12.5, contains_organic_substances: false });
+    expect(JSON.parse(milkRows.data![0].citation)).toMatchObject({ edited: ["milk_product_content_exceeding"] });
     expect(errors).toEqual([]);
   });
 
@@ -175,8 +189,9 @@ test.describe("classify the product", () => {
     await signIn(context, editor, baseURL!);
     const errors = watch(page);
     await page.goto(`/w/${ws}/products/${productId}/check`);
-    // Five fields the model left empty, and the three facts (T-220), which only a person ever states.
-    await expect(panel(page).getByText("Not determined")).toHaveCount(8);
+    // Five fields the model left empty, and the four facts (T-220, T-225), which only a person ever states.
+    await expect(panel(page).getByText("Not determined")).toHaveCount(9);
+    await expect(row(page, "milk_product_content_exceeding")).toContainText("Left for you: a person states it, it is never read from the label");
     await expect(row(page, "milk_replacer")).toContainText("Left for you: a person states it, it is never read from the label");
     await expect(row(page, "species")).toContainText("Left for you: the suggestion was not sure enough");
     await expect(row(page, "product_class")).toContainText("Left for you: the quoted words are not on the label");
