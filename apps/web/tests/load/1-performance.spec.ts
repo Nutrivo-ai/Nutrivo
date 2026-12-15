@@ -17,6 +17,9 @@ import { finished, issuedReport, loadWorkspace, product, registerArtwork, type L
 const EXTRACT_TIMEOUT_MS = 10 * 60_000;
 const CHECK_TIMEOUT_MS = 10 * 60_000;
 
+// resolveRequestId keeps an incoming id of 8 to 64 letters, digits and hyphens: "board-007" is kept, "board-7" is not.
+const boardRequestId = (i: number) => `board-${String(i).padStart(3, "0")}`;
+
 test.describe("performance budgets", () => {
   test.skip(!haveStack(), "needs the stack's variables: run through scripts/load/run.sh (make load)");
   // Not serial: a budget that fails must not skip the others. After a failure Playwright starts a new worker, whose
@@ -75,15 +78,19 @@ test.describe("performance budgets", () => {
     // Where Vercel answered: x-vercel-id is "<edge>::<function region>::<id>" ("none" locally), so a run shows whether the
     // board rendered in fra1, next to the database (issue 348).
     const vercel: Record<string, number> = {};
-    const runs = await pool(profile.board_loads, Math.min(profile.concurrency, 4), () =>
-      timed("app", async () => {
-        const res = await context.request.get(url);
+    // Each load carries its own request id and start time, so a slow load can be found in Sentry and the Vercel logs and
+    // placed in the run (the 13 Dec run had 4 of its 5 slow loads in the last quarter, issue 587).
+    const runs = await pool(profile.board_loads, Math.min(profile.concurrency, 4), async (i) => {
+      const at = new Date().toISOString();
+      const run = await timed("app", async () => {
+        const res = await context.request.get(url, { headers: { "x-request-id": boardRequestId(i) } });
         const html = await res.text();
         const where = (res.headers()["x-vercel-id"] ?? "").split("::").slice(0, -1).join("::") || "none";
         vercel[where] = (vercel[where] ?? 0) + 1;
         return res.status() === 200 && html.includes('data-region="grid"') && html.includes("Load recipe 001");
-      }),
-    );
+      });
+      return { ...run, at, i };
+    });
     // The web's own floor from this client: /api/health is rendered per request in the board's region and calls no
     // service. x-vercel-cache shows it was not answered from the CDN ("none" locally).
     const floor: number[] = [];
@@ -107,6 +114,8 @@ test.describe("performance budgets", () => {
       recipes: profile.recipes, failed: runs.length - ok.length, p50_ms: spread(ok).p50_ms, vercel_regions: vercel,
       tail: tail(runs.map((r) => (r.ok ? r.ms : null)), budget("performance.board_300_recipes_p95_ms")),
       web_floor: { ...spread(floor), n: floor.length, failed: floorFailed, concurrency: 1, cache },
+      slow_calls: slowCalls(runs.map((r) => ({ ms: r.ok ? r.ms : null, at: r.at, request_id: boardRequestId(r.i) })),
+        budget("performance.board_300_recipes_p95_ms")),
     }, scaled, !scaled);
     expect(runs.length - ok.length, "every board load rendered the grid").toBe(0);
   });
