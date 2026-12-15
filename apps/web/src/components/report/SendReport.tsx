@@ -175,21 +175,20 @@ function Loaded({
       <div className="flex flex-col gap-[18px]">
         {page.plan === "free" ? (
           <section
-            aria-label="On your three free labels"
+            aria-label="On your free recipe"
             className="blueprint border border-ink border-t-[3px] border-t-accent py-[16px] px-[18px] bg-accent-100"
           >
             <i className="corner tl" />
             <i className="corner tr" />
             <i className="corner bl" />
             <i className="corner br" />
-            <p className={cx(mono, "m-0 text-[10px] tracking-[0.13em] text-accent")}>On your three free labels</p>
+            <p className={cx(mono, "m-0 text-[10px] tracking-[0.13em] text-accent")}>On your free recipe</p>
             <p className="mt-[8px] mb-0 font-head text-[19px] font-semibold leading-[1.25]">
-              Send this one. A fourth label is where a plan starts.
+              Send this one. A second recipe needs Starter.
             </p>
             <p className="mt-[8px] mb-0 text-[12.5px] leading-[1.55] text-ink">
-              Nothing is held back on the free labels: four states, every finding, export, email, share, provenance and
-              coverage links, unlimited re-checks. The wall is the export, the email, the share link and the second
-              product.
+              Nothing is held back on the free recipe: four states, every finding, export, email, share, provenance and
+              coverage links, unlimited re-checks. More pack sizes of this recipe stay free too, and so does every EU market.
             </p>
             <div className="mt-[14px] flex gap-[8px]">
               <Link

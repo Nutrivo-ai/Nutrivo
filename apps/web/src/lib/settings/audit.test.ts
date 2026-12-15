@@ -75,6 +75,14 @@ describe("audit log wording (S-WSS-005)", () => {
     expect(kindLabel("something.new")).toEqual({ label: "SOMETHING", tone: "n600" });
   });
 
+  it("[T-1117] an allowance event says whether it started a recipe (D-34), never a label count", () => {
+    expect(whatText(row({ kind: "allowance.consumed", after: { labels_used: 1, recipes_used: 1, recipes_allowed: 1, new_recipe: true } }))).toBe(
+      "A new recipe's first artwork counted against the free allowance",
+    );
+    expect(whatText(row({ kind: "allowance.consumed", after: { labels_used: 2, recipes_used: 1, recipes_allowed: 1, new_recipe: false } }))).toBe("A new artwork counted");
+    expect(whatText(row({ kind: "allowance.consumed", after: { labels_used: 3, labels_allowed: 3 } }))).toBe("A new artwork counted");
+  });
+
   it("says what happened from the stored row only", () => {
     expect(
       whatText(row({ kind: "check.completed", rulesetVersion: "2026.08-b", after: { check_ids: ["a", "b"], label_states: { "EU-DE": "x", "EU-FR": "y" } } })),

@@ -85,14 +85,14 @@ isOneToOne: false
                   ]
                 },"allowances": {
                   Row: {
-                    "labels_allowed": number,"labels_used": number,"updated_at": string,"workspace_id": string
+                    "labels_allowed": number,"labels_used": number,"recipes_allowed": number,"recipes_used": number,"updated_at": string,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "labels_allowed"?: number,"labels_used"?: number,"updated_at"?: string,"workspace_id": string
+                    "labels_allowed"?: number,"labels_used"?: number,"recipes_allowed"?: number,"recipes_used"?: number,"updated_at"?: string,"workspace_id": string
                   }
                   Update: {
-                    "labels_allowed"?: number,"labels_used"?: number,"updated_at"?: string,"workspace_id"?: string
+                    "labels_allowed"?: number,"labels_used"?: number,"recipes_allowed"?: number,"recipes_used"?: number,"updated_at"?: string,"workspace_id"?: string
                   }
                   Relationships: [
                     {

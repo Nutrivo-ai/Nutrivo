@@ -93,7 +93,7 @@ describe("Settings & roles overview (S-NV2-017)", () => {
 
   it("[T-1110] the plan's figures agree with Plan and allowance: the mirror only while live, else the free allowance", () => {
     const usage = (subscription: Usage["subscription"], plan: string): Usage => ({
-      counts: { recipes: 12, regions: [], editorSeats: 2, labelsUsed: 0, labelsAllowed: 3 },
+      counts: { recipes: 12, regions: [], editorSeats: 2, recipesUsed: 0, recipesAllowed: 1 },
       subscription,
       plan,
       status: "active",

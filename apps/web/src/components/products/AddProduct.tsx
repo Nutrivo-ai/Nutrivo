@@ -145,7 +145,7 @@ export function AddProduct({
           </div>
           <p className={HELP}>
             {nodes.length === 0
-              ? "Pick the markets it will be sold in. You can add more later; adding markets never uses a free label."
+              ? "Pick the markets it will be sold in. You can add more later; adding markets never uses a free recipe."
               : `${languages} ${languages === 1 ? "node" : "nodes"} picked. Each starts Not assessed until it is checked.`}
           </p>
         </fieldset>
