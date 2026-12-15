@@ -30,11 +30,13 @@ picked the latest consolidated version dated on or before the run date and repor
 
 Storage path of each body: `eurlex/02009R0767-20181226/<lang>/<sha256>.xhtml` in the `sources` bucket.
 
-**Where the bodies were stored.** The dev identity has no `DATABASE_URL` mapped (`nutrivo: configuration error:
-DATABASE_URL is not set` under `scripts/env/run.sh dev`), so the run stored into the session's local Supabase. The
-sha256 values above are what any later `nutrivo sources fetch` of the same version must reproduce; the local
-ref.sources ids are not recorded here because they do not exist outside this session. A `sources fetch` into dev
-before the follow-up extraction gives the ids K01 will pin.
+**Where the bodies were stored.** A session holds only the dev identity, whose database is the session's local
+Supabase stack: `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` exist for staging and prod only
+(config/secrets.yaml), so `scripts/env/run.sh dev` ends with `DATABASE_URL is not set` and the fetch stored into the
+local stack. There is no shared dev database to hold these rows. The shared store is staging, filled by the
+founder-started `content-staging` workflow (docs/12, "Running the pipeline on staging"), whose `sources fetch` step
+stores the same consolidated version. The sha256 values above are what that fetch must reproduce, and the ref.sources
+ids it records are the ones K01 pins; the local ids are not recorded here because they exist only in this session.
 
 **How offsets are counted.** Characters (Unicode code points, not bytes), 0-based, end exclusive, in the text of the
 `Art. 13` unit that `nutrivo_worker.content.articles.split_units(body)` returns for that stored body: the unit K01
@@ -46,8 +48,8 @@ anchor for reading the XHTML directly.
 
 | # | T-222 pointer (Nutrion uid) | Locus in the stored text | Exists in 02009R0767-20181226? | Offsets in the Art. 13 unit (en · sv · da · fi · de) | Heading in body (en · sv · da · fi · de) | Proposed eu-core.yaml line | founder: confirmed |
 |---|---|---|---|---|---|---|---|
-| 1 | Reg. 767/2009, Art. 13(1) (`EU-767-2009-ART13-CLAIM-SUBSTANTIATION`) | Article 13, paragraph 1 including its points (a) and (b), up to paragraph 2 | Yes, in all five languages, same numbering; no amendment marker (▼) inside paragraph 1 in any language | en 18–1429 · sv 22–1343 · da 24–1412 · fi 21–1349 · de 19–1504 | 56600 · 39176 · 35602 · 38111 · 44706 | see line 1 below | [ ] |
-| 2 | Reg. 767/2009, Art. 13(3)(b) (`EU-767-2009-ART13-PARNUT-CLAIM`) | Article 13, paragraph 3, point (b), up to paragraph 4 (the lead-in of paragraph 3 is en 1659–1753 · sv 1551–1642 · da 1624–1728 · fi 1608–1689 · de 1736–1864) | Yes, in all five languages, same numbering; no amendment marker inside point (b). de only: a `▼C2` corrigendum marker sits on point (a) of paragraph 3 and a `▼B` marker follows point (b) | en 2044–2218 · sv 1941–2106 · da 2076–2237 · fi 2008–2177 · de 2176–2367 | 56600 · 39176 · 35602 · 38111 · 44706 | see line 2 below | [ ] |
+| 1 | Reg. 767/2009, Art. 13(1) (`EU-767-2009-ART13-CLAIM-SUBSTANTIATION`) | Article 13, paragraph 1 including its points (a) and (b), up to paragraph 2 | Yes, in all five languages, same numbering; no amendment marker (▼) inside paragraph 1 in any language | en 18–1429 · sv 22–1343 · da 24–1412 · fi 21–1349 · de 19–1504 | 56600 · 39176 · 35602 · 38111 · 44706 | see line 1 below | [x] confirmed (founder, 15 Dec 2026, relayed; see Outcome) |
+| 2 | Reg. 767/2009, Art. 13(3)(b) (`EU-767-2009-ART13-PARNUT-CLAIM`) | Article 13, paragraph 3, point (b), up to paragraph 4 (the lead-in of paragraph 3 is en 1659–1753 · sv 1551–1642 · da 1624–1728 · fi 1608–1689 · de 1736–1864) | Yes, in all five languages, same numbering; no amendment marker inside point (b). de only: a `▼C2` corrigendum marker sits on point (a) of paragraph 3 and a `▼B` marker follows point (b) | en 2044–2218 · sv 1941–2106 · da 2076–2237 · fi 2008–2177 · de 2176–2367 | 56600 · 39176 · 35602 · 38111 · 44706 | see line 2 below | [ ] dropped: PARNUT-specific, not in 1.0 (founder, 15 Dec 2026, relayed; see Outcome) |
 
 ### Proposed lines
 
@@ -79,7 +81,43 @@ Line 2:
 
 No eu-core-terms.yaml line is proposed: neither locus is a term target in T-222's table.
 
-## For the founder to decide when checking
+## Outcome
+
+On 15 Dec 2026 the deciding founder (ar835) answered this sheet in the coordinator session
+(session_01BC9a9fYL8TZP8UaFb9zrsN) with "all as recommended". The coordinator relayed that answer to the session that
+wrote this sheet as:
+
+- **Row 1, Reg. 767/2009 Art. 13(1): confirmed.** Line 1 is added to content/candidates/eu-core.yaml as written above.
+- **Row 2, Reg. 767/2009 Art. 13(3)(b): dropped.** It is PARNUT-specific and so out of 1.0 under D-45. No line is
+  added.
+
+This records a relayed in-session answer, not a signature, and it does not accept anything. The ticks above were
+written from that relay, not by the founder's own hand. If the founder ticks or comments on PR #592, that is the
+primary record. EU.767.CLAIMS_SUBSTANTIATION is a candidate target only. Like every target, it is extracted by
+K01/K02 from the stored text in every node language and accepted, if at all, by a person under docs/12 (K03).
+No eu-core-terms.yaml line is added, because neither row named a term.
+
+### K01/K02 for the confirmed target
+
+**Dry run, this session, 15 Dec 2026.** `nutrivo content extract --target EU.767.CLAIMS_SUBSTANTIATION --dry-run` ran
+against the five stored bodies above, using the local stack and dev models. It wrote no candidate. The target
+resolved to the stored 02009R0767-20181226 in every language, and both keys ran:
+
+| Language | Status | Keys agree | Disagreements | Decision |
+|---|---|---|---|---|
+| en | extracted | yes | none | needs_review |
+| sv | extracted | no | params.criteria | needs_review |
+| da | extracted | yes | none | needs_review |
+| fi | extracted | yes | none | needs_review |
+| de | extracted | no | params.criteria | needs_review |
+
+The dry run shows that the pointer resolves and is extractable. It is not the recorded run. Sessions hold only the
+dev identity, so the run that stores candidates is the founder-started `content-staging` workflow on `main` after this
+PR merges (docs/12, "Running the pipeline on staging"), for example with step `extract` and target
+EU.767.CLAIMS_SUBSTANTIATION. Its candidates then wait for a person under K03, and the target's note still holds:
+it needs the claims evaluation harness before it can join a ruleset.
+
+## Questions put to the founder (answered under Outcome)
 
 - **Row 2 and the 1.0 scope.** D-45 keeps "PARNUT-specific labelling rules" out of 1.0, and T-222 lists Art. 18 and
   Reg. 2020/354 under that heading while putting Art. 13(3)(b) under "Proposed targets". The Nutrion uid of row 2
