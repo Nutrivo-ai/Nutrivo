@@ -1,6 +1,9 @@
 import { ScreenHeader } from "@/components/shell";
 import { readAcceptedRules, readDetectors, readJurisdictions, readLinkableTerms, readProposedFixtures, readRuleQueue } from "@/lib/admin/reads";
+import { hintsByCandidate, type HintSheet } from "@/lib/admin/hints";
 import { staffReader } from "@/lib/admin/server";
+// T-224 (D-45): the Nutrion reviewer hint sheet, bundled into the build and read here only.
+import sheet from "../../../../../../content/candidates/research/nutrion-hints.json";
 import { RuleQueue } from "./RuleQueue";
 import type { Metadata } from "next";
 
@@ -12,7 +15,8 @@ export const metadata: Metadata = { title: "Rule review queue · Nutrivo" };
 // the extraction does not hold (title, shape, domain and node for a new rule key, applicability, effect, dates, and the
 // term links, D-31, and for a mandatory_particular the accepted detectors, D-46, T-219). Accepted rules are re-linked
 // below the queue (app.relink_rule, T-211), and their proposed fixtures are confirmed or rejected there
-// (app.decide_rule_fixture, incident 360).
+// (app.decide_rule_fixture, incident 360). T-224: a candidate both keys have read gets the Nutrion
+// reviewer hints for its target, collapsed; the others get none, and the sheet never leaves this file.
 export default async function RulesPage() {
   const db = await staffReader();
   const [candidates, nodes, terms, { accepted: detectors }, rules, fixtures] = await Promise.all([
@@ -26,7 +30,7 @@ export default async function RulesPage() {
   return (
     <>
       <ScreenHeader crumb="Content operations · K01–K02" title="Rule review queue" />
-      <RuleQueue candidates={candidates} nodes={nodes} terms={terms} detectors={detectors} rules={rules} fixtures={fixtures} />
+      <RuleQueue candidates={candidates} hints={hintsByCandidate(candidates, sheet as HintSheet)} nodes={nodes} terms={terms} detectors={detectors} rules={rules} fixtures={fixtures} />
     </>
   );
 }
