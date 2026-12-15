@@ -77,6 +77,7 @@ const PARAM_TABLE: Record<string, string> = {
   p_candidate: "shared",
   p_fixture: "shared",
   p_term_entry: "shared",
+  p_detector: "shared", // ref.particular_detectors (D-46, T-218): reference data, never a tenant row
   p_rule_diff: "shared",
 };
 
