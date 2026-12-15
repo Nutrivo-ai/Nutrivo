@@ -355,8 +355,12 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
   targets are net quantity units (Dir. 80/181/EEC Annex, once it is stored, #596) and the establishment identifying
   number (Reg. 183/2005 Annex V Chapter II); batch or lot has no target until a stored official text prints the word
   that introduces it. Until a person accepts a detector the four particulars stay withheld `data_missing`.
-  The person links accepted detectors on a mandatory_particular as `detect.detector_keys` when accepting or
-  re-linking it; the console is T-219.
+  The person decides each candidate in /admin/detectors (T-219), which shows its key, kind, params, language, stored
+  source, article reference, verbatim excerpt and both keys' reads; Accept is offered only where `app.decide_detector`
+  would take it (a stored official text in the detector's language, no other accepted detector for the key and
+  language), and Hold writes nothing. The person then links accepted detectors on a mandatory_particular as
+  `detect.detector_keys` in /admin/rules, when accepting or re-linking it, beside its term links; a candidate or
+  rejected detector is never offered.
 - **Coverage** is edited on a draft (`app.create_ruleset_draft`, `app.set_draft_member`, `app.set_draft_coverage`,
   gaps with `app.open_coverage_gap`). Complete needs every member rule of that node and domain tested (P0010),
   every term they link accepted in each of the node's languages (P0048), and every detector they link accepted for

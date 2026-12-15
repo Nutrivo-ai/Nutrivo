@@ -117,6 +117,31 @@ async function term(termKey: string, language: string, text: string, sourceId: s
   return data.id;
 }
 
+/**
+ * T-219: a synthetic detector candidate as K01/K02 store one (T-218): both extractions agree on kind and params, from
+ * a stored source. Units and prefixes here are TEST strings, never taken from an act.
+ */
+async function detector(key: string, kind: "quantity_with_unit" | "presence_of_code", params: { [key: string]: Json }, language: string | null, sourceId: string) {
+  const read = (purpose: string) => ({ kind, params, article_ref: "TEST Art. 9(1)", excerpt: `TEST detector excerpt ${run}`, found: true, verified: true, prompt_version: `${purpose}.v1` });
+  const { data, error } = await admin()
+    .schema("ref")
+    .from("particular_detectors")
+    .insert({
+      detector_key: key, kind, params, language, source_id: sourceId, article_ref: "TEST Art. 9(1)", excerpt: `TEST detector excerpt ${run}`,
+      extraction_a: read("detector_extraction"), extraction_b: read("detector_extraction_secondary"),
+    })
+    .select("id")
+    .single();
+  if (error) throw error;
+  return data.id;
+}
+
+async function detectorDecision(id: string) {
+  const { data, error } = await admin().schema("ref").from("particular_detector_decisions").select("decision, decided_by").eq("detector_id", id);
+  if (error) throw error;
+  return data;
+}
+
 async function termRow(id: string) {
   const { data, error } = await admin().schema("ref").from("term_entries").select("status").eq("id", id).single();
   if (error) throw error;
@@ -131,6 +156,8 @@ test.describe("@local-only /admin content console", () => {
   let plSource: string, enSource: string;
   let plTerm: string, plReject: string, derived: string, held: string, gated: string;
   let candidate: string;
+  let detAccept: string, detReject: string, detHeld: string, detDuplicate: string;
+  const DET = `test_t219_${run}`;
   const RULE = `TEST.T205.${RUN}`;
   const DRAFT = `2026.11-t205${run}`;
   const GAP = `GAP-TEST-T205-${RUN}`;
@@ -157,6 +184,12 @@ test.describe("@local-only /admin content console", () => {
       .single();
     if (inserted.error) throw inserted.error;
     candidate = inserted.data.id;
+    // T-219: detector candidates, synthetic. A Polish detector from the English text is refused on insert (T-218 guard);
+    // the duplicate is a second candidate of the key and language the K02.main test accepts.
+    detAccept = await detector(`${DET}_net`, "quantity_with_unit", { units: ["TESTg", "TESTkg"] }, "pl", plSource);
+    detReject = await detector(`${DET}_other`, "quantity_with_unit", { units: ["TESTl"] }, "pl", plSource);
+    detHeld = await detector(`${DET}_lot`, "presence_of_code", { prefixes: ["TEST-L"] }, null, enSource);
+    detDuplicate = await detector(`${DET}_net`, "quantity_with_unit", { units: ["TESTg", "TESTkg"] }, "pl", plSource);
   });
 
   test("a signed-out visitor goes to sign-in, and a person who is not staff reads nothing", async ({ page, context, baseURL }) => {
@@ -166,16 +199,19 @@ test.describe("@local-only /admin content console", () => {
 
     await signIn(context, ann, baseURL!);
     const errors = watch(page);
-    for (const route of ["/admin/terms", "/admin/rules", "/admin/coverage", "/admin/glossary"]) {
+    for (const route of ["/admin/terms", "/admin/detectors", "/admin/rules", "/admin/coverage", "/admin/glossary"]) {
       await page.goto(route);
       await expect(page.getByText("This console is for Nutrivo staff")).toBeVisible();
       await expect(page.getByText(PL_TEXT)).toHaveCount(0);
-      await expect(page.locator("[data-term-detail], [data-candidate], [data-release-gate]")).toHaveCount(0);
+      await expect(page.locator("[data-term-detail], [data-detector-detail], [data-candidate], [data-release-gate]")).toHaveCount(0);
     }
     await axe(page);
     // Under her own session every staff RPC refuses (42501), and the staff tables give her nothing.
     const refused = await ann.db.schema("app").rpc("decide_term", { p_term_entry: plTerm, p_decision: "accept" });
     expect(refused.error?.code).toBe("42501");
+    const detectorRefused = await ann.db.schema("app").rpc("decide_detector", { p_detector: detHeld, p_decision: "accept" });
+    expect(detectorRefused.error?.code).toBe("42501");
+    expect(await detectorDecision(detHeld)).toEqual([]);
     const read = await ann.db.schema("ref").from("rule_candidates").select("id").eq("id", candidate);
     expect(read.data ?? []).toEqual([]);
     expect(errors).toEqual([]);
@@ -197,7 +233,7 @@ test.describe("@local-only /admin content console", () => {
     expect(await termRow(gated)).toBe("candidate");
 
     // Every /admin route sends the aal1 session to the challenge, and shows no content first.
-    for (const route of ["/admin/terms", "/admin/rules", "/admin/coverage", "/admin/glossary"]) {
+    for (const route of ["/admin/terms", "/admin/detectors", "/admin/rules", "/admin/coverage", "/admin/glossary"]) {
       await page.goto(route);
       await expect(page).toHaveURL(/\/auth\/mfa\?next=%2Fadmin$/);
       await expect(page.getByRole("heading", { name: "Type your two-step code" })).toBeVisible();
@@ -227,7 +263,7 @@ test.describe("@local-only /admin content console", () => {
     page.on("response", (r) => {
       if (/javascript|html|x-component|json/.test(r.headers()["content-type"] ?? "")) bodies.push(r.text().catch(() => ""));
     });
-    for (const route of ["/admin/terms", "/admin/rules", "/admin/coverage", "/admin/glossary"]) {
+    for (const route of ["/admin/terms", "/admin/detectors", "/admin/rules", "/admin/coverage", "/admin/glossary"]) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
     }
@@ -651,6 +687,137 @@ test.describe("@local-only /admin content console", () => {
     expect(errors).toEqual([]);
   });
 
+  test("[K02.main] T-219: a person accepts and rejects detector candidates, then links the accepted one to a rule and re-links it (D-46)", async ({ page, context, baseURL }) => {
+    test.setTimeout(150_000);
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    await page.goto(`/admin/detectors?detector=${detAccept}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Detector acceptance queue" })).toBeVisible();
+    const detail = page.locator(`[data-detector-detail="${detAccept}"]`);
+    // The person sees what they accept: key, params as extracted, language, source, article reference, verbatim excerpt.
+    await expect(detail.getByRole("heading", { level: 2, name: `${DET}_net` })).toBeVisible();
+    await expect(detail.locator('[data-fact="Params"]')).toHaveText('{ "units": [ "TESTg", "TESTkg" ] }');
+    await expect(detail.locator('[data-fact="Language"]')).toHaveText("Polish (PL)");
+    await expect(detail.locator('[data-fact="Source"]')).toHaveText(`TEST T-205 synthetic act ${RUN}, TEST Art. 9(1)`);
+    await expect(detail.locator('[data-fact="Excerpt"]')).toHaveText(`TEST detector excerpt ${run}`);
+    await expect(detail.locator('[data-key-read="Second key (K02)"]')).toContainText("detector_extraction_secondary.v1");
+    await axe(page);
+
+    // Accept: the person's click, through app.decide_detector; the decision records the person.
+    await detail.getByRole("button", { name: "ACCEPT" }).click();
+    await expect(page.getByRole("status").filter({ hasText: `Accepted: ${DET}_net (PL)` })).toBeVisible();
+    await expect(page.locator(`[data-detector-id="${detAccept}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-accepted-detector="${DET}_net"]`)).toContainText("PL");
+    expect(await detectorDecision(detAccept)).toEqual([{ decision: "accept", decided_by: await personId(staff.userId) }]);
+
+    // Reject records a decision too; hold writes nothing.
+    await page.goto(`/admin/detectors?detector=${detReject}`);
+    await page.locator(`[data-detector-detail="${detReject}"]`).getByRole("button", { name: "REJECT" }).click();
+    await expect(page.getByRole("status").filter({ hasText: `Rejected: ${DET}_other (PL)` })).toBeVisible();
+    expect(await detectorDecision(detReject)).toEqual([{ decision: "reject", decided_by: await personId(staff.userId) }]);
+    await page.goto(`/admin/detectors?detector=${detHeld}`);
+    await page.locator(`[data-detector-detail="${detHeld}"]`).getByRole("button", { name: "HOLD FOR REVIEW" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Held for review" })).toBeVisible();
+    expect(await detectorDecision(detHeld)).toEqual([]);
+
+    // Linking (D-31 extended): the accepted detector, never a candidate or a rejected one, is offered on a
+    // mandatory_particular when it is accepted, as T-211 does for terms.
+    const LINKED = `TEST.T219.${RUN}`;
+    const value = { verified: true, extraction: { found: true, article_ref: "TEST Art. 9(1)", excerpt: `TEST synthetic excerpt nine ${run}`, params: { particular: "TEST net quantity", conditions: [] } } };
+    const inserted = await admin().schema("ref").from("rule_candidates").insert({
+      source_id: plSource, article: "TEST Art. 9", proposed_rule_key: LINKED, first_value: value, second_value: value, agree: true, decision: "needs_review",
+    }).select("id").single();
+    if (inserted.error) throw inserted.error;
+    await page.goto("/admin/rules");
+    const card = page.locator(`[data-candidate="${inserted.data.id}"]`);
+    await card.getByLabel("First key").check();
+    await card.getByLabel("Title").fill(`TEST T-219 rule ${run}`);
+    await expect(card.locator("[data-detector-links]")).toHaveCount(0);
+    await card.getByLabel("Shape").selectOption("mandatory_particular");
+    await card.getByLabel("Domain").selectOption("mandatory_particulars");
+    await card.getByLabel("Held on node").selectOption("EU-SE");
+    await card.getByLabel(/Applicability/).fill('{"all": []}');
+    const choices = card.locator("[data-detector-links]");
+    await expect(choices.getByRole("checkbox", { name: new RegExp(`${DET}_(other|lot)\\b`) })).toHaveCount(0);
+    await choices.getByRole("checkbox", { name: new RegExp(`${DET}_net\\b`) }).check();
+    await card.getByLabel(/Effect of the change/).selectOption("new_obligation");
+    await card.getByRole("button", { name: "Accept this rule version" }).click();
+    await expect(page.locator('[data-said="rules"]')).toHaveText(`Accepted as ${LINKED} v1, with your name and the time.`);
+    const v1 = await admin().schema("ref").from("rule_versions").select("params").eq("rule_key", LINKED).eq("version", 1).single();
+    expect(v1.data?.params).toEqual({ particular: "TEST net quantity", conditions: [], detect: { detector_keys: [`${DET}_net`] } });
+
+    // Re-link: a new editorial version with the person's new links.
+    const row = page.locator(`[data-rule-links="${LINKED}"]`);
+    await expect(row.locator("[data-current-links]")).toHaveText(`detectors ${DET}_net`);
+    await row.getByText("Change the term links").click();
+    await expect(row.getByRole("checkbox", { name: new RegExp(`${DET}_net\\b`) })).toBeChecked();
+    await row.getByLabel("Scope").selectOption("any_panel");
+    await row.getByRole("button", { name: "Save as v2" }).click();
+    await expect(page.locator('[data-said="relink"]')).toContainText(`Saved ${LINKED} v2 with the new links.`);
+    const v2 = await admin().schema("ref").from("rule_versions").select("effect_type, supersedes_version, params").eq("rule_key", LINKED).eq("version", 2).single();
+    expect(v2.data).toEqual({
+      effect_type: "editorial", supersedes_version: 1,
+      params: { particular: "TEST net quantity", conditions: [], detect: { detector_keys: [`${DET}_net`] }, scope: "any_panel" },
+    });
+    await axe(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("[K02.must.1] T-219: nothing reaches the rules on extraction alone: a detector candidate is never accepted or linked without a person (D-46)", async ({ page, context, baseURL }) => {
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    // A second candidate of a key and language already accepted: the screen says why and offers no Accept.
+    await page.goto(`/admin/detectors?detector=${detDuplicate}`);
+    const detail = page.locator(`[data-detector-detail="${detDuplicate}"]`);
+    await expect(detail.locator("[data-detector-blocked]")).toContainText("already accepted for this key and language");
+    await expect(detail.getByRole("button", { name: "ACCEPT" })).toBeDisabled();
+    await axe(page);
+    // The database refuses it too, under the staff person's own session.
+    const refused = await staff.db.schema("app").rpc("decide_detector", { p_detector: detDuplicate, p_decision: "accept" });
+    expect(refused.error?.code).toBe("22023");
+    expect(refused.error?.message).toContain(`an accepted detector already exists for ${DET}_net [pl]`);
+    expect(await detectorDecision(detDuplicate)).toEqual([]);
+    // Nor does an extraction ever enter as anything but a candidate: a detector read from another language's text is
+    // refused on insert (BE-11), so it never reaches this queue.
+    const derived = await admin().schema("ref").from("particular_detectors").insert({
+      detector_key: `${DET}_derived`, kind: "presence_of_code", params: { prefixes: ["TEST-P"] }, language: "pl", source_id: enSource,
+      article_ref: "TEST Art. 9(1)", excerpt: "TEST", extraction_a: { kind: "presence_of_code", params: { prefixes: ["TEST-P"] } },
+      extraction_b: { kind: "presence_of_code", params: { prefixes: ["TEST-P"] } },
+    });
+    expect(derived.error?.message).toContain("BE-11");
+
+    // An undecided candidate is never offered as a link, and the database refuses linking it.
+    await page.goto("/admin/rules");
+    await expect(page.getByRole("checkbox", { name: new RegExp(`${DET}_lot\\b`) })).toHaveCount(0);
+    const value = { verified: true, extraction: { found: true, article_ref: "TEST Art. 9(2)", excerpt: `TEST synthetic excerpt ten ${run}`, params: { particular: "TEST lot", conditions: [] } } };
+    const cand = await admin().schema("ref").from("rule_candidates").insert({
+      source_id: plSource, article: "TEST Art. 9", proposed_rule_key: `TEST.T219.LOT.${RUN}`, first_value: value, second_value: value, agree: true, decision: "needs_review",
+    }).select("id").single();
+    if (cand.error) throw cand.error;
+    const linked = await staff.db.schema("app").rpc("accept_candidate", {
+      p_candidate: cand.data.id, p_use: "first", p_title: "TEST", p_shape: "mandatory_particular", p_domain: "mandatory_particulars",
+      p_node: "EU-SE", p_applicability: { all: [] }, p_effect_type: "new_obligation", p_links: { detect: { detector_keys: [`${DET}_lot`] } },
+    });
+    expect(linked.error?.code).toBe("22023");
+    expect(linked.error?.message).toContain(`detector ${DET}_lot has no accepted entry`);
+
+    // An extraction that already holds a detector link is refused: only the person adds links.
+    const linkedValue = { ...value, extraction: { ...value.extraction, params: { particular: "TEST lot", conditions: [], detect: { detector_keys: [`${DET}_net`] } } } };
+    const smuggled = await admin().schema("ref").from("rule_candidates").insert({
+      source_id: plSource, article: "TEST Art. 9", proposed_rule_key: `TEST.T219.SMUGGLED.${RUN}`, first_value: linkedValue, second_value: linkedValue, agree: true, decision: "needs_review",
+    }).select("id").single();
+    if (!smuggled.error) {
+      const accepted = await staff.db.schema("app").rpc("accept_candidate", {
+        p_candidate: smuggled.data.id, p_use: "first", p_title: "TEST", p_shape: "mandatory_particular", p_domain: "mandatory_particulars",
+        p_node: "EU-SE", p_applicability: { all: [] }, p_effect_type: "new_obligation",
+      });
+      expect(accepted.error?.code).toBe("22023");
+    }
+    const none = await admin().schema("ref").from("rule_versions").select("rule_key").in("rule_key", [`TEST.T219.LOT.${RUN}`, `TEST.T219.SMUGGLED.${RUN}`]);
+    expect(none.data).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
   test("no dead controls on any /admin route", async ({ page, context, baseURL }) => {
     test.setTimeout(240_000);
     await signIn(context, staff, baseURL!);
@@ -660,7 +827,7 @@ test.describe("@local-only /admin content console", () => {
     expect(made.error).toBeNull();
     // Decisions that write content are exercised by the K03/K04 tests above, not clicked blind here.
     const covered = /^(ACCEPT|REJECT|Reject|Confirm|Accept this rule version|Save as v\d+)$/;
-    for (const route of [`/admin/terms?entry=${derived}`, "/admin/rules", `/admin/coverage?draft=${crawlDraft}&node=EU-SE`, "/admin/glossary"]) {
+    for (const route of [`/admin/terms?entry=${derived}`, `/admin/detectors?detector=${detHeld}`, "/admin/rules", `/admin/coverage?draft=${crawlDraft}&node=EU-SE`, "/admin/glossary"]) {
       const errors = watch(page);
       await page.goto(route);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
