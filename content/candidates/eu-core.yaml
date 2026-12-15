@@ -119,6 +119,14 @@ targets:
     domain: claims_wording
     candidate_source: Reg. 767/2009, Art. 11(1) (no misleading labelling) and Art. 13(3)(a) (no prevention, treatment or cure claims, with the exceptions in that paragraph)
     note: Needs the claims evaluation harness (docs/07-ai.md) before it can join a ruleset
+  # T-223 (D-45): the locus was taken from the Nutrion research worklist (T-222) and located in the stored consolidated
+  # text 02009R0767-20181226 (content/candidates/research/t223-check-sheet.md). The deciding founder confirmed it in
+  # session on 15 Dec 2026 (relayed). This is a pointer only: nothing from Nutrion is content.
+  - key: EU.767.CLAIMS_SUBSTANTIATION
+    shape: claim_judgement
+    domain: claims_wording
+    candidate_source: Reg. 767/2009, Art. 13(1)
+    note: Needs the claims evaluation harness (docs/07-ai.md) before it can join a ruleset
   - key: EU.1831.ADDITIVE_AUTHORISED
     shape: additive_condition
     domain: composition
