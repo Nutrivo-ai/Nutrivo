@@ -5,16 +5,22 @@ name: content-staging
 # as the local stack, in order: fetch the official texts, import the additive register and the feed-material
 # catalogue, extract candidate rules (K01/K02), extract candidate terms, then propose rule fixtures for accepted
 # versions (#360). Every step writes reference data, candidates or proposed fixtures only: nothing accepts, confirms,
-# rejects or releases (non-negotiable 7); a person does that in /admin.
+# rejects or releases (non-negotiable 7); a person does that in /admin. `fixtures-run` (never part of `all`) runs a
+# ruleset draft's confirmed fixtures and records the run the release gate reads (K05, docs/12); it releases nothing.
 on:
   workflow_dispatch:
     inputs:
       steps:
         description: What to run
         type: choice
-        options: [all, fetch, import, extract, terms, fixtures]
+        options: [all, fetch, import, extract, terms, fixtures, fixtures-run]
         default: all
         required: true
+      draft_id:
+        description: "fixtures-run only: the ruleset draft id from /admin/coverage, e.g. 2026.12-a"
+        type: string
+        default: ''
+        required: false
       dry_run:
         description: Fetch, extract, compare and draft only; write nothing (extract and terms still call the model)
         type: boolean
@@ -31,6 +37,7 @@ jobs:
       NUTRIVO_ENV: staging
       DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
       STEPS: ${{ inputs.steps }}
+      DRAFT_ID: ${{ inputs.draft_id }}
     defaults:
       # shell: bash runs `bash -eo pipefail`, so a failing command fails its step even when piped into tee (without it
       # GitHub runs `bash -e`, and the pipe would report tee's success).
@@ -42,6 +49,20 @@ jobs:
         run: |
           echo "::error::content-staging runs only from main (staging's secrets are for main only)"
           exit 1
+      # Checked before staging's secrets are loaded. The id is read from the environment, never interpolated into the
+      # script, and must have the shape ref.ruleset_drafts.id allows. A run is always recorded, so there is no dry run.
+      - name: Check the fixtures-run inputs
+        if: env.STEPS == 'fixtures-run'
+        working-directory: .
+        run: |
+          if [ -n "$DRY" ]; then
+            echo "::error::fixtures-run records the run for the release gate; it has no dry run"
+            exit 1
+          fi
+          if ! [[ "$DRAFT_ID" =~ ^[0-9]{4}\.[0-9]{2}-[a-z0-9]+$ ]]; then
+            echo "::error::fixtures-run needs draft_id, a ruleset draft id such as 2026.12-a"
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       # Installed before the secrets are loaded, so no package build or install hook runs with staging's keys.
@@ -84,6 +105,11 @@ jobs:
         # No model call: inputs come from each accepted version's params and its linked accepted terms, and each is
         # stored as proposed only when the engine agrees. A person confirms or rejects them in /admin/rules.
         run: uv run --frozen nutrivo fixtures draft $DRY | tee -a ../content-staging.jsonl
+      - name: Run a draft's confirmed fixtures for the release gate (K05, T-210)
+        if: env.STEPS == 'fixtures-run'
+        # Reads in one read-only snapshot and records ref.fixture_runs with the draft digest; fails when the run fails.
+        # The JSON report is kept in the artifact; a person releases in /admin/coverage.
+        run: uv run --frozen nutrivo fixtures run --draft "$DRAFT_ID" --out ../fixtures-run.json
       - name: Summary
         if: ${{ !cancelled() }}
         working-directory: .
@@ -93,4 +119,10 @@ jobs:
       # One JSON line per document, entry, candidate and term: ids, states, reasons and official-text terms, no secrets.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
-        with: { name: content-staging, path: content-staging.jsonl, retention-days: 30, if-no-files-found: ignore }
+        with:
+          name: content-staging
+          path: |
+            content-staging.jsonl
+            fixtures-run.json
+          retention-days: 30
+          if-no-files-found: ignore
