@@ -226,7 +226,8 @@ export function whatText(row: Pick<AuditRow, "kind" | "before" | "after" | "rule
       return `Artwork${v} uploaded${a.is_new_artwork === true ? " · a new artwork" : ""}`;
     }
     case "allowance.consumed":
-      return "One label of the plan's allowance used";
+      // D-34 (T-1117): the free allowance counts recipes; new_recipe marks a recipe's first artwork.
+      return a.new_recipe === true ? "A new recipe's first artwork counted against the free allowance" : "A new artwork counted";
     case "classification.confirmed": {
       const edited = list(a.edited).length;
       return edited ? `Classification confirmed · ${plural(edited, "field")} edited` : "Classification confirmed as suggested";

@@ -2,7 +2,7 @@
 Run: uv run --no-project --with pyyaml python -m unittest discover -s scripts/protocol -p 'test_*.py'"""
 import unittest
 
-from lib import ci_bot, label_applier
+from lib import ISSUE_TITLE_MAX, ci_bot, issue_title, label_applier, plan
 
 
 def event(login, kind="User", app=None):
@@ -56,3 +56,17 @@ class CiBot(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IssueTitle(unittest.TestCase):
+    def test_short_title_unchanged(self):
+        self.assertEqual(issue_title({"id": "T-1", "title": "Short"}), "T-1: Short")
+
+    def test_long_title_cut_to_limit(self):
+        t = issue_title({"id": "T-218", "title": "x " * 300})
+        self.assertLessEqual(len(t), ISSUE_TITLE_MAX)
+        self.assertTrue(t.startswith("T-218: ") and t.endswith("…"))
+
+    def test_every_planned_task_fits(self):
+        for task in plan()["tasks"]:
+            self.assertLessEqual(len(issue_title(task)), ISSUE_TITLE_MAX, task["id"])

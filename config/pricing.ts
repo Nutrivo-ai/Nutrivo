@@ -1,13 +1,14 @@
 // The single source of Nutrivo's prices: the pricing page and the Stripe catalogue script
 // (scripts/stripe/catalogue.ts) both read this file (docs/08-billing.md). Figures come from D-03 and the Priced Ladder
-// (design/build/Nutrivo Pricing - Priced Ladder.dc.html), whose Free row is superseded by the three-artwork allowance.
+// (design/build/Nutrivo Pricing - Priced Ladder.dc.html), as revised by D-34 and D-41 (T-1117): Free is one recipe and
+// Starter is up to five recipes in one region with one editor seat and no add-ons.
 // Amounts are net, in minor units (cents); VAT is added on the invoice. Euro only at launch (D-22): a new currency is
 // a new row in `prices`, never a runtime conversion (BE-31).
 // Plain TypeScript only (no enums or namespaces), so Node runs it with type stripping and no build step.
 
 export type Currency = "eur";
 export type Interval = "month" | "year";
-export type PlanKey = "free" | "basic" | "standard" | "advanced";
+export type PlanKey = "free" | "starter" | "basic" | "standard" | "advanced";
 export type PaidPlanKey = Exclude<PlanKey, "free">;
 
 export interface Price {
@@ -19,7 +20,7 @@ export interface Price {
 export interface Plan {
   key: PlanKey;
   name: string;
-  /** Recipes (product families) included; null means no limit. */
+  /** Recipes (product families) included; null means no limit. Free's is the database's free allowance (BE-32). */
   recipes: number | null;
   /** Regions included in the plan price. */
   regionsIncluded: number;
@@ -51,9 +52,12 @@ const eur = (month: number, year: number): Price[] => [
 ];
 
 export const plans: Plan[] = [
-  // Three new label artworks per workspace, the whole product, no card, no clock (BE-32).
-  { key: "free", name: "Free", recipes: null, regionsIncluded: 1, regionsMax: 1, editors: null, overageCap: null,
+  // One recipe (any pack variants of it), every EU market, unlimited re-checks, no card, no clock (D-34, BE-32).
+  { key: "free", name: "Free", recipes: 1, regionsIncluded: 1, regionsMax: 1, editors: null, overageCap: null,
     from: false, billable: false, prices: [] },
+  // Up to five recipes, one region, one editor seat, no add-ons and no overage: the sixth recipe offers Basic (D-41).
+  { key: "starter", name: "Starter", recipes: 5, regionsIncluded: 1, regionsMax: 1, editors: 1, overageCap: null,
+    from: false, billable: true, prices: eur(99, 990) },
   { key: "basic", name: "Basic", recipes: 10, regionsIncluded: 1, regionsMax: 1, editors: 3, overageCap: 374_00,
     from: false, billable: true, prices: eur(249, 2_490) },
   { key: "standard", name: "Standard", recipes: 30, regionsIncluded: 1, regionsMax: 2, editors: 5, overageCap: 749_00,

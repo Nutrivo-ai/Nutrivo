@@ -24,7 +24,8 @@ const ARTWORK_CARD = { x: 242, y: 116, width: 294, height: 131, fractionY: 0 };
 // S-NV2-025 at 1600 px, compared where T-303 has the data. What is left out is waived on #41
 // (https://github.com/Nutrivo-ai/Nutrivo/issues/41#issuecomment-6489086392) until its task lands: the copy-deck
 // headline copy and "From copy deck" read status, file Size and Fonts embedded, and the text-layer count over the
-// markets' languages (T-401).
+// markets' languages (T-401). Since T-307 (#194, option 1) the design's Hungarian row is compared too: the product also
+// sells in EU-HU, which the file has no panel for, so Hungarian reads Missing from file, Not supplied, Not assessed.
 // The state column is drawn since T-304 (D02) and compared since T-306 (#193, option A): the seeded run carries honest
 // Not assessed checks, so the Polish and Czech cells match the design. The four live-text cells stay waived on #41: the
 // design shows Clear and Action needed there, and the local stack's only ruleset, 0000.00-empty, encodes nothing, so
@@ -46,6 +47,8 @@ const S_NV2_025 = {
     fractionY: 0,
     exclude: [{ x: 362, y: 0, width: 86, height: 40 }],
   }),
+  // T-307: the Hungarian row, Missing from file, every cell (the design's seventh row, one row below Czech).
+  missing: { x: 242, y: 627, width: 626, height: 40, fractionY: 0 },
   // File as received, without its Size and Fonts embedded rows and the text-layer count.
   facts: {
     x: 890,
@@ -289,6 +292,10 @@ test.describe("upload and extract", () => {
     if (error) throw error;
     const grant = await service.schema("app").from("memberships").insert({ workspace_id: ws, person_id: v.id, role: "viewer" });
     if (grant.error) throw grant.error;
+    // Each test's product is its own recipe. This spec tests uploads, not the free allowance (B02 is products.spec.ts),
+    // so the workspace gets room for its recipes rather than Free's one (D-34, T-1117).
+    const room = await service.schema("app").from("allowances").update({ recipes_allowed: 100 }).eq("workspace_id", ws);
+    if (room.error) throw room.error;
   });
 
   const card = (page: Page) => page.locator("[data-artwork-card]").filter({ visible: true });
@@ -396,6 +403,12 @@ test.describe("upload and extract", () => {
   test("S-NV2-025 matches its design baseline at 1600 px where T-303 and T-306 have the data (waived parts on #41)", async ({ page, context, baseURL }) => {
     const productId = await product(ws, "Salmon & Rice Adult Dry 12 kg");
     const artworkId = await seedDesignRun(ws, productId);
+    // T-307: a market the file has no language for, as the design's Hungarian row. It has no check of its own. The seed
+    // gives every panel a language, the outlined ones included (the design's file, as a person's panel-language
+    // correction, T-1206, would leave it); the worker gives an outlined panel 'und', and then nothing is listed as
+    // missing (describe.test.ts), because that panel may be the missing language.
+    const hu = await admin().schema("app").from("product_nodes").insert({ workspace_id: ws, product_id: productId, node_id: "EU-HU" });
+    if (hu.error) throw hu.error;
     await signIn(context, editor, baseURL!);
     const errors = watch(page);
     await page.goto(`/w/${ws}/products/${productId}/artwork/${artworkId}`);
@@ -408,11 +421,25 @@ test.describe("upload and extract", () => {
       await expect(row).toHaveAttribute("data-reason-codes", i >= 4 ? "outlined_text not_encoded" : "not_encoded");
       await expect(row.locator("td").last()).toContainText("Not assessed");
     }
+    // [T-307] Missing from file: Hungarian, once, Not assessed with its reason code, and named under Not assessed.
+    const missing = page.locator("tr[data-panel-missing]");
+    await expect(missing).toHaveCount(1);
+    await expect(missing).toHaveAttribute("data-panel-missing", "hu");
+    await expect(missing).toHaveAttribute("data-panel-state", "not_assessed");
+    await expect(missing).toHaveAttribute("data-reason-codes", "language_not_in_file");
+    await expect(missing).toContainText("Hungarian");
+    await expect(missing).toContainText("Missing from file");
+    await expect(missing).toContainText("Not supplied");
+    // Contract 4 exception (founder, 13 Dec 2026, #194): no stored finding, so no gap_id; it says so, like the engine's withholds.
+    await expect(missing.locator("td[data-gap-id]")).toHaveAttribute("data-gap-id", "");
+    await expect(missing).toContainText("no coverage gap recorded");
+    await expect(page.getByText("Hungarian panel entirely — not present in the file")).toBeVisible();
     await axe(page);
     await expectLikeBaseline(page, page.locator("[data-artwork-headline]"), "S-NV2-025", S_NV2_025.headline, maxDiff);
     await expectLikeBaseline(page, page.locator("[data-panel-table]"), "S-NV2-025", S_NV2_025.table, maxDiff);
     await expectLikeBaseline(page, page.locator('tr[data-panel="4"]'), "S-NV2-025", S_NV2_025.outlined(511), maxDiff);
     await expectLikeBaseline(page, page.locator('tr[data-panel="5"]'), "S-NV2-025", S_NV2_025.outlined(569), maxDiff);
+    await expectLikeBaseline(page, missing, "S-NV2-025", S_NV2_025.missing, maxDiff);
     await expectLikeBaseline(page, page.locator("[data-file-facts]"), "S-NV2-025", S_NV2_025.facts, maxDiff);
     expect(errors).toEqual([]);
   });

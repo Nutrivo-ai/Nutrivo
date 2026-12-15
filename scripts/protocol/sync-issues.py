@@ -3,7 +3,7 @@ Idempotent: an existing issue is edited only where its body, status label or mil
 tracker workflow can run it on every task issue that closes or reopens. Exits non-zero if any create or edit fails.
 gh issue is GraphQL, so this runs on a laptop or in Actions; from Claude Code on the web, run the tracker workflow."""
 import subprocess, sys
-from lib import ROOT, acceptance, acceptance_ids, gh_failure, gh_json, plan
+from lib import ROOT, acceptance, acceptance_ids, gh_failure, gh_json, issue_title, plan
 
 p, acc = plan(), acceptance()
 try:
@@ -25,7 +25,8 @@ def gh(*args):
 def body(t, numbers):
     deps = ", ".join(f"#{numbers[d]} ({d})" if d in numbers else d for d in t.get("deps", [])) or "none"
     ids = acceptance_ids(t, acc)
-    lines = [f"**Task {t['id']}** · milestone {t['ms']} · lanes {', '.join(t['lanes'])}",
+    lines = [f"**Task:** {t['title']}", ""] if issue_title(t) != f"{t['id']}: {t['title']}" else []
+    lines += [f"**Task {t['id']}** · milestone {t['ms']} · lanes {', '.join(t['lanes'])}",
              f"**Depends on:** {deps}",
              f"**Workflows:** {', '.join(t.get('wf', [])) or '—'} (docs/workflows/)",
              f"**Human gate:** {'yes, the autopilot stops here' if t.get('gate') == 'human' else 'no'}", "",
@@ -43,7 +44,7 @@ for t in p["tasks"]:
     labels = ["task", f"ms:{t['ms']}", *[f"lane:{l}" for l in t["lanes"]]]
     if t.get("gate") == "human":
         labels.append("gate:human")
-    r = gh("issue", "create", "--title", f"{t['id']}: {t['title']}", "--body", "(syncing…)", "--label", ",".join(labels))
+    r = gh("issue", "create", "--title", issue_title(t), "--body", "(syncing…)", "--label", ",".join(labels))
     if r.returncode:
         continue
     existing[t["id"]] = {"number": int(r.stdout.strip().rsplit("/", 1)[1]), "state": "OPEN", "labels": [],
