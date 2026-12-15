@@ -2,8 +2,10 @@
 
 Rules, findings and names are synthetic (TEST.T405.*), never law."""
 import base64
+import hashlib
 import io
 import json
+import os
 import subprocess
 import sys
 import time
@@ -205,22 +207,29 @@ def test_I01_must_1_same_model_renders_to_the_same_bytes_in_a_fresh_process(tmp_
 # sha256 of fixture_model() rendered by each released template, with fontTools, WeasyPrint and pydyf as uv.lock pins
 # them (#574). A dependency bump that changes these bytes would stop issued references re-rendering to their stored
 # PDF: it must not merge by updating the hashes. Version the renderer instead and keep these passing (BE-26).
-# The bytes are CI's (ubuntu-24.04, Python's stock zlib). A Python built on zlib-ng compresses differently and gets
-# other hashes from the same packages, so this test pins the CI environment as well.
+# The bytes are the production worker image's (worker/Dockerfile, python:3.12-slim with Debian's pango, harfbuzz and
+# zlib): the founders made it the canonical environment for BE-26 on 15 Dec 2026 (#598), because issued PDFs are
+# rendered there. CI builds that image and runs this test inside it (.github/workflows/ci.yml, job worker, with
+# NUTRIVO_CANONICAL_RENDER=1). Anywhere else (the CI runner, a laptop, a Claude session) the system libraries differ
+# and so do the bytes, so the test skips there rather than pinning the wrong environment.
 GOLDEN_SHA256 = {
-    "label_report.v1": "c098b67f53e00eec3c1099183f4316fdfa13689ab8c91a67da630097b7d62953",
-    "label_report.v2": "6eeee8353899dae3dfa2252c1ed9f7eac1674e73f03b57c061ffb7886f3e71ec",
+    "label_report.v1": "612d4192f38214a19570ac68d7ba86db019d9b0a622bafe23bdcaa67af7ea9a6",
+    "label_report.v2": "ed9503838033802ea83abfb789f3ca0c116e370644e0b29878580033a6791c57",
 }
+CANONICAL = os.environ.get("NUTRIVO_CANONICAL_RENDER") == "1"
 
 
+@pytest.mark.skipif(not CANONICAL, reason="pinned report bytes are checked only inside the production worker image "
+                    "(NUTRIVO_CANONICAL_RENDER=1, CI job worker), the canonical environment for BE-26 (#598)")
 @pytest.mark.parametrize("template", sorted(GOLDEN_SHA256))
 def test_I01_must_1_released_templates_render_to_their_pinned_bytes(template, monkeypatch):
-    """[I01.must.1] Each released template still renders the fixture to the bytes pinned above, so a fontTools,
-    WeasyPrint or pydyf upgrade that changes report bytes fails CI instead of relying on review (BE-26, #574)."""
+    """[I01.must.1] Each released template still renders the fixture to the bytes pinned above in the production
+    image, so a fontTools, WeasyPrint, pydyf or system-library change that alters report bytes fails CI instead of
+    relying on review (BE-26, #574, #598)."""
     monkeypatch.setattr(time, "time", lambda: 1_830_000_000.0)   # as in the fresh-process test: no clock in the bytes
     doc = fixture_model()
     doc["template"] = template
-    assert __import__("hashlib").sha256(r.render(doc)).hexdigest() == GOLDEN_SHA256[template]
+    assert hashlib.sha256(r.render(doc)).hexdigest() == GOLDEN_SHA256[template]
 
 
 def test_I01_must_1_a_different_reference_gives_a_different_document():
