@@ -24,6 +24,7 @@ from typing import Any
 
 from .. import models
 from .. import observability as obs
+from ..engine import detectors
 from ..engine.core import CheckResult, Coverage, Node, Panel, Rule, coverage_incomplete, evaluate_check, label_state
 from ..engine.store import CheckRow, PgCheckStore
 from ..errors import PermanentJobError
@@ -89,11 +90,16 @@ def term_keys(params: Any) -> set[str]:
 def split_rules(target: list[Rule], base_members: dict[str, int], target_terms: dict[tuple[str, str], Any],
                 base_terms: dict[tuple[str, str], Any]) -> tuple[list[Rule], set[str]]:
     """(rules to evaluate, rule keys to carry forward). A rule is unchanged only when the base ruleset held the same
-    version and every register entry it links is the same in both rulesets."""
+    version and every register entry it links is the same in both rulesets. A rule that links structured detectors
+    (D-46) is always evaluated again: its detectors are read from the target ruleset's release snapshot."""
     changed: list[Rule] = []
     unchanged: set[str] = set()
     for rule in target:
         if base_members.get(rule.rule_key) != rule.version:
+            changed.append(rule)
+            continue
+        detect = rule.params.get("detect") if isinstance(rule.params, dict) else None
+        if isinstance(detect, dict) and "detector_keys" in detect:
             changed.append(rule)
             continue
         keys = term_keys(rule.params)
@@ -247,6 +253,7 @@ def run_recheck(job: Job, ctx: JobContext, store: PgRecheckStore, model_client: 
         return progress
     target_members = store.members(ruleset)
     target_terms = store.terms(ruleset)
+    target_detectors = detectors.accepted(store.conn, ruleset)
     rows: list[CheckRow] = []
     bases: dict[str, str] = {}
     digests: dict[str, str] = {}
@@ -266,7 +273,8 @@ def run_recheck(job: Job, ctx: JobContext, store: PgRecheckStore, model_client: 
                 fresh = evaluate_check(plan.node, base.panel, plan.panels, plan.changed, plan.coverage, target_terms,
                                        plan.facts, models=model_client, workspace_id=job.workspace_id,
                                        model_store=ctx.store, claim_thresholds=claim_thresholds,
-                                       judgement_cache=judgements)
+                                       judgement_cache=judgements,
+                                       detectors=target_detectors)
                 rows.append(CheckRow(merge(fresh, base, plan.unchanged, plan.coverage), plan.artwork_version_id,
                                      plan.artwork_sha, plan.classification_id))
                 ctx.heartbeat(checks=len(rows))

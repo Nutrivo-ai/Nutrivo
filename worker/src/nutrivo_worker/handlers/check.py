@@ -56,7 +56,7 @@ def run_check(job: Job, ctx: JobContext, store: PgCheckStore, model_client: Any 
                 results.append(evaluate_check(n.node, panel, inputs.panels, n.rules, n.coverage, inputs.terms,
                                               inputs.facts, models=model_client, workspace_id=inputs.workspace_id,
                                               model_store=ctx.store, claim_thresholds=claim_thresholds,
-                                              judgement_cache=judgements))
+                                              judgement_cache=judgements, detectors=inputs.detectors))
                 # Keep the lease while judging: the reaper requeues a job idle past stale_after_s (#185 review).
                 ctx.heartbeat(checks=len(results))
     written = store.write(job.id, inputs, results)
