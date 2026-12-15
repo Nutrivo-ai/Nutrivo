@@ -7,6 +7,9 @@ from typing import Any
 
 PERIOD_END = 1_800_000_000
 PRODUCTS = {
+    "nutrivo_plan_starter": {"id": "nutrivo_plan_starter",
+                             "metadata": {"nutrivo_plan": "starter", "editors": "1", "recipes": "5",
+                                          "overage_cap": "unlimited"}},
     "nutrivo_plan_basic": {"id": "nutrivo_plan_basic", "metadata": {"nutrivo_plan": "basic", "editors": "3", "recipes": "10", "overage_cap": "37400"}},
     "nutrivo_plan_standard": {"id": "nutrivo_plan_standard",
                               "metadata": {"nutrivo_plan": "standard", "editors": "5", "recipes": "30",
@@ -16,7 +19,7 @@ PRODUCTS = {
                                            "overage_cap": ""}},
 }
 # config/pricing.ts, net cents: (month, year)
-PLAN_AMOUNTS = {"basic": (24900, 249000), "standard": (49900, 499000), "advanced": (99900, 999000)}
+PLAN_AMOUNTS = {"starter": (9900, 99000), "basic": (24900, 249000), "standard": (49900, 499000), "advanced": (99900, 999000)}
 ADDON_AMOUNTS = {("recipe", "basic"): (1500, 15000), ("recipe", "standard"): (1200, 12000),
                  ("editor_seat", "basic"): (5000, 50000), ("editor_seat", "standard"): (5000, 50000),
                  ("region", "standard"): (19900, 199000)}
@@ -74,7 +77,7 @@ class FakeStripe:
 
     # ── T-704 ────────────────────────────────────────────────────────────────────────────────────────────────
     def price_by_lookup(self, lookup_key: str) -> dict[str, Any] | None:
-        m = re.fullmatch(r"nutrivo_addon_([a-z_]+)_(basic|standard|advanced)_eur_(month|year)", lookup_key)
+        m = re.fullmatch(r"nutrivo_addon_([a-z_]+)_(starter|basic|standard|advanced)_eur_(month|year)", lookup_key)
         if not m or (m[1], m[2]) not in ADDON_AMOUNTS:
             return None
         return addon_price(m[1], m[2], m[3])

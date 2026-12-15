@@ -8,7 +8,7 @@ import { DemoCarousel, DemoLabel } from "@/components/public/site/DemoPanels";
 import { SiteFooter, SiteHeader, VERIFY } from "@/components/public/site/SiteChrome";
 import { checkedIn, DEMO, notAssessedExample } from "@/lib/public/demo";
 import { PUBLIC_ROUTES, START, START_LABEL } from "@/lib/public/links";
-import { FREE_ARTWORKS, inWords, plan, priceLabel } from "@/lib/public/pricing";
+import { FREE_RECIPES, inWords, plan, priceLabel } from "@/lib/public/pricing";
 import { sampleReport } from "@/lib/public/sample-report";
 import { REQUEST_ID_HEADER } from "@/lib/observability/request-id";
 
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 //   until a ruleset is released; "Checked in [n] seconds" only if the snapshot timed the check (it does not);
 // - "What Not assessed means" is the snapshot's own Not assessed item, with its gap and the coverage page;
 // - the sample report shows its reference, date and ruleset only when SYNTHETIC_VERIFY_REF verifies; no QR code;
-// - the pricing teaser is Free and Basic from config/pricing.ts (D-03) until D-34 is accepted (T-1117);
+// - the pricing teaser is Free and Starter from config/pricing.ts, as the design draws it (D-34, T-1117);
 // - no proof bar, logos or testimonials. Radii are Cobalt's 3 px (docs/20 §7). This replaces the S-LND-001 page.
 
 const STEPS = [
@@ -49,12 +49,12 @@ function NotAssessedChip() {
 export default function HomePage() {
   const caption = [checkedIn(DEMO), "Demo data"].filter(Boolean).join(" · ");
   const example = notAssessedExample(DEMO);
-  const tiers = (["free", "basic"] as const).map((key) => {
+  const tiers = (["free", "starter"] as const).map((key) => {
     const p = plan(key);
     const allowance =
       key === "free"
-        ? `${inWords(FREE_ARTWORKS)[0].toUpperCase()}${inWords(FREE_ARTWORKS).slice(1)} label artworks, ${inWords(p.regionsMax)} region, no card`
-        : `Per month: up to ${p.recipes} recipes in ${inWords(p.regionsIncluded)} region`;
+        ? `${inWords(FREE_RECIPES)[0].toUpperCase()}${inWords(FREE_RECIPES).slice(1)} recipe, every EU market, no card`
+        : `Per month: up to ${inWords(p.recipes ?? 0)} recipes in ${inWords(p.regionsIncluded)} region`;
     return { key, name: p.name, price: priceLabel(key, "month"), allowance };
   });
   return (

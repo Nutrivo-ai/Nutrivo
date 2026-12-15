@@ -113,6 +113,24 @@ test("the catalogue maps config/pricing.ts: one product per paid plan and add-on
   assert.equal(basic.metadata.recipes, "10");
 });
 
+test("[T-1117] Starter is catalogued per D-34 and D-41: EUR 99 a month, 990 a year, five recipes, no add-ons, no overage", () => {
+  const cat = desiredCatalogue();
+  const starter = cat.find((p) => p.id === "nutrivo_plan_starter")!;
+  assert.ok(starter, "Starter has a Stripe product");
+  assert.equal(starter.name, "Nutrivo Starter");
+  assert.equal(starter.metadata.nutrivo_plan, "starter");
+  assert.equal(starter.metadata.recipes, "5");
+  assert.equal(starter.metadata.editors, "1");
+  assert.equal(starter.metadata.regions_max, "1");
+  assert.equal(starter.metadata.overage_cap, "unlimited", "no overage cap: the worker mirrors no overage");
+  const byKey = new Map(cat.flatMap((p) => p.prices).map((p) => [p.lookup_key, p]));
+  assert.equal(byKey.get("nutrivo_plan_starter_eur_month")?.unit_amount, 9900);
+  assert.equal(byKey.get("nutrivo_plan_starter_eur_year")?.unit_amount, 99000);
+  assert.ok(![...byKey.keys()].some((k) => k.startsWith("nutrivo_addon_") && k.includes("_starter_")),
+    "Starter buys no add-on");
+  assert.equal(plans.find((p) => p.key === "free")?.recipes, 1, "Free is one recipe (D-34)");
+});
+
 test("form encoding nests metadata, recurring and lookup key arrays", () => {
   assert.deepEqual(form({ a: 1, metadata: { k: "v w" }, recurring: { interval: "month" }, lookup_keys: ["x", "y"],
     skip: undefined }), ["a=1", "metadata%5Bk%5D=v%20w", "recurring%5Binterval%5D=month",

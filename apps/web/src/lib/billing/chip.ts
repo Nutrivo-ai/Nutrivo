@@ -17,5 +17,5 @@ export function billingChip(subscription: Subscription | null, counts: LiveCount
     if (s.status === "past_due" || s.status === "unpaid") return { text: `${name} · ${term} · PAYMENT FAILED`, tone: "blocked" };
     return { text: `${name} · ${term}${s.currentPeriodEnd ? ` · RENEWS ${mono(s.currentPeriodEnd)}` : ""}`, tone: "clear" };
   }
-  return { text: `FREE · ${counts.labelsUsed} OF ${counts.labelsAllowed} LABELS USED`, tone: "n600" };
+  return { text: `FREE · ${counts.recipesUsed} OF ${counts.recipesAllowed} ${counts.recipesAllowed === 1 ? "RECIPE" : "RECIPES"} USED`, tone: "n600" };
 }

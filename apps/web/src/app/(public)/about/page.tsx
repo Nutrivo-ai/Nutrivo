@@ -99,13 +99,13 @@ export default function AboutPage() {
 
         <section data-testid="about-cta">
           <div style={sx("max-width: 1120px; margin: 0 auto; padding: 44px 26px 54px; text-align: center")}>
-            <h2 style={sx("margin: 0 auto; font-size: 32px; font-weight: 600; line-height: 1.1; max-width: 26ch; text-wrap: pretty")}>Judge us on three labels, not on this page</h2>
+            <h2 style={sx("margin: 0 auto; font-size: 32px; font-weight: 600; line-height: 1.1; max-width: 26ch; text-wrap: pretty")}>Judge us on one recipe, not on this page</h2>
             <p style={sx("margin: 14px auto 0; font-size: 16px; line-height: 1.6; color: var(--n700); max-width: 62ch")}>
               No card, no clock, no sales call. Run a real label through it and see whether the answer is one you would put your name to.
             </p>
             <div style={sx("margin-top: 24px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap")}>
               <Link href={START} className="pub-primary" style={sx("background: var(--accent); color: var(--paper); border-radius: 3px; padding: 14px 26px; font-size: 15.5px; font-weight: 500")}>
-                Check three labels free
+                Check one recipe free
               </Link>
               <Link href={PUBLIC_ROUTES.coverage} style={sx("border: 1px solid var(--n400); border-radius: 3px; padding: 14px 22px; font-size: 15.5px; color: var(--n800)")}>
                 See what we cover
