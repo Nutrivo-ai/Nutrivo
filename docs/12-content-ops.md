@@ -314,7 +314,9 @@ pipeline runs there as the `content-staging` workflow: a founder starts it from 
 workflow, on `main`. With `steps: all` it runs, in order, `nutrivo sources fetch`, `sources import additives` and
 `materials`, `content extract` (a second pass resumes any failed second key), `content terms` and `fixtures draft`
 (proposed fixtures for accepted versions, no model call, #360); one step can be run alone, and `dry_run` writes
-nothing. Each command's JSON lines are kept as the run's `content-staging` artifact for
+nothing. `steps: fixtures-run` with `draft_id` (never part of `all`, and refused with `dry_run`) runs
+`nutrivo fixtures run --draft <id>`: the draft's confirmed fixtures, recorded in `ref.fixture_runs` for the release
+gate, with the JSON report kept in the artifact. The id is checked before staging's secrets load. Each command's JSON lines are kept as the run's `content-staging` artifact for
 30 days, and the summaries appear on the run page. Every step is idempotent, so a rerun only adds what is missing.
 Nothing in it accepts, confirms, rejects or releases: that stays a person's click in /admin. Before the first run: staging is
 deployed with the migrations, and its Infisical project holds `DATABASE_URL`, `SUPABASE_URL`,
@@ -384,7 +386,7 @@ called under the person's own session, so the database names them as the decider
 - **`/admin/coverage`**: start a draft, put accepted versions in it, open gaps, and set each node × domain. Complete is
   refused (P0010) until every member rule for it is accepted and tested. The release panel lists what blocks the
   release (missing confirmed fixtures, no fixture run, a run that failed or judged too few) and shows the database's
-  refusal as it is. It counts confirmed fixtures only. A draft's run is recorded by `nutrivo fixtures run --draft <id>` (T-210, docs/05 §The runner).
+  refusal as it is. It counts confirmed fixtures only. A draft's run is recorded by `nutrivo fixtures run --draft <id>` (T-210, docs/05 §The runner); on staging, by the `content-staging` workflow with `steps: fixtures-run`.
 - **`/admin/glossary`**: the latest release's glossary, read only.
 
 ## Candidate targets
