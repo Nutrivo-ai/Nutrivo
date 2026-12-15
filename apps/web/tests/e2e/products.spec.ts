@@ -11,7 +11,7 @@ import { settled } from "./support/settled";
 import { expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
 import { REPO_ROOT } from "../visual/screens";
-import { expectLikeBaseline } from "./support/baseline";
+import { excludeInside, expectLikeBaseline } from "./support/baseline";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
 
 const maxDiff = (parse(fs.readFileSync(path.join(REPO_ROOT, "spec/nfr.yaml"), "utf8")) as { quality: { visual_max_diff_pixel_ratio: number } })
@@ -20,7 +20,7 @@ const maxDiff = (parse(fs.readFileSync(path.join(REPO_ROOT, "spec/nfr.yaml"), "u
 // Design regions at 1600 px (docs/20 §4), compared where the screen draws the design's own static content:
 //   S-NV2-022 "Also accepted later", the panel at x 870, y 445, 320 × 142;
 //   S-NV2-023 the three notes ("Not deleted", "Out of the numbers", "Reversible"), x 242, y 598, 948 × 111;
-//   S-PLN-004 the "One free label left" panel, x 267, y 317, 521 × 186.
+//   S-PLN-004 the "One free label left" panel, x 267, y 317, 521 × 186 (drawn for labels; since D-34 it says recipes).
 const ALSO_LATER = { x: 870, y: 445, width: 320, height: 142, fractionY: 0 };
 const NOTES = { x: 242, y: 598, width: 948, height: 111, fractionY: 0 };
 const LAST_LABEL = { x: 267, y: 317, width: 521, height: 186, fractionY: 0 };
@@ -66,8 +66,15 @@ async function labelsUsed(ws: string) {
   return data.labels_used;
 }
 
-async function setUsed(ws: string, used: number) {
-  const { error } = await db().from("allowances").update({ labels_used: used }).eq("workspace_id", ws);
+async function recipesUsed(ws: string) {
+  const { data, error } = await db().from("allowances").select("recipes_used").eq("workspace_id", ws).single();
+  if (error) throw error;
+  return data.recipes_used;
+}
+
+/** The free recipes a workspace holds and has used (D-34: one); more than one only to reach S-PLN-004. */
+async function setRecipes(ws: string, used: number, allowed = 1) {
+  const { error } = await db().from("allowances").update({ recipes_used: used, recipes_allowed: allowed }).eq("workspace_id", ws);
   if (error) throw error;
 }
 
@@ -252,31 +259,29 @@ test.describe("products, families, stages and the free allowance", () => {
     expect(await count("products", ws)).toBe(products);
   });
 
-  test("[B02.main] [B02.must.1] Use the free label allowance: the counter, the last-label panel, one email, and free extras", async ({ page, context, baseURL }) => {
+  test("[B02.main] [B02.must.1] Use the free recipe: the first artwork, one email, free pack variants and extras", async ({ page, context, baseURL }) => {
     const owner = await person("t401-b02");
     const free = await workspace(owner, "Free Allowance");
     const first = await createAs(owner, free, "First label");
-    await setUsed(free, 2);
     await signIn(context, owner, baseURL!);
     const errors = watch(page);
     await page.goto(`/w/${free}/products/${first}/check`);
-    await expect(page.locator("[data-allowance-counter]")).toHaveText("1 of 3 free labels left");
-    await expect(page.getByRole("heading", { name: "One free label left" })).toBeVisible();
+    // Before the free recipe is in use nothing counts on screen.
+    await expect(page.locator("[data-allowance-counter]")).toHaveCount(0);
     await axe(page);
-    await expectLikeBaseline(page, page.locator("[data-last-label]"), "S-PLN-004", LAST_LABEL, maxDiff);
 
     // Further markets never count.
     await page.getByRole("button", { name: "Add markets" }).click();
     await page.getByRole("checkbox", { name: "NL", exact: true }).check();
     await page.getByRole("button", { name: "Add markets" }).click();
     await expect(page.locator("[data-market-line]")).toHaveText("EU · DE, NL");
-    expect(await labelsUsed(free)).toBe(2);
+    expect(await recipesUsed(free)).toBe(0);
 
-    // The third label: counted once, one email queued; a revision of it never counts.
+    // The first artwork starts the free recipe: counted once, one email queued; a revision never counts.
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Choose a file" }).click();
     await (await chooser).setFiles(fixture("clean_3lang"));
-    await expect.poll(() => labelsUsed(free), { timeout: 30_000 }).toBe(3);
+    await expect.poll(() => recipesUsed(free), { timeout: 30_000 }).toBe(1);
     const { data: notify } = await db().from("jobs").select("idempotency_key, payload").eq("workspace_id", free).eq("kind", "notify");
     // Ids only; the upload's request_id rides along (private.enqueue, T-305, docs/17).
     expect(notify).toEqual([
@@ -284,25 +289,55 @@ test.describe("products, families, stages and the free allowance", () => {
     ]);
     const revised = await owner.db.schema("app").rpc("register_artwork", { p_product: first, p_storage_path: `${free}/${first}/${"b".repeat(64)}.pdf`, p_sha256: "b".repeat(64), p_mime: "application/pdf" });
     expect(revised.error).toBeNull();
-    expect(await labelsUsed(free)).toBe(3);
     await page.reload();
-    await expect(page.locator("[data-allowance-counter]")).toHaveText("3 of 3 free labels used");
+    await expect(page.locator("[data-allowance-counter]")).toHaveText("1 of 1 free recipe used");
+
+    // A pack variant of the free recipe takes its own first artwork, free (decision 5 on #371).
+    const { data: fam } = await db().from("products").select("family_id").eq("id", first).single();
+    const variant = await createAs(owner, free, "First label 3 kg", fam!.family_id);
+    await page.goto(`/w/${free}/products/${variant}/check`);
+    await expect(page.locator("[data-artwork-upload]")).toBeVisible();
+    await expect(page.locator("[data-next-recipe]")).toHaveCount(0);
+    const own = await owner.db.schema("app").rpc("register_artwork", { p_product: variant, p_storage_path: `${free}/${variant}/${"e".repeat(64)}.pdf`, p_sha256: "e".repeat(64), p_mime: "application/pdf" });
+    expect(own.error).toBeNull();
+    expect(await recipesUsed(free)).toBe(1);
+    expect(await labelsUsed(free)).toBe(2);
     expect(errors).toEqual([]);
   });
 
-  test("[B02.fail.1] [B02.must.2] Allowance used: P0032 and the upsell; everything checked stays readable, re-checks stay free", async ({ page, context, baseURL }) => {
+  test("[B02.main] S-PLN-004: one panel when one free recipe is left", async ({ page, context, baseURL }) => {
+    // Free holds one recipe (D-34), so the panel shows only where a workspace holds more than one.
+    const owner = await person("t401-last");
+    const free = await workspace(owner, "Last Recipe");
+    const first = await createAs(owner, free, "Next label");
+    await setRecipes(free, 1, 2);
+    await signIn(context, owner, baseURL!);
+    const errors = watch(page);
+    await page.goto(`/w/${free}/products/${first}/check`);
+    await expect(page.locator("[data-allowance-counter]")).toHaveText("1 of 2 free recipes left");
+    await expect(page.getByRole("heading", { name: "One free recipe left" })).toBeVisible();
+    await axe(page);
+    // The panel's heading and paragraph say recipes where the design says labels (D-34; the design files get their
+    // D-34 pass after launch, docs/02): they are left out, and the panel, its edge and its two buttons are compared.
+    const panel = page.locator("[data-last-recipe]");
+    const exclude = await excludeInside(panel, [panel.locator("h2"), panel.locator("p")]);
+    await expectLikeBaseline(page, panel, "S-PLN-004", { ...LAST_LABEL, exclude }, maxDiff);
+    expect(errors).toEqual([]);
+  });
+
+  test("[B02.fail.1] [B02.must.2] Free recipe in use: P0032 names Starter; everything checked stays readable, re-checks stay free", async ({ page, context, baseURL }) => {
     const owner = await person("t401-spent");
     const spent = await workspace(owner, "Spent Allowance");
     const checked = await createAs(owner, spent, "Checked label");
     const reg = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"c".repeat(64)}.pdf`, p_sha256: "c".repeat(64), p_mime: "application/pdf" });
     expect(reg.error).toBeNull();
-    const fresh = await createAs(owner, spent, "A fourth label");
-    await setUsed(spent, 3);
+    const fresh = await createAs(owner, spent, "A second recipe");
     await signIn(context, owner, baseURL!);
     const errors = watch(page);
 
     await page.goto(`/w/${spent}/products/${fresh}/check`);
-    await expect(page.getByRole("heading", { name: "You have used all three free labels" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "You are using your free recipe" })).toBeVisible();
+    await expect(page.locator("[data-next-recipe]")).toContainText("Starter covers five");
     await expect(page.getByRole("link", { name: "Pick a plan" })).toHaveAttribute("href", `/w/${spent}/billing/plans`);
     await expect(page.locator("[data-artwork-upload]")).toHaveCount(0);
     await axe(page);
@@ -310,21 +345,21 @@ test.describe("products, families, stages and the free allowance", () => {
     // The checked label stays readable and keeps its free re-checks and revisions.
     await page.goto(`/w/${spent}/products/${checked}/check`);
     await expect(page.locator("[data-artwork-upload]")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "You have used all three free labels" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "You are using your free recipe" })).toHaveCount(0);
     const again = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"d".repeat(64)}.pdf`, p_sha256: "d".repeat(64), p_mime: "application/pdf" });
     expect(again.error).toBeNull();
 
-    // A label file now is refused with P0032 before any product exists.
+    // A label file for a new recipe is refused with P0032, naming Starter, before any product exists.
     const products = await count("products", spent);
     await page.goto(`/w/${spent}/products/new`);
     await page.waitForLoadState("networkidle"); // hydrated: the input's change handler is attached
     await page.getByLabel("Label file", { exact: true }).setInputFiles(fixture("clean_3lang"));
-    await expect(page.locator("[data-start-from-label]")).toContainText("All three free labels are used");
-    await expect(page.locator("[data-start-from-label]").getByRole("link", { name: "Pick a plan" })).toBeVisible();
+    await expect(page.locator("[data-start-from-label]")).toContainText("Your free recipe is in use");
+    await expect(page.locator("[data-start-from-label]").getByRole("link", { name: "See Starter" })).toBeVisible();
     expect(await count("products", spent)).toBe(products);
 
     // Per workspace: the editor's own workspace is untouched by this one's spent allowance.
-    expect(await labelsUsed(ws)).toBeLessThan(3);
+    expect(await recipesUsed(ws)).toBeLessThanOrEqual(1);
     // PostgREST answers a raised P-code other than P0001 with HTTP 500, so the expected P0032 refusal shows as a failed
     // request in the browser console; the screen handled it above. Nothing else may fail.
     const expected = (e: string) => /rpc\/create_product_from_artwork$/.test(e) || /status of 500/.test(e);

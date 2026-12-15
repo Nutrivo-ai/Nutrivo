@@ -19,7 +19,10 @@ from typing import Any
 
 from ..errors import SafeError
 
-PLANS = ("basic", "standard", "advanced")
+PLANS = ("starter", "basic", "standard", "advanced")
+# Plans that take no add-ons (D-41): a Basic subscription switched to Starter in the portal can still carry add-on items,
+# which are not counted (founder, 8 Dec 2026, T-1117 review item 2). app.apply_subscription caps the same way.
+NO_ADDONS = ("starter",)
 TERMS = {"month": "monthly", "year": "annual"}
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 
@@ -102,8 +105,9 @@ def snapshot(sub: dict[str, Any], product: Callable[[str], dict[str, Any]],
         "plan": plan,
         "term": TERMS.get(((price.get("recurring") or {}).get("interval")) or ""),
         "status": sub.get("status"),
-        "editor_seats": None if editors is None else editors + addon("editor_seat"),
-        "recipes_included": None if recipes is None else recipes + addon("recipe"),
+        "editor_seats": None if editors is None else editors + (0 if plan in NO_ADDONS else addon("editor_seat")),
+        "recipes_included": None if recipes is None else recipes + (0 if plan in NO_ADDONS else addon("recipe")),
+        "plan_editors": editors,
         "current_period_end": datetime.fromtimestamp(int(period_end), UTC).isoformat() if period_end else None,
         "plan_recipes": recipes,
         "amount_per_period": amount,

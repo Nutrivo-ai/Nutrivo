@@ -1,4 +1,4 @@
--- GATES BE-32 BE-36 (+ BE-29) · the three-label allowance, dunning that never deletes, certificate preconditions.
+-- GATES BE-32 BE-36 (+ BE-29) · the one-recipe free allowance (D-34), dunning that never deletes, certificate preconditions.
 -- Human-owned file. Do not edit to make a build pass.
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -13,10 +13,13 @@ insert into app.memberships (workspace_id, person_id, role) values
   ('20000000-0000-4000-8000-00000000000a','10000000-0000-4000-8000-0000000000a1','admin');
 insert into app.allowances (workspace_id) values ('20000000-0000-4000-8000-00000000000a');
 insert into app.families (id, workspace_id, name) values
-  ('30000000-0000-4000-8000-00000000000a','20000000-0000-4000-8000-00000000000a','Family A');
+  ('30000000-0000-4000-8000-00000000000a','20000000-0000-4000-8000-00000000000a','Family A'),
+  ('30000000-0000-4000-8000-00000000000b','20000000-0000-4000-8000-00000000000a','Family B');
+-- Products 1 to 3 are pack variants of one recipe (Family A); product 4 is a second recipe (Family B).
 insert into app.products (id, workspace_id, family_id, name)
 select ('40000000-0000-4000-8000-00000000000' || n)::uuid, '20000000-0000-4000-8000-00000000000a',
-       '30000000-0000-4000-8000-00000000000a', 'Product ' || n
+       case when n < 4 then '30000000-0000-4000-8000-00000000000a' else '30000000-0000-4000-8000-00000000000b' end::uuid,
+       'Product ' || n
 from generate_series(1, 4) n;
 
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated","aal":"aal1"}', true);
@@ -27,18 +30,18 @@ select app.register_artwork('40000000-0000-4000-8000-000000000001','artwork/a/1.
 select app.register_artwork('40000000-0000-4000-8000-000000000002','artwork/a/2.pdf','sha-2');
 select app.register_artwork('40000000-0000-4000-8000-000000000003','artwork/a/3.pdf','sha-3');
 reset role;
-select is((select labels_used from app.allowances), 3, 'BE-32: three new artworks count three');
+select is((select recipes_used from app.allowances), 1, 'BE-32: artworks for three pack variants of one recipe count one recipe');
 
 select private.consume_allowance(av.id) from app.artwork_versions av, generate_series(1, 20)
 where av.product_id = '40000000-0000-4000-8000-000000000001';
-select is((select labels_used from app.allowances), 3, 'BE-32: re-checking a label twenty times keeps the counter at three');
+select is((select recipes_used from app.allowances), 1, 'BE-32: re-checking a label twenty times keeps the counter at one');
 
 set local role authenticated;
 select app.register_artwork('40000000-0000-4000-8000-000000000002','artwork/a/2b.pdf','sha-2-revised');
 select throws_ok($$select app.register_artwork('40000000-0000-4000-8000-000000000004','artwork/a/4.pdf','sha-4')$$,
-                 'P0032', null, 'BE-32: a fourth new artwork is refused once the free allowance is used');
+                 'P0032', null, 'BE-32: an artwork for a second recipe is refused on Free');
 reset role;
-select is((select labels_used from app.allowances), 3, 'BE-32: a revised version of label two does not make it four');
+select is((select recipes_used from app.allowances), 1, 'BE-32: a revised version does not make it two');
 
 update app.workspaces set plan = 'basic', status = 'new_artwork_stopped';
 set local role authenticated;
