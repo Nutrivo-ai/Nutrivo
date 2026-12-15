@@ -23,15 +23,25 @@ describe("classification vocabulary (provisional, Q3 on #44)", () => {
       contains_organic_substances: false,
       milk_replacer: true,
       milk_product_content: 40,
+      milk_product_content_exceeding: null,
     });
     expect(cleanFacts({ contains_organic_substances: "no", milk_replacer: 0, milk_product_content: 101 })).toEqual({
       contains_organic_substances: null,
       milk_replacer: null,
       milk_product_content: null,
+      milk_product_content_exceeding: null,
     });
     expect(cleanFacts({ milk_product_content: "40" }).milk_product_content).toBeNull();
     expect(cleanFacts({ milk_product_content: Number.NaN }).milk_product_content).toBeNull();
     expect(cleanFacts({}).contains_organic_substances).toBeNull();
+  });
+
+  it("[D03.fail.1] T-225: the milk tier's case reaches the RPC only as a boolean; anything else stays unknown", () => {
+    expect(cleanFacts({ milk_product_content_exceeding: true }).milk_product_content_exceeding).toBe(true);
+    expect(cleanFacts({ milk_product_content_exceeding: false }).milk_product_content_exceeding).toBe(false);
+    for (const v of ["yes", "true", 1, 0, null, undefined]) {
+      expect(cleanFacts({ milk_product_content_exceeding: v }).milk_product_content_exceeding).toBeNull();
+    }
   });
 
   it("[D03.main] T-220: the milk-product content is read only as a plain decimal percentage", () => {

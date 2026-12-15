@@ -22,7 +22,7 @@ export function cleanValues(input: Partial<Record<Field, unknown>>): ConfirmValu
   return out;
 }
 
-/** The three facts (T-220): a yes/no only as a boolean, the content only as a percentage from 0 to 100; anything else
+/** The facts (T-220, T-225): a yes/no only as a boolean, the content only as a percentage from 0 to 100; anything else
  * is null (unknown), never coerced. app.confirm_classification refuses a content outside 0-100 (22023) as well. */
 export function cleanFacts(input: Partial<Record<keyof FactValues, unknown>>): FactValues {
   const yesNo = (v: unknown) => (typeof v === "boolean" ? v : null);
@@ -31,6 +31,7 @@ export function cleanFacts(input: Partial<Record<keyof FactValues, unknown>>): F
     contains_organic_substances: yesNo(input.contains_organic_substances),
     milk_replacer: yesNo(input.milk_replacer),
     milk_product_content: typeof c === "number" && Number.isFinite(c) && c >= 0 && c <= 100 ? c : null,
+    milk_product_content_exceeding: yesNo(input.milk_product_content_exceeding),
   };
 }
 

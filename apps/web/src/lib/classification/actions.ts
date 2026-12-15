@@ -37,10 +37,11 @@ export async function confirmClassification(
       p_product_class: v.product_class,
       p_intended_use: v.intended_use,
       p_parnut_status: v.parnut_status,
-      // T-220: the three facts, null when unknown (the 10-argument form; the 7-argument one keeps the basis's facts).
+      // T-220, T-225: the four facts, null when unknown (the 11-argument form; the older forms keep the basis's facts).
       p_contains_organic_substances: facts.contains_organic_substances,
       p_milk_replacer: facts.milk_replacer,
       p_milk_product_content: facts.milk_product_content,
+      p_milk_product_content_exceeding: facts.milk_product_content_exceeding,
     } as unknown as {
       p_product: string;
       p_basis: string;
@@ -52,6 +53,7 @@ export async function confirmClassification(
       p_contains_organic_substances: boolean;
       p_milk_replacer: boolean;
       p_milk_product_content: number;
+      p_milk_product_content_exceeding: boolean;
     };
     const { data, error } = await db.schema("app").rpc("confirm_classification", args);
     if (error) {
