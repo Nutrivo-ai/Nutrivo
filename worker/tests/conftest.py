@@ -21,6 +21,13 @@ def current_milestone() -> int:
 
 
 def pytest_collection_modifyitems(config, items):
+    # Pinned report bytes hold only in the production worker image (BE-26, #598): elsewhere the test is deselected,
+    # not skipped, so it neither runs against the wrong system libraries nor shows as a failing ID in conformance.
+    if os.environ.get("NUTRIVO_CANONICAL_RENDER") != "1":
+        off = [i for i in items if i.get_closest_marker("canonical_render")]
+        if off:
+            config.hook.pytest_deselected(items=off)
+            items[:] = [i for i in items if not i.get_closest_marker("canonical_render")]
     m = current_milestone()
     for item in items:
         marker = item.get_closest_marker("milestone")
