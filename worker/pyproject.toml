@@ -18,6 +18,8 @@ dependencies = [
   "langfuse>=4.17",                  # MIT: tracing, EU cloud
   "sentry-sdk>=3.0.2",               # MIT
   "pyyaml>=6.0",                     # MIT: content/sources.yaml
+  "python-docx>=1.2",                # MIT (lxml: BSD-3): copy decks in .docx (T-308)
+  "openpyxl>=3.1.5",                 # MIT (et-xmlfile: MIT): copy decks in .xlsx (T-308)
 ]
 
 [dependency-groups]
