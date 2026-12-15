@@ -44,7 +44,7 @@ const GROUPS: Array<{ n: string; k: string; v: string; states: Story[] }> = [
   { n: "02", k: "Checking and reports", v: "The states that touch a verdict are the most carefully worded in the product, because an empty result and a withheld result mean entirely different things.",
     states: [
       st("blocked", "ARTWORK · U10", "We could not read three language panels", "Six of nine panels were read and are reported below. The German, Dutch and Belgian-French panels are outlined text with no character data, so their geometry cannot be measured.", "Upload a vector PDF", "the six results stand", true),
-      st("action", "BOARD · FREE", "That was your third free label", "All three stay here, with every finding and every report you sent. A fourth label is where a plan starts.", "See what a plan costs", "nothing is taken away", true),
+      st("action", "BOARD · FREE", "Your free recipe is in use", "It stays here, with every pack size, finding and report you sent. A second recipe is where a plan starts.", "See what a plan costs", "nothing is taken away", true),
       st("none", "COVERAGE · WITHHELD", "We hold no rules for this market", "No verdict is offered, and this market can never show as Clear. What we do and do not hold is published per market, with the gap named.", "See coverage for this market", "", false),
       st("action", "BOARD · STALE", "This answer predates the current rules", "It was checked against ruleset 2026.07-a and the current set is 2026.08-b, with one material change in this market. Re-checking is free and takes under a minute.", "Re-check now", "never metered", true),
     ] },
@@ -52,7 +52,7 @@ const GROUPS: Array<{ n: string; k: string; v: string; states: Story[] }> = [
     states: [
       st("action", "PLANS · ALLOWANCE", "This is your eleventh recipe", "Basic holds ten and Standard thirty. Pack sizes, artwork versions and recipe variants never count against the allowance.", "Compare plans", "€12/mo per extra recipe", true),
       st("blocked", "BILLING · PAYMENT", "The card on file was declined", "We will try again in three days and nothing changes in the product before then. No report already sent is affected.", "Update the card", "day 3 of 14", true),
-      st("none", "BILLING · INVOICES", "No invoices yet", "You are on your three free labels, so there is nothing to bill. The first invoice appears here the day a plan starts.", "See plans", "", false),
+      st("none", "BILLING · INVOICES", "No invoices yet", "You are on your free recipe, so there is nothing to bill. The first invoice appears here the day a plan starts.", "See plans", "", false),
       st("action", "SIGNING · UNASSIGNED", "Nobody holds authority for US · Texas", "A Certificate of Check needs a named signatory for that market, so this pack cannot be signed. The Report of Check is unaffected.", "Grant Texas authority", "admin only", true),
     ] },
   { n: "04", k: "Suppliers, documents and partners", v: "States on surfaces where somebody outside the company is involved, and where the wording has to work for a person who has never seen the product.",
@@ -69,7 +69,7 @@ const RULES: Array<{ k: string; v: string; bar: string }> = [
   { k: "Nothing already done is lost", v: "A failed extraction reports the panels it did read. A declined card breaks nothing. A partial result is labelled partial and stands on its own.", bar: "border-l-clear" },
   { k: "Empty is not withheld", v: "\"You have not checked anything yet\" and \"we hold no rules for this market\" are different sentences with different marks. Collapsing them would make the honesty position invisible.", bar: "border-l-blocked" },
   { k: "No apology, no personality", v: "No sorry, no exclamation marks, no jokes about tumbleweed. A person meeting an error in a compliance tool wants the fact and the next step.", bar: "border-l-na" },
-  { k: "A limit is stated as a count", v: "\"That was your third free label\" rather than \"upgrade to continue\". The number is checkable; the exhortation is not.", bar: "border-l-action" },
+  { k: "A limit is stated as a count", v: "\"1 of 1 free recipe used\" rather than \"upgrade to continue\". The number is checkable; the exhortation is not.", bar: "border-l-action" },
   { k: "Never a paywall on a bad verdict", v: "No state on this list appears on a Blocked market or a Not assessed finding. Interrupting somebody who has just learned their product cannot be sold is how a compliance tool starts to feel like a sales tool.", bar: "border-l-blocked" },
 ];
 
