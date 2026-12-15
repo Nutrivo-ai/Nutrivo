@@ -1,7 +1,8 @@
 -- T-1117 · D-34, decisions on #371 (abnutrivo, 1 Dec 2026): Free is one recipe, Starter is up to five recipes.
--- docs/08 §Plans. Additive (expand): two allowance columns, one plan value, one helper; four functions replaced with
--- their signatures unchanged (app.register_artwork, app.create_product_from_artwork, private.consume_allowance,
--- private.require_recipe_room, app.apply_subscription).
+-- docs/08 §Plans. Additive (expand): two allowance columns, one plan value, three helpers (private.require_free_recipe,
+-- private.recipes_with_artwork, private.free_recipes_waiting); six functions replaced with their signatures unchanged
+-- (app.register_artwork, app.create_product_from_artwork, private.consume_allowance, private.require_recipe_room,
+-- app.apply_subscription, app.live_billable_counts).
 --
 -- BE-32 as changed by decision 5: on Free, artworks for one recipe (family) are allowed, any pack variants of it; an
 -- artwork that would start a second recipe is refused with P0032, whose hint names Starter. Re-checks, extra markets
@@ -353,8 +354,9 @@ begin
           (p_snapshot->>'current_period_end')::timestamptz, now(),
           case when v_live then v_plan_recipes::int end,
           case when v_live then v_amount end,
-          case when v_live then v_unit end,
-          case when v_live then v_cap end)
+          -- Starter has no overage (D-34 decision 3), whatever a price's metadata says: no unit amount, no cap.
+          case when v_live and v_plan <> 'starter' then v_unit end,
+          case when v_live and v_plan <> 'starter' then v_cap end)
   on conflict (workspace_id) do update
     set stripe_customer_id = excluded.stripe_customer_id, stripe_subscription_id = excluded.stripe_subscription_id,
         plan = excluded.plan, term = excluded.term, status = excluded.status,

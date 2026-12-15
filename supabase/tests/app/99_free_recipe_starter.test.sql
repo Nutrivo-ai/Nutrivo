@@ -6,7 +6,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(38);
+select plan(42);
 set local client_min_messages = warning;
 
 -- ─── G: Free with artworks for three recipes before D-34 (Gina, admin). E: Free and empty (Elle, admin).
@@ -220,6 +220,27 @@ reset role;
 select is((select (recipes_included, editor_seats)::text from app.subscriptions
            where workspace_id = '20000000-0000-4000-8117-00000000000b'), '(5,1)',
           '[T-1117] with its five recipes and one seat');
+-- Review finding 4: Starter has no overage, whatever a price's metadata says. A monthly Starter snapshot that carries a
+-- recipe price and an overage cap mirrors neither, so the sixth recipe is refused and no overage is queued.
+select pg_temp.as_service();
+set local role service_role;
+select is(app.apply_subscription('20000000-0000-4000-8117-00000000000b',
+            '{"customer_id":"cus_S","subscription_id":"sub_S","plan":"starter","term":"monthly","status":"active",
+              "editor_seats":1,"recipes_included":5,"plan_recipes":5,"plan_editors":1,"amount_per_period":9900,
+              "recipe_unit_amount":1500,"overage_cap":14850,
+              "current_period_end":"2027-01-01T00:00:00Z"}', 'webhook', 'evt_t1117_meta') in ('applied', 'unchanged'),
+          true, '[T-1117] a Starter snapshot carrying overage metadata is applied');
+reset role;
+select is((select (recipe_unit_amount, overage_cap)::text from app.subscriptions
+           where workspace_id = '20000000-0000-4000-8117-00000000000b'), '(,)',
+          '[T-1117] and mirrors no recipe price and no overage cap for Starter');
+select pg_temp.as_user('00000000-0000-4000-8117-0000000000b1');
+set local role authenticated;
+select is(pg_temp.err_hint($$select app.create_product('20000000-0000-4000-8117-00000000000b', 'S 6', null, 'S recipe 6')$$)
+            ->> 'next_plan', 'basic', '[T-1117] so the sixth recipe is refused with Basic named');
+reset role;
+select is((select count(*)::int from app.jobs where kind = 'recipe_overage' and workspace_id = '20000000-0000-4000-8117-00000000000b'), 0,
+          '[T-1117] and no recipe overage is ever queued on Starter');
 update app.workspaces set plan = 'starter' where id = '20000000-0000-4000-8117-00000000000b';
 -- Three more recipes made while the workspace was on Basic.
 insert into app.families (id, workspace_id, name)

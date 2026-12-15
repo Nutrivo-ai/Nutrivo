@@ -395,6 +395,22 @@ def test_the_receipt_goes_to_the_payer_with_its_pdf_and_writes_no_row(mailer):
     assert not re.search(r"(?i)upgrade|advanced", e.text)                  # never upsells
 
 
+def test_T1117_a_starter_invoice_gets_its_receipt_naming_starter(mailer):
+    store = receipt_world()
+    store.payments[EVT].update(plan="starter", term="monthly")
+    obj = store.payments[EVT]["payload"]["data"]["object"]
+    obj.update(subtotal=9900, tax=2475, amount_paid=12375)
+    assert run(store, {"template": "receipt", "payment_event_id": EVT}) == "succeeded"
+    [e] = mailer.sent
+    assert "Thank you. Starter is live on your workspace." in e.text and "- Paid: €123.75" in e.text
+
+
+def test_T1117_every_paid_plan_in_config_pricing_ts_has_a_receipt_name():
+    src = (Path(__file__).resolve().parents[2] / "config" / "pricing.ts").read_text()
+    paid = re.findall(r'\{ key: "(\w+)", name: "(\w+)",[^}]*?billable: true', src, re.DOTALL)
+    assert paid and dict(paid) == notify.PLAN_NAMES
+
+
 def test_the_receipt_reads_vat_from_total_taxes_on_basil_invoices_and_never_prints_a_missing_tax_as_zero(mailer):
     store = receipt_world()
     obj = store.payments[EVT]["payload"]["data"]["object"]

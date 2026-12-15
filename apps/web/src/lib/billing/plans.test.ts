@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { plans } from "../../../../../config/pricing";
-import { annualSaving, annualSavingPercent, extrasFor, fitFor, netPrice, nextPlan, readCounts, recommended, REGION_ADDON_ON_SALE, type LiveCounts } from "./plans";
+import { annualSaving, annualSavingPercent, extrasFor, fitFor, isPaidPlan, netPrice, nextPlan, readCounts, recommended, REGION_ADDON_ON_SALE, type LiveCounts } from "./plans";
 
 const counts = (c: Partial<LiveCounts>): LiveCounts => ({ recipes: 0, regions: ["EU"], editorSeats: 1, recipesUsed: 0, recipesAllowed: 1, ...c });
 
@@ -47,6 +47,12 @@ describe("billing plans (T-703)", () => {
     expect(nextPlan("starter")).toBe("basic");
     expect(netPrice("starter", "monthly")).toBe(99_00);
     expect(netPrice("starter", "annual")).toBe(990_00);
+  });
+
+  it("[T-1117][M03.main] every paid plan in config/pricing.ts is a paid plan here, so its invoices name it", () => {
+    for (const p of plans.filter((x) => x.billable)) expect(isPaidPlan(p.key), p.key).toBe(true);
+    expect(isPaidPlan("starter")).toBe(true);
+    expect(isPaidPlan("free")).toBe(false);
   });
 
   it("[M02.main] the region add-on is not for sale while only the EU exists (D-03, 3 Nov 2026)", () => {

@@ -352,7 +352,7 @@ def send_allowance_used(job: Job, ctx: JobContext, store: NotifyStore, mailer: m
 
 # ── Template 06 · receipt (M03) ────────────────────────────────────────────────────────────────────────
 PAID_EVENTS = ("invoice.paid", "invoice.payment_succeeded")
-PLAN_NAMES = {"basic": "Basic", "standard": "Standard", "advanced": "Advanced"}   # config/pricing.ts
+PLAN_NAMES = {"starter": "Starter", "basic": "Basic", "standard": "Standard", "advanced": "Advanced"}   # config/pricing.ts
 
 
 def _day(ts: Any) -> date:

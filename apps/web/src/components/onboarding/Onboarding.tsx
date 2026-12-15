@@ -80,7 +80,7 @@ export function Onboarding(props: Props) {
       <header className="flex items-center gap-[20px] border-b border-ink bg-paper py-[14px] px-[16px] md:px-[32px]">
         <Wordmark size="header" />
         <div className="flex-1" />
-        <span className="font-mono text-[10.5px] tracking-[0.05em] text-n600 border border-rule py-[5px] px-[9px]">FREE · 3 LABELS · NO CARD</span>
+        <span className="font-mono text-[10.5px] tracking-[0.05em] text-n600 border border-rule py-[5px] px-[9px]">FREE · 1 RECIPE · NO CARD</span>
         {step === 1 ? (
           <a
             href="/sign-in"

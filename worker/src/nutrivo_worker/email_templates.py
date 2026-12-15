@@ -346,7 +346,7 @@ def document_expiring(*, to: str, document: str, supplier: str | None, expires_o
     ))
 
 
-# ── Template 05 · Your third free label (B02) ──────────────────────────────────────────────────────────
+# ── Template 05 · Your free recipe is in use (B02, D-34) ─────────────────────────────────────────────────
 @dataclass(frozen=True)
 class PlanPrice:
     """A paid plan as config/pricing.ts states it (tests/test_notifications.py compares the two)."""

@@ -5,6 +5,7 @@ import { Blueprint, EmptyState, cx } from "@/components/kit";
 import { Screen } from "@/components/shell";
 import { treatmentNote, vatLabel, type Invoice } from "@/lib/billing/invoices";
 import { plan as planOf } from "@/lib/public/pricing";
+import { isPaidPlan } from "@/lib/billing/plans";
 import { hrefFor } from "@/lib/shell/routes";
 import { BillingNoPermission, exact, longDay, period } from "./shared";
 import { COMPANY_INFO } from "@/lib/public/company";
@@ -55,7 +56,7 @@ export function InvoiceView({ route, view }: { route: string; view: InvoiceScree
 
 function Receipt({ view }: { view: Extract<InvoiceScreenView, { kind: "invoice" }> }) {
   const inv = view.invoice;
-  const p = inv.plan === "basic" || inv.plan === "standard" || inv.plan === "advanced" ? planOf(inv.plan) : null;
+  const p = isPaidPlan(inv.plan) ? planOf(inv.plan) : null;
   const paid = inv.status === "paid";
   const note = treatmentNote(inv.treatment);
   const included = p
