@@ -67,8 +67,9 @@ jobs:
           # The reviewer reads the diff and posts its one comment through gh; without these it is denied both and posts
           # nothing, so no verdict ever reached the next step (every run before 24 Nov 2026 ended without a comment).
           # An absolute path in a permission rule starts with // ; /tmp/** would mean <project>/tmp.
+          # 120 turns: a large PR (#551, 14 Dec) ran out at 61 of 60 turns before posting a verdict, so no review landed.
           claude_args: >-
-            --model claude-opus-5-5 --max-turns 60
+            --model claude-opus-5-5 --max-turns 120
             --allowedTools "Read,Grep,Glob,Write(//tmp/**),Edit(//tmp/**),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
           prompt: |
             Review pull request #${{ github.event.pull_request.number }} against its task (named in the description),
