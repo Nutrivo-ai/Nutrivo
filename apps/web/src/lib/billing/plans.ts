@@ -10,7 +10,7 @@
 import { addonAmount, amount, plan, type Interval } from "@/lib/public/pricing";
 import type { PaidPlanKey, PlanKey } from "../../../../../config/pricing";
 
-export const PAID: PaidPlanKey[] = ["basic", "standard", "advanced"];
+export const PAID: PaidPlanKey[] = ["starter", "basic", "standard", "advanced"];
 
 /** app.subscriptions.term, as the mirror stores it. */
 export type Term = "monthly" | "annual";
@@ -26,8 +26,9 @@ export type LiveCounts = {
   recipes: number;
   regions: string[];
   editorSeats: number;
-  labelsUsed: number;
-  labelsAllowed: number;
+  /** Free's allowance in recipes (D-34): recipes that have had an artwork, and how many Free holds (one). */
+  recipesUsed: number;
+  recipesAllowed: number;
 };
 
 /** Accepts the RPC's jsonb as returned, so a missing or odd field reads as zero rather than throwing. */
@@ -39,8 +40,8 @@ export function readCounts(raw: unknown): LiveCounts | null {
     recipes: n(r.recipes),
     regions: Array.isArray(r.regions) ? r.regions.filter((x): x is string => typeof x === "string") : [],
     editorSeats: n(r.editor_seats),
-    labelsUsed: n(r.labels_used),
-    labelsAllowed: r.labels_allowed == null ? 3 : n(r.labels_allowed),
+    recipesUsed: n(r.recipes_used),
+    recipesAllowed: r.recipes_allowed == null ? 1 : n(r.recipes_allowed),
   };
 }
 
@@ -112,7 +113,7 @@ export function extrasFor(key: PaidPlanKey, counts: LiveCounts): { recipes: numb
 
 /** The plan after this one: what BE-34 offers once a plan's ceiling is met. */
 export function nextPlan(key: PlanKey): PaidPlanKey {
-  return key === "free" ? "basic" : key === "basic" ? "standard" : "advanced";
+  return key === "free" ? "starter" : key === "starter" ? "basic" : key === "basic" ? "standard" : "advanced";
 }
 
 /** The net price of a plan for a term, in minor units (VAT is added on the invoice, BE-35). */
@@ -137,7 +138,7 @@ export function isLive(status: string | null | undefined): boolean {
 }
 
 export function isPaidPlan(key: string | null | undefined): key is PaidPlanKey {
-  return key === "basic" || key === "standard" || key === "advanced";
+  return key === "starter" || key === "basic" || key === "standard" || key === "advanced";
 }
 
 export function isTerm(t: string | null | undefined): t is Term {

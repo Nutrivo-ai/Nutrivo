@@ -14,7 +14,7 @@ const INPUT =
 /**
  * On Upload & scope (S-NV2-002): the product's stage (C04) and its markets (C01 step 3). The stage is reversible and
  * audited; a discontinue may carry its reason. Markets are added, never removed here, and adding one never uses a
- * free label (B02.must.1).
+ * free recipe (B02.must.1).
  */
 export function ProductSetup({
   workspaceId,
@@ -135,7 +135,7 @@ function Markets({
             ))}
             <div className="flex items-center gap-[10px]">
               <Button type="submit" disabled={pending}>{pending ? "Adding…" : "Add markets"}</Button>
-              <span className="text-[12px] text-n600">Adding a market never uses a free label.</span>
+              <span className="text-[12px] text-n600">Adding a market never uses a free recipe.</span>
             </div>
           </div>
         ) : (
