@@ -52,6 +52,7 @@ PURPOSES: dict[str, ModelClass] = {
     "additive_extraction_secondary": "judgement",
     "triage": "triage",
     "smoke": "triage",
+    "copy_deck_mapping": "judgement",     # T-308: copy deck text to language and section, never a judgement
 }
 # Founder, 8 Dec 2026, after the Langfuse/ClickHouse DPA review (its §6.1 lets the vendor process outside its hosting
 # region): a Langfuse generation holds ids, model, prompt version, input hash, token counts, latency and the size of the
