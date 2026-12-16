@@ -113,13 +113,23 @@ function ownedBy(rel: Relation, t: Tenant): string | null {
   return `t.${own.column}::text = ${lit(own.of(t))}`;
 }
 
+/**
+ * One JSON object of name, value pairs. Postgres takes at most 100 arguments to a function, and app has more than 50
+ * tables since T-309, so the pairs are built 50 at a time and merged (jsonb; callers read by key, never by order).
+ */
+function objectOf(parts: string[]): string {
+  const chunks: string[] = [];
+  for (let i = 0; i < parts.length; i += 50) chunks.push(`jsonb_build_object(${parts.slice(i, i + 50).join(", ")})`);
+  return chunks.length ? chunks.join(" || ") : "'{}'::jsonb";
+}
+
 /** A's rows of every app table, as JSON, keyed by table. */
 export function rowsOf(t: Tenant): Record<string, Record<string, unknown>[]> {
   const parts = appTables()
     .map((rel) => ({ rel, where: ownedBy(rel, t) }))
     .filter((x) => x.where)
     .map(({ rel, where }) => `'${rel.name}', (select coalesce(json_agg(to_jsonb(t)), '[]') from app.${rel.name} t where ${where})`);
-  return json(`select json_build_object(${parts.join(", ")})`);
+  return json(`select ${objectOf(parts)}`);
 }
 
 /**
@@ -133,7 +143,7 @@ export function snapshot(t: Tenant): Record<string, string> {
     .map(({ rel, where }) => `'${rel.name}', (select md5(coalesce(string_agg(to_jsonb(t)::text, ',' order by to_jsonb(t)::text), '')) from app.${rel.name} t where ${where})`);
   parts.push(`'storage.objects', (select md5(coalesce(string_agg(o.bucket_id || '/' || o.name || coalesce(o.metadata::text, ''), ',' order by o.bucket_id, o.name), ''))
                                    from storage.objects o where o.name like ${lit(`${t.ws}/%`)})`);
-  return json(`select json_build_object(${parts.join(", ")})`);
+  return json(`select ${objectOf(parts)}`);
 }
 
 /**
@@ -203,6 +213,7 @@ declare
   deck_read uuid := gen_random_uuid();
   deck_text uuid := gen_random_uuid();
   deck_conf uuid := gen_random_uuid();
+  deck_cmp uuid := gen_random_uuid();
   sha text := encode(extensions.digest(tag || ':artwork', 'sha256'), 'hex');
 begin
   update app.workspaces set name = tag || ' workspace' where id = ws;
@@ -239,6 +250,13 @@ begin
     values (deck_conf, ws, prod, deck, deck_read, '{de}', 0, me);
   insert into app.copy_deck_mappings (workspace_id, product_id, copy_deck_id, confirmation_id, text_id, language, section, corrected)
     values (ws, prod, deck, deck_conf, deck_text, 'de', 'composition', false);
+  -- T-309: that deck compared with the run: its German text is not on the artwork (a quality note, never a verdict).
+  insert into app.copy_deck_comparisons (id, workspace_id, product_id, artwork_version_id, copy_deck_id, confirmation_id,
+                                         extraction_run_id, comparator_version, threshold, languages, missing_on_artwork)
+    values (deck_cmp, ws, prod, av, deck, deck_conf, run, 'copy_deck_compare.v1', 0.8, '{de}', 1);
+  insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id, ordinal, kind, language,
+                                              section, deck_text_id, deck_text)
+    values (ws, prod, deck, deck_cmp, 0, 'missing_on_artwork', 'de', 'composition', deck_text, tag || ' Zusammensetzung');
   insert into app.jobs (id, workspace_id, kind, idempotency_key, status, payload, progress, attempts, requested_by, product_id, node_ids)
     values (job, ws, 'check', 'tenant-isolation:' || tag, 'succeeded',
             jsonb_build_object('product_id', prod, 'artwork_version_id', av, 'ruleset_version', baseline, 'node_ids', jsonb_build_array('EU-DE')),

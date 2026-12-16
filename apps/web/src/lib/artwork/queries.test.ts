@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readMarketLanguages } from "./queries";
+import { readConfirmedDeckLanguages, readMarketLanguages } from "./queries";
 
 type Row = Record<string, unknown>;
 
@@ -54,5 +54,23 @@ describe("T-307 readMarketLanguages", () => {
     const scoped = productNodes.filter((n) => n.node_id === "EU-HU");
     const db = fakeDb({ workspaces: [{ id: WS, entitled_regions: ["EU", "US"] }], jurisdictions, product_nodes: scoped });
     expect(await readMarketLanguages(db, WS, PRODUCT)).toEqual([{ nodeId: "EU-HU", languages: ["hu"] }]);
+  });
+});
+
+describe("T-309 readConfirmedDeckLanguages", () => {
+  const AV = "33333333-3333-4333-8333-333333333333";
+  const deck = (id: string, supersedes: string | null, languages?: string[]) => ({
+    id, supersedes, artwork_version_id: AV, copy_deck_confirmations: languages ? [{ languages }] : [],
+  });
+  it("[T-309] reads the current deck's confirmed languages", async () => {
+    const db = fakeDb({ copy_decks: [deck("d1", null, ["de", "fr"]), deck("d2", "d1", ["de", "pl"])] });
+    expect(await readConfirmedDeckLanguages(db, AV)).toEqual(["de", "pl"]);
+  });
+  it("[T-309] null when the current deck is not confirmed, even if the deck it replaced was", async () => {
+    const db = fakeDb({ copy_decks: [deck("d1", null, ["de"]), deck("d2", "d1")] });
+    expect(await readConfirmedDeckLanguages(db, AV)).toBeNull();
+  });
+  it("[T-309] null with no copy deck", async () => {
+    expect(await readConfirmedDeckLanguages(fakeDb({}), AV)).toBeNull();
   });
 });

@@ -224,3 +224,22 @@ export async function readMarketLanguages(db: Db, workspaceId: string, productId
   if (je) throw new ShellReadError("market languages", je);
   return (rows ?? []).map((r) => ({ nodeId: r.id, languages: r.languages ?? [] }));
 }
+
+/**
+ * T-309 (Q3 on issue 585): the languages of the artwork version's current copy deck as a person confirmed them, or null
+ * when its current deck (the one no newer upload supersedes) is not confirmed, or there is none. Read under RLS.
+ * Only a confirmed mapping is ever used (T-308); an older deck's confirmation stays history.
+ */
+export async function readConfirmedDeckLanguages(db: Db, artworkVersionId: string): Promise<string[] | null> {
+  const { data, error } = await db
+    .schema("app")
+    .from("copy_decks")
+    .select("id, supersedes, copy_deck_confirmations(languages)")
+    .eq("artwork_version_id", artworkVersionId);
+  if (error) throw new ShellReadError("copy deck", error);
+  const decks = (data ?? []) as unknown as { id: string; supersedes: string | null; copy_deck_confirmations: { languages: string[] }[] }[];
+  const replaced = new Set(decks.map((d) => d.supersedes).filter(Boolean));
+  const current = decks.find((d) => !replaced.has(d.id));
+  const confirmation = current?.copy_deck_confirmations[0];
+  return confirmation ? confirmation.languages : null;
+}

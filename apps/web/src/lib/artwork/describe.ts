@@ -82,7 +82,12 @@ export function unlocks(art: ArtworkSummary): string {
 
 export type RunHeadline = { tag: string; title: string; body: string; tone: "clear" | "action" | "blocked" };
 
-export function runHeadline(run: RunSummary, panels: PanelRow[]): RunHeadline {
+/** T-309 (Q6 on issue 585): the design's "Content rules ran against the copy you provided separately" is not said, because
+ * copy-deck text is never judged (non-negotiable 4); this is said instead, once a copy deck is confirmed. */
+export const COPY_DECK_HEADLINE =
+  "The copy deck's text is compared with what is printed as a quality note; it is not judged, because only printed text is.";
+
+export function runHeadline(run: RunSummary, panels: PanelRow[], copyDeckConfirmed = false): RunHeadline {
   const read = panels.filter((p) => p.status === "extracted").length;
   const failures = [...new Set(panels.flatMap((p) => (p.failureCode ? [p.failureCode] : [])))];
   const what = failures.map((c) => FAILURE_LABEL[c]?.toLowerCase() ?? c).join(", ");
@@ -98,7 +103,7 @@ export function runHeadline(run: RunSummary, panels: PanelRow[]): RunHeadline {
     return {
       tag: `Partial extraction · ${read} of ${panels.length} panels`,
       title: "We read the text we could and stopped where we could not.",
-      body: `${panels.length - read} of ${panels.length} panels could not be read (${what}). Character height, position and legibility cannot be measured on them, so the geometry check is not assessed there rather than passed.`,
+      body: `${panels.length - read} of ${panels.length} panels could not be read (${what}). Character height, position and legibility cannot be measured on them, so the geometry check is not assessed there rather than passed.${copyDeckConfirmed ? ` ${COPY_DECK_HEADLINE}` : ""}`,
       tone: "action",
     };
   }
@@ -198,4 +203,25 @@ export function missingLanguages(markets: readonly { languages: readonly string[
     for (const l of m.languages) if (!out.includes(l)) out.push(l);
   }
   return out;
+}
+
+/** The panel failures whose panel can show the copy deck's text in its place (Q3 on issue 585): no live text to read. */
+const NO_LIVE_TEXT: ReadonlySet<string> = new Set(["outlined_text", "rasterised"]);
+
+const primary = (code: string | null): string | null =>
+  !code || code === "und" ? null : code.split(/[-_]/)[0].toLowerCase();
+
+/**
+ * T-309 (Q3 on issue 585): an outlined or rasterised panel's Text cell reads "From copy deck" when the confirmed copy deck
+ * (deckLanguages; null when there is none) has a language that no read panel carries. A panel whose language was not
+ * detected stays "Language not detected": no deck language is ever put on it (no 1:1 guess). A panel whose language was
+ * detected shows it only for that language. Only the cell's label: the panel's Geometry and its Not assessed state do
+ * not change, because only printed text is judged (non-negotiable 4).
+ */
+export function fromCopyDeck(panel: PanelRow, panels: readonly PanelRow[], deckLanguages: readonly string[] | null): boolean {
+  if (!deckLanguages?.length || panel.status !== "not_assessable" || !NO_LIVE_TEXT.has(panel.failureCode ?? "")) return false;
+  const printed = new Set(panels.filter((p) => p.status === "extracted").map((p) => primary(p.language)));
+  const deckOnly = deckLanguages.map((l) => l.toLowerCase()).filter((l) => !printed.has(l));
+  const own = primary(panel.language);
+  return own ? deckOnly.includes(own) : deckOnly.length > 0;
 }
