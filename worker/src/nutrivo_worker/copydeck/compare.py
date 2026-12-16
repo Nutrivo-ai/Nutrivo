@@ -10,8 +10,9 @@ or Action required, and copy-deck text is never judged (non-negotiable 4).
 - **Normalisation.** NFC and whitespace only: every run of whitespace is one space, with none at either end. Case,
   punctuation and hyphenation stay as they are, because they are printed.
 - **Matched.** A deck text that appears verbatim in one read panel's printed text (its lines in reading order, joined
-  by one space; never across two panels) is matched, at its first such place in panel order. It must not start or end
-  inside a printed word. The characters it spans are covered; a line it touches is not offered as a 'changed' run.
+  by one space; never across two panels) is matched. It must not start or end inside a printed word. The characters it
+  spans are covered at every place it is printed, on every panel of the language (a text printed on the front and the
+  back is in the deck on both); a line it touches is not offered as a 'changed' run.
 - **Changed.** Otherwise the deck text is set against runs of whole, still uncovered lines of one panel: from each
   line, the shortest run at least as long as the deck text, and the longest run shorter than it. The run with the highest
   character ratio (difflib, no autojunk; the first one on a tie) at THRESHOLD or above makes a 'changed' note with both
@@ -117,15 +118,16 @@ def _starts_word(s: str, i: int) -> bool:
     return i > 0 and s[i].isalnum() and s[i - 1].isalnum()
 
 
-def _find_verbatim(stream: str, needle: str) -> int:
-    """The first occurrence of needle in stream that neither starts nor ends inside a word, or -1."""
+def _verbatim(stream: str, needle: str) -> list[int]:
+    """Every occurrence of needle in stream that neither starts nor ends inside a word."""
+    out: list[int] = []
     pos = stream.find(needle)
     while pos >= 0:
         end = pos + len(needle)
         if not _starts_word(stream, pos) and not (end < len(stream) and _starts_word(stream, end)):
-            return pos
+            out.append(pos)
         pos = stream.find(needle, pos + 1)
-    return -1
+    return out
 
 
 def _ratio(a: str, b: str, floor: float) -> float:
@@ -186,17 +188,19 @@ def _compare_language(lang: str, entries: list[DeckEntry], panels: list[PrintedP
     for e, text in deck:
         if not text:
             continue
-        found = next(((pid, at) for pid, stream in streams.items() if (at := _find_verbatim(stream, text)) >= 0), None)
-        if found is None:
+        # Every place it is printed is covered: a text printed on the front and the back panel, or listed twice in
+        # the deck, is in the copy deck wherever it appears (review on #623).
+        places = [(pid, at) for pid, stream in streams.items() for at in _verbatim(stream, text)]
+        if not places:
             unmatched.append((e, text))
             continue
         result.matched += 1
-        pid, at = found
-        for line in by_panel[pid]:
-            lo, hi = max(at, line.start), min(at + len(text), line.end)
-            if lo < hi:
-                line.covered = True
-                line.hit[lo - line.start:hi - line.start] = b"\x01" * (hi - lo)
+        for pid, at in places:
+            for line in by_panel[pid]:
+                lo, hi = max(at, line.start), min(at + len(text), line.end)
+                if lo < hi:
+                    line.covered = True
+                    line.hit[lo - line.start:hi - line.start] = b"\x01" * (hi - lo)
 
     for e, text in unmatched:
         best: list[_Line] | None = None

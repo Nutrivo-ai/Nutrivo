@@ -128,3 +128,23 @@ def test_t309_similarity_is_stored_below_one(monkeypatch):
     r = compare(deck(("de", "other", "Trocken lagern.")), [panel("p", 0, "de", "Trocken lagern!")])
     (n,) = [n for n in r.notes if n.kind == "changed"]
     assert n.similarity < 1
+
+
+def test_t309_a_deck_text_printed_on_two_panels_is_covered_on_both():
+    """[T-309] review on #623: the product name on the front and the back panel is in the copy deck on both."""
+    r = compare(deck(("de", "product_name", "Lachs & Reis Adult")),
+                [panel("a", 0, "de", "Lachs & Reis Adult"), panel("b", 1, "de", "Lachs & Reis Adult", "Netto 12 kg")])
+    assert r.matched == 1
+    assert [(n.kind, n.printed_text) for n in r.notes] == [("not_in_copy_deck", "Netto 12 kg")]
+
+
+def test_t309_a_deck_text_printed_twice_on_one_panel_is_covered_twice():
+    r = compare(deck(("de", "claims", "Ohne Getreide")), [panel("a", 0, "de", "Ohne Getreide", "Neu", "Ohne Getreide")])
+    assert [(n.kind, n.printed_text) for n in r.notes] == [("not_in_copy_deck", "Neu")]
+
+
+def test_t309_a_text_listed_twice_in_the_deck_covers_every_printed_copy():
+    """[T-309] review on #623: a duplicate deck entry is matched twice and leaves no printed copy reported."""
+    r = compare(deck(("de", "product_name", "Lachs & Reis Adult"), ("de", "product_name", "Lachs & Reis Adult")),
+                [panel("a", 0, "de", "Lachs & Reis Adult"), panel("b", 1, "de", "Lachs & Reis Adult")])
+    assert (r.matched, r.notes) == (2, [])
