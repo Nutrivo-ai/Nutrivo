@@ -14,10 +14,11 @@ from ..errors import SafeError
 Truth = Literal[True, False, "unknown"]
 UNKNOWN: Truth = "unknown"
 FIELDS = ("species", "life_stage", "product_class", "intended_use", "parnut_status", "format", "node_id", "region",
-          "panel_language", "contains_organic_substances", "milk_replacer")
-# T-220: yes/no facts, compared only with a boolean (`in`: a list of booleans), as private.valid_applicability. A
-# string "true" or a 1 is not the language: withheld `evaluator_error`, never false, never true under `not`.
-BOOLEAN_FIELDS = ("contains_organic_substances", "milk_replacer")
+          "panel_language", "contains_organic_substances", "milk_replacer", "milk_product_content_exceeding")
+# T-220, T-225: yes/no facts, compared only with a boolean (`in`: a list of booleans), as private.valid_applicability.
+# A string "true" or a 1 is not the language: withheld `evaluator_error`, never false, never true under `not`. The
+# numeric milk_product_content is not a field (D-47 item 1): the milk tier is stated on milk_product_content_exceeding.
+BOOLEAN_FIELDS = ("contains_organic_substances", "milk_replacer", "milk_product_content_exceeding")
 
 
 class InvalidPredicate(SafeError):

@@ -365,14 +365,14 @@ isOneToOne: false
                   ]
                 },"classifications": {
                   Row: {
-                    "citation": string,"confirmed_at": string | null,"confirmed_by": string | null,"contains_organic_substances": boolean | null,"created_at": string,"id": string,"intended_use": string | null,"life_stage": string | null,"milk_product_content": number | null,"milk_replacer": boolean | null,"model_call_id": string | null,"parnut_status": string | null,"product_class": string | null,"product_id": string,"provenance": string,"species": string | null,"workspace_id": string
+                    "citation": string,"confirmed_at": string | null,"confirmed_by": string | null,"contains_organic_substances": boolean | null,"created_at": string,"id": string,"intended_use": string | null,"life_stage": string | null,"milk_product_content": number | null,"milk_product_content_exceeding": boolean | null,"milk_replacer": boolean | null,"model_call_id": string | null,"parnut_status": string | null,"product_class": string | null,"product_id": string,"provenance": string,"species": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "citation": string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"contains_organic_substances"?: boolean | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"milk_product_content"?: number | null,"milk_replacer"?: boolean | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id": string,"provenance": string,"species"?: string | null,"workspace_id": string
+                    "citation": string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"contains_organic_substances"?: boolean | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"milk_product_content"?: number | null,"milk_product_content_exceeding"?: boolean | null,"milk_replacer"?: boolean | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id": string,"provenance": string,"species"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "citation"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"contains_organic_substances"?: boolean | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"milk_product_content"?: number | null,"milk_replacer"?: boolean | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id"?: string,"provenance"?: string,"species"?: string | null,"workspace_id"?: string
+                    "citation"?: string,"confirmed_at"?: string | null,"confirmed_by"?: string | null,"contains_organic_substances"?: boolean | null,"created_at"?: string,"id"?: string,"intended_use"?: string | null,"life_stage"?: string | null,"milk_product_content"?: number | null,"milk_product_content_exceeding"?: boolean | null,"milk_replacer"?: boolean | null,"model_call_id"?: string | null,"parnut_status"?: string | null,"product_class"?: string | null,"product_id"?: string,"provenance"?: string,"species"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -1337,6 +1337,8 @@ isOneToOne: false
 { Args: { "p_basis": string,"p_intended_use": string,"p_life_stage": string,"p_parnut_status": string,"p_product": string,"p_product_class": string,"p_species": string }; Returns: string
                            } |
 { Args: { "p_basis": string,"p_contains_organic_substances": boolean,"p_intended_use": string,"p_life_stage": string,"p_milk_product_content": number,"p_milk_replacer": boolean,"p_parnut_status": string,"p_product": string,"p_product_class": string,"p_species": string }; Returns: string
+                           } |
+{ Args: { "p_basis": string,"p_contains_organic_substances": boolean,"p_intended_use": string,"p_life_stage": string,"p_milk_product_content": number,"p_milk_product_content_exceeding": boolean,"p_milk_replacer": boolean,"p_parnut_status": string,"p_product": string,"p_product_class": string,"p_species": string }; Returns: string
                            },
 "create_product":
 { Args: { "p_family"?: string,"p_family_name"?: string,"p_format"?: string,"p_life_stage"?: string,"p_name": string,"p_nodes"?: (string)[],"p_operator"?: Json,"p_species"?: string,"p_stage"?: string,"p_ws": string }; Returns: string
@@ -1352,6 +1354,9 @@ isOneToOne: false
                            },
 "create_workspace":
 { Args: { "p_name": string }; Returns: string
+                           },
+"decide_detector":
+{ Args: { "p_decision": string,"p_detector": string,"p_note"?: string }; Returns: string
                            },
 "decide_rule_fixture":
 { Args: { "p_decision": string,"p_fixture": string,"p_note"?: string }; Returns: Json
@@ -1757,6 +1762,46 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"particular_detector_decisions": {
+                  Row: {
+                    "created_at": string,"decided_by": string,"decision": string,"detector_id": string,"id": string,"note": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"decided_by": string,"decision": string,"detector_id": string,"id"?: string,"note"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"decided_by"?: string,"decision"?: string,"detector_id"?: string,"id"?: string,"note"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "particular_detector_decisions_detector_id_fkey"
+      columns: ["detector_id"]
+isOneToOne: true
+      referencedRelation: "particular_detectors"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"particular_detectors": {
+                  Row: {
+                    "article_ref": string,"created_at": string,"detector_key": string,"excerpt": string,"extraction_a": NonNullable<Json>,"extraction_b": NonNullable<Json>,"id": string,"kind": string,"language": string | null,"params": NonNullable<Json>,"source_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "article_ref": string,"created_at"?: string,"detector_key": string,"excerpt": string,"extraction_a": NonNullable<Json>,"extraction_b": NonNullable<Json>,"id"?: string,"kind": string,"language"?: string | null,"params": NonNullable<Json>,"source_id": string
+                  }
+                  Update: {
+                    "article_ref"?: string,"created_at"?: string,"detector_key"?: string,"excerpt"?: string,"extraction_a"?: NonNullable<Json>,"extraction_b"?: NonNullable<Json>,"id"?: string,"kind"?: string,"language"?: string | null,"params"?: NonNullable<Json>,"source_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "particular_detectors_source_id_fkey"
+      columns: ["source_id"]
+isOneToOne: false
+      referencedRelation: "sources"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rule_candidates": {
                   Row: {
                     "agree": boolean | null,"article": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision": string,"first_value": Json | null,"id": string,"proposed_rule_key": string | null,"second_value": Json | null,"source_id": string,"source_ref": string | null
@@ -1866,6 +1911,32 @@ isOneToOne: false
       columns: ["node_id"]
 isOneToOne: false
       referencedRelation: "jurisdictions"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ruleset_detectors": {
+                  Row: {
+                    "detector_id": string,"ruleset_version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "detector_id": string,"ruleset_version": string
+                  }
+                  Update: {
+                    "detector_id"?: string,"ruleset_version"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ruleset_detectors_detector_id_fkey"
+      columns: ["detector_id"]
+isOneToOne: false
+      referencedRelation: "particular_detectors"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ruleset_detectors_ruleset_version_fkey"
+      columns: ["ruleset_version"]
+isOneToOne: false
+      referencedRelation: "ruleset_versions"
       referencedColumns: ["id"]
     }
                   ]

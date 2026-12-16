@@ -7,13 +7,14 @@ checks already written or writes them all. private.verdict_guard refuses clear w
 which rolls the whole job back."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from psycopg.types.json import Jsonb
 
 from ..errors import PermanentJobError, SafeError
 from ..fixtures_runner import accepted_terms
+from . import detectors
 from .core import CheckResult, Coverage, Node, Panel, Rule, TextLine, worst
 
 
@@ -55,11 +56,12 @@ class CheckInputs:
     terms: dict[tuple[str, str], tuple[str, ...]]
     actor_id: str | None
     actor_is_external: bool
+    detectors: dict[str, tuple[Any, ...]] = field(default_factory=dict)   # D-46, engine.detectors.accepted
 
 
-# T-220: the two yes/no facts of Reg. 767/2009 Annex I point 6 a person confirms (null is unknown, never false).
+# T-220, T-225: the yes/no facts of Reg. 767/2009 Annex I point 6 a person confirms (null is unknown, never false).
 CLASSIFICATION_FIELDS = ("species", "life_stage", "product_class", "intended_use", "parnut_status",
-                         "contains_organic_substances", "milk_replacer")
+                         "contains_organic_substances", "milk_replacer", "milk_product_content_exceeding")
 
 
 def _num(v: Any) -> float | None:
@@ -106,7 +108,7 @@ class PgCheckStore:
         return CheckInputs(ws, product_id, artwork_version_id, av["file_sha256"], ruleset_version,
                            classification_id, facts, panels, nodes, terms,
                            str(actor["requested_by"]) if actor.get("requested_by") else None,
-                           bool(actor.get("is_external")))
+                           bool(actor.get("is_external")), detectors.accepted(self.conn, ruleset_version))
 
     def facts(self, product_id: str, classification_id: str | None, formula_digest: str | None = None,
               product_format: Any = None) -> dict[str, Any]:

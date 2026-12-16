@@ -8,7 +8,8 @@ Every item ends in one of three results:
   withheld  nothing judged it, with a reason code (no rule, no verdict)
 
 Evaluators come from EVALUATORS, keyed by rule shape; the rules engine registers them when nutrivo_worker.engine is
-imported (T-403: mandatory_particular and prescribed_wording). A shape without one is
+imported (T-403: mandatory_particular and prescribed_wording; T-227: claim_judgement on recorded cassettes, #209 Q4).
+A shape without one, or an evaluator that raises EvaluatorUnavailable (a claim fixture with no cassette), is
 withheld with `evaluator_missing`, never passed, and a runner-level withhold never counts as a match even when the
 fixture expects `withheld`. Labels need extraction and the engine, so until LABEL_EVALUATOR is set they are withheld
 with `engine_unavailable`. The run passes only when every item matched and at least one rule fixture ran.
@@ -57,6 +58,15 @@ FIXTURE_REASON_MISSING = "fixture_reason_missing"   # a withheld fixture that na
 NOT_APPLICABLE = "not_applicable"           # the engine's reason when a rule does not apply to the input
 
 
+class EvaluatorUnavailable(Exception):
+    """An evaluator cannot judge this fixture's input at all (a claim_judgement fixture with no recorded judgement,
+    #209 Q4): a runner-level withhold with its reason, which never counts as a match."""
+
+    def __init__(self, reason: str = EVALUATOR_MISSING):
+        super().__init__(reason)
+        self.reason = reason
+
+
 class UnknownRuleset(SafeError):
     """The ruleset id names no released ruleset."""
 
@@ -78,6 +88,7 @@ class RuleFixture:
     params: dict[str, Any] = field(default_factory=dict)             # the pinned rule version's
     applicability: dict[str, Any] = field(default_factory=lambda: {"all": []})
     terms: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # accepted register, (term_key, language)
+    detectors: dict[str, Any] = field(default_factory=dict)  # D-46: accepted detectors by key (engine.detectors)
 
 
 @dataclass(frozen=True)
@@ -182,9 +193,10 @@ class PgFixtureStore:
                  join ref.rules r on r.rule_key = m.rule_key
                 where m.ruleset_version = %s order by f.rule_key, f.name, f.id""", (ruleset_version,)).fetchall()
         terms = accepted_terms(self.conn, ruleset_version) if rows else {}
+        dets = _accepted_detectors(self.conn, ruleset_version) if rows else {}
         return [RuleFixture(str(r["id"]), r["rule_key"], r["version"], r["shape"], r["name"], r["input"] or {},
                             r["expected_outcome"], r["expected"], r["params"] or {},
-                            r["applicability"] or {"all": []}, terms) for r in rows]
+                            r["applicability"] or {"all": []}, terms, dets) for r in rows]
 
 
 class DraftFixtureStore:
@@ -229,9 +241,15 @@ class DraftFixtureStore:
         # Nothing can be pinned to the draft's id before its release (the foreign key names ruleset_versions), so
         # this is the accepted register pinned to no ruleset: what the release would carry.
         terms = accepted_terms(self.conn, draft_id) if rows else {}
+        dets = _accepted_detectors(self.conn, draft_id) if rows else {}
         return [RuleFixture(str(r["id"]), r["rule_key"], r["version"], r["shape"], r["name"], r["input"] or {},
                             r["expected_outcome"], r["expected"], r["params"] or {},
-                            r["applicability"] or {"all": []}, terms) for r in rows]
+                            r["applicability"] or {"all": []}, terms, dets) for r in rows]
+
+
+def _accepted_detectors(conn: Any, ruleset_version: str) -> dict[str, Any]:
+    from .engine import detectors  # the engine imports this module; imported here to avoid the cycle
+    return detectors.accepted(conn, ruleset_version)
 
 
 def accepted_terms(conn: Any, ruleset_version: str) -> dict[tuple[str, str], list[str]]:
@@ -307,6 +325,10 @@ def run_rule_fixtures(store: FixtureStore, ruleset_version: str,
             continue
         try:
             actual = evaluator(f)
+        except EvaluatorUnavailable as exc:
+            results.append(ItemResult("rule_fixture", f.name, None, lang, "withheld", expected, None, exc.reason,
+                                      f.rule_key, f.version))
+            continue
         except Exception as exc:  # noqa: BLE001  an evaluator fault is a withhold with a reason, never a pass
             sentry_sdk.capture_exception(exc)
             results.append(ItemResult("rule_fixture", f.name, None, lang, "withheld", expected, None,
