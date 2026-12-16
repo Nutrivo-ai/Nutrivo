@@ -100,6 +100,7 @@ jobs:
         timeout-minutes: 8
         run: |
           pnpm --dir apps/web install --frozen-lockfile
+          bash scripts/ci/apt-sources.sh   # #620: a 403 from packages.microsoft.com aborted --with-deps' apt-get update
           pnpm --dir apps/web exec playwright install --with-deps chromium
           # The staging domain, which the --prod deploy and promote just pointed at this build (#19). Never the deployment's
           # own *.vercel.app URL: nutrivo-staging has Vercel Authentication on, so that answers a login page.
