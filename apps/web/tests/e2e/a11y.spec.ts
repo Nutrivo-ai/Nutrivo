@@ -197,7 +197,7 @@ test.describe("[T-1104] WCAG 2.2 AA, every workspace route", () => {
 
   test("[T-1104] /admin for a person who is not staff passes axe", async ({ page, context, baseURL }) => {
     await signIn(context, outsider, baseURL!);
-    for (const url of ["/admin/terms", "/admin/rules", "/admin/coverage", "/admin/glossary"]) {
+    for (const url of ["/admin/terms", "/admin/detectors", "/admin/rules", "/admin/coverage", "/admin/glossary"]) {
       await settle(page, url);
       await wcag(page, url);
       await titled(page);

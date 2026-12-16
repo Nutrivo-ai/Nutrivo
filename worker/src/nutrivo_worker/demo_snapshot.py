@@ -84,16 +84,19 @@ def node_inputs(conn: Any, ruleset_version: str, node_id: str) -> tuple[Node, li
 
 def snapshot(conn: Any, pack: dict[str, Any] | None = None, ruleset_version: str | None = None) -> dict[str, Any]:
     from . import engine  # noqa: F401  registers the evaluators
+    from .engine import detectors
 
     pack = pack or load_pack()
     version = ruleset_version or latest_ruleset(conn)
     panels = panels_of(pack)
     terms = {k: tuple(v) for k, v in accepted_terms(conn, version).items()}
+    accepted_detectors = detectors.accepted(conn, version)
     out_panels = []
     for spec, panel in zip(pack["panels"], panels, strict=True):
         node, rules, coverage, gaps = node_inputs(conn, version, spec["node_id"])
         # No model in the snapshot: a rule that needs one is withheld, never passed (non-negotiable 6).
-        result = core.evaluate_check(node, panel, panels, rules, coverage, terms, dict(pack["facts"]))
+        result = core.evaluate_check(node, panel, panels, rules, coverage, terms, dict(pack["facts"]),
+                                     detectors=accepted_detectors)
         out_panels.append({
             "code": spec["code"],
             "language": spec["language"],

@@ -12,7 +12,7 @@ one version of each member rule. **A rule of an existing shape needs no code. A 
 ## Shapes and their params (validated by JSON Schema at acceptance)
 | Shape | Params (values always come from an extraction of a stored source) | Fails when |
 |---|---|---|
-| mandatory_particular | `particular`, `conditions` (extraction); `detect.term_keys`, `scope` (each panel in a node language, or any panel) (links) | The particular is absent from the panel |
+| mandatory_particular | `particular`, `conditions` (extraction); `detect.term_keys` and/or `detect.detector_keys` (D-46), `scope` (each panel in a node language, or any panel) (links) | The particular is absent from the panel; never when it links a detector (a miss is withheld `not_detected`) or is conditional (`conditions` not empty) |
 | prescribed_wording | `wordings`, `alternatives` (extraction, source text only); `term_key`, `alternative_term_keys`, `match` (exact, case-folded) (links) | The printed wording differs from the term register entry for that language |
 | threshold | `quantity`, `operator`, `value`, `unit`, `then` (what becomes required), `conditions` (the case and any proviso, verbatim source text, never read against a panel) | The condition holds and the consequence is missing |
 | character_height | `target`, `height_definition` (x_height, cap_height or figure_height), `bands` (quantity range to minimum mm) | Measured height below the band minimum |
@@ -49,17 +49,54 @@ and the database (T-209: `app.accept_candidate` with `p_links`, `app.relink_rule
 follows. The draft digest also covers the accepted entries of every linked key, so a term changed after a fixture run
 makes the run stale.
 
+## Structured detectors (D-46, T-218)
+Four Art. 17 particulars of Reg. 767/2009 print no term (T-214, #418). A detector is accepted reference data in
+`ref.particular_detectors`, never a code path or model output: its `kind` picks one fixed matcher in
+`nutrivo_worker.engine.detectors`, and its `params` only parameterise it, with values copied verbatim from a stored
+official source by K01/K02 (docs/12). No param is a pattern or code. Matching is on NFC text with whitespace
+collapsed, one text object first (its pin), then the panel's lines joined by one space, as for terms.
+
+| Kind | Params | Matches |
+|---|---|---|
+| quantity_with_unit | `units`: [strings] | A number (ASCII digits, optionally one `,` or `.` decimal part), an optional space, then one of the units exactly, as whole words; a panel matches only when exactly one such quantity is printed on it (counted over its lines joined), two or more are withheld `detector_ambiguous` |
+| identifier_pattern | `segments`: [`{"literal": s}` · `{"letters": [min, max]}` · `{"digits": [min, max]}` · `{"alnum": [min, max]}`], 1 ≤ min ≤ max ≤ 64 | The segments in order as one whole token |
+| presence_of_code | `prefixes`: [strings] | A prefix (case-folded, whole words), an optional `:` or `.`, then a token of letters, digits, `-` or `/` holding at least one digit |
+
+A detector has a `language`: null serves every panel language; otherwise only panels in its language, and it comes
+only from the stored official text in that language (BE-11). Operator name and address keep no detector.
+
+**Outcomes.** A rule links detectors as `detect.detector_keys`, added by the accepting person (D-31 extended), with
+or without `detect.term_keys`. A linked term printed, or a linked detector matching, passes the rule; a detector's
+match is recorded as an `info` finding with provenance `deterministic_rule`, the rule key and the matched text object.
+A quantity detector needs exactly one quantity on the panel: a feeding guide or a pack claim prints quantities too,
+so two or more are withheld `detector_ambiguous`, never passed (founder answer on #418, 15 Dec 2026, relayed by the
+coordinator session; structural only, no wording or context is consulted).
+A miss of every detector that serves the panel is withheld `not_detected` (provenance `not_assessed`), never failed:
+a miss proves nothing. A rule whose linked keys serve the panel's language with no accepted detector or term is
+withheld `data_missing`, as are the four particulars until a detector is accepted (#422). A conditional particular
+(its extraction's `conditions` are not empty, as "if available") never fails on absence: withheld `data_missing`.
+Only an unconditional particular linking terms alone fails when none is printed. Params outside the kind's form are
+refused by the database and withheld `evaluator_error` by the engine.
+
+**Coverage and pinning.** A node × domain cannot be Complete while a member's linked detector key has no accepted
+detector for one of the node's languages (own language or language-neutral; P0054), on the draft and again at
+release. A release snapshots every accepted detector into `ref.ruleset_detectors` (insert-only, the release's
+trigger), and a released ruleset reads only its snapshot, so two checks pinned to it read the same detectors
+(non-negotiable 5); drafts read the live accepted set. The draft digest covers the accepted detectors of every linked
+key. A scoped re-check (J05) always evaluates a rule that links detectors again.
+
 ## Applicability
 A small predicate language: `{"all": [...]}`, `{"any": [...]}`, `{"not": X}`, `{"eq": [field, value]}`,
 `{"in": [field, [values]]}`, `{"has": field}`. Fields: species, life_stage, product_class, intended_use,
-parnut_status, format, node_id, region, panel_language, contains_organic_substances, milk_replacer. **A missing field
+parnut_status, format, node_id, region, panel_language, contains_organic_substances, milk_replacer,
+milk_product_content_exceeding. **A missing field
 never evaluates to true or false: the rule is withheld with `data_missing`.**
 
-The last two are confirmed classification facts (T-220, docs/03), compared with `eq` or `in` against `true` or
+The last three are confirmed classification facts (T-220, T-225, docs/03), compared with `eq` or `in` against `true` or
 `false` only: any other value (`"true"`, `1`, null) is outside the language, refused by `private.valid_applicability`
 and withheld `evaluator_error` by the engine. `false` is an answer, as in "containing no organic substances"; only a
-null fact is unknown. `milk_product_content`
-is stored but is not a field yet: the language has no numeric comparison, which is asked on #429 (Q1). The same list
+null fact is unknown. `milk_product_content` (a percentage) is stored but is not a field: the language has no numeric
+comparison, and D-47 item 1 states the milk tier's case on the yes/no `milk_product_content_exceeding` instead (T-225). The same list
 is in `private.valid_applicability`, `engine/applicability.py` `FIELDS` and the fact loaders (`engine/store.py`
 `CLASSIFICATION_FIELDS`, `fixtures_draft.py`).
 
@@ -142,11 +179,13 @@ while the questions on #45 are open; each is the conservative option.
       state (organic substances, milk replacer, milk-product content) is not accepted until they can (decided on #419,
       1 Dec 2026). T-220 adds them as confirmed classification facts. `contains_organic_substances` and `milk_replacer`
       are predicate fields, so the two mineral cases can be stated. The milk tier's case names both milk replacer
-      feeds and compound feed "with a milk-product content exceeding" a level, and the second part cannot be stated
-      until #429 Q1 is decided, so that tier stays a candidate; a partial case would judge such a feed on another
-      tier's level. A fact set back to Not determined is unknown again. Only a person sets the facts: the model's
+      feeds and "other compound feed with a milk-product content exceeding" a level; T-225 (D-47 item 1) states the
+      second part as the yes/no fact `milk_product_content_exceeding`, which a person confirms, so the accepting
+      person can write the tier as `{"any": [{"eq": ["milk_replacer", true]}, {"eq":
+      ["milk_product_content_exceeding", true]}]}` and the other-feed tier can exclude it with both `false`. The level
+      stays source text and no percentage is compared. A fact set back to Not determined is unknown again. Only a person sets the facts: the model's
       suggestion leaves them unknown, so every tier that turns on one is withheld `data_missing` until a person
-      states it (worker/tests/test_classification_facts_t220.py). The Annex V / Catalogue proviso is held as source
+      states it (worker/tests/test_classification_facts_t220.py, test_classification_facts_t225.py). The Annex V / Catalogue proviso is held as source
       text only, also decided on #419.
       A residual tier ("other feed") is defined by excluding every other case, so it is accepted only once every
       other tier's case can be stated; it is never written as a partial exclusion, which would judge a product on
@@ -188,8 +227,17 @@ while the questions on #45 are open; each is the conservative option.
     every panel and market. The check job heartbeats after each panel. A withheld abstention keeps its `confidence`
     and `model_call_id`.
   - Invalid params, or a failure without an `app.model_calls` id, give `evaluator_error`.
-  - The fixtures runner still withholds claim_judgement fixtures `evaluator_missing`, because it calls no model
-    (#209 Q4).
+  - **A cap per job (#209 Q5, T-227).** A check job (and a recheck job) makes at most 200 claim judgements, counted
+    after de-duplication (`engine.claims.MAX_MODEL_CALLS_PER_CHECK_JOB`). Each further distinct string is withheld
+    `model_budget_exceeded` with no model call, never passed; a failure judged within the cap still fails the rule.
+    The job sends one Sentry warning (counts only, no printed text) and logs `model_calls` and
+    `model_budget_exceeded`.
+  - **Fixtures (#209 Q4, T-227).** The fixtures runner judges claim_judgement fixtures with this evaluator on
+    recorded judgements: `nutrivo_worker.models` in replay mode, reading `worker/tests/cassettes/claim_judgement/`,
+    whatever `MODELS_MODE` says except `record` (a person recording on dev). A fixture run never calls a live model.
+    A fixture any of whose judgements has no cassette stays withheld `evaluator_missing` by the runner and never
+    matches, even a fixture that expects that withhold. The check-time harness threshold (#209 Q1) is not asked in a
+    fixture run; a real check still withholds the rule `claim_not_evaluated` until a threshold record exists.
 - **Withholds.**
   - A shape with no evaluator yet gives `evaluator_missing`.
   - An evaluator fault gives `evaluator_error` and is reported to Sentry.
@@ -353,7 +401,7 @@ expected and actual.
 
 Evaluators register in `nutrivo_worker.fixtures_runner.EVALUATORS` by shape, and the label path in `LABEL_EVALUATOR`.
 T-403 registers mandatory_particular and prescribed_wording, and T-502 registers character_height, threshold and
-additive_condition (§The engine). claim_judgement (it would need a model, #209 Q4) and every label are still
-withheld; `LABEL_EVALUATOR` is unset, so from the 30th golden label no run passes until it is. The golden
+additive_condition (§The engine), and T-227 registers claim_judgement on recorded cassettes (#209 Q4; a fixture with no
+cassette stays `evaluator_missing`). Every label is still withheld; `LABEL_EVALUATOR` is unset, so from the 30th golden label no run passes until it is. The golden
 expected-results file format stays OPEN until then; meanwhile a golden JSON file with a `panels` list is reported per
 panel.
