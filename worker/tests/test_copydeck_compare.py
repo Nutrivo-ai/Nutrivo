@@ -95,3 +95,36 @@ def test_t309_is_deterministic(order):
     panels = [panel("p", 0, "de", "Trocken lagern.", "Ohne Getreide", "Neu")]
     a, b = compare(entries, panels), compare(list(reversed(entries)) if order else entries, panels)
     assert a == b
+
+
+def test_t309_printed_words_beside_a_matched_deck_text_are_reported():
+    """[T-309] review on #623: a match never hides the rest of its line; the extra printed claim is reported."""
+    r = compare(deck(("pl", "species_and_use", "Karma pełnoporcjowa dla psów")),
+                [panel("p", 0, "pl", "Karma pełnoporcjowa dla psów. Zawiera 4% łososia")])
+    assert r.matched == 1
+    assert [(n.kind, n.printed_text) for n in r.notes] == [
+        ("not_in_copy_deck", "Karma pełnoporcjowa dla psów. Zawiera 4% łososia")]
+
+
+def test_t309_a_line_wholly_covered_by_matches_has_no_note():
+    r = compare(deck(("de", "claims", "Ohne Getreide"), ("de", "claims", "Mit Lachs")),
+                [panel("p", 0, "de", "Ohne Getreide · Mit Lachs")])
+    assert r.matched == 2 and r.notes == []
+
+
+def test_t309_a_match_never_spans_two_panels():
+    """[T-309] review on #623: the end of one panel and the start of the next are not one printed string."""
+    r = compare(deck(("de", "claims", "Ohne Getreide Mit Lachs")),
+                [panel("a", 0, "de", "Ohne Getreide"), panel("b", 1, "de", "Mit Lachs")])
+    assert r.matched == 0
+    assert [n.kind for n in r.notes] == ["missing_on_artwork", "not_in_copy_deck", "not_in_copy_deck"]
+
+
+def test_t309_similarity_is_stored_below_one(monkeypatch):
+    """[T-309] review on #623: a ratio just under 1 (one character in some 20,000) is never rounded up to 1."""
+    import importlib
+    module = importlib.import_module("nutrivo_worker.copydeck.compare")
+    monkeypatch.setattr(module, "_ratio", lambda a, b, floor: 0.99996)
+    r = compare(deck(("de", "other", "Trocken lagern.")), [panel("p", 0, "de", "Trocken lagern!")])
+    (n,) = [n for n in r.notes if n.kind == "changed"]
+    assert n.similarity < 1

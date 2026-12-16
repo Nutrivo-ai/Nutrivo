@@ -9,15 +9,17 @@ or Action required, and copy-deck text is never judged (non-negotiable 4).
   that no read panel carries is listed in `deck_only_languages` and gets no notes.
 - **Normalisation.** NFC and whitespace only: every run of whitespace is one space, with none at either end. Case,
   punctuation and hyphenation stay as they are, because they are printed.
-- **Matched.** A deck text that appears verbatim in the language's printed text (its read panels' lines, in panel and
-  reading order, joined by one space) is matched. It must not start or end inside a printed word. The printed lines it
-  touches are covered.
+- **Matched.** A deck text that appears verbatim in one read panel's printed text (its lines in reading order, joined
+  by one space; never across two panels) is matched, at its first such place in panel order. It must not start or end
+  inside a printed word. The characters it spans are covered; a line it touches is not offered as a 'changed' run.
 - **Changed.** Otherwise the deck text is set against runs of whole, still uncovered lines of one panel: from each
   line, the shortest run at least as long as the deck text, and the longest run shorter than it. The run with the highest
   character ratio (difflib, no autojunk; the first one on a tie) at THRESHOLD or above makes a 'changed' note with both
   strings, and its lines are covered. Deck texts are taken in file order, so two deck texts never share a printed run.
 - **Missing on the artwork.** A deck text with no such run.
-- **Not in the copy deck.** Each printed line of a compared language that nothing covers, one note per line."""
+- **Not in the copy deck.** Each printed line of a compared language with a letter or digit that no match covers and
+  that no 'changed' run took, one note per line with the whole line: printed words beside a matched deck text on the
+  same line are reported, never hidden by the match."""
 from __future__ import annotations
 
 import re
@@ -101,9 +103,14 @@ class _Line:
     panel_id: str
     id: str
     text: str                              # normalised
-    start: int = 0                         # its span in the language's printed stream
+    start: int = 0                         # its span in its panel's printed stream
     end: int = 0
-    covered: bool = False
+    covered: bool = False                  # touched by a verbatim match or taken by a 'changed' run
+    hit: bytearray = field(default_factory=bytearray)   # per character: 1 where a verbatim match covers it
+
+    def leftover(self) -> bool:
+        """Whether a letter or digit of the line is covered by nothing."""
+        return any(ch.isalnum() and not self.hit[i] for i, ch in enumerate(self.text))
 
 
 def _starts_word(s: str, i: int) -> bool:
@@ -165,25 +172,31 @@ def _compare_language(lang: str, entries: list[DeckEntry], panels: list[PrintedP
                 line = _Line(p.id, pl.id, text)
                 lines.append(line)
                 by_panel.setdefault(p.id, []).append(line)
-    pos = 0
-    for line in lines:
-        line.start, line.end = pos, pos + len(line.text)
-        pos = line.end + 1
-    stream = " ".join(line.text for line in lines)
+    streams: dict[str, str] = {}
+    for pid, panel_lines in by_panel.items():
+        pos = 0
+        for line in panel_lines:
+            line.start, line.end = pos, pos + len(line.text)
+            line.hit = bytearray(len(line.text))
+            pos = line.end + 1
+        streams[pid] = " ".join(line.text for line in panel_lines)
 
     deck = [(e, normalise(e.text)) for e in sorted(entries, key=lambda e: e.ordinal)]
     unmatched: list[tuple[DeckEntry, str]] = []
     for e, text in deck:
         if not text:
             continue
-        at = _find_verbatim(stream, text) if stream else -1
-        if at < 0:
+        found = next(((pid, at) for pid, stream in streams.items() if (at := _find_verbatim(stream, text)) >= 0), None)
+        if found is None:
             unmatched.append((e, text))
             continue
         result.matched += 1
-        for line in lines:
-            if line.start < at + len(text) and at < line.end:
+        pid, at = found
+        for line in by_panel[pid]:
+            lo, hi = max(at, line.start), min(at + len(text), line.end)
+            if lo < hi:
                 line.covered = True
+                line.hit[lo - line.start:hi - line.start] = b"\x01" * (hi - lo)
 
     for e, text in unmatched:
         best: list[_Line] | None = None
@@ -196,14 +209,17 @@ def _compare_language(lang: str, entries: list[DeckEntry], panels: list[PrintedP
         if best is not None and best_ratio >= threshold and best_ratio < 1:
             for line in best:
                 line.covered = True
+                line.hit[:] = b"\x01" * len(line.text)
+            # Rounded for storage, never up to 1: a ratio of 1 is a verbatim match (app: similarity < 1).
+            similarity = min(round(best_ratio, 4), 0.9999)
             result.notes.append(Note("changed", lang, e.section, e.id, e.text,
                                      " ".join(line.text for line in best),
-                                     (best[0].panel_id,), tuple(line.id for line in best), round(best_ratio, 4)))
+                                     (best[0].panel_id,), tuple(line.id for line in best), similarity))
         else:
             result.notes.append(Note("missing_on_artwork", lang, e.section, e.id, e.text))
 
     for line in lines:
-        if not line.covered:
+        if line.leftover():
             result.notes.append(Note("not_in_copy_deck", lang, printed_text=line.text, panel_ids=(line.panel_id,),
                                      text_object_ids=(line.id,)))
 

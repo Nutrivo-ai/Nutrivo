@@ -52,7 +52,8 @@ export function ArtworkReport({
   /** The label report, where each checked panel's findings and their coverage gaps are listed (D07). */
   reportHref?: string;
 }) {
-  const headline = runHeadline(run, panels, deckLanguages !== null);
+  // A deck whose every text the person left out has nothing to compare, so the headline says nothing of it.
+  const headline = runHeadline(run, panels, Boolean(deckLanguages?.length));
   const failures = [...new Set(panels.flatMap((p) => (p.failureCode ? [p.failureCode] : [])))];
   const read = panels.filter((p) => p.status === "extracted");
   const facts: [string, string][] = [
