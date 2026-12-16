@@ -100,6 +100,7 @@ jobs:
         timeout-minutes: 8
         run: |
           pnpm --dir apps/web install --frozen-lockfile
+          bash scripts/ci/apt-sources.sh   # #620: a 403 from packages.microsoft.com aborted --with-deps' apt-get update
           pnpm --dir apps/web exec playwright install --with-deps chromium
           # The staging domain, which the --prod deploy and promote just pointed at this build (#19). Never the deployment's
           # own *.vercel.app URL: nutrivo-staging has Vercel Authentication on, so that answers a login page.
@@ -139,5 +140,41 @@ jobs:
             --search 'in:title "Staging deploy failed"' --json number --jq '.[0].number // empty')
           if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Failed again at ${DEPLOY_SHA::7}. $body"; exit 0; fi
           url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "Staging deploy failed at ${DEPLOY_SHA::7}" \
+            --label incident,autopilot --body "$body")
+          gh workflow run claude-autopilot.yml --repo "$GITHUB_REPOSITORY" -f issue="${url##*/}"
+      # #616 (founder decision A, 16 Dec 2026): staging has caught up, so a "Staging deploy skipped" incident is over.
+      - name: Close a skipped-deploy incident
+        timeout-minutes: 3
+        if: success()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for n in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label incident \
+              --search 'in:title "Staging deploy skipped"' --json number --jq '.[].number'); do
+            gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Staging caught up: ${DEPLOY_SHA::7} deployed and its smoke tests passed."
+          done
+
+  # #616 (founder decision A, 16 Dec 2026): a merge to main whose ci failed is not deployed, so staging falls behind
+  # main. That opens an incident like a failed deploy, so it is never noticed only by the nightly. It does not hold
+  # later deploys (the guard above looks for "Staging deploy failed"): the next green merge deploys and closes it.
+  # A cancelled ci (a newer push superseded it) is not a skip worth an incident.
+  skipped:
+    if: >
+      vars.STAGING_DEPLOY_ENABLED == 'true' && github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      contains(fromJSON('["failure","timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      CI_RUN: ${{ github.event.workflow_run.html_url }}
+    steps:
+      - name: Incident issue for a skipped staging deploy
+        run: |
+          body="ci failed on ${SHA::7} ($CI_RUN), so it was not deployed and staging is behind main. Later staging deploys are not held: the next merge with a green ci deploys, and this issue closes when that deploy passes. If ci on main stays red, fix ci."
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --label incident \
+            --search 'in:title "Staging deploy skipped"' --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then gh issue comment "$open" --repo "$GITHUB_REPOSITORY" --body "Skipped again at ${SHA::7}. $body"; exit 0; fi
+          url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "Staging deploy skipped at ${SHA::7}: ci failed" \
             --label incident,autopilot --body "$body")
           gh workflow run claude-autopilot.yml --repo "$GITHUB_REPOSITORY" -f issue="${url##*/}"
