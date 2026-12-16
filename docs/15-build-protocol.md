@@ -87,7 +87,7 @@ Any task may touch docs/. Anything else outside the task's lanes fails the proto
 | Regression | Conformance ratchet; nightly full suite on staging (from T-010) | Blocked, or an issue for the autopilot |
 | Design | Each screen compared to its design baseline; no-dead-controls crawl | PR blocked |
 | Contracts | Tests for the eight response shapes; generated database types compared | PR blocked |
-| Schema between environments | Nightly `supabase db diff` against staging only (from T-010) | Issue; manual changes reverted by migration |
+| Schema between environments | Nightly `supabase db diff` against staging only (from T-010), over the migrations staging has applied; ones on main not yet deployed are a warning, not drift (`scripts/deploy/schema-drift.sh`, #616) | Issue; manual changes reverted by migration |
 | Environment | Nightly doctor for staging only (from T-010); the `doctor` workflow for staging and prod on demand | Issue |
 | Dependencies | Dependabot weekly; nightly audit | PRs and issues |
 | Documentation | Workflow docs and acceptance.yaml regenerated and compared in CI | PR blocked |
@@ -96,6 +96,7 @@ Any task may touch docs/. Anything else outside the task's lanes fails the proto
 - **CI failure on an autopilot PR:** the fixer reads the failing log and pushes a fix, up to three times, then labels
   the PR `needs-human`.
 - **Staging deploy or smoke failure:** automatic rollback, plus an incident issue labelled `autopilot`.
+- **Staging deploy skipped** (ci failed on a merge to main, so staging is behind main; founder decision A on #616, 16 Dec 2026): an incident issue "Staging deploy skipped at <sha>: ci failed", labelled `autopilot`. It does not hold later deploys; the next deploy that passes closes it. A cancelled ci (superseded by a newer push) opens none.
 - **Nightly failure:** an issue labelled `autopilot` with the failing test and its log.
 - **Production error in Sentry:** a GitHub issue through Sentry's GitHub integration, triaged into a task.
 - **Flaky test:** retried once, then quarantined with an issue. A quarantined acceptance test counts as failing.
