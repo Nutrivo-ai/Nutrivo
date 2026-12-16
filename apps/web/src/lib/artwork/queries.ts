@@ -231,15 +231,22 @@ export async function readMarketLanguages(db: Db, workspaceId: string, productId
  * Only a confirmed mapping is ever used (T-308); an older deck's confirmation stays history.
  */
 export async function readConfirmedDeckLanguages(db: Db, artworkVersionId: string): Promise<string[] | null> {
-  const { data, error } = await db
+  const { data: decks, error } = await db
     .schema("app")
     .from("copy_decks")
-    .select("id, supersedes, copy_deck_confirmations(languages)")
+    .select("id, supersedes")
     .eq("artwork_version_id", artworkVersionId);
   if (error) throw new ShellReadError("copy deck", error);
-  const decks = (data ?? []) as unknown as { id: string; supersedes: string | null; copy_deck_confirmations: { languages: string[] }[] }[];
-  const replaced = new Set(decks.map((d) => d.supersedes).filter(Boolean));
-  const current = decks.find((d) => !replaced.has(d.id));
-  const confirmation = current?.copy_deck_confirmations[0];
+  const replaced = new Set((decks ?? []).map((d) => d.supersedes).filter(Boolean));
+  const current = (decks ?? []).find((d) => !replaced.has(d.id));
+  if (!current) return null;
+  // Two reads: a confirmation's key is its read's, not the deck's, so PostgREST cannot embed it under copy_decks.
+  const { data: confirmation, error: ce } = await db
+    .schema("app")
+    .from("copy_deck_confirmations")
+    .select("languages")
+    .eq("copy_deck_id", current.id)
+    .maybeSingle();
+  if (ce) throw new ShellReadError("copy deck confirmation", ce);
   return confirmation ? confirmation.languages : null;
 }

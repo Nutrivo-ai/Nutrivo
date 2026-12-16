@@ -101,15 +101,15 @@ select lives_ok($$select app.confirm_copy_deck('70000000-0000-4000-8309-00000000
     jsonb_build_object('text_id','72000000-0000-4000-8309-000000000002','language','pl','section','storage')))$$,
   '[T-309] an editor confirms the copy deck');
 reset role;
-select is((select count(*)::int from app.jobs where kind = 'copy_deck_compare'), 1,
+select is((select count(*)::int from app.jobs where kind = 'copy_deck_compare' and workspace_id = '20000000-0000-4000-8309-00000000000a'), 1,
           '[T-309] the confirmation queues one comparison');
-select is((select idempotency_key from app.jobs where kind = 'copy_deck_compare'),
-          'copy_deck_compare:' || (select id from app.copy_deck_confirmations) || ':60000000-0000-4000-8309-000000000001',
+select is((select idempotency_key from app.jobs where kind = 'copy_deck_compare' and workspace_id = '20000000-0000-4000-8309-00000000000a'),
+          'copy_deck_compare:' || (select id from app.copy_deck_confirmations where copy_deck_id = '70000000-0000-4000-8309-000000000001') || ':60000000-0000-4000-8309-000000000001',
           '[T-309] keyed by (confirmation, run)');
-select is((select payload - 'request_id' from app.jobs where kind = 'copy_deck_compare'),
+select is((select payload - 'request_id' from app.jobs where kind = 'copy_deck_compare' and workspace_id = '20000000-0000-4000-8309-00000000000a'),
           jsonb_build_object('artwork_version_id','50000000-0000-4000-8309-00000000000a',
                              'copy_deck_id','70000000-0000-4000-8309-000000000001',
-                             'confirmation_id',(select id from app.copy_deck_confirmations),
+                             'confirmation_id',(select id from app.copy_deck_confirmations where copy_deck_id = '70000000-0000-4000-8309-000000000001'),
                              'extraction_run_id','60000000-0000-4000-8309-000000000001'),
           '[T-309] the payload holds ids only');
 select pg_temp.as_user('00000000-0000-4000-8309-0000000000f1');
