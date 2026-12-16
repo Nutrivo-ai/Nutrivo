@@ -2,7 +2,8 @@
 artwork version (nutrivo_worker.copydeck.compare), stored as quality notes in app.copy_deck_comparisons and
 app.copy_deck_comparison_notes. Never a verdict: nothing here reads or writes a check or a finding.
 
-- **Input.** The payload holds `copy_deck_id`, `confirmation_id` and `extraction_run_id` only. They are queued by
+- **Input.** The payload holds `artwork_version_id`, `copy_deck_id`, `confirmation_id` and `extraction_run_id` only
+  (the artwork version scopes the job to its product's readers). They are queued by
   app.confirm_copy_deck (the latest finished run) and by a finished extraction of an artwork version whose current deck
   is confirmed. A confirmation that is not the deck's, or a run of another artwork version, fails the job (ids only).
 - **Superseded first.** A deck a newer upload replaced before the comparison runs is not compared.
@@ -12,10 +13,10 @@ app.copy_deck_comparison_notes. Never a verdict: nothing here reads or writes a 
   deck or label text."""
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-import psycopg
 import sentry_sdk
 
 from ..copydeck import COMPARATOR_VERSION, THRESHOLD, Comparison, DeckEntry, PrintedLine, PrintedPanel, compare
@@ -57,8 +58,14 @@ def run_copy_deck_compare(job: Job, ctx: JobContext, store: CompareStore) -> dic
     ids = [job.payload.get(k) for k in ("copy_deck_id", "confirmation_id", "extraction_run_id")]
     if not all(ids):
         raise PermanentJobError(f"copy_deck_compare job {job.id} needs copy_deck_id, confirmation_id and extraction_run_id")
-    deck_id, conf_id, run_id = (str(i) for i in ids)
+    try:
+        deck_id, conf_id, run_id = (str(uuid.UUID(str(i))) for i in ids)
+    except ValueError as exc:
+        raise PermanentJobError(f"copy_deck_compare job {job.id}: an id in its payload is not a uuid") from exc
     target = store.target(deck_id, conf_id, run_id)
+    av = job.payload.get("artwork_version_id")
+    if target is not None and av is not None and str(av) != target.artwork_version_id:
+        target = None                         # the payload's artwork version is not the deck's
     if target is None:
         raise PermanentJobError(f"copy_deck_compare job {job.id}: the confirmation is not this deck's, or the run is "
                                 "not of its artwork version")
@@ -90,8 +97,7 @@ class PgCompareStore:
         self.conn = conn
 
     def target(self, copy_deck_id: str, confirmation_id: str, extraction_run_id: str) -> Target | None:
-        try:
-            row = self.conn.execute(
+        row = self.conn.execute(
                 """select c.workspace_id, c.product_id, c.artwork_version_id,
                           exists (select 1 from app.copy_decks n where n.supersedes = c.id) as superseded
                      from app.copy_decks c
@@ -99,8 +105,6 @@ class PgCompareStore:
                      join app.extraction_runs r on r.id = %s and r.artwork_version_id = c.artwork_version_id
                                                and r.workspace_id = c.workspace_id
                     where c.id = %s""", (confirmation_id, extraction_run_id, copy_deck_id)).fetchone()
-        except psycopg.errors.InvalidTextRepresentation:     # not a uuid
-            return None
         if row is None:
             return None
         return Target(str(row["workspace_id"]), str(row["product_id"]), str(row["artwork_version_id"]), copy_deck_id,

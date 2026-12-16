@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(30);
+select plan(40);
 set local client_min_messages = warning;
 
 -- ─── A: Alice (admin), Vera (viewer). B: Bob (admin). ───────────────────────────────────────────────────────────
@@ -107,10 +107,21 @@ select is((select idempotency_key from app.jobs where kind = 'copy_deck_compare'
           'copy_deck_compare:' || (select id from app.copy_deck_confirmations) || ':60000000-0000-4000-8309-000000000001',
           '[T-309] keyed by (confirmation, run)');
 select is((select payload - 'request_id' from app.jobs where kind = 'copy_deck_compare'),
-          jsonb_build_object('copy_deck_id','70000000-0000-4000-8309-000000000001',
+          jsonb_build_object('artwork_version_id','50000000-0000-4000-8309-00000000000a',
+                             'copy_deck_id','70000000-0000-4000-8309-000000000001',
                              'confirmation_id',(select id from app.copy_deck_confirmations),
                              'extraction_run_id','60000000-0000-4000-8309-000000000001'),
           '[T-309] the payload holds ids only');
+select pg_temp.as_user('00000000-0000-4000-8309-0000000000f1');
+set local role authenticated;
+select is((select count(*)::int from app.jobs where kind = 'copy_deck_compare'), 1,
+          '[T-309] a member who sees the product sees the comparison job, its progress and its outcome');
+reset role;
+select pg_temp.as_user('00000000-0000-4000-8309-0000000000b1');
+set local role authenticated;
+select is((select count(*)::int from app.jobs where kind = 'copy_deck_compare'), 0,
+          '[T-309] another workspace does not see it');
+reset role;
 
 -- ─── Producer 2: a finished extraction of the artwork version is compared with the confirmed deck ────────────────
 insert into app.extraction_runs (id, workspace_id, product_id, artwork_version_id, engine, engine_version, status,
@@ -127,6 +138,46 @@ insert into app.extraction_runs (id, workspace_id, product_id, artwork_version_i
 select is((select count(*)::int from app.jobs where kind = 'copy_deck_compare'
              and payload ->> 'extraction_run_id' = '60000000-0000-4000-8309-000000000003'), 0,
           '[T-309] a run that has not finished is not compared');
+-- A second artwork version: its deck was confirmed, then replaced by a newer upload nobody has confirmed yet; a third
+-- has a deck nobody confirmed. A finished run of either queues nothing: only the current, confirmed deck is compared.
+insert into app.artwork_versions (id, workspace_id, product_id, version, file_sha256, storage_path, is_new_artwork) values
+  ('50000000-0000-4000-8309-00000000000c','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   2, repeat('c', 64), '20000000-0000-4000-8309-00000000000a/40000000-0000-4000-8309-00000000000a/' || repeat('c', 64) || '.pdf', true);
+insert into app.copy_decks (id, workspace_id, product_id, artwork_version_id, file_sha256, storage_path, file_format, supersedes) values
+  ('70000000-0000-4000-8309-000000000002','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   '50000000-0000-4000-8309-00000000000c', repeat('e', 64), 'x/e.docx', 'docx', null),
+  ('70000000-0000-4000-8309-000000000003','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   '50000000-0000-4000-8309-00000000000c', repeat('f', 64), 'x/f.docx', 'docx', '70000000-0000-4000-8309-000000000002');
+insert into app.copy_deck_reads (id, workspace_id, product_id, copy_deck_id, status, text_count, languages, reader_version) values
+  ('71000000-0000-4000-8309-000000000002','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   '70000000-0000-4000-8309-000000000002','read',1,'{de}','t309');
+insert into app.copy_deck_texts (id, workspace_id, product_id, copy_deck_id, read_id, ordinal, text, location, language,
+                                 section, confidence) values
+  ('72000000-0000-4000-8309-000000000003','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   '70000000-0000-4000-8309-000000000002','71000000-0000-4000-8309-000000000002',0,'Huhn','{"kind":"paragraph"}','de','composition',0.9);
+insert into app.copy_deck_confirmations (id, workspace_id, product_id, copy_deck_id, read_id, languages, corrected, confirmed_by) values
+  ('73000000-0000-4000-8309-000000000002','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   '70000000-0000-4000-8309-000000000002','71000000-0000-4000-8309-000000000002','{de}',0,'10000000-0000-4000-8309-0000000000a1');
+insert into app.copy_deck_mappings (workspace_id, product_id, copy_deck_id, confirmation_id, text_id, language, section, corrected) values
+  ('20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a','70000000-0000-4000-8309-000000000002',
+   '73000000-0000-4000-8309-000000000002','72000000-0000-4000-8309-000000000003','de','composition',false);
+insert into app.extraction_runs (id, workspace_id, product_id, artwork_version_id, engine, engine_version, status,
+                                 idempotency_key, finished_at) values
+  ('60000000-0000-4000-8309-000000000004','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   '50000000-0000-4000-8309-00000000000c','pdfium','t309d','succeeded','t309:run4', now());
+select is((select count(*)::int from app.jobs where kind = 'copy_deck_compare'
+             and payload ->> 'artwork_version_id' = '50000000-0000-4000-8309-00000000000c'), 0,
+          '[T-309] a run of a version whose current deck is not confirmed (an older one was) queues nothing');
+set constraints all immediate;
+set constraints all deferred;
+
+insert into app.artwork_panels (id, workspace_id, product_id, artwork_version_id, extraction_run_id, page, panel_index,
+                                bbox_mm, language, status) values
+  ('61000000-0000-4000-8309-000000000003','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   '50000000-0000-4000-8309-00000000000a','60000000-0000-4000-8309-000000000002',1,0,'{0,0,100,100}','de','extracted');
+insert into app.text_objects (id, workspace_id, product_id, panel_id, text, bbox_mm, reading_order) values
+  ('62000000-0000-4000-8309-000000000003','20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+   '61000000-0000-4000-8309-000000000003','Neu!','{0,0,10,10}',0);
 
 -- ─── The worker's write: a comparison and its notes, counts checked at commit ──────────────────────────────────
 create temp table snap as
@@ -144,7 +195,7 @@ select lives_ok($$
            '40000000-0000-4000-8309-00000000000a','50000000-0000-4000-8309-00000000000a',
            '70000000-0000-4000-8309-000000000001', k.id, '60000000-0000-4000-8309-000000000001',
            'copy_deck_compare.v1', 0.8, '{de}', '{pl}', 0, 1
-    from app.copy_deck_confirmations k returning id)
+    from app.copy_deck_confirmations k where k.copy_deck_id = '70000000-0000-4000-8309-000000000001' returning id)
   insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id, ordinal, kind,
                                               language, section, deck_text_id, deck_text, printed_text, panel_ids,
                                               text_object_ids, similarity)
@@ -159,7 +210,7 @@ select is((select v from snap),
           (select md5(coalesce(string_agg(x::text, ',' order by x::text), ''))
              from (select c.*, f.id as fid, f.state from app.checks c
                    left join app.check_findings f on f.check_id = c.id) x),
-          '[T-309] a comparison changes no check, no label state and no finding');
+          '[T-309] writing a comparison and its notes writes or changes no check, label state or finding');
 select throws_ok($$insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id,
                      ordinal, kind, language, section, deck_text_id, deck_text)
                    values ('20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
@@ -172,7 +223,42 @@ select throws_ok($$insert into app.copy_deck_comparison_notes (workspace_id, pro
                            '70000000-0000-4000-8309-000000000001','80000000-0000-4000-8309-000000000001', 1,
                            'not_in_copy_deck','de','x','{61000000-0000-4000-8309-000000000002}',
                            '{62000000-0000-4000-8309-000000000001}')$$,
-  '23514', null, '[T-309] printed text comes only from read panels of the comparison''s run');
+  '23514', null, '[T-309] printed text never comes from a panel that was not read');
+select throws_ok($$insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id,
+                     ordinal, kind, language, printed_text, panel_ids, text_object_ids)
+                   values ('20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+                           '70000000-0000-4000-8309-000000000001','80000000-0000-4000-8309-000000000001', 1,
+                           'not_in_copy_deck','de','Neu!','{61000000-0000-4000-8309-000000000003}',
+                           '{62000000-0000-4000-8309-000000000003}')$$,
+  '23514', null, '[T-309] nor from a read panel of another run');
+select throws_ok($$insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id,
+                     ordinal, kind, language, printed_text, panel_ids, text_object_ids)
+                   values ('20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+                           '70000000-0000-4000-8309-000000000001','80000000-0000-4000-8309-000000000001', 1,
+                           'not_in_copy_deck','pl','x','{61000000-0000-4000-8309-000000000001}',
+                           '{62000000-0000-4000-8309-000000000001}')$$,
+  '23514', null, '[T-309] a printed line is filed only under its panel''s language');
+select throws_ok($$insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id,
+                     ordinal, kind, language, printed_text, panel_ids, text_object_ids)
+                   values ('20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+                           '70000000-0000-4000-8309-000000000001','80000000-0000-4000-8309-000000000001', 1,
+                           'not_in_copy_deck','de','x','{61000000-0000-4000-8309-000000000001}',
+                           '{62000000-0000-4000-8309-000000000003}')$$,
+  '23514', null, '[T-309] a note''s printed lines lie on its own panels');
+select throws_ok($$insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id,
+                     ordinal, kind, language, section, deck_text_id, deck_text)
+                   values ('20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+                           '70000000-0000-4000-8309-000000000001','80000000-0000-4000-8309-000000000001', 1,
+                           'missing_on_artwork','pl','storage','72000000-0000-4000-8309-000000000001','Kühl')$$,
+  '23514', null, '[T-309] a deck text is filed only under the language the person confirmed for it');
+select throws_ok($$insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id,
+                     ordinal, kind, language, section, deck_text_id, deck_text, printed_text, panel_ids,
+                     text_object_ids, similarity)
+                   values ('20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
+                           '70000000-0000-4000-8309-000000000001','80000000-0000-4000-8309-000000000001', 1,
+                           'changed','de','storage','72000000-0000-4000-8309-000000000001','Kühl','Neu',
+                           '{61000000-0000-4000-8309-000000000001}','{62000000-0000-4000-8309-000000000001}', 0.5)$$,
+  '23514', null, '[T-309] a changed note reaches its comparison''s threshold');
 select throws_ok($$insert into app.copy_deck_comparison_notes (workspace_id, product_id, copy_deck_id, comparison_id,
                      ordinal, kind, language, section, deck_text_id, deck_text)
                    values ('20000000-0000-4000-8309-00000000000a','40000000-0000-4000-8309-00000000000a',
@@ -190,7 +276,10 @@ reset role;
 -- ─── Insert-only ─────────────────────────────────────────────────────────────────────────────────────────────────
 select throws_ok($$update app.copy_deck_comparisons set changed = 0$$, null, null,
                  '[T-309] a comparison is never updated');
-select throws_ok($$delete from app.copy_deck_comparison_notes$$, null, null, '[T-309] a note is never deleted');
+select throws_ok($$delete from app.copy_deck_comparisons$$, null, null, '[T-309] nor deleted');
+select throws_ok($$truncate app.copy_deck_comparisons cascade$$, null, null, '[T-309] nor truncated');
+select throws_ok($$update app.copy_deck_comparison_notes set ordinal = 9$$, null, null, '[T-309] a note is never updated');
+select throws_ok($$delete from app.copy_deck_comparison_notes$$, null, null, '[T-309] nor deleted');
 select throws_ok($$truncate app.copy_deck_comparison_notes$$, null, null, '[T-309] nor truncated');
 select throws_ok($$insert into app.copy_deck_comparisons (workspace_id, product_id, artwork_version_id, copy_deck_id,
                      confirmation_id, extraction_run_id, comparator_version, threshold)
@@ -214,9 +303,6 @@ set local role authenticated;
 select is((select count(*)::int from app.copy_deck_comparisons), 0, '[T-309] another workspace reads no comparison');
 select is((select count(*)::int from app.copy_deck_comparison_notes), 0, '[T-309] and no note');
 reset role;
-select ok(not exists (select 1 from app.copy_deck_comparison_notes n where n.kind not in
-                      ('missing_on_artwork','not_in_copy_deck','changed')),
-          '[T-309] every stored note is a quality note');
 
 set local role service_role;
 -- A note added later disagrees with the counts and is refused at commit: a committed comparison is closed.

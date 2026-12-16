@@ -127,7 +127,7 @@ def test_T309_a_confirmation_queues_the_comparison_with_ids_only(conn):
     (job,) = jobs(conn, deck)
     assert job["idempotency_key"] == f"copy_deck_compare:{conf}:{run_id}"
     assert {k: v for k, v in job["payload"].items() if k != "request_id"} == {
-        "copy_deck_id": deck, "confirmation_id": conf, "extraction_run_id": run_id}
+        "artwork_version_id": s["av"], "copy_deck_id": deck, "confirmation_id": conf, "extraction_run_id": run_id}
 
 
 def test_T309_the_comparison_is_quality_notes_per_language(conn):
@@ -233,10 +233,14 @@ def test_T309_a_payload_that_does_not_belong_together_fails(conn):
     bad = dict(row, payload={**row["payload"], "extraction_run_id": "not-a-uuid"})
     with pytest.raises(PermanentJobError):
         run(conn, bad)
+    bad = dict(row, payload={**row["payload"], "artwork_version_id": str(uuid.uuid4())})
+    with pytest.raises(PermanentJobError):
+        run(conn, bad)
 
 
 def test_T309_members_read_the_comparison_and_cannot_write_it(conn):
-    """[T-309] RLS: a member reads the comparison of their product; nobody but the worker writes one."""
+    """[T-309] RLS: a member reads the comparison of their product and its job (scoped by its artwork version);
+    nobody but the worker writes one."""
     s = seed(conn)
     extraction(conn, s)
     deck = read_deck(conn, s)
@@ -245,6 +249,7 @@ def test_T309_members_read_the_comparison_and_cannot_write_it(conn):
     row = run(conn, job)
     as_user(conn, s["user"])
     assert conn.execute("select count(*) as n from app.copy_deck_comparison_notes").fetchone()["n"] == 4
+    assert conn.execute("select count(*) as n from app.jobs where kind = 'copy_deck_compare'").fetchone()["n"] == 1
     with pytest.raises(Exception) as exc, conn.transaction():
         conn.execute("insert into app.copy_deck_comparisons (workspace_id, product_id, artwork_version_id, copy_deck_id,"
                      " confirmation_id, extraction_run_id, comparator_version, threshold)"

@@ -111,7 +111,8 @@ end $$;
 
 -- ─── 3 · Guards ─────────────────────────────────────────────────────────────────────────────────────────────────
 -- A note's deck text is one the confirmation placed in that language and that field; its printed text comes from read
--- panels of the comparison's own run.
+-- panels of the comparison's own run in the note's language (by primary subtag), on its own panels; a changed note's
+-- similarity reaches the comparison's threshold.
 create function private.copy_deck_note_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_c app.copy_deck_comparisons;
@@ -125,7 +126,8 @@ begin
   end if;
   if cardinality(new.panel_ids) > 0 and (
        select count(*) from app.artwork_panels p
-       where p.id = any(new.panel_ids) and p.extraction_run_id = v_c.extraction_run_id and p.status = 'extracted')
+       where p.id = any(new.panel_ids) and p.extraction_run_id = v_c.extraction_run_id and p.status = 'extracted'
+         and lower(split_part(replace(p.language, '_', '-'), '-', 1)) = new.language)
      <> cardinality(new.panel_ids) then
     raise exception 'a note''s printed text comes from read panels of its comparison''s run' using errcode = '23514';
   end if;
@@ -134,6 +136,9 @@ begin
        where o.id = any(new.text_object_ids) and o.panel_id = any(new.panel_ids))
      <> cardinality(new.text_object_ids) then
     raise exception 'a note''s printed lines lie on its panels' using errcode = '23514';
+  end if;
+  if new.similarity is not null and new.similarity < v_c.threshold then
+    raise exception 'a changed note reaches its comparison''s threshold' using errcode = '23514';
   end if;
   return new;
 end $$;
@@ -155,7 +160,10 @@ begin
      or v_c.changed <> (select count(*) from app.copy_deck_comparison_notes n
                         where n.comparison_id = v_id and n.kind = 'changed')
      or exists (select 1 from app.copy_deck_comparison_notes n
-                where n.comparison_id = v_id and not n.language = any(v_c.languages)) then
+                where n.comparison_id = v_id and not n.language = any(v_c.languages))
+     -- Every language compared or only in the deck is one the person confirmed.
+     or not ((v_c.languages || v_c.deck_only_languages) <@ (select k.languages from app.copy_deck_confirmations k
+                                                             where k.id = v_c.confirmation_id)) then
     raise exception 'copy deck comparison % does not match its notes', v_id using errcode = '23514';
   end if;
   return null;
@@ -184,30 +192,34 @@ end $$;
 -- No rate limit of its own: a person cannot queue it at will. It follows a confirmation (once per deck, itself after
 -- a rate-limited copy_deck read) or an extraction (after a rate-limited extract).
 
--- Queues the comparison of a confirmation with a finished run, ids only, once per pair.
-create function private.enqueue_copy_deck_compare(p_ws uuid, p_deck uuid, p_confirmation uuid, p_run uuid)
+-- Queues the comparison of a confirmation with a finished run, ids only, once per pair. artwork_version_id lets
+-- private.job_scope resolve the job's product, so the members who see the product see the job and its outcome.
+create function private.enqueue_copy_deck_compare(p_ws uuid, p_av uuid, p_deck uuid, p_confirmation uuid, p_run uuid)
 returns uuid language sql security definer set search_path = '' as $$
   select private.enqueue('copy_deck_compare', p_ws,
                          'copy_deck_compare:' || p_confirmation::text || ':' || p_run::text,
-                         jsonb_build_object('copy_deck_id', p_deck, 'confirmation_id', p_confirmation,
-                                            'extraction_run_id', p_run))
+                         jsonb_build_object('artwork_version_id', p_av, 'copy_deck_id', p_deck,
+                                            'confirmation_id', p_confirmation, 'extraction_run_id', p_run))
 $$;
-revoke all on function private.enqueue_copy_deck_compare(uuid, uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function private.enqueue_copy_deck_compare(uuid, uuid, uuid, uuid, uuid) from public, anon, authenticated;
 
 -- A finished extraction of an artwork version whose current deck is confirmed is compared with it. The artwork version
--- row is locked first, as app.confirm_copy_deck locks it, so a confirmation and an extraction committing together
--- still queue the comparison: whichever commits second sees the other.
+-- row is locked first, so a confirmation and an extraction committing together still queue the comparison: whichever
+-- commits second sees the other. FOR NO KEY UPDATE conflicts with app.confirm_copy_deck's FOR UPDATE, which is all the
+-- race needs, and not with the FOR KEY SHARE that every foreign-key check on the row takes: the run insert's own, and
+-- any open transaction writing a panel, a check or a deck of that version. FOR UPDATE would wait on those, and two
+-- extractions of one version could deadlock.
 create function private.copy_deck_compare_on_run() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_deck uuid; v_conf uuid;
 begin
-  perform 1 from app.artwork_versions av where av.id = new.artwork_version_id for update;
+  perform 1 from app.artwork_versions av where av.id = new.artwork_version_id for no key update;
   select c.id, k.id into v_deck, v_conf
     from app.copy_decks c join app.copy_deck_confirmations k on k.copy_deck_id = c.id
    where c.artwork_version_id = new.artwork_version_id
      and not exists (select 1 from app.copy_decks n where n.supersedes = c.id);
   if v_conf is not null then
-    perform private.enqueue_copy_deck_compare(new.workspace_id, v_deck, v_conf, new.id);
+    perform private.enqueue_copy_deck_compare(new.workspace_id, new.artwork_version_id, v_deck, v_conf, new.id);
   end if;
   return null;
 end $$;
@@ -289,7 +301,7 @@ begin
    where r.artwork_version_id = v_deck.artwork_version_id and r.status in ('succeeded','partial','failed')
    order by r.created_at desc, r.id desc limit 1;
   if v_run is not null then
-    perform private.enqueue_copy_deck_compare(v_deck.workspace_id, v_deck.id, v_id, v_run);
+    perform private.enqueue_copy_deck_compare(v_deck.workspace_id, v_deck.artwork_version_id, v_deck.id, v_id, v_run);
   end if;
   return v_id;
 end $fn$;
