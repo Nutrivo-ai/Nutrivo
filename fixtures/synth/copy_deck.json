@@ -1,0 +1,15 @@
+{
+  "_comment": "T-308: a synthetic copy deck (fixture text, not regulatory content). worker/tests/copydeck_synth.py lays it out as .docx (a table: one row per field, one column per language), .xlsx (one sheet per language) and PDF (one line per text). The cassette tests/cassettes/copy_deck_mapping/ was recorded on dev from the .docx layout.",
+  "title": "Copy deck: Testfood Salmon Adult, v3",
+  "languages": {"fr": "FR", "de": "DE"},
+  "rows": [
+    {"field": "Product name", "fr": "Testfood Saumon Adulte", "de": "Testfood Lachs Adult"},
+    {"field": "Designation", "fr": "Aliment complet pour chats adultes", "de": "Alleinfuttermittel für ausgewachsene Katzen"},
+    {"field": "Composition", "fr": "Saumon (26 %), riz, maïs, graisse de volaille", "de": "Lachs (26 %), Reis, Mais, Geflügelfett"},
+    {"field": "Analytical constituents", "fr": "Protéine 32 %, matières grasses 15 %, cellulose brute 2 %", "de": "Protein 32 %, Fettgehalt 15 %, Rohfaser 2 %"},
+    {"field": "Claim", "fr": "Riche en saumon", "de": "Reich an Lachs"},
+    {"field": "Feeding", "fr": "Donner 50 à 70 g par jour. Toujours laisser de l'eau fraîche à disposition.", "de": "50 bis 70 g pro Tag füttern. Stets frisches Wasser bereitstellen."},
+    {"field": "Storage", "fr": "À conserver dans un endroit frais et sec.", "de": "Kühl und trocken lagern."}
+  ],
+  "notes": ["v3 FINAL – check with studio"]
+}

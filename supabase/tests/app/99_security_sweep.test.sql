@@ -232,8 +232,8 @@ select ok(private.enqueue('notify', '20000000-0000-4000-8110-00000000000a', 't11
           and private.enqueue('notify', '20000000-0000-4000-8110-00000000000a', 'allowance:t1103', '{}') is not null,
           '[T-1103] the system''s allowance-used email never counts against the person who triggered it');
 select is((select array_agg(kind order by kind) from private.rate_limits),
-          array['check','envelope','export','extract','notify','report'],
-          '[T-1103] every kind a member can queue at will has a limit: checks, extractions, reports, envelopes, exports, email');
+          array['check','copy_deck','envelope','export','extract','notify','report'],
+          '[T-1103] every kind a member can queue at will has a limit: checks, extractions, copy decks (T-308), reports, envelopes, exports, email');
 -- retry_after_s follows the sliding window, not the fixed one.
 select is(private.rate_retry_after(1, 20, 10, 3600, 0), 1801,
           '[T-1103] refused by the previous window''s weight: retry when that weight has fallen to the limit (half an hour)');
