@@ -797,7 +797,7 @@ screens:
     scope: build
     viewports: [1600]
     workflows: [D01, D02]
-    data: [app.extraction_runs, app.artwork_panels, app.check_findings]
+    data: [app.extraction_runs, app.artwork_panels, app.check_findings, app.copy_decks, app.copy_deck_confirmations]
     states: [loaded, loading, error, no-permission]
     baseline: apps/web/tests/visual/baselines/S-NV2-025.png
   - id: S-NV2-026
