@@ -67,6 +67,23 @@ class SchemaDrift(unittest.TestCase):
         self.assertEqual(self.diffed(), [f"{V1}_m.sql"])
         self.assertTrue(os.path.exists(os.path.join(self.repo, "supabase", "migrations", f"{V2}_m.sql")))
 
+    def test_cli_2_120_backticked_table_is_read(self):
+        # CLI 2.120.0 (as pinned in nightly.yml) wraps each value in backticks; checked against the real CLI, 16 Dec.
+        rows = "\n".join(f"   `{v}` | `{v}` | `2026-12-15 00:00:00` " for v in (V1, V2))
+        self.write("list", "\n   Local            | Remote           | Time (UTC)\n  ---|---|---\n" + rows + "\n")
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self.diffed(), [f"{V1}_m.sql", f"{V2}_m.sql"])
+
+    def test_cli_json_output_is_read(self):
+        # CLI 2.120.0 prints JSON when it detects an agent; a migration with no remote is pending.
+        self.write("list", '{"migrations":[{"local":"%s","remote":"%s","time":"t"},{"local":"%s","remote":"","time":""}],'
+                           '"message":"Migrations listed"}\n' % (V1, V1, V2))
+        r = self.run_script()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"deploy pending or skipped): {V2}", r.stdout)
+        self.assertEqual(self.diffed(), [f"{V1}_m.sql"])
+
     def test_real_drift_fails(self):
         self.write("list", table([(V1, V1), (V2, V2)]))
         self.write("diff", "-- generated\ncreate table app.x (id int);\n")

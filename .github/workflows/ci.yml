@@ -59,7 +59,7 @@ jobs:
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with: { version: 2.120.0 }
       - run: bash scripts/ci/supabase-start.sh start -x studio,logflare,vector,supavisor,imgproxy,edge-runtime,realtime
-      - run: sudo apt-get update && sudo apt-get install -y ghostscript poppler-utils fonts-dejavu-core
+      - run: bash scripts/ci/apt-install.sh ghostscript poppler-utils fonts-dejavu-core
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: cd worker && uv sync
       - run: cd worker && uv run python ../fixtures/synth/generate.py --out ../fixtures/synth/out
@@ -112,7 +112,7 @@ jobs:
       - id: app
         run: if [ -f apps/web/package.json ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.app.outputs.ready == 'true'
-        run: sudo apt-get update && sudo apt-get install -y ghostscript poppler-utils fonts-dejavu-core
+        run: bash scripts/ci/apt-install.sh ghostscript poppler-utils fonts-dejavu-core
       - if: steps.app.outputs.ready == 'true'
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with: { version: 2.120.0 }
@@ -157,7 +157,7 @@ jobs:
       - id: app
         run: if [ -f apps/web/package.json ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.app.outputs.ready == 'true'
-        run: sudo apt-get update && sudo apt-get install -y ghostscript poppler-utils fonts-dejavu-core
+        run: bash scripts/ci/apt-install.sh ghostscript poppler-utils fonts-dejavu-core
       - if: steps.app.outputs.ready == 'true'
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with: { version: 2.120.0 }

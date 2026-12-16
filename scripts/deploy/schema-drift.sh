@@ -10,9 +10,14 @@ SUPABASE="${SUPABASE:-supabase}"
 SCHEMAS="${DRIFT_SCHEMAS:-app,ref,private,public}"
 
 list="$($SUPABASE migration list --linked)"
-# The table's rows are `Local | Remote | Time`; a version is 14 digits.
-remote="$(printf '%s\n' "$list" | awk -F'|' 'NF>=3 { gsub(/ /,"",$2); if ($2 ~ /^[0-9]{14}$/) print $2 }' | sort -u)"
-local_versions="$(ls supabase/migrations/*.sql | sed -E 's#.*/([0-9]{14})_.*#\1#' | sort -u)"
+# CLI 2.120 prints either JSON ({"migrations":[{"local":…,"remote":…}]}, when it detects an agent) or a table whose rows
+# are `Local | Remote | Time` with each value in backticks. Both are read; a version is 14 digits.
+if printf '%s' "$list" | grep -q '^[[:space:]]*{'; then
+  remote="$(printf '%s\n' "$list" | jq -r '.migrations[] | .remote // empty' | grep -E '^[0-9]{14}$' | sort -u || true)"
+else
+  remote="$(printf '%s\n' "$list" | awk -F'|' 'NF>=3 { gsub(/[ `]/,"",$2); if ($2 ~ /^[0-9]{14}$/) print $2 }' | sort -u)"
+fi
+local_versions="$(ls supabase/migrations/*.sql | sed -E 's#.*/([0-9]{14})_.*#\1#' | grep -E '^[0-9]{14}$' | sort -u)"
 [ -n "$remote" ] || { echo "::error::no applied migrations read from 'supabase migration list --linked'"; exit 1; }
 
 unknown="$(comm -13 <(printf '%s\n' "$local_versions") <(printf '%s\n' "$remote"))"

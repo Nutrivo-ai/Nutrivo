@@ -96,6 +96,7 @@ Any task may touch docs/. Anything else outside the task's lanes fails the proto
 - **CI failure on an autopilot PR:** the fixer reads the failing log and pushes a fix, up to three times, then labels
   the PR `needs-human`.
 - **Staging deploy or smoke failure:** automatic rollback, plus an incident issue labelled `autopilot`.
+- **Staging deploy skipped** (ci failed on a merge to main, so staging is behind main; founder decision A on #616, 16 Dec 2026): an incident issue "Staging deploy skipped at <sha>: ci failed", labelled `autopilot`. It does not hold later deploys; the next deploy that passes closes it. A cancelled ci (superseded by a newer push) opens none.
 - **Nightly failure:** an issue labelled `autopilot` with the failing test and its log.
 - **Production error in Sentry:** a GitHub issue through Sentry's GitHub integration, triaged into a task.
 - **Flaky test:** retried once, then quarantined with an issue. A quarantined acceptance test counts as failing.
