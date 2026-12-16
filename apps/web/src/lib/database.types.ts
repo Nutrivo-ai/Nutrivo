@@ -395,6 +395,76 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"copy_deck_comparison_notes": {
+                  Row: {
+                    "comparison_id": string,"copy_deck_id": string,"created_at": string,"deck_text": string | null,"deck_text_id": string | null,"id": string,"kind": string,"language": string,"ordinal": number,"panel_ids": (string)[],"printed_text": string | null,"product_id": string,"section": string | null,"similarity": number | null,"text_object_ids": (string)[],"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comparison_id": string,"copy_deck_id": string,"created_at"?: string,"deck_text"?: string | null,"deck_text_id"?: string | null,"id"?: string,"kind": string,"language": string,"ordinal": number,"panel_ids"?: (string)[],"printed_text"?: string | null,"product_id": string,"section"?: string | null,"similarity"?: number | null,"text_object_ids"?: (string)[],"workspace_id": string
+                  }
+                  Update: {
+                    "comparison_id"?: string,"copy_deck_id"?: string,"created_at"?: string,"deck_text"?: string | null,"deck_text_id"?: string | null,"id"?: string,"kind"?: string,"language"?: string,"ordinal"?: number,"panel_ids"?: (string)[],"printed_text"?: string | null,"product_id"?: string,"section"?: string | null,"similarity"?: number | null,"text_object_ids"?: (string)[],"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "copy_deck_comparison_notes_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "copy_deck_comparison_notes_workspace_id_product_id_copy_d_fkey1"
+      columns: ["workspace_id","product_id","copy_deck_id","deck_text_id"]
+isOneToOne: false
+      referencedRelation: "copy_deck_texts"
+      referencedColumns: ["workspace_id","product_id","copy_deck_id","id"]
+    },{
+      foreignKeyName: "copy_deck_comparison_notes_workspace_id_product_id_copy_de_fkey"
+      columns: ["workspace_id","product_id","copy_deck_id","comparison_id"]
+isOneToOne: false
+      referencedRelation: "copy_deck_comparisons"
+      referencedColumns: ["workspace_id","product_id","copy_deck_id","id"]
+    }
+                  ]
+                },"copy_deck_comparisons": {
+                  Row: {
+                    "artwork_version_id": string,"changed": number,"comparator_version": string,"confirmation_id": string,"copy_deck_id": string,"created_at": string,"deck_only_languages": (string)[],"extraction_run_id": string,"id": string,"languages": (string)[],"matched": number,"missing_on_artwork": number,"not_in_copy_deck": number,"product_id": string,"threshold": number,"workspace_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "artwork_version_id": string,"changed"?: number,"comparator_version": string,"confirmation_id": string,"copy_deck_id": string,"created_at"?: string,"deck_only_languages"?: (string)[],"extraction_run_id": string,"id"?: string,"languages"?: (string)[],"matched"?: number,"missing_on_artwork"?: number,"not_in_copy_deck"?: number,"product_id": string,"threshold": number,"workspace_id": string
+                  }
+                  Update: {
+                    "artwork_version_id"?: string,"changed"?: number,"comparator_version"?: string,"confirmation_id"?: string,"copy_deck_id"?: string,"created_at"?: string,"deck_only_languages"?: (string)[],"extraction_run_id"?: string,"id"?: string,"languages"?: (string)[],"matched"?: number,"missing_on_artwork"?: number,"not_in_copy_deck"?: number,"product_id"?: string,"threshold"?: number,"workspace_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "copy_deck_comparisons_workspace_id_fkey"
+      columns: ["workspace_id"]
+isOneToOne: false
+      referencedRelation: "workspaces"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "copy_deck_comparisons_workspace_id_product_id_artwork_ver_fkey1"
+      columns: ["workspace_id","product_id","artwork_version_id","extraction_run_id"]
+isOneToOne: false
+      referencedRelation: "extraction_runs"
+      referencedColumns: ["workspace_id","product_id","artwork_version_id","id"]
+    },{
+      foreignKeyName: "copy_deck_comparisons_workspace_id_product_id_artwork_vers_fkey"
+      columns: ["workspace_id","product_id","artwork_version_id","copy_deck_id"]
+isOneToOne: false
+      referencedRelation: "copy_decks"
+      referencedColumns: ["workspace_id","product_id","artwork_version_id","id"]
+    },{
+      foreignKeyName: "copy_deck_comparisons_workspace_id_product_id_copy_deck_id_fkey"
+      columns: ["workspace_id","product_id","copy_deck_id","confirmation_id"]
+isOneToOne: false
+      referencedRelation: "copy_deck_confirmations"
+      referencedColumns: ["workspace_id","product_id","copy_deck_id","id"]
+    }
+                  ]
                 },"copy_deck_confirmations": {
                   Row: {
                     "confirmed_by": string,"copy_deck_id": string,"corrected": number,"created_at": string,"id": string,"languages": (string)[],"product_id": string,"read_id": string,"workspace_id": string

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  COPY_DECK_HEADLINE,
   FAILURE_REMEDY,
   cardStatus,
   fileLine,
+  fromCopyDeck,
   languageName,
   missingLanguages,
   panelVerdict,
@@ -126,5 +128,47 @@ describe("T-307 Missing from file (option 1 on #194)", () => {
   it("[T-307] never lists a market with a language the detector cannot name (Maltese): it may be on the file", () => {
     expect(missingLanguages([m("mt", "en"), m("hu")], on("pl"))).toEqual(["hu"]);
     expect(missingLanguages([m("mt", "en")], on("it"))).toEqual([]);
+  });
+});
+
+describe("T-309 From copy deck (Q3 and Q6 on #585)", () => {
+  const read = (id: string, language: string): PanelRow =>
+    ({ id, page: 0, index: Number(id.length), language, status: "extracted", failureCode: null, textObjects: 3 });
+  const unread = (id: string, failureCode: string, language = "und"): PanelRow =>
+    ({ id, page: 0, index: 9, language, status: "not_assessable", failureCode, textObjects: 0 });
+  const outlined = unread("o", "outlined_text");
+  const file = [read("d", "de"), read("f", "fr-FR"), outlined];
+
+  it("[T-309] an outlined panel reads From copy deck when the confirmed deck has a language no read panel carries", () => {
+    expect(fromCopyDeck(outlined, file, ["de", "fr", "pl"])).toBe(true);
+    expect(fromCopyDeck(unread("p", "rasterised"), [...file, unread("p", "rasterised")], ["pl"])).toBe(true);
+  });
+  it("[T-309] not when every deck language is already printed on a read panel, or with no confirmed deck", () => {
+    expect(fromCopyDeck(outlined, file, ["de", "fr"])).toBe(false);
+    expect(fromCopyDeck(outlined, file, [])).toBe(false);
+    expect(fromCopyDeck(outlined, file, null)).toBe(false);
+  });
+  it("[T-309] a panel whose language was detected shows it only for that language: no deck language is put on it", () => {
+    expect(fromCopyDeck(unread("c", "outlined_text", "cs"), file, ["pl"])).toBe(false);
+    expect(fromCopyDeck(unread("c", "outlined_text", "cs"), file, ["cs", "pl"])).toBe(true);
+  });
+  it("[T-309] only a panel with no live text: never a read panel, nor one whose fonts or colours failed", () => {
+    expect(fromCopyDeck(file[0], file, ["pl"])).toBe(false);
+    expect(fromCopyDeck(unread("m", "missing_font"), file, ["pl"])).toBe(false);
+    expect(fromCopyDeck(unread("u", "unreadable"), file, ["pl"])).toBe(false);
+  });
+  it("[T-309] the panel's name and Not assessed state are unchanged: the copy deck's text is never judged", () => {
+    expect(languageName(outlined.language)).toBe("Language not detected");
+    const v = panelVerdict(outlined, []);
+    expect(v.state).toBe("not_assessed");
+    expect(v.reasonCodes).toEqual(["outlined_text"]);
+  });
+  it("[T-309] the partial headline says the copy deck is a quality note, never that content rules ran on it", () => {
+    const with_ = runHeadline(run("partial", ["outlined_text"]), file, true);
+    const without = runHeadline(run("partial", ["outlined_text"]), file);
+    expect(with_.body.endsWith(COPY_DECK_HEADLINE)).toBe(true);
+    expect(without.body).not.toContain("copy deck");
+    expect(with_.body).not.toMatch(/content rules ran/i);
+    expect(with_.title).toBe(without.title);
   });
 });

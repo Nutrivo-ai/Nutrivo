@@ -3,7 +3,7 @@ import { ProductNotFound } from "@/components/artwork/ProductNotFound";
 import { LoadingState } from "@/components/kit";
 import { Screen } from "@/components/shell";
 import { missingLanguages } from "@/lib/artwork/describe";
-import { readArtwork, readMarketLanguages, readPanelChecks, readPanels, readProduct } from "@/lib/artwork/queries";
+import { readArtwork, readConfirmedDeckLanguages, readMarketLanguages, readPanelChecks, readPanels, readProduct } from "@/lib/artwork/queries";
 import { createClient } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 
@@ -21,6 +21,8 @@ export default async function Page({ params }: PageProps<"/w/[workspace]/product
   const checks = await readPanelChecks(db, workspace, panels.map((p) => p.id));
   // T-307: the languages the product's markets need that the file does not carry, once extraction has run.
   const missing = product && art?.run ? missingLanguages(await readMarketLanguages(db, workspace, product.id), panels) : [];
+  // T-309: the current copy deck's confirmed languages, for "From copy deck" on outlined panels and the headline.
+  const deckLanguages = art?.run ? await readConfirmedDeckLanguages(db, art.id) : null;
   const checkHref = `/w/${workspace}/products/${productId}/check`;
   return (
     <Screen
@@ -37,6 +39,7 @@ export default async function Page({ params }: PageProps<"/w/[workspace]/product
           panels={panels}
           checks={checks}
           missing={missing}
+          deckLanguages={deckLanguages}
           checkHref={checkHref}
           reportHref={`/w/${workspace}/products/${productId}/report`}
         />

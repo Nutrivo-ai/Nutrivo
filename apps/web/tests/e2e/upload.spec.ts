@@ -11,8 +11,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
 import { REPO_ROOT } from "../visual/screens";
 import { expectLikeBaseline } from "./support/baseline";
+import { sql } from "./support/sql";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
 import { FALLBACK_POLL_MS, QUIET_RECHECK_MS, SETTLE_READS_MS } from "../../src/lib/jobs/watch";
+import { COPY_DECK_HEADLINE } from "../../src/lib/artwork/describe";
 
 const SYNTH = path.join(REPO_ROOT, "fixtures/synth/out");
 const EXTRACTION_MS = 90_000;
@@ -23,8 +25,11 @@ const ARTWORK_CARD = { x: 242, y: 116, width: 294, height: 131, fractionY: 0 };
 
 // S-NV2-025 at 1600 px, compared where T-303 has the data. What is left out is waived on #41
 // (https://github.com/Nutrivo-ai/Nutrivo/issues/41#issuecomment-6489086392) until its task lands: the copy-deck
-// headline copy and "From copy deck" read status, file Size and Fonts embedded, and the text-layer count over the
-// markets' languages (T-401). Since T-307 (#194, option 1) the design's Hungarian row is compared too: the product also
+// headline copy, file Size and Fonts embedded, and the text-layer count over the markets' languages (T-401). Since T-309
+// (#585) the outlined rows' "From copy deck" cell is compared too: the run's artwork version has a confirmed copy deck
+// in Polish and Czech. The headline's copy stays out on purpose: the design's "Content rules ran against the copy you
+// provided separately" is not true (copy-deck text is never judged, non-negotiable 4), so the page says
+// COPY_DECK_HEADLINE instead (Q6 on #585), a deviation from the design for a founder to confirm. Since T-307 (#194, option 1) the design's Hungarian row is compared too: the product also
 // sells in EU-HU, which the file has no panel for, so Hungarian reads Missing from file, Not supplied, Not assessed.
 // The state column is drawn since T-304 (D02) and compared since T-306 (#193, option A): the seeded run carries honest
 // Not assessed checks, so the Polish and Czech cells match the design. The four live-text cells stay waived on #41: the
@@ -38,15 +43,8 @@ const S_NV2_025 = {
   headline: { x: 242, y: 91, width: 626, height: 170, fractionY: 0, exclude: [{ x: 12, y: 12, width: 602, height: 158 }] },
   // "What ran, per language panel" and the four live-text rows: Language, Source, Read and Measured.
   table: { x: 242, y: 307, width: 626, height: 205, fractionY: 0, exclude: [{ ...VERDICT, height: 205 }] },
-  // The outlined rows' Language, Source, Measured and state cells; their Read cell is "From copy deck" in the design.
-  outlined: (y: number) => ({
-    x: 242,
-    y,
-    width: 626,
-    height: 40,
-    fractionY: 0,
-    exclude: [{ x: 362, y: 0, width: 86, height: 40 }],
-  }),
+  // The outlined rows, every cell: Language, Source, "From copy deck" (T-309), Measured and state.
+  outlined: (y: number) => ({ x: 242, y, width: 626, height: 40, fractionY: 0 }),
   // T-307: the Hungarian row, Missing from file, every cell (the design's seventh row, one row below Czech).
   missing: { x: 242, y: 627, width: 626, height: 40, fractionY: 0 },
   // File as received, without its Size and Fonts embedded rows and the text-layer count.
@@ -145,10 +143,39 @@ async function seedDesignRun(workspaceId: string, productId: string) {
     if (inserted.error) throw inserted.error;
   }
   await seedEmptyRulesetCheck(workspaceId, productId, av.data.id, sha, panels.data.map((p) => ({ id: p.id, language: design[p.panel_index][0] })));
+  seedConfirmedCopyDeck(workspaceId, productId, av.data.id);
   return av.data.id as string;
 }
 
 /** The check job's rows at 0000.00-empty, as PgCheckStore.write leaves them: checks, findings, then product_nodes. */
+/**
+ * T-309: the design's copy deck for the outlined Polish and Czech panels, read and confirmed by a person, as
+ * app.confirm_copy_deck leaves it. Written as postgres: a deck and its confirmation are never the service role's to
+ * write (T-308), and the upload and mapping screens wait for their design (T-312).
+ */
+function seedConfirmedCopyDeck(workspaceId: string, productId: string, artworkVersionId: string) {
+  const sha = createHash("sha256").update(`t309:${artworkVersionId}`).digest("hex");
+  sql(`do $$
+declare
+  ws uuid := '${workspaceId}'; prod uuid := '${productId}'; av uuid := '${artworkVersionId}';
+  deck uuid := gen_random_uuid(); rd uuid := gen_random_uuid(); conf uuid := gen_random_uuid();
+  me uuid := (select person_id from app.memberships where workspace_id = '${workspaceId}' and role = 'admin' limit 1);
+begin
+  insert into app.copy_decks (id, workspace_id, product_id, artwork_version_id, file_sha256, storage_path, file_name, file_format)
+    values (deck, ws, prod, av, '${sha}', ws::text || '/' || prod::text || '/' || av::text || '/${sha}.xlsx',
+            'SR-ADULT-12KG-copy.xlsx', 'xlsx');
+  insert into app.copy_deck_reads (id, workspace_id, product_id, copy_deck_id, status, text_count, languages, reader_version)
+    values (rd, ws, prod, deck, 'read', 2, '{cs,pl}', 'e2e');
+  insert into app.copy_deck_texts (workspace_id, product_id, copy_deck_id, read_id, ordinal, text, location, language, section, confidence)
+    values (ws, prod, deck, rd, 0, 'Karma pełnoporcjowa dla psów dorosłych', '{"kind":"sheet_cell"}', 'pl', 'species_and_use', 0.95),
+           (ws, prod, deck, rd, 1, 'Kompletní krmivo pro dospělé psy', '{"kind":"sheet_cell"}', 'cs', 'species_and_use', 0.95);
+  insert into app.copy_deck_confirmations (id, workspace_id, product_id, copy_deck_id, read_id, languages, corrected, confirmed_by)
+    values (conf, ws, prod, deck, rd, '{cs,pl}', 0, me);
+  insert into app.copy_deck_mappings (workspace_id, product_id, copy_deck_id, confirmation_id, text_id, language, section, corrected)
+    select ws, prod, deck, conf, t.id, t.language, t.section, false from app.copy_deck_texts t where t.read_id = rd;
+end $$;`);
+}
+
 async function seedEmptyRulesetCheck(
   workspaceId: string,
   productId: string,
@@ -400,7 +427,7 @@ test.describe("upload and extract", () => {
     expect(errors).toEqual([]);
   });
 
-  test("S-NV2-025 matches its design baseline at 1600 px where T-303 and T-306 have the data (waived parts on #41)", async ({ page, context, baseURL }) => {
+  test("[T-309] S-NV2-025 matches its design baseline at 1600 px where T-303, T-306 and T-309 have the data (waived parts on #41)", async ({ page, context, baseURL }) => {
     const productId = await product(ws, "Salmon & Rice Adult Dry 12 kg");
     const artworkId = await seedDesignRun(ws, productId);
     // T-307: a market the file has no language for, as the design's Hungarian row. It has no check of its own. The seed
@@ -434,6 +461,16 @@ test.describe("upload and extract", () => {
     await expect(missing.locator("td[data-gap-id]")).toHaveAttribute("data-gap-id", "");
     await expect(missing).toContainText("no coverage gap recorded");
     await expect(page.getByText("Hungarian panel entirely — not present in the file")).toBeVisible();
+    // [T-309] The outlined Polish and Czech panels read From copy deck (Q3 on #585), and stay Not measured and Not
+    // assessed: the copy deck's text is never judged. The headline says so instead of the design's copy (Q6).
+    for (const i of [4, 5]) {
+      const cell = page.locator(`tr[data-panel="${i}"] td[data-text-source]`);
+      await expect(cell).toHaveAttribute("data-text-source", "copy_deck");
+      await expect(cell).toHaveText("From copy deck");
+      await expect(page.locator(`tr[data-panel="${i}"]`)).toContainText("Not measured");
+    }
+    await expect(page.locator("[data-artwork-headline]")).toContainText(COPY_DECK_HEADLINE);
+    await expect(page.locator("[data-artwork-headline]")).not.toContainText("Content rules ran");
     await axe(page);
     await expectLikeBaseline(page, page.locator("[data-artwork-headline]"), "S-NV2-025", S_NV2_025.headline, maxDiff);
     await expectLikeBaseline(page, page.locator("[data-panel-table]"), "S-NV2-025", S_NV2_025.table, maxDiff);

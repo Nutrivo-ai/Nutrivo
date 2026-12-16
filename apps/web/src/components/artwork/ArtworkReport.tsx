@@ -5,6 +5,7 @@ import {
   FAILURE_REMEDY,
   MISSING_LANGUAGE_REASON,
   formatPageSize,
+  fromCopyDeck,
   languageName,
   panelVerdict,
   reasonLabel,
@@ -34,6 +35,7 @@ export function ArtworkReport({
   panels,
   checks = [],
   missing = [],
+  deckLanguages = null,
   checkHref,
   reportHref,
 }: {
@@ -44,11 +46,14 @@ export function ArtworkReport({
   checks?: PanelCheck[];
   /** T-307: languages the product's markets need that the file does not carry (missingLanguages), as their own rows. */
   missing?: string[];
+  /** T-309: the languages of the artwork version's current, confirmed copy deck; null when there is none. */
+  deckLanguages?: string[] | null;
   checkHref: string;
   /** The label report, where each checked panel's findings and their coverage gaps are listed (D07). */
   reportHref?: string;
 }) {
-  const headline = runHeadline(run, panels);
+  // A deck whose every text the person left out has nothing to compare, so the headline says nothing of it.
+  const headline = runHeadline(run, panels, Boolean(deckLanguages?.length));
   const failures = [...new Set(panels.flatMap((p) => (p.failureCode ? [p.failureCode] : [])))];
   const read = panels.filter((p) => p.status === "extracted");
   const facts: [string, string][] = [
@@ -100,6 +105,9 @@ export function ArtworkReport({
                 <tbody>
                   {panels.map((p) => {
                     const verdict = panelVerdict(p, checks);
+                    // T-309: an outlined panel's text comes from the confirmed copy deck, as the design marks it. Only the
+                    // label: the copy deck's text is never judged, so its Geometry and state stay as they are.
+                    const deck = fromCopyDeck(p, panels, deckLanguages);
                     return (
                       <tr
                         key={p.id}
@@ -120,10 +128,11 @@ export function ArtworkReport({
                         <td
                           className={cx(
                             "py-[11px] pl-0 pr-[8px] align-baseline font-mono text-[10px] tracking-[0.06em] uppercase",
-                            p.status === "extracted" ? "text-clear" : "text-n600",
+                            p.status === "extracted" ? "text-clear" : deck ? "text-na" : "text-n600",
                           )}
+                          data-text-source={p.status === "extracted" ? "read" : deck ? "copy_deck" : "not_read"}
                         >
-                          {p.status === "extracted" ? "Read" : "Not read"}
+                          {p.status === "extracted" ? "Read" : deck ? "From copy deck" : "Not read"}
                         </td>
                         <td
                           className={cx(
