@@ -77,6 +77,8 @@ targets:
     shape: mandatory_particular
     domain: mandatory_particulars
     candidate_source: Reg. 767/2009, Art. 17(1)(a) (species or category) and 17(1)(b) (instructions for proper use, with Annex II point 4 where applicable)
+    note: >-
+      T-226 (D-47 item 3, 15 Dec 2026): the stored text prints no wording for this provision in en, sv, da, fi or de, so it has no term group and the rule stays withheld data_missing with a gap (content/candidates/research/t226-term-groups.md).
   - key: EU.767.COMPOSITION
     shape: mandatory_particular
     domain: composition
@@ -103,6 +105,8 @@ targets:
     shape: mandatory_particular
     domain: mandatory_particulars
     candidate_source: Reg. 767/2009, Art. 19 (free telephone number or other appropriate means of communication, for information on additives and on feed materials designated by category)
+    note: >-
+      T-226 (D-47 item 3, 15 Dec 2026): the stored text prints no wording for this provision in en, sv, da, fi or de, so it has no term group and the rule stays withheld data_missing with a gap (content/candidates/research/t226-term-groups.md).
   - key: EU.767.EMPHASIS_PERCENTAGE
     shape: mandatory_particular
     domain: claims_wording
@@ -110,10 +114,13 @@ targets:
     note: >-
       Was a threshold; the provision prints no number to compare against, so every extraction was withheld (G6
       rehearsal, 14 Nov 2026). It is a particular with a condition: the percentage itself is the label's.
+      T-226 (D-47 item 3, 15 Dec 2026): the stored text prints no wording for this provision in en, sv, da, fi or de, so it has no term group and the rule stays withheld data_missing with a gap (content/candidates/research/t226-term-groups.md).
   - key: EU.767.LANGUAGE
     shape: mandatory_particular
     domain: language
     candidate_source: Reg. 767/2009, Art. 14(1) (official language or languages of the Member State of marketing)
+    note: >-
+      T-226 (D-47 item 3, 15 Dec 2026): the stored text prints no wording for this provision in en, sv, da, fi or de, so it has no term group and the rule stays withheld data_missing with a gap (content/candidates/research/t226-term-groups.md).
   - key: EU.767.CLAIMS_GENERAL
     shape: claim_judgement
     domain: claims_wording
