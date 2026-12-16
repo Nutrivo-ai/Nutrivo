@@ -3,7 +3,7 @@
 // T-205: every /admin change is one of the T-204 staff RPCs, called under the person's own session, so the database
 // checks staff (private.require_staff), stamps the person as the decider and audits it. Nothing here uses the service
 // role or writes a table directly, and nothing sets 'accepted' except the person's click on app.accept_candidate or
-// app.decide_term. A refusal comes back with the database's reason; anything else goes to Sentry with its code only.
+// app.decide_term or app.decide_detector. A refusal comes back with the database's reason; anything else goes to Sentry with its code only.
 import * as Sentry from "@sentry/nextjs";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
@@ -51,6 +51,16 @@ export async function decideTerm(entryId: string, decision: "accept" | "reject",
     "decide_term",
     (db) => db.schema("app").rpc("decide_term", { p_term_entry: entryId, p_decision: decision, p_note: note ?? undefined }),
     ["/admin/terms"],
+  );
+}
+
+// ─── D-46 · structured detectors (K02 → a person, T-219) ──────────────────────────────────────────
+// The only way a detector becomes accepted: the person's click, through app.decide_detector (staff at aal2).
+export async function decideDetector(detectorId: string, decision: "accept" | "reject", note: string | null) {
+  return run<string>(
+    "decide_detector",
+    (db) => db.schema("app").rpc("decide_detector", { p_detector: detectorId, p_decision: decision, p_note: note ?? undefined }),
+    ["/admin/detectors", "/admin/rules"],
   );
 }
 

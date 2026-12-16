@@ -35,6 +35,7 @@ const REFUSALS: Record<string, string> = {
   P0039: "Refused by the release gate (K05)",
   P0048: "Refused: a linked term lacks one of the node's languages (D-31)",
   P0052: "Refused: a newer extraction supersedes this candidate (T-221)",
+  P0054: "Refused: a linked detector lacks one of the node's languages (D-46)",
 };
 
 export function refusal(error: RpcFailure): Refusal {
@@ -100,7 +101,18 @@ export function linkKind(shape: string | null | undefined): LinkKind {
 const LINK_FIELDS = ["detect", "scope", "term_key", "alternative_term_keys", "match"];
 
 export type Links = Record<string, unknown>;
-export type CurrentLinks = { detect: string[]; scope: string | null; termKey: string | null; alternatives: string[]; match: string | null };
+export type CurrentLinks = {
+  detect: string[];
+  /** D-46: accepted structured detectors a mandatory_particular is detected by (detect.detector_keys). */
+  detectors: string[];
+  scope: string | null;
+  termKey: string | null;
+  alternatives: string[];
+  match: string | null;
+};
+
+/** D-46: only a mandatory_particular links structured detectors (private.check_term_links). */
+export const takesDetectors = (shape: string | null | undefined) => shape === "mandatory_particular";
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);
 
@@ -110,6 +122,7 @@ export function currentLinks(params: unknown): CurrentLinks {
   const detect = p.detect && typeof p.detect === "object" && !Array.isArray(p.detect) ? (p.detect as Record<string, unknown>) : {};
   return {
     detect: strings(detect.term_keys),
+    detectors: strings(detect.detector_keys),
     scope: typeof p.scope === "string" ? p.scope : null,
     termKey: typeof p.term_key === "string" && p.term_key !== "" ? p.term_key : null,
     alternatives: strings(p.alternative_term_keys),
@@ -123,7 +136,8 @@ export function hasLinks(params: unknown): boolean {
 }
 
 /**
- * The links the person chose in a form: `link_detect` (several), `link_scope`, `link_term_key`, `link_alternatives`
+ * The links the person chose in a form: `link_detect` (several), `link_detector` (several, a mandatory_particular
+ * only, D-46), `link_scope`, `link_term_key`, `link_alternatives`
  * (several) and `link_match`. No key chosen means no links (the rule stays withheld until re-linked); a mode is sent
  * only with its key, and the default mode is left out, as the engine assumes it.
  */
@@ -134,8 +148,12 @@ export function linksFromForm(shape: string | null | undefined, form: { getAll(n
   const kind = linkKind(shape);
   if (kind === "detect") {
     const keys = all("link_detect");
-    if (keys.length === 0) return { ok: true, links: null };
-    const links: Links = { detect: { term_keys: keys } };
+    const detectors = takesDetectors(shape) ? all("link_detector") : [];
+    if (keys.length === 0 && detectors.length === 0) return { ok: true, links: null };
+    const detect: Record<string, string[]> = {};
+    if (keys.length) detect.term_keys = keys;
+    if (detectors.length) detect.detector_keys = detectors;
+    const links: Links = { detect };
     const scope = one("link_scope");
     if (shape === "mandatory_particular" && scope && scope !== SCOPES[0]) links.scope = scope;
     return { ok: true, links };
@@ -200,4 +218,31 @@ export function judgementFromForm(shape: string | null | undefined,
   }
   if (examples.length === 0) return { ok: false, message: "Refused: enter at least one labelled example." };
   return { ok: true, judgement: { min_confidence: mc, examples } };
+}
+
+// ─── D-46 · structured detectors (T-219) ─────────────────────────────────────────────────────────────
+export const DETECTOR_KINDS: Record<string, string> = {
+  quantity_with_unit: "A number with a unit from the accepted list",
+  identifier_pattern: "An identifier in the format the source text prints",
+  presence_of_code: "Code-like characters next to an accepted prefix",
+};
+
+type DetectorFacts = {
+  language: string | null;
+  source: { storedOfficial: boolean; language: string | null } | null;
+  acceptedAlready: boolean;
+};
+
+/**
+ * Why a detector candidate cannot be accepted, or null when it can. Mirrors app.decide_detector, which checks again:
+ * only from a stored official text in the detector's own language (any, for a language-neutral one), and one accepted
+ * detector per key and language.
+ */
+export function detectorBlocked(d: DetectorFacts): string | null {
+  if (!d.source?.storedOfficial) return "Its source is not a stored official text, so it cannot be accepted. Reject it.";
+  if (d.language !== null && d.source.language !== d.language) {
+    return "Its source is not the stored official text in the detector's own language, so it cannot be accepted (BE-11). Reject it, and extract it again from that language's text.";
+  }
+  if (d.acceptedAlready) return "A detector is already accepted for this key and language. Reject this one, or keep it held.";
+  return null;
 }

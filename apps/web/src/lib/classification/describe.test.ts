@@ -11,6 +11,7 @@ const suggestion: ClassificationRow = {
   contains_organic_substances: null,
   milk_replacer: null,
   milk_product_content: null,
+  milk_product_content_exceeding: null,
   provenance: "model_judgement",
   confirmed_at: null,
   created_at: "2026-11-02T10:00:00Z",
@@ -67,6 +68,12 @@ suite("classification view (S-NV2-002, D03)", () => {
       ["contains_organic_substances", "Contains organic substances", null, "—"],
       ["milk_replacer", "Milk replacer feed", null, "—"],
       ["milk_product_content", "Milk-product content", null, "—"],
+      [
+        "milk_product_content_exceeding",
+        "Compound feed with a milk-product content exceeding the Annex I point 6 level",
+        null,
+        "—",
+      ],
     ]);
     expect(v.fields[5].cite).toBe("Left for you: a person states it, it is never read from the label");
     expect(v.status).toBe("Suggested from the label · 2 of 5 filled · not confirmed");
@@ -86,11 +93,34 @@ suite("classification view (S-NV2-002, D03)", () => {
       ["No", "Confirmed by a person", "Person"],
       ["Yes", "Confirmed by a person", "Person"],
       ["12.5 %", "Confirmed by a person", "Person"],
+      [null, "Not recorded", "—"],
     ]);
     const unknown = describe({ ...suggestion, confirmed_at: "2026-12-08T08:00:00Z", citation: "confirmed" });
     expect(unknown.fields[5]).toMatchObject({ value: null, cite: "Not recorded" });
     // An unconfirmed fact is never the model's judgement (it never sets one): no source until a person confirms.
     const unconfirmed = describe({ ...suggestion, milk_replacer: true });
     expect(unconfirmed.fields[6]).toMatchObject({ value: "Yes", cite: "No citation recorded", source: "—" });
+  });
+
+  it("[D03.main] T-225: the milk tier's case reads Yes or No beside the percentage, which stays as it was", () => {
+    const confirmed = { ...suggestion, provenance: "person", confirmed_at: "2026-12-15T08:00:00Z", citation: "confirmed" };
+    const yes = describe({ ...confirmed, milk_product_content: 55, milk_product_content_exceeding: true });
+    const byField = Object.fromEntries(yes.fields.map((f) => [f.field, f]));
+    expect(byField.milk_product_content).toMatchObject({ value: "55 %", source: "Person" });
+    expect(byField.milk_product_content_exceeding).toMatchObject({ value: "Yes", cite: "Confirmed by a person", source: "Person" });
+    const no = describe({ ...confirmed, milk_product_content_exceeding: false });
+    expect(no.fields.at(-1)).toMatchObject({ field: "milk_product_content_exceeding", value: "No" });
+  });
+
+  it("[D03.fail.1] T-225: the milk tier's case is never read from the label; unknown reads Not determined", () => {
+    const v = describe(suggestion);
+    expect(v.fields.at(-1)).toMatchObject({
+      field: "milk_product_content_exceeding",
+      value: null,
+      cite: "Left for you: a person states it, it is never read from the label",
+      source: "—",
+    });
+    const unconfirmed = describe({ ...suggestion, milk_product_content_exceeding: true });
+    expect(unconfirmed.fields.at(-1)).toMatchObject({ value: "Yes", source: "—" });
   });
 });

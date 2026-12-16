@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 import { Blueprint, Button, cx } from "@/components/kit";
-import type { AcceptedRule, LinkableTerm } from "@/lib/admin/reads";
-import { MATCHES, SCOPES, currentLinks, hasLinks, label, linkKind, type CurrentLinks } from "@/lib/admin/staff";
+import type { AcceptedRule, LinkableDetector, LinkableTerm } from "@/lib/admin/reads";
+import { MATCHES, SCOPES, currentLinks, hasLinks, label, linkKind, takesDetectors, type CurrentLinks } from "@/lib/admin/staff";
 import { relinkRule } from "../actions";
 
 // D-31 (T-211): a rule judges printed text only through accepted register terms, linked by the person who accepts it.
@@ -13,7 +13,7 @@ import { relinkRule } from "../actions";
 
 const field = "block w-full mt-[4px] border border-n400 rounded-control bg-paper py-[6px] px-[8px] text-[13px] text-ink";
 const caption = "block font-mono text-[9.5px] tracking-[0.12em] uppercase text-n600";
-const EMPTY: CurrentLinks = { detect: [], scope: null, termKey: null, alternatives: [], match: null };
+const EMPTY: CurrentLinks = { detect: [], detectors: [], scope: null, termKey: null, alternatives: [], match: null };
 
 function languages(t: LinkableTerm) {
   return t.entries.map((e) => e.language).join(", ");
@@ -37,9 +37,38 @@ function TermChoices({ name, legend, terms, chosen, hint }: { name: string; lege
   );
 }
 
+// D-46 (T-219): a mandatory_particular may also be detected by accepted structured detectors, linked by the person
+// on the same terms as term keys. Only accepted detectors are offered; a candidate is never linkable.
+function DetectorChoices({ detectors, chosen }: { detectors: LinkableDetector[]; chosen: string[] }) {
+  return (
+    <fieldset data-detector-links className="m-0 p-0 border-0">
+      <legend className={caption}>Detected by structured detectors (D-46)</legend>
+      <p className="mt-[4px] mb-0 text-[12px] text-n600">
+        Accepted detectors for a particular the act prints no wording for. Each needs an accepted detector in every language of the
+        markets it covers, or a language-neutral one. A miss is withheld (not_detected), never failed.
+      </p>
+      <div className="mt-[6px] max-h-[180px] overflow-y-auto border border-rule bg-paper py-[6px] px-[8px] flex flex-col gap-[4px]">
+        {detectors.map((d) => (
+          <label key={d.detectorKey} className="flex items-baseline gap-[6px] text-[13px]">
+            <input type="checkbox" name="link_detector" value={d.detectorKey} defaultChecked={chosen.includes(d.detectorKey)} />
+            <span className="font-mono text-[12px] break-all">{d.detectorKey}</span>
+            <span className="text-[12px] text-n600">· {label(d.kind)} · {d.languages.map((l) => l ?? "any language").join(", ")}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Whether the shape has anything to link: accepted terms, or for a mandatory_particular accepted detectors too. */
+export function canLink(shape: string | null, terms: LinkableTerm[], detectors: LinkableDetector[]) {
+  return terms.length > 0 || (takesDetectors(shape) && detectors.length > 0);
+}
+
 /** The link fields for one rule shape, named as linksFromForm reads them. */
-export function LinkFields({ shape, terms, current = EMPTY }: { shape: string | null; terms: LinkableTerm[]; current?: CurrentLinks }) {
+export function LinkFields({ shape, terms, detectors = [], current = EMPTY }: { shape: string | null; terms: LinkableTerm[]; detectors?: LinkableDetector[]; current?: CurrentLinks }) {
   const kind = linkKind(shape);
+  const withDetectors = takesDetectors(shape);
   return (
     <fieldset data-links={kind} className="m-0 p-0 border-0 flex flex-col gap-[10px]">
       <legend className={caption}>Term links (D-31)</legend>
@@ -47,21 +76,29 @@ export function LinkFields({ shape, terms, current = EMPTY }: { shape: string | 
         <p className="m-0 text-[13px] text-n700">Choose the shape first: the links depend on it.</p>
       ) : kind === "none" ? (
         <p className="m-0 text-[13px] text-n700">A {label(shape)} rule links no terms.</p>
-      ) : terms.length === 0 ? (
+      ) : !canLink(shape, terms, detectors) ? (
         <p className="m-0 text-[13px] text-n700">
           No term is accepted in the register yet, so there is nothing to link. Accept the terms in{" "}
-          <Link href="/admin/terms" className="underline">the term register</Link> first. A rule accepted without links is
-          withheld until it is re-linked.
+          <Link href="/admin/terms" className="underline">the term register</Link>
+          {withDetectors ? (
+            <>
+              {" "}or a detector in <Link href="/admin/detectors" className="underline">the detector queue</Link>
+            </>
+          ) : null}{" "}
+          first. A rule accepted without links is withheld until it is re-linked.
         </p>
       ) : kind === "detect" ? (
         <>
-          <TermChoices
-            name="link_detect"
-            legend="Detected by"
-            terms={terms}
-            chosen={current.detect}
-            hint="The register terms whose printed wording shows this on a panel. Each needs an accepted entry in every language of the markets it covers. None chosen: the rule is withheld until it is re-linked."
-          />
+          {terms.length > 0 ? (
+            <TermChoices
+              name="link_detect"
+              legend="Detected by"
+              terms={terms}
+              chosen={current.detect}
+              hint="The register terms whose printed wording shows this on a panel. Each needs an accepted entry in every language of the markets it covers. None chosen: the rule is withheld until it is re-linked."
+            />
+          ) : null}
+          {withDetectors && detectors.length > 0 ? <DetectorChoices detectors={detectors} chosen={current.detectors} /> : null}
           {shape === "mandatory_particular" ? (
             <label className="text-[13px]">
               <span className={caption}>Scope</span>
@@ -108,6 +145,7 @@ function linkSummary(rule: AcceptedRule): string {
   const c = currentLinks(rule.params);
   const parts: string[] = [];
   if (c.detect.length) parts.push(`detected by ${c.detect.join(", ")}`);
+  if (c.detectors.length) parts.push(`detectors ${c.detectors.join(", ")}`);
   if (c.scope) parts.push(`scope ${label(c.scope)}`);
   if (c.termKey) parts.push(`prescribed ${c.termKey}`);
   if (c.alternatives.length) parts.push(`also ${c.alternatives.join(", ")}`);
@@ -117,7 +155,7 @@ function linkSummary(rule: AcceptedRule): string {
 
 type Said = { rule: string; tone: "done" | "refused"; text: string } | null;
 
-function RuleLinksRow({ rule, terms, said, setSaid }: { rule: AcceptedRule; terms: LinkableTerm[]; said: Said; setSaid: (s: Said) => void }) {
+function RuleLinksRow({ rule, terms, detectors, said, setSaid }: { rule: AcceptedRule; terms: LinkableTerm[]; detectors: LinkableDetector[]; said: Said; setSaid: (s: Said) => void }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const kind = linkKind(rule.shape);
@@ -146,13 +184,13 @@ function RuleLinksRow({ rule, terms, said, setSaid }: { rule: AcceptedRule; term
         <details className="mt-[8px]">
           <summary className="cursor-pointer text-[13px] text-ink underline">Change the term links</summary>
           <form onSubmit={save} aria-label={`Term links for ${rule.ruleKey}`} className="mt-[8px] flex flex-col gap-[10px]">
-            <LinkFields shape={rule.shape} terms={terms} current={currentLinks(rule.params)} />
+            <LinkFields shape={rule.shape} terms={terms} detectors={detectors} current={currentLinks(rule.params)} />
             <label className="text-[13px]">
               <span className={caption}>Note (optional)</span>
               <input name="note" className={field} />
             </label>
             <div className="flex flex-wrap items-center gap-[8px]">
-              <Button type="submit" variant="primary" disabled={pending || terms.length === 0}>Save as v{rule.version + 1}</Button>
+              <Button type="submit" variant="primary" disabled={pending || !canLink(rule.shape, terms, detectors)}>Save as v{rule.version + 1}</Button>
               <span className="text-[12px] text-n600">A new editorial version. Its fixtures are written anew, and it is checked from the next release.</span>
             </div>
           </form>
@@ -164,7 +202,7 @@ function RuleLinksRow({ rule, terms, said, setSaid }: { rule: AcceptedRule; term
 }
 
 /** Accepted rules and their links, re-linked with app.relink_rule (D-31). */
-export function AcceptedRules({ rules, terms }: { rules: AcceptedRule[]; terms: LinkableTerm[] }) {
+export function AcceptedRules({ rules, terms, detectors }: { rules: AcceptedRule[]; terms: LinkableTerm[]; detectors: LinkableDetector[] }) {
   const [said, setSaid] = useState<Said>(null);
   return (
     <section aria-labelledby="accepted-rules">
@@ -180,7 +218,7 @@ export function AcceptedRules({ rules, terms }: { rules: AcceptedRule[]; terms: 
         <p className="mt-[8px] mb-0 text-[13px] text-n700">No rule is accepted yet.</p>
       ) : (
         <ul className="mt-[8px] mb-0 p-0 list-none flex flex-col gap-[12px]">
-          {rules.map((r) => <RuleLinksRow key={r.ruleKey} rule={r} terms={terms} said={said} setSaid={setSaid} />)}
+          {rules.map((r) => <RuleLinksRow key={r.ruleKey} rule={r} terms={terms} detectors={detectors} said={said} setSaid={setSaid} />)}
         </ul>
       )}
     </Blueprint>

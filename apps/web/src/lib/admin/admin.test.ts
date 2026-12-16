@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extraction, fixtureSummary, releaseBlockers, supersededBy, type CandidateLink, type DraftMember } from "./model";
-import { DEFAULT_MIN_CONFIDENCE, currentLinks, hasLinks, isStaff, judgementFromForm, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
+import { DEFAULT_MIN_CONFIDENCE, currentLinks, detectorBlocked, hasLinks, isStaff, judgementFromForm, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
 
 describe("/admin staff check (T-205)", () => {
   it("is staff only when app_metadata.nutrivo_staff is exactly true", () => {
@@ -109,15 +109,52 @@ describe("[T-211] term links per rule shape (D-31)", () => {
 
   it("reads a stored version's links back, ignoring the extraction's own params", () => {
     const params = { particular: "x", conditions: [], wordings: ["w"], alternatives: ["source text"], detect: { term_keys: ["a"] }, scope: "any_panel" };
-    expect(currentLinks(params)).toEqual({ detect: ["a"], scope: "any_panel", termKey: null, alternatives: [], match: null });
+    expect(currentLinks(params)).toEqual({ detect: ["a"], detectors: [], scope: "any_panel", termKey: null, alternatives: [], match: null });
     expect(hasLinks(params)).toBe(true);
     expect(hasLinks({ wordings: ["w"], alternatives: ["source text"] })).toBe(false);
-    expect(currentLinks(null)).toEqual({ detect: [], scope: null, termKey: null, alternatives: [], match: null });
+    expect(currentLinks(null)).toEqual({ detect: [], detectors: [], scope: null, termKey: null, alternatives: [], match: null });
   });
 
   it("shows P0048 as a refusal with the database's reason", () => {
     expect(refusal({ code: "P0048", message: "D-31: EU-FI mandatory_particulars is complete only when ..." }).kind).toBe("refused");
     expect(refusal({ code: "P0048", message: "x" }).message).toBe("Refused: a linked term lacks one of the node's languages (D-31): x");
+  });
+});
+
+// T-219 · D-46: structured detectors, decided in /admin/detectors and linked by the person in /admin/rules.
+describe("[T-219] detector links and decisions (D-46)", () => {
+  it("[K02.must.1] links detectors only on a mandatory_particular, and only those the person chose", () => {
+    expect(linksFromForm("mandatory_particular", form([["link_detector", "net_quantity"], ["link_detector", "net_quantity"]])))
+      .toEqual({ ok: true, links: { detect: { detector_keys: ["net_quantity"] } } });
+    expect(linksFromForm("mandatory_particular", form([["link_detect", "a"], ["link_detector", "d"], ["link_scope", "any_panel"]])))
+      .toEqual({ ok: true, links: { detect: { term_keys: ["a"], detector_keys: ["d"] }, scope: "any_panel" } });
+    // A threshold or character_height never links a detector (private.check_term_links refuses it too).
+    expect(linksFromForm("threshold", form([["link_detector", "d"]]))).toEqual({ ok: true, links: null });
+    expect(linksFromForm("threshold", form([["link_detect", "a"], ["link_detector", "d"]])))
+      .toEqual({ ok: true, links: { detect: { term_keys: ["a"] } } });
+    // Nothing chosen: no links, and the rule stays withheld.
+    expect(linksFromForm("mandatory_particular", form([]))).toEqual({ ok: true, links: null });
+  });
+
+  it("reads a stored version's detector links back", () => {
+    const c = currentLinks({ particular: "x", detect: { detector_keys: ["lot_code"] } });
+    expect(c.detectors).toEqual(["lot_code"]);
+    expect(c.detect).toEqual([]);
+    expect(hasLinks({ detect: { detector_keys: ["lot_code"] } })).toBe(true);
+  });
+
+  it("[K02.must.1] offers Accept only for a detector from a stored official text in its own language, once per key and language", () => {
+    const stored = (language: string | null) => ({ storedOfficial: true, language });
+    expect(detectorBlocked({ language: "sv", source: stored("sv"), acceptedAlready: false })).toBeNull();
+    expect(detectorBlocked({ language: null, source: stored("en"), acceptedAlready: false })).toBeNull();
+    expect(detectorBlocked({ language: "sv", source: stored("en"), acceptedAlready: false })).toContain("BE-11");
+    expect(detectorBlocked({ language: null, source: { storedOfficial: false, language: "en" }, acceptedAlready: false })).toContain("not a stored official text");
+    expect(detectorBlocked({ language: "sv", source: null, acceptedAlready: false })).toContain("not a stored official text");
+    expect(detectorBlocked({ language: "sv", source: stored("sv"), acceptedAlready: true })).toContain("already accepted");
+  });
+
+  it("shows P0054 as a refusal with the database's reason", () => {
+    expect(refusal({ code: "P0054", message: "x" })).toEqual({ kind: "refused", message: "Refused: a linked detector lacks one of the node's languages (D-46): x" });
   });
 });
 

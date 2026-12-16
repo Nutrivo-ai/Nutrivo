@@ -58,7 +58,7 @@ collapsed, one text object first (its pin), then the panel's lines joined by one
 
 | Kind | Params | Matches |
 |---|---|---|
-| quantity_with_unit | `units`: [strings] | A number (ASCII digits, optionally one `,` or `.` decimal part), an optional space, then one of the units exactly, as whole words |
+| quantity_with_unit | `units`: [strings] | A number (ASCII digits, optionally one `,` or `.` decimal part), an optional space, then one of the units exactly, as whole words; a panel matches only when exactly one such quantity is printed on it (counted over its lines joined), two or more are withheld `detector_ambiguous` |
 | identifier_pattern | `segments`: [`{"literal": s}` · `{"letters": [min, max]}` · `{"digits": [min, max]}` · `{"alnum": [min, max]}`], 1 ≤ min ≤ max ≤ 64 | The segments in order as one whole token |
 | presence_of_code | `prefixes`: [strings] | A prefix (case-folded, whole words), an optional `:` or `.`, then a token of letters, digits, `-` or `/` holding at least one digit |
 
@@ -68,6 +68,9 @@ only from the stored official text in that language (BE-11). Operator name and a
 **Outcomes.** A rule links detectors as `detect.detector_keys`, added by the accepting person (D-31 extended), with
 or without `detect.term_keys`. A linked term printed, or a linked detector matching, passes the rule; a detector's
 match is recorded as an `info` finding with provenance `deterministic_rule`, the rule key and the matched text object.
+A quantity detector needs exactly one quantity on the panel: a feeding guide or a pack claim prints quantities too,
+so two or more are withheld `detector_ambiguous`, never passed (founder answer on #418, 15 Dec 2026, relayed by the
+coordinator session; structural only, no wording or context is consulted).
 A miss of every detector that serves the panel is withheld `not_detected` (provenance `not_assessed`), never failed:
 a miss proves nothing. A rule whose linked keys serve the panel's language with no accepted detector or term is
 withheld `data_missing`, as are the four particulars until a detector is accepted (#422). A conditional particular
@@ -85,14 +88,15 @@ key. A scoped re-check (J05) always evaluates a rule that links detectors again.
 ## Applicability
 A small predicate language: `{"all": [...]}`, `{"any": [...]}`, `{"not": X}`, `{"eq": [field, value]}`,
 `{"in": [field, [values]]}`, `{"has": field}`. Fields: species, life_stage, product_class, intended_use,
-parnut_status, format, node_id, region, panel_language, contains_organic_substances, milk_replacer. **A missing field
+parnut_status, format, node_id, region, panel_language, contains_organic_substances, milk_replacer,
+milk_product_content_exceeding. **A missing field
 never evaluates to true or false: the rule is withheld with `data_missing`.**
 
-The last two are confirmed classification facts (T-220, docs/03), compared with `eq` or `in` against `true` or
+The last three are confirmed classification facts (T-220, T-225, docs/03), compared with `eq` or `in` against `true` or
 `false` only: any other value (`"true"`, `1`, null) is outside the language, refused by `private.valid_applicability`
 and withheld `evaluator_error` by the engine. `false` is an answer, as in "containing no organic substances"; only a
-null fact is unknown. `milk_product_content`
-is stored but is not a field yet: the language has no numeric comparison, which is asked on #429 (Q1). The same list
+null fact is unknown. `milk_product_content` (a percentage) is stored but is not a field: the language has no numeric
+comparison, and D-47 item 1 states the milk tier's case on the yes/no `milk_product_content_exceeding` instead (T-225). The same list
 is in `private.valid_applicability`, `engine/applicability.py` `FIELDS` and the fact loaders (`engine/store.py`
 `CLASSIFICATION_FIELDS`, `fixtures_draft.py`).
 
@@ -175,11 +179,13 @@ while the questions on #45 are open; each is the conservative option.
       state (organic substances, milk replacer, milk-product content) is not accepted until they can (decided on #419,
       1 Dec 2026). T-220 adds them as confirmed classification facts. `contains_organic_substances` and `milk_replacer`
       are predicate fields, so the two mineral cases can be stated. The milk tier's case names both milk replacer
-      feeds and compound feed "with a milk-product content exceeding" a level, and the second part cannot be stated
-      until #429 Q1 is decided, so that tier stays a candidate; a partial case would judge such a feed on another
-      tier's level. A fact set back to Not determined is unknown again. Only a person sets the facts: the model's
+      feeds and "other compound feed with a milk-product content exceeding" a level; T-225 (D-47 item 1) states the
+      second part as the yes/no fact `milk_product_content_exceeding`, which a person confirms, so the accepting
+      person can write the tier as `{"any": [{"eq": ["milk_replacer", true]}, {"eq":
+      ["milk_product_content_exceeding", true]}]}` and the other-feed tier can exclude it with both `false`. The level
+      stays source text and no percentage is compared. A fact set back to Not determined is unknown again. Only a person sets the facts: the model's
       suggestion leaves them unknown, so every tier that turns on one is withheld `data_missing` until a person
-      states it (worker/tests/test_classification_facts_t220.py). The Annex V / Catalogue proviso is held as source
+      states it (worker/tests/test_classification_facts_t220.py, test_classification_facts_t225.py). The Annex V / Catalogue proviso is held as source
       text only, also decided on #419.
       A residual tier ("other feed") is defined by excluding every other case, so it is accepted only once every
       other tier's case can be stated; it is never written as a partial exclusion, which would judge a product on

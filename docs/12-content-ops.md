@@ -307,6 +307,11 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   fail a correct label, because `mandatory_particular` fails a panel that prints none of its terms. These four rules
   stay withheld `data_missing` until a founder decides how they are detected (structured detectors, proposed on the
   T-214 issue; D-31 allows term entries only). `worker/tests/test_engine_t214.py` holds that.
+- **Four more particulars with no term (T-226, D-47 item 3).** The same stored text quotes no wording for Art. 17(1)(a)
+  and (b) (with Annex II point 4), Art. 19, Art. 17(2)(a) or Art. 14(1) in en, sv, da, fi or de
+  (content/candidates/research/t226-term-groups.md, which quotes each one). So EU.767.SPECIES_AND_USE,
+  PET_FOOD_CONTACT, EMPHASIS_PERCENTAGE and LANGUAGE have no group in `eu-core-terms.yaml`, and none may be added from
+  label convention. Each stays withheld `data_missing`, and its node × domain partial with a gap (D-47).
 
 ## Running the pipeline on staging
 Sessions hold only the dev identity, and staging's secrets are in the GitHub environment `staging` (docs/16), so the
@@ -340,11 +345,27 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
   A detector row exists only when both extraction keys agreed on its kind and params; the database refuses anything
   else, and every new row is a candidate. Detector params come only from stored official sources (D-46: units and
   number formats from Directive 80/181/EEC, identifier formats from the Reg. 183/2005 annex, a prefix only where a
-  stored official text in that language prints it), never from memory or label convention. **Not built yet:** the
-  K01/K02 detector extraction (prompts and `nutrivo content` command) waits on the params form and on those sources
-  being stored (#418, T-218); until then no detector exists and the four particulars stay withheld `data_missing`.
-  The person links accepted detectors on a mandatory_particular as `detect.detector_keys` when accepting or
-  re-linking it; the console is T-219.
+  stored official text in that language prints it), never from memory or label convention. The candidates come from
+  `nutrivo content detectors` (K01/K02 for detectors, `content/detectors.py`): for each target in
+  content/candidates/eu-core-detectors.yaml (pointers only: act, units, kind, key) × stored source, two independent
+  keys (`detector_extraction_primary.v1`, `detector_extraction_secondary.v1`) read the named units; a candidate is
+  written only when both return identical params, every unit, prefix or identifier literal is printed as whole words
+  in the units, and an excerpt locates a passage that itself prints every value. The excerpt stored is that passage
+  as the official text prints it, never the model's copy. Anything else is withheld with a reason and writes nothing:
+  a disagreement reaches a person only as a `withheld` line in the run's output, as for terms, and is re-run after the
+  targets or prompts are corrected. The two keys' article references are not compared; the stored one is shown
+  beside the excerpt. A language-neutral quantity detector takes unit symbols only, never unit names (a name is a
+  word of one language). An identifier's segment lengths are not printed as such: the accepting person checks them
+  against the excerpt. The
+  targets are net quantity units (Dir. 80/181/EEC Annex, once it is stored, #596) and the establishment identifying
+  number (Reg. 183/2005 Annex V Chapter II); batch or lot has no target until a stored official text prints the word
+  that introduces it. Until a person accepts a detector the four particulars stay withheld `data_missing`.
+  The person decides each candidate in /admin/detectors (T-219), which shows its key, kind, params, language, stored
+  source, article reference, verbatim excerpt and both keys' reads; Accept is offered only where `app.decide_detector`
+  would take it (a stored official text in the detector's language, no other accepted detector for the key and
+  language), and Hold writes nothing. The person then links accepted detectors on a mandatory_particular as
+  `detect.detector_keys` in /admin/rules, when accepting or re-linking it, beside its term links; a candidate or
+  rejected detector is never offered.
 - **Coverage** is edited on a draft (`app.create_ruleset_draft`, `app.set_draft_member`, `app.set_draft_coverage`,
   gaps with `app.open_coverage_gap`). Complete needs every member rule of that node and domain tested (P0010),
   every term they link accepted in each of the node's languages (P0048), and every detector they link accepted for
@@ -401,3 +422,26 @@ no target for (`content/candidates/research/nutrion-targets.md`); a person confi
 `eu-core-terms.yaml` (T-223), and from there it goes through K01/K02 and K03 like any other target. Nutrion statements, values, quotes,
 verification flags and counts are never content and never coverage. Its conflict and REPORT notes reach the accepting
 person only as a hint sheet after both keys have run (T-224), never in a prompt.
+
+**The hint sheet (T-224).** `content/candidates/research/nutrion-hints.json` is written by
+`nutrivo content nutrion-hints --nutrion <checkout of Retzlik/nutrion>` (worker/src/nutrivo_worker/content/hints.py) and
+by nothing else: no table, no migration, no row under `ref.*`, nothing under `content/accepted/`. A *shared target* is a
+target in `content/candidates/eu-core.yaml` that T-222's worklist ties to a Nutrion uid (its dropped rows, its "Also
+named by" columns, and a proposed row a target now names). Term groups are left out, since their review is
+/admin/terms. PARNUT and SUPPLEMENT copies (uids with a `-PARNUT-` or `-SUPPLEMENT-` part) are left out: D-45 keeps
+PARNUT-specific labelling rules out of 1.0, and the per-class copies only repeat the base uid's quote. Per uid, each
+tagged `hint: nutrion:<uid>`, the sheet holds Nutrion's quote (`source.cited_text`), the disagreeing field names with
+the encoder's and verifier's notes from its conflict file, and the REPORT notes that name the uid: a paragraph or list
+item whole, and a table row reduced to the uid and its locus. It never holds a statement, value, params, severity,
+tier, check type or verification flag. A REPORT block that carries Nutrion's severity, tier or check type, or Nutrion's
+own encoding, verification or adjudication narrative (its batch state, what it re-encodes, its recommendations to its
+owner), is left out whole, never edited. Each quote is re-checked
+against Nutrivo's stored English consolidated text of the target's act, in the `articles.normalise` form K01/K02 use:
+`verbatim` (with the unit it was found in), `drift` (not found, usually a first-published wording the consolidated text
+changed) or `not_checked` (no stored text, or no quote). The consolidated CELEX id and sha256 are recorded.
+
+To regenerate it, fetch the English texts into the local stack first (`nutrivo sources fetch --celex 32009R0767
+--celex 31976L0211 --lang en`). The command refuses a checkout at another Nutrion commit than the worklist's
+(regenerate T-222 first). /admin/rules bundles the file into the build and shows a target's hints, collapsed, only on a
+candidate both keys have read that can still be accepted (never a blocked or superseded one), and says the quotes are
+checked against the English text only; the K01/K02 code never imports it.

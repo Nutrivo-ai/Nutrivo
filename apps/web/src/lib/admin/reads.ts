@@ -206,6 +206,114 @@ export async function readLinkableTerms(db: Db): Promise<LinkableTerm[]> {
   return [...byKey.values()];
 }
 
+// ─── D-46 · structured detectors (T-218 rows, decided here by T-219) ───────────────────────────────
+/** One key's read of a detector, as K01 or K02 recorded it (worker content/detectors.py). */
+export type DetectorRead = {
+  kind: string | null;
+  params: Json | null;
+  articleRef: string | null;
+  excerpt: string | null;
+  verified: boolean;
+  promptVersion: string | null;
+};
+
+export type DetectorCandidate = {
+  id: string;
+  detectorKey: string;
+  kind: string;
+  params: Json;
+  /** Null: language-neutral. */
+  language: string | null;
+  articleRef: string;
+  excerpt: string;
+  createdAt: string;
+  source: SourceFacts | null;
+  first: DetectorRead | null;
+  second: DetectorRead | null;
+  /** Another detector of the same key and language is accepted already, so app.decide_detector refuses this one. */
+  acceptedAlready: boolean;
+};
+
+/** An accepted detector a mandatory_particular can link (detect.detector_keys), with the languages it serves. */
+export type LinkableDetector = { detectorKey: string; kind: string; languages: (string | null)[] };
+
+function detectorRead(v: Json | null): DetectorRead | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, Json | undefined>;
+  const str = (x: Json | undefined) => (typeof x === "string" && x !== "" ? x : null);
+  return {
+    kind: str(o.kind),
+    params: o.params ?? null,
+    articleRef: str(o.article_ref),
+    excerpt: str(o.excerpt),
+    verified: o.verified === true,
+    promptVersion: str(o.prompt_version),
+  };
+}
+
+type DetectorRow = {
+  id: string;
+  detector_key: string;
+  kind: string;
+  params: Json;
+  language: string | null;
+  article_ref: string;
+  excerpt: string;
+  extraction_a: Json;
+  extraction_b: Json;
+  created_at: string;
+  source: SourceRow | SourceRow[] | null;
+  decision: { decision: string } | { decision: string }[] | null;
+};
+
+const decisionOf = (r: Pick<DetectorRow, "decision">) => (Array.isArray(r.decision) ? r.decision[0] : r.decision)?.decision ?? null;
+
+/**
+ * Every detector, split into the candidates a person has still to decide and the accepted ones. A detector's status
+ * is its decision (private.detector_status): none is a candidate, 'accept' accepted, 'reject' rejected.
+ */
+export async function readDetectors(db: Db): Promise<{ candidates: DetectorCandidate[]; accepted: LinkableDetector[] }> {
+  const rows = must(
+    "detectors",
+    await db
+      .schema("ref")
+      .from("particular_detectors")
+      .select(
+        `id, detector_key, kind, params, language, article_ref, excerpt, extraction_a, extraction_b, created_at, source:sources(${SOURCE}), decision:particular_detector_decisions(decision)`,
+      )
+      .order("created_at")
+      .order("id")
+      .limit(2000),
+  ) as unknown as DetectorRow[];
+  const acceptedRows = rows.filter((r) => decisionOf(r) === "accept");
+  const taken = new Set(acceptedRows.map((r) => `${r.detector_key}|${r.language ?? ""}`));
+  const byKey = new Map<string, LinkableDetector>();
+  for (const r of acceptedRows) {
+    const d = byKey.get(r.detector_key) ?? { detectorKey: r.detector_key, kind: r.kind, languages: [] };
+    d.languages.push(r.language);
+    byKey.set(r.detector_key, d);
+  }
+  return {
+    candidates: rows
+      .filter((r) => decisionOf(r) === null)
+      .map((r) => ({
+        id: r.id,
+        detectorKey: r.detector_key,
+        kind: r.kind,
+        params: r.params,
+        language: r.language,
+        articleRef: r.article_ref,
+        excerpt: r.excerpt,
+        createdAt: r.created_at,
+        source: source(r.source),
+        first: detectorRead(r.extraction_a),
+        second: detectorRead(r.extraction_b),
+        acceptedAlready: taken.has(`${r.detector_key}|${r.language ?? ""}`),
+      })),
+    accepted: [...byKey.values()].sort((a, b) => a.detectorKey.localeCompare(b.detectorKey)),
+  };
+}
+
 /** A rule's latest accepted version, which a re-link supersedes. */
 export type AcceptedRule = { ruleKey: string; version: number; title: string; shape: string; nodeId: string; params: Json };
 
