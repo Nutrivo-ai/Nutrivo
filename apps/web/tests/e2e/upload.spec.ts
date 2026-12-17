@@ -11,7 +11,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { parse } from "yaml";
 import { REPO_ROOT } from "../visual/screens";
 import { expectLikeBaseline } from "./support/baseline";
-import { sql } from "./support/sql";
+import { isLocalDatabase, sql } from "./support/sql";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
 import { FALLBACK_POLL_MS, QUIET_RECHECK_MS, SETTLE_READS_MS } from "../../src/lib/jobs/watch";
 import { COPY_DECK_HEADLINE } from "../../src/lib/artwork/describe";
@@ -428,6 +428,12 @@ test.describe("upload and extract", () => {
   });
 
   test("[T-309] S-NV2-025 matches its design baseline at 1600 px where T-303, T-306 and T-309 have the data (waived parts on #41)", async ({ page, context, baseURL }) => {
+    // #625: the confirmed copy deck is seeded as postgres through sql(), which runs only on the local stack's database
+    // (a deck and its confirmation are never the service role's to write, T-308). Against staging it is skipped, not failed.
+    test.skip(
+      !!process.env.DATABASE_URL && !isLocalDatabase(process.env.DATABASE_URL),
+      "seeds the confirmed copy deck as postgres, which only the local stack allows (#625)",
+    );
     const productId = await product(ws, "Salmon & Rice Adult Dry 12 kg");
     const artworkId = await seedDesignRun(ws, productId);
     // T-307: a market the file has no language for, as the design's Hungarian row. It has no check of its own. The seed
