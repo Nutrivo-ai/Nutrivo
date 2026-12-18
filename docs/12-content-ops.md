@@ -390,8 +390,14 @@ called under the person's own session, so the database names them as the decider
 - **`/admin/terms`** (S-NV2-029): the candidate terms, one at a time, with their stored source, its language and the
   English row of the same term key marked *reference only*. Accept and Reject call `app.decide_term`. An entry whose
   source is not the stored official text in its own language says why and cannot be accepted (BE-11). Hold for review
-  writes nothing and moves to the next entry (#35).
+  writes nothing and moves to the next entry (#35). Each entry, in the list and on its card, says what it designates,
+  spelled from its stored term key ("Designates: Complete milk replacer feed (complete_milk_replacer_feed)"), and an
+  entry whose string another candidate of the same language also prints names that other key, so the two Finnish
+  `juottorehu` entries are told apart (T-233). Nothing is translated: the key is what the register stores.
 - **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above. Accepting asks
+  The queue shows 25 cards a page, with Previous and Next, and filters by rule key (contains), status (pending, needs
+  review, superseded) and agreement (keys agree, disagree, second key pending); a `#c-<id>` link opens the page holding
+  that card, clearing filters that hide it (T-233). Accepting asks
   for the extraction checked against the text plus what the extraction does not hold; applicability has no default.
   The term links (D-31, T-211) follow the rule's shape and are chosen from the accepted register, each term showing
   the languages it has an accepted entry in. They are optional, and a rule without them is withheld. A
@@ -404,11 +410,16 @@ called under the person's own session, so the database names them as the decider
   market, facts) and expected outcome, and which outcomes are already confirmed. Confirm and Reject call
   `app.decide_rule_fixture` (#360). A refusal shows the database's reason, and an empty list says that nothing is
   waiting.
-- **`/admin/coverage`**: start a draft, put accepted versions in it, open gaps, and set each node × domain. Complete is
+- **`/admin/coverage`**: start a draft (its ID defaults to the current UTC month and the first free letter,
+  `2026.12-a`), put accepted versions in it, open gaps (the example gap ID follows the chosen node and domain, as the
+  seed names gaps: `GAP-EU-AT-TYPE_GEOMETRY`; the chosen reason code is said in one line), and set each node × domain. Complete is
   refused (P0010) until every member rule for it is accepted and tested. The release panel lists what blocks the
   release (missing confirmed fixtures, no fixture run, a run that failed or judged too few) and shows the database's
   refusal as it is. It counts confirmed fixtures only. A draft's run is recorded by `nutrivo fixtures run --draft <id>` (T-210, docs/05 §The runner); on staging, by the `content-staging` workflow with `steps: fixtures-run`.
 - **`/admin/glossary`**: the latest release's glossary, read only.
+- **Internal codes** (K01–K05, BE-xx, D-xx and the withheld reason codes such as `data_missing`) carry a one-line
+  tooltip on hover and keyboard focus wherever the console prints them, worded from where each is defined
+  (`apps/web/src/lib/admin/codes.ts`, T-233).
 
 ## Candidate targets
 `content/candidates/eu-core.yaml` lists the first targets. **Every citation there is a candidate written from

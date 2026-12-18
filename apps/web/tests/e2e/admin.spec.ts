@@ -142,6 +142,20 @@ async function detectorDecision(id: string) {
   return data;
 }
 
+/**
+ * T-233: the rule queue shows 25 cards a page, so a test opens it filtered to its own rule key (contains). Filled until
+ * the count line says the filter took, as the page may still be hydrating when it is first typed into.
+ */
+async function openRules(page: Page, key: string) {
+  await page.goto("/admin/rules");
+  await expect(page.getByRole("heading", { level: 1, name: "Rule review queue" })).toBeVisible();
+  const filter = page.getByLabel("Rule key contains", { exact: true });
+  await expect(async () => {
+    await filter.fill(key);
+    await expect(page.locator('[data-said="queue-count"]')).toContainText("matching", { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 async function termRow(id: string) {
   const { data, error } = await admin().schema("ref").from("term_entries").select("status").eq("id", id).single();
   if (error) throw error;
@@ -325,13 +339,157 @@ test.describe("@local-only /admin content console", () => {
     expect(errors).toEqual([]);
   });
 
+  test("[K03.main] T-233: two entries printing one wording are told apart by what each designates", async ({ page, context, baseURL }) => {
+    // Synthetic: two keys whose Polish entries print the same string, as the Finnish 767/2009 prints 'juottorehu' for
+    // both milk replacer designations (docs/12). Neither is law.
+    const SAME = `TEST jednakowy ${run}`;
+    const complete = await term(`test_t233_${run}_complete_thing`, "pl", SAME, plSource);
+    const complementary = await term(`test_t233_${run}_complementary_thing`, "pl", SAME, plSource);
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    await page.goto(`/admin/terms?entry=${complete}`);
+    // Each list item says what it designates, so the two identical strings differ in the list too.
+    await expect(page.locator(`[data-term-id="${complete}"] [data-designates]`)).toHaveText(`Test t233 ${run} complete thing`);
+    await expect(page.locator(`[data-term-id="${complementary}"] [data-designates]`)).toHaveText(`Test t233 ${run} complementary thing`);
+    const detail = page.locator(`[data-term-detail="${complete}"]`);
+    await expect(detail.locator("[data-designates]")).toHaveText(`Designates: Test t233 ${run} complete thing (test_t233_${run}_complete_thing)`);
+    await expect(detail.locator("[data-same-wording]")).toContainText(`The Polish text prints the same wording for test_t233_${run}_complementary_thing`);
+    await axe(page);
+
+    // Choosing the other entry shows its own designation and names the first.
+    await page.locator(`button[data-term-id="${complementary}"]`).click();
+    const other = page.locator(`[data-term-detail="${complementary}"]`);
+    await expect(other.locator("[data-designates]")).toContainText(`Test t233 ${run} complementary thing`);
+    await expect(other.locator("[data-same-wording]")).toContainText(`test_t233_${run}_complete_thing`);
+    expect(errors).toEqual([]);
+  });
+
+  test("[T-233] internal codes carry a one-line tooltip on hover and keyboard focus", async ({ page, context, baseURL }) => {
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    const tip = (code: string) => page.locator(`main abbr[data-code="${code}"]`).first();
+    const shown = (code: string) => tip(code).evaluate((el) => {
+      const after = getComputedStyle(el, "::after");
+      return after.display === "none" ? null : after.content.replace(/^"|"$/g, "");
+    });
+    await page.goto(`/admin/terms?entry=${derived}`);
+    await expect(tip("BE-11")).toHaveAttribute("aria-description", /^BE-11 · /);
+    expect(await shown("BE-11")).toBeNull();
+    // Keyboard focus shows it (focused again until hydration has finished moving focus about).
+    await expect
+      .poll(async () => {
+        await tip("BE-11").focus();
+        return shown("BE-11");
+      })
+      .toMatch(/^BE-11 · A term is never derived from an English row or translated/);
+    await page.goto("/admin/rules");
+    await expect(page.getByRole("heading", { level: 1, name: "Rule review queue" })).toBeVisible();
+    await expect
+      .poll(async () => {
+        await tip("K01").hover();
+        return shown("K01");
+      })
+      .toMatch(/^K01 · Extract rule candidates/);
+    for (const code of ["K02", "BE-09", "D-31"]) await expect(tip(code)).toHaveAttribute("data-tip", new RegExp(`^${code} · `));
+    await axe(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("[T-233] the rule queue shows 25 cards a page and filters by rule key, status and agreement", async ({ page, context, baseURL }) => {
+    test.setTimeout(120_000);
+    // 30 synthetic candidates of one key prefix: 24 agreed and needing review, 2 disagreeing, 4 pending the second key.
+    const PREFIX = `TEST.T233.${RUN}`;
+    const value: Json = { verified: true, extraction: { found: true, article_ref: "TEST Art. 4(1)", excerpt: `TEST synthetic excerpt four ${run}`, params: { value: 4 } } };
+    const rows = Array.from({ length: 30 }, (_, i) => ({
+      source_id: plSource, article: "TEST Art. 4", proposed_rule_key: `${PREFIX}.${String(i).padStart(2, "0")}`, first_value: value,
+      second_value: i >= 26 ? null : value, agree: i >= 26 ? null : i >= 24 ? false : true, decision: i >= 26 ? "pending" : "needs_review",
+      created_at: new Date(Date.now() - (30 - i) * 1_000).toISOString(),
+    }));
+    const inserted = await admin().schema("ref").from("rule_candidates").insert(rows).select("id, proposed_rule_key").order("proposed_rule_key");
+    if (inserted.error) throw inserted.error;
+    const ids = inserted.data.map((r) => r.id);
+
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    await openRules(page, PREFIX);
+    const cards = page.locator("[data-candidate]");
+    const count = page.locator('[data-said="queue-count"]');
+    await expect(count).toHaveText(new RegExp(`^Showing 1–25 of 30 matching \\(\\d+ in the queue\\)\\.$`));
+    await expect(cards).toHaveCount(25);
+    // Never every card at once: the page holds one page of them, whatever the queue's size.
+    expect(await page.evaluate(() => document.querySelectorAll("[data-candidate]").length)).toBeLessThanOrEqual(25);
+    const pages = page.getByRole("navigation", { name: "Rule queue pages" });
+    await expect(pages).toContainText("Page 1 of 2");
+    await expect(pages.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await pages.getByRole("button", { name: "Next page" }).click();
+    await expect(pages).toContainText("Page 2 of 2");
+    await expect(cards).toHaveCount(5);
+    await expect(count).toContainText("Showing 26–30 of 30 matching");
+    await expect(pages.getByRole("button", { name: "Next page" })).toBeDisabled();
+    await axe(page);
+
+    // Status and agreement narrow it further, and the pager leaves when one page is enough.
+    await page.getByRole("combobox", { name: /^Status/ }).selectOption("pending");
+    await expect(cards).toHaveCount(4);
+    await expect(pages).toHaveCount(0);
+    for (const id of ids.slice(26)) await expect(page.locator(`[data-candidate="${id}"]`)).toBeVisible();
+    await page.getByRole("combobox", { name: /^Status/ }).selectOption("all");
+    await page.getByRole("combobox", { name: /^Agreement/ }).selectOption("disagree");
+    await expect(cards).toHaveCount(2);
+    for (const card of await cards.all()) await expect(card).toContainText("keys disagree, to a person");
+    await page.getByRole("combobox", { name: /^Agreement/ }).selectOption("agree");
+    await expect(count).toContainText("Showing 1–24 of 24 matching");
+
+    // Nothing matches: said plainly, with the way back.
+    await page.getByLabel("Rule key contains", { exact: true }).fill(`${PREFIX}.NONE`);
+    await expect(count).toContainText("No candidate matches these filters");
+    await page.getByRole("button", { name: "Clear the filters" }).click();
+    await expect(page.getByLabel("Rule key contains", { exact: true })).toHaveValue("");
+    await expect(count).toContainText(/^Showing 1–\d+ of \d+ candidates\.$/);
+    expect(await cards.count()).toBeLessThanOrEqual(25);
+
+    // A #c-<id> link opens the page that holds its card.
+    await page.goto(`/admin/rules#c-${ids[29]}`);
+    await expect(page.locator(`[data-candidate="${ids[29]}"]`)).toBeVisible();
+    expect(await cards.count()).toBeLessThanOrEqual(25);
+    expect(errors).toEqual([]);
+  });
+
+  test("[T-233] Coverage and release: the draft ID defaults to this month, and the gap example follows the node", async ({ page, context, baseURL }) => {
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    await page.goto("/admin/coverage");
+    await expect(page.getByRole("heading", { level: 1, name: "Coverage and release" })).toBeVisible();
+    const now = new Date();
+    const month = `${now.getUTCFullYear()}.${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+    const id = page.getByRole("form", { name: "Start a draft" }).getByLabel("New draft id");
+    await expect(id).toHaveValue(new RegExp(`^${month.replace(".", "\\.")}-[a-z0-9]+$`));
+    // The value offered is not a draft that exists already.
+    const taken = await admin().schema("ref").from("ruleset_drafts").select("id").eq("id", await id.inputValue());
+    expect(taken.data).toEqual([]);
+
+    const gap = page.getByRole("form", { name: "Open a gap" });
+    await gap.getByLabel("Node").selectOption("EU-AT");
+    await gap.getByLabel("Domain").selectOption("type_geometry");
+    await expect(gap.getByLabel("Gap id")).toHaveAttribute("placeholder", "GAP-EU-AT-TYPE_GEOMETRY");
+    await expect(gap).toContainText("For example GAP-EU-AT-TYPE_GEOMETRY");
+    await gap.getByLabel("Node").selectOption("EU-SE");
+    await gap.getByLabel("Domain").selectOption("mandatory_particulars");
+    await expect(gap.getByLabel("Gap id")).toHaveAttribute("placeholder", "GAP-EU-SE-MANDATORY_PARTICULARS");
+    // The chosen reason code is said in one line.
+    await gap.getByLabel("Reason").selectOption("data_missing");
+    await expect(gap.locator("[data-reason-line]")).toHaveText(/^data_missing · Withheld: /);
+    await axe(page);
+    expect(errors).toEqual([]);
+  });
+
   test("[K04.main] Coverage management: the main path works end to end", async ({ page, context, baseURL }) => {
     test.setTimeout(120_000);
     await signIn(context, staff, baseURL!);
     const errors = watch(page);
 
     // A rule version is accepted by the person, from the stored extraction (K01/K02 → J02).
-    await page.goto("/admin/rules");
+    await openRules(page, RULE);
     const card = page.locator(`[data-candidate="${candidate}"]`);
     await card.getByLabel("First key").check();
     await card.getByLabel("Title").fill(`TEST T-205 rule ${run}`);
@@ -503,7 +661,7 @@ test.describe("@local-only /admin content console", () => {
 
     await signIn(context, staff, baseURL!);
     const errors = watch(page);
-    await page.goto("/admin/rules");
+    await openRules(page, LINKED);
     const card = page.locator(`[data-candidate="${inserted.data.id}"]`);
     await card.getByLabel("First key").check();
     await card.getByLabel("Title").fill(`TEST T-211 rule ${run}`);
@@ -595,7 +753,7 @@ test.describe("@local-only /admin content console", () => {
 
     await signIn(context, staff, baseURL!);
     const errors = watch(page);
-    await page.goto("/admin/rules");
+    await openRules(page, KEY);
     const stale = page.locator(`[data-candidate="${old.data.id}"]`);
     await expect(stale).toContainText("Superseded");
     await expect(stale.locator("[data-blocked]")).toHaveAttribute("data-superseded-by", newer.data.id);
@@ -653,7 +811,7 @@ test.describe("@local-only /admin content console", () => {
 
     await signIn(context, staff, baseURL!);
     const errors = watch(page);
-    await page.goto("/admin/rules");
+    await openRules(page, KEY);
     const card = page.locator(`[data-candidate="${cand.data.id}"]`);
     await expect(card.locator("[data-judgement]")).toHaveCount(0);
     await card.getByLabel("First key").check();
@@ -728,7 +886,7 @@ test.describe("@local-only /admin content console", () => {
       source_id: plSource, article: "TEST Art. 9", proposed_rule_key: LINKED, first_value: value, second_value: value, agree: true, decision: "needs_review",
     }).select("id").single();
     if (inserted.error) throw inserted.error;
-    await page.goto("/admin/rules");
+    await openRules(page, LINKED);
     const card = page.locator(`[data-candidate="${inserted.data.id}"]`);
     await card.getByLabel("First key").check();
     await card.getByLabel("Title").fill(`TEST T-219 rule ${run}`);

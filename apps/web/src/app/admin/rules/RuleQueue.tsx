@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { Blueprint, Button, EmptyState, cx } from "@/components/kit";
 import type { AcceptedRule, Extraction, FixtureReview, Jurisdiction, LinkableDetector, LinkableTerm, RuleCandidate } from "@/lib/admin/reads";
 import { languageName } from "@/lib/admin/language";
+import { NO_FILTER, pageOfCandidate, queuePage, type QueueAgreement, type QueueFilter, type QueueStatus } from "@/lib/admin/model";
 import { DOMAINS, EFFECT_TYPES, SHAPES, label } from "@/lib/admin/staff";
 import { acceptCandidate, rejectCandidate } from "../actions";
 import { ClaimJudgementFields } from "./ClaimJudgement";
@@ -12,6 +13,7 @@ import type { TargetHints } from "@/lib/admin/hints";
 import { ProposedFixtures } from "./ProposedFixtures";
 import { ReviewerHints } from "./ReviewerHints";
 import { AcceptedRules, LinkFields } from "./TermLinks";
+import { WithCodes } from "@/components/admin/CodeTip";
 
 // docs/12 "Accepting a rule: the checklist", as the person works through it.
 const CHECKLIST = [
@@ -31,7 +33,7 @@ const caption = "block font-mono text-[9.5px] tracking-[0.12em] uppercase text-n
 function ExtractionColumn({ name, x, lang }: { name: string; x: Extraction | null; lang: string | null }) {
   return (
     <div className="border-t border-rule pt-[10px]">
-      <p className={caption}>{name}</p>
+      <p className={caption}><WithCodes text={name} /></p>
       {!x ? (
         <p className="mt-[6px] mb-0 text-[13px] text-n700">Not run yet.</p>
       ) : (
@@ -65,6 +67,11 @@ function blockedReason(c: RuleCandidate): string | null {
 }
 
 type Outcome = { tone: "done" | "refused"; text: string; candidate: string } | null;
+
+function onHashChange(changed: () => void) {
+  window.addEventListener("hashchange", changed);
+  return () => window.removeEventListener("hashchange", changed);
+}
 
 function Candidate({ c, nodes, terms, detectors, queued, outcome, setOutcome, hints }: { c: RuleCandidate; nodes: Jurisdiction[]; terms: LinkableTerm[]; detectors: LinkableDetector[]; queued: Set<string>; outcome: Outcome; setOutcome: (o: Outcome) => void; hints?: TargetHints }) {
   const router = useRouter();
@@ -194,7 +201,7 @@ function Candidate({ c, nodes, terms, detectors, queued, outcome, setOutcome, hi
               </div>
             ) : null}
             <label className="text-[13px]">
-              <span className={caption}>Effect of the change (BE-09)</span>
+              <span className={caption}><WithCodes text="Effect of the change (BE-09)" /></span>
               <select name="effect_type" required defaultValue="" className={field}>
                 <option value="" disabled>Choose</option>
                 {EFFECT_TYPES.map((e) => <option key={e} value={e}>{label(e)}</option>)}
@@ -217,7 +224,7 @@ function Candidate({ c, nodes, terms, detectors, queued, outcome, setOutcome, hi
         )}
         <div className="mt-[10px] flex flex-wrap items-center gap-[8px]">
           <Button variant="secondary" disabled={pending} onClick={reject}>Reject</Button>
-          {outcome?.candidate === c.id && outcome.tone === "refused" ? <p className="m-0 text-[13px] text-blocked">{outcome.text}</p> : null}
+          {outcome?.candidate === c.id && outcome.tone === "refused" ? <p className="m-0 text-[13px] text-blocked"><WithCodes text={outcome.text} /></p> : null}
         </div>
       </div>
     </Blueprint>
@@ -228,21 +235,105 @@ export function RuleQueue({ candidates, nodes, terms, detectors, rules, fixtures
   // Page-level, so the outcome stays on screen after a decided candidate leaves the queue.
   const [outcome, setOutcome] = useState<Outcome>(null);
   const queued = new Set(candidates.map((c) => c.id));
+  // T-233: 25 cards a page, filtered by rule key, status and agreement (staging QA 17 Dec 2026: all ~100 at once).
+  const [filter, setFilter] = useState<QueueFilter>(NO_FILTER);
+  const [page, setPage] = useState(1);
+  const top = useRef<HTMLDivElement>(null);
+  const shown = queuePage(candidates, filter, page);
+  const filtered = filter.key.trim() !== "" || filter.status !== "all" || filter.agreement !== "all";
+
+  function refine(change: Partial<QueueFilter>) {
+    setFilter((f) => ({ ...f, ...change }));
+    setPage(1);
+  }
+  function turn(to: number) {
+    setPage(to);
+    top.current?.scrollIntoView({ block: "start" });
+  }
+
+  // A #c-<id> link (the term queue's list, "Go to the newer candidate") opens the page that holds the card, clearing
+  // the filters when they hide it. The hash is read as an external store and applied once per change, during render.
+  const hash = useSyncExternalStore(onHashChange, () => window.location.hash, () => "");
+  const [applied, setApplied] = useState("");
+  if (hash !== applied) {
+    setApplied(hash);
+    const id = /^#c-(.+)$/.exec(hash)?.[1];
+    if (id && candidates.some((c) => c.id === id)) {
+      let at = pageOfCandidate(candidates, filter, id);
+      if (at === null) {
+        setFilter(NO_FILTER);
+        at = pageOfCandidate(candidates, NO_FILTER, id);
+      }
+      setPage(at ?? 1);
+    }
+  }
+  useEffect(() => {
+    const id = /^#c-(.+)$/.exec(applied)?.[1];
+    if (id) document.getElementById(`c-${id}`)?.scrollIntoView({ block: "start" });
+  }, [applied]);
+
   return (
     <main id="main" className="flex-1 min-w-0 pt-[24px] px-[16px] md:px-[26px] pb-[48px]">
       <p role="status" data-said="rules" data-tone={outcome?.tone ?? ""} className={cx("mt-0 mb-[12px] text-[13px] min-h-[20px]", outcome?.tone === "refused" ? "text-blocked" : "text-n700")}>
-        {outcome?.text ?? ""}
+        <WithCodes text={outcome?.text ?? ""} />
       </p>
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-[22px] items-start">
-        <div className="flex flex-col gap-[18px] min-w-0">
+        <div ref={top} className="flex flex-col gap-[18px] min-w-0 scroll-mt-[16px]">
+          {candidates.length > 0 ? (
+            <div data-region="queue-filters" role="search" aria-label="Filter the rule queue" className="border border-rule bg-panel py-[12px] px-[14px] grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_180px_200px] gap-[12px] items-end">
+              <label className="text-[13px]">
+                <span className={caption}>Rule key contains</span>
+                <input type="search" value={filter.key} onChange={(e) => refine({ key: e.target.value })} placeholder="EU.767" className={field} />
+              </label>
+              <label className="text-[13px]">
+                <span className={caption}>Status</span>
+                <select value={filter.status} onChange={(e) => refine({ status: e.target.value as QueueStatus })} className={field}>
+                  <option value="all">Any status</option>
+                  <option value="pending">Pending</option>
+                  <option value="needs_review">Needs review</option>
+                  <option value="superseded">Superseded</option>
+                </select>
+              </label>
+              <label className="text-[13px]">
+                <span className={caption}>Agreement</span>
+                <select value={filter.agreement} onChange={(e) => refine({ agreement: e.target.value as QueueAgreement })} className={field}>
+                  <option value="all">Any agreement</option>
+                  <option value="agree">Keys agree</option>
+                  <option value="disagree">Keys disagree</option>
+                  <option value="second_pending">Second key pending</option>
+                </select>
+              </label>
+              <p data-said="queue-count" aria-live="polite" className="m-0 md:col-span-3 text-[12.5px] text-n700">
+                {shown.total === 0
+                  ? `No candidate matches these filters (${candidates.length} in the queue).`
+                  : `Showing ${shown.from}–${shown.to} of ${shown.total}${filtered ? ` matching (${candidates.length} in the queue)` : " candidates"}.`}
+              </p>
+            </div>
+          ) : null}
           {candidates.length === 0 ? (
             <EmptyState
               where="QUEUE · RULES"
               title="No rule candidate is waiting"
-              body="Candidates appear here after the K01 and K02 extractions have read a stored official text. Nothing becomes a rule without a person's acceptance."
+              body={<WithCodes text="Candidates appear here after the K01 and K02 extractions have read a stored official text. Nothing becomes a rule without a person's acceptance." />}
             />
           ) : (
-            candidates.map((c) => <Candidate key={c.id} c={c} nodes={nodes} terms={terms} detectors={detectors} queued={queued} outcome={outcome} setOutcome={setOutcome} hints={hints[c.id]} />)
+            <>
+              {shown.total === 0 ? (
+                <div className="flex flex-wrap items-center gap-[10px] text-[13px] text-n700">
+                  <p className="m-0">Nothing on this page: the filters hide every candidate.</p>
+                  <Button variant="secondary" onClick={() => refine(NO_FILTER)}>Clear the filters</Button>
+                </div>
+              ) : (
+                shown.items.map((c) => <Candidate key={c.id} c={c} nodes={nodes} terms={terms} detectors={detectors} queued={queued} outcome={outcome} setOutcome={setOutcome} hints={hints[c.id]} />)
+              )}
+              {shown.pages > 1 ? (
+                <nav aria-label="Rule queue pages" data-region="queue-pages" className="flex flex-wrap items-center gap-[10px]">
+                  <Button variant="secondary" disabled={shown.page <= 1} onClick={() => turn(shown.page - 1)}>Previous page</Button>
+                  <span className="font-mono text-[11px] text-n700">Page {shown.page} of {shown.pages}</span>
+                  <Button variant="secondary" disabled={shown.page >= shown.pages} onClick={() => turn(shown.page + 1)}>Next page</Button>
+                </nav>
+              ) : null}
+            </>
           )}
           <AcceptedRules rules={rules} terms={terms} detectors={detectors} />
           <ProposedFixtures reviews={fixtures} />
@@ -250,7 +341,7 @@ export function RuleQueue({ candidates, nodes, terms, detectors, rules, fixtures
         <aside className="border border-rule bg-panel py-[14px] px-[16px]">
           <p className="m-0 font-mono text-[10px] tracking-[0.12em] uppercase text-n600">Accepting a rule: the checklist</p>
           <ul className="mt-[6px] mb-0 pl-[16px] text-[12.5px] leading-[1.5] text-n700">
-            {CHECKLIST.map((item) => <li key={item} className="mt-[6px]">{item}</li>)}
+            {CHECKLIST.map((item) => <li key={item} className="mt-[6px]"><WithCodes text={item} /></li>)}
           </ul>
         </aside>
       </div>
