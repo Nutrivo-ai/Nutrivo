@@ -1,4 +1,5 @@
 import { QUOTE_STATUS, type TargetHints } from "@/lib/admin/hints";
+import { WithCodes } from "@/components/admin/CodeTip";
 
 const caption = "block font-mono text-[9.5px] tracking-[0.12em] uppercase text-n600";
 
@@ -12,7 +13,7 @@ export function ReviewerHints({ hints }: { hints: TargetHints | null | undefined
     <details data-hints="nutrion" className="mt-[14px] border-t border-rule pt-[10px]">
       <summary className="cursor-pointer text-[12.5px] text-ink underline">Reviewer hints (Nutrion, non-authoritative)</summary>
       <p className="mt-[6px] mb-0 text-[12.5px] text-n700">
-        Research input only (D-45): not a source, not content and never a verdict input. Accept only from an extraction
+        Research input only (<WithCodes text="D-45" />): not a source, not content and never a verdict input. Accept only from an extraction
         above, checked against the stored text. Quotes are checked against the English text only
         {at ? ` (${at.celex ?? "stored text"}, sha256 ${at.sha256?.slice(0, 12) ?? "unknown"}…)` : ", and none is stored yet"}, whatever the
         language of this candidate.
