@@ -7,7 +7,9 @@ import { Blueprint, EmptyState, cx } from "@/components/kit";
 import type { RuleCandidate, TermCandidate } from "@/lib/admin/reads";
 import { languageName } from "@/lib/admin/language";
 import { label } from "@/lib/admin/staff";
+import { designation, sameWording } from "@/lib/admin/model";
 import { decideTerm } from "../actions";
+import { WithCodes } from "@/components/admin/CodeTip";
 
 // The design's routing note, word for word (Nutrivo 2.0, `termRouting`).
 const ROUTING = [
@@ -49,6 +51,8 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
   const [pending, start] = useTransition();
   const index = Math.max(0, terms.findIndex((t) => t.id === selectedId));
   const selected = terms[index] ?? null;
+  // T-233: entries printing the same string in one language (two Finnish 'juottorehu' keys) are told apart by key.
+  const twins = sameWording(terms);
 
   const next = () => terms[(index + 1) % terms.length]?.id ?? null;
 
@@ -108,6 +112,7 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
                         <span className={cx("flex-1 text-[13px] leading-[1.55]", on ? "font-semibold" : "font-normal")}>{t.term}</span>
                         <span className={cx("font-mono text-[9.5px]", on ? "text-n700" : "text-n600")}>{t.language.toUpperCase()}</span>
                       </span>
+                      <span data-designates={t.termKey} className={cx("block mt-[2px] text-[12px] leading-[1.4]", on ? "text-n800" : "text-n700")}>{designation(t.termKey)}</span>
                       <span className={cx("block mt-[3px] font-mono text-[9.5px] tracking-[0.06em] uppercase", on ? "text-n700" : "text-n600")}>{label(t.kind)}</span>
                     </Item>
                   </li>
@@ -142,6 +147,22 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
                   <h2 lang={selected.language} className="mt-[10px] mb-0 font-head text-[30px] font-semibold leading-[1.1] tracking-[-0.03em]">
                     {selected.term}
                   </h2>
+                  <p data-designates={selected.termKey} className="mt-[6px] mb-0 text-[14px] leading-[1.45] text-n800">
+                    Designates: <span className="font-semibold">{designation(selected.termKey)}</span>{" "}
+                    <span className="font-mono text-[11px] text-n600">({selected.termKey})</span>
+                  </p>
+                  {twins.get(selected.id) ? (
+                    <p data-same-wording className="mt-[6px] mb-0 text-[12.5px] leading-[1.5] text-n700 max-w-[70ch]">
+                      The {languageName(selected.language)} text prints the same wording for{" "}
+                      {twins.get(selected.id)!.map((k, i) => (
+                        <span key={k}>
+                          {i ? ", " : ""}
+                          <span className="font-mono text-[11.5px]">{k}</span> ({designation(k).toLowerCase()})
+                        </span>
+                      ))}
+                      . The term key is what tells them apart: check this entry against what its key designates.
+                    </p>
+                  ) : null}
                   {fromOwnText(selected) ? (
                     <p className="mt-[8px] mb-0 text-[13px] leading-[1.55] text-n700 max-w-[70ch]">
                       Extracted from the {languageName(selected.language)} text of the source instrument, not translated from English.
@@ -151,7 +172,7 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
                     <p data-be11="refused" className="mt-[8px] mb-0 text-[13px] leading-[1.55] text-blocked max-w-[70ch]">
                       This entry is not from the stored official {languageName(selected.language)} text
                       {selected.source?.language ? ` (its source is the ${languageName(selected.source.language)} text)` : ""}. A term is
-                      never derived from another language or translated (BE-11), so it cannot be accepted. Reject it, and extract it again
+                      never derived from another language or translated (<WithCodes text="BE-11" />), so it cannot be accepted. Reject it, and extract it again
                       from the {languageName(selected.language)} text.
                     </p>
                   )}
@@ -211,7 +232,7 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
               </Blueprint>
             ) : null}
             <p role="status" data-outcome={outcome?.tone ?? ""} className={cx("mt-[12px] mb-0 text-[13px] min-h-[20px]", outcome?.tone === "refused" ? "text-blocked" : "text-n700")}>
-              {outcome?.text ?? ""}
+              <WithCodes text={outcome?.text ?? ""} />
             </p>
 
             <div className="mt-[20px] flex items-baseline gap-[12px] border-b border-ink pb-[6px]">
