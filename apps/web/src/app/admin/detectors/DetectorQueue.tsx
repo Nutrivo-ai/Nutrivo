@@ -8,6 +8,7 @@ import type { DetectorCandidate, DetectorRead, LinkableDetector } from "@/lib/ad
 import { languageName } from "@/lib/admin/language";
 import { DETECTOR_KINDS, detectorBlocked, label } from "@/lib/admin/staff";
 import { decideDetector } from "../actions";
+import { WithCodes } from "@/components/admin/CodeTip";
 
 // D-46: a detector is accepted reference data, never a code path or model output. The params shown are what both keys
 // extracted from the stored text (they must agree, or nothing is stored); only a person's click here accepts one.
@@ -33,7 +34,7 @@ function Item({ on, onClick, children, ...rest }: { on: boolean; onClick: () => 
 function KeyRead({ name, read, lang }: { name: string; read: DetectorRead | null; lang: string | null }) {
   return (
     <div data-key-read={name} className="border-t border-rule py-[10px] min-w-0">
-      <p className={caption}>{name}</p>
+      <p className={caption}><WithCodes text={name} /></p>
       {read ? (
         <>
           <p className="mt-[4px] mb-0 text-[12.5px] text-n700">
@@ -99,14 +100,14 @@ export function DetectorQueue({ candidates, accepted, initial }: { candidates: D
   return (
     <main id="main" className="flex-1 min-w-0 pt-[24px] px-[16px] md:px-[26px] pb-[48px]">
       <p role="status" data-outcome={outcome?.tone ?? ""} className={cx("mt-0 mb-[12px] text-[13px] min-h-[20px]", outcome?.tone === "refused" ? "text-blocked" : "text-n700")}>
-        {outcome?.text ?? ""}
+        <WithCodes text={outcome?.text ?? ""} />
       </p>
       {candidates.length === 0 ? (
         <div className="max-w-[640px]">
           <EmptyState
             where="QUEUE · DETECTORS"
             title="No detector is waiting for acceptance"
-            body="Detector candidates appear here once both extractions (K01 and K02) have read the same kind and params from a stored official text. Nothing is accepted without a person."
+            body={<WithCodes text="Detector candidates appear here once both extractions (K01 and K02) have read the same kind and params from a stored official text. Nothing is accepted without a person." />}
             aside="Accepted detectors are linked to their rule in the rule review queue."
           />
           <p className="mt-[12px] font-mono text-[10.5px]">
@@ -236,7 +237,7 @@ export function DetectorQueue({ candidates, accepted, initial }: { candidates: D
           <span className="font-mono text-[10.5px] text-n600">Linked to a mandatory particular in the rule review queue</span>
         </div>
         {accepted.length === 0 ? (
-          <p className="mt-[10px] text-[13px] text-n700">No detector is accepted yet. A rule that links none stays withheld (data_missing).</p>
+          <p className="mt-[10px] text-[13px] text-n700"><WithCodes text="No detector is accepted yet. A rule that links none stays withheld (data_missing)." /></p>
         ) : (
           <ul aria-label="Accepted detectors" className="mt-[4px] mb-0 p-0 list-none">
             {accepted.map((d) => (
