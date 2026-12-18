@@ -134,7 +134,7 @@ e2e: ## full-stack end-to-end on the local stack
 	@if [ -f apps/web/package.json ]; then bash scripts/ci/e2e.sh; else echo "apps/web is scaffolded in T-007"; fi
 e2e-ci: e2e ## CI entry point for the end-to-end job
 smoke: ## @smoke suite against a deployed environment (ENV=staging|prod; BASE_URL, else APP_BASE_URL)
-	@if [ -f apps/web/package.json ]; then mkdir -p reports && BASE_URL="$${BASE_URL:-$$APP_BASE_URL}" PLAYWRIGHT_JUNIT_OUTPUT_NAME="$(CURDIR)/reports/smoke-$(ENV).xml" pnpm --dir apps/web e2e --grep @smoke --reporter=junit,list; else echo "apps/web is scaffolded in T-007"; fi
+	@if [ -f apps/web/package.json ]; then mkdir -p reports && BASE_URL="$${BASE_URL:-$$APP_BASE_URL}" SMOKE_ENV="$(ENV)" PLAYWRIGHT_JUNIT_OUTPUT_NAME="$(CURDIR)/reports/smoke-$(ENV).xml" pnpm --dir apps/web e2e --grep @smoke --reporter=junit,list; else echo "apps/web is scaffolded in T-007"; fi
 acceptance-staging: ## the full acceptance suite against staging (nightly)
 	@# Staging's Infisical holds the canonical names (config/secrets.yaml); the specs read the web's NEXT_PUBLIC_* names,
 	@# as scripts/ci/e2e.sh exports them locally. Without them haveStack() skipped 185 of 307 tests (2/150 IDs, #85).

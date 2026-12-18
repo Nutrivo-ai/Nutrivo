@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // next.config.ts itself, as `next build` reads it: the header and the rewrite follow the build's NUTRIVO_ENV.
-async function load(env: string | undefined) {
+async function load(env: string | undefined, vercelEnv?: string) {
   vi.resetModules();
   vi.stubEnv("NUTRIVO_ENV", env);
+  vi.stubEnv("VERCEL_ENV", vercelEnv);
   const config = (await import("../../next.config")).default;
   return { headers: await config.headers?.(), rewrites: await config.rewrites?.() };
 }
@@ -17,9 +18,15 @@ describe("next.config.ts indexing (T-315)", () => {
     expect(JSON.stringify(rewrites)).toContain('"source":"/robots.txt"');
   });
 
+  it("[T-315] a Vercel preview build sends X-Robots-Tag and rewrites /robots.txt, even with NUTRIVO_ENV unset", async () => {
+    const { headers, rewrites } = await load(undefined, "preview");
+    expect(headers).toContainEqual({ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] });
+    expect(JSON.stringify(rewrites)).toContain('"source":"/robots.txt"');
+  });
+
   it("[T-315] a production build and a build with NUTRIVO_ENV unset add neither", async () => {
     for (const env of ["prod", undefined]) {
-      const { headers, rewrites } = await load(env);
+      const { headers, rewrites } = await load(env, "production");
       expect(JSON.stringify(headers ?? []), String(env)).not.toContain("X-Robots-Tag");
       expect(JSON.stringify(rewrites ?? []), String(env)).not.toContain("robots.txt");
     }

@@ -27,3 +27,21 @@ test.describe("not indexable outside production (T-315)", () => {
     expect(await res.text()).toBe("User-agent: *\nDisallow: /\n");
   });
 });
+
+// The deployed side, after every deploy (make smoke ENV=staging|prod passes SMOKE_ENV): staging must be hidden, and
+// production must keep its earlier behaviour, so a regression either way fails the deploy (docs/18) instead of being
+// found by crawlers. Without SMOKE_ENV (the CI e2e run) the tests above cover this build.
+test("[T-315] the deployed environment is hidden on staging and indexable on prod @smoke", async ({ request }) => {
+  const env = process.env.SMOKE_ENV;
+  test.skip(env !== "staging" && env !== "prod", "runs only from make smoke ENV=staging|prod");
+  const home = await request.get("/");
+  const robots = await request.get("/robots.txt");
+  if (env === "prod") {
+    expect(home.headers()["x-robots-tag"]).toBeUndefined();
+    expect(robots.status()).toBe(404);
+  } else {
+    expect(home.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+    expect(robots.status()).toBe(200);
+    expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
+  }
+});

@@ -82,16 +82,21 @@
 - The worker refuses to start (exit 2) when `NUTRIVO_ENV` is staging or prod and `ANTHROPIC_API_KEY` or any
   `ANTHROPIC_MODEL_*` is set (D-11). The error names the variable, never its value.
 - Stripe keys are test mode in dev and staging, and live only in prod after gate G8.
-- Search engines (T-315): a web build whose `NUTRIVO_ENV` is set to anything but `prod` (staging, ci, dev) sends
-  `X-Robots-Tag: noindex, nofollow` on every response, static assets included, and answers `/robots.txt` with
-  `User-agent: *` / `Disallow: /` (`apps/web/src/lib/indexing.ts`, wired in `next.config.ts`). A `prod` build, and a
-  build with `NUTRIVO_ENV` unset, add neither: production sends no such header and still has no `/robots.txt` (404),
-  and a lost variable can never de-index it. The switch is never the hostname or `VERCEL_ENV` (staging is its own
-  project's Production deploy, #19). It is read when `next.config.ts` runs, i.e. at `vercel build` on the deploy
-  runner, from that job's environment and what `vercel pull` returns, not from Vercel's runtime variables that Stripe
-  and `/kit` read. `NUTRIVO_ENV` is not in `config/secrets.yaml`, and the deploy jobs do not set it for the web build
-  yet, so staging is hidden only once its build gets `NUTRIVO_ENV=staging` (asked on #638; the nightly
-  `tests/e2e/indexing.spec.ts` run against staging fails until then).
+- Search engines (T-315): staging, CI, dev and Vercel preview builds send `X-Robots-Tag: noindex, nofollow` on every
+  response, static assets included, and answer `/robots.txt` with `User-agent: *` / `Disallow: /`
+  (`apps/web/src/lib/indexing.ts`, wired in `next.config.ts`). Production sends no such header and still has no
+  `/robots.txt` (404). The decision is made when `next.config.ts` runs, i.e. at build time, from two variables:
+  - `NUTRIVO_ENV` set to anything but `prod` hides the build. `scripts/deploy/vercel.sh` exports it as the deploy target
+    (`staging` or `prod`) before `vercel build`, like `function-secrets.sh`; it is not an Infisical secret
+    (`config/secrets.yaml`). `scripts/ci/e2e.sh` sets `ci`. Unset hides nothing, so a production build that lost it
+    can never de-index itself.
+  - `VERCEL_ENV=preview` hides the Git-connected previews Vercel builds of the `nutrivo` project. The deploy jobs only
+    make `--prod` deploys, where it is `production`. Staging is never recognised by `VERCEL_ENV` or its hostname: it is
+    its own project's Production deploy (#19).
+
+  Tests: unit tests for prod, staging, preview and unset; `tests/e2e/indexing.spec.ts` on the CI build and nightly on
+  staging; its `@smoke` test after every deploy (`make smoke ENV=staging|prod` passes `SMOKE_ENV`) checks that staging
+  is hidden and production is not; `scripts/deploy/test_deploy.py` checks that `vercel build` sees the target.
 - Email (D-16): the worker sends through SES in eu-central-1 only when `NUTRIVO_ENV` is staging or prod, and through
   the local stack's Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) everywhere else. `EMAIL_MODE` may only
   confirm that pairing: the worker refuses to start on any other. SES needs `SES_FROM_ADDRESS` and the platform's AWS

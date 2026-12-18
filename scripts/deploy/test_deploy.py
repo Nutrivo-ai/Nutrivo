@@ -32,6 +32,7 @@ esac
 FAKE_NPX = r"""#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DIR/npx.log"
 echo "$PWD" >> "$FAKE_DIR/npx.cwd"
+case "$*" in *" build "*) echo "${NUTRIVO_ENV-unset}" >> "$FAKE_DIR/build.env";; esac
 case "$*" in *" deploy "*) echo "https://nutrivo-abc123.vercel.app";; *" rollback "*) [ -f "$FAKE_DIR/vercel-fails" ] && exit 1;;
   *" promote "*) [ -f "$FAKE_DIR/promote-current" ] && { echo "Error: The provided deploymentId (dpl_x) is already the current production deployment. (409)" >&2; exit 1; }
                  [ -f "$FAKE_DIR/promote-fails" ] && { echo "Error: forbidden (403)" >&2; exit 1; };; esac
@@ -64,8 +65,8 @@ class Fake:
         path = os.path.join(self.dir, name)
         return open(path).read() if os.path.exists(path) else ""
 
-    def run(self, script, *args):
-        env = {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}", "FAKE_DIR": self.dir,
+    def run(self, script, *args, **extra):
+        env = {**os.environ, **extra, "PATH": f"{self.bin}:{os.environ['PATH']}", "FAKE_DIR": self.dir,
                "RENDER_API_KEY": "rnd_test", "RENDER_WORKER_SERVICE_ID": "srv-1", "VERCEL_TOKEN": "vtok",
                "RENDER_API": "https://api.render.test/v1", "RENDER_PREV_FILE": os.path.join(self.dir, "prev"),
                "RENDER_POLLS": "3", "RENDER_POLL_SECONDS": "0",
@@ -249,6 +250,26 @@ class VercelDeploy(unittest.TestCase):
             r = f.run("vercel.sh", "prod")
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("vercel@64.1.0 promote https://nutrivo-abc123.vercel.app --yes", f.read("npx.log"))
+        finally:
+            if before is None:
+                os.path.exists(url_file) and os.remove(url_file)
+            else:
+                open(url_file, "w").write(before)
+
+
+    def test_the_build_runs_with_nutrivo_env_set_to_the_target(self):
+        """T-315: next.config.ts decides noindex from NUTRIVO_ENV at build time, so vercel build must see the target,
+        whatever the job's environment held (here a stray dev)."""
+        url_file = os.path.join(ROOT, ".vercel-url")
+        before = open(url_file).read() if os.path.exists(url_file) else None
+        try:
+            for target, project in (("staging", "nutrivo-staging"), ("prod", "nutrivo")):
+                with self.subTest(target=target):
+                    f = Fake()
+                    f.write("project", project)
+                    r = f.run("vercel.sh", target, NUTRIVO_ENV="dev")
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual(f.read("build.env").split(), [target])
         finally:
             if before is None:
                 os.path.exists(url_file) and os.remove(url_file)

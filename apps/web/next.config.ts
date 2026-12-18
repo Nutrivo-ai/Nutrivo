@@ -21,10 +21,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY || process.env.POSTHOG_KEY || "",
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST || process.env.POSTHOG_HOST || "",
   },
-  // T-315: when the build's NUTRIVO_ENV is set and not prod (staging, ci, dev) every response says noindex, nofollow and
-  // /robots.txt disallows all. prod or unset gets neither, as before (lib/indexing.ts). Never the hostname.
-  headers: async () => indexingHeaders(process.env.NUTRIVO_ENV),
-  rewrites: async () => indexingRewrites(process.env.NUTRIVO_ENV),
+  // T-315: staging, CI, dev and Vercel previews say noindex, nofollow on every response and /robots.txt disallows all;
+  // prod, or NUTRIVO_ENV unset, gets neither, as before. Decided from this build's environment (lib/indexing.ts).
+  headers: async () => indexingHeaders(),
+  rewrites: async () => indexingRewrites(),
   // The repository root, so the public pricing page can import config/pricing.ts, the single source of prices that the
   // Stripe catalogue script also reads (docs/08-billing.md, T-603). File tracing uses the same root.
   outputFileTracingRoot: path.join(__dirname, "../.."),
