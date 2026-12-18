@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeOf, percentile, roundTo, slowCalls, spread, tail } from "./stats";
+import { dueIn, edgeOf, percentile, roundTo, slowCalls, spread, tail } from "./stats";
 
 describe("load record helpers (issue 348)", () => {
   it("percentile is nearest-rank, null for no samples", () => {
@@ -49,5 +49,15 @@ describe("load record helpers (issue 348)", () => {
     expect(edgeOf("")).toBe("none");
     expect(edgeOf("8f1c2d3e4a5b6c7d")).toBe("none");
     expect(edgeOf("8f1c2d3e4a5b6c7d-sea")).toBe("none");
+  });
+  it("dueIn paces calls from the anchor, so a warm-up taken before it cannot make them overdue (#628)", () => {
+    // 1000 a minute: one call every 60 ms from the anchor.
+    expect(dueIn(10_000, 0, 1000, 10_000)).toBe(0);
+    expect(dueIn(10_000, 15, 1000, 10_000)).toBe(900);
+    expect(dueIn(10_000, 15, 1000, 10_500)).toBe(400);
+    expect(dueIn(10_000, 15, 1000, 11_000)).toBe(0);
+    // Anchored 1.5 s before sampling began (a slow warm-up counted in), calls 0..25 are all due at once.
+    const overdue = Array.from({ length: 30 }, (_, i) => dueIn(10_000, i, 1000, 11_500)).filter((w) => w === 0);
+    expect(overdue).toHaveLength(26);
   });
 });
