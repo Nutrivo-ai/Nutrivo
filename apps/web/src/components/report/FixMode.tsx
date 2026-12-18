@@ -17,7 +17,7 @@ import {
 import { Screen, useShell } from "@/components/shell";
 import { requestCheck, type CheckRefusal } from "@/lib/checks/run";
 import { resolveRequestId } from "@/lib/observability/request-id";
-import { bannerFor, pinLine, plural, type FixBanner, type FixItem, type FixMarket, type FixPanel } from "@/lib/report/fix";
+import { bannerFor, labelPanelsLine, pinLine, type FixBanner, type FixItem, type FixMarket, type FixPanel } from "@/lib/report/fix";
 import type { FixPage } from "@/lib/report/fix-queries";
 import { roleAllows } from "@/lib/shell/routes";
 import { createClient } from "@/lib/supabase/client";
@@ -262,7 +262,7 @@ function Fix({ workspaceId, productId, page }: { workspaceId: string; productId:
         <section aria-label="Label artwork" data-region="artwork" className="hidden md:flex flex-[1_1_680px] min-w-0 flex-col gap-[10px]">
           <div className="flex justify-between items-center">
             <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-n600">
-              Label · {plural(market.panels.length, "language panel", "language panels")}
+              Label · {labelPanelsLine(market.panels)}
             </span>
             <div role="group" aria-label="Zoom" className="flex gap-[4px] items-center">
               <button type="button" aria-label="Zoom out" className={ZOOM_BUTTON} disabled={zoom <= ZOOM_MIN} onClick={() => setZoom((z) => clampZoom(z - 0.25))}>

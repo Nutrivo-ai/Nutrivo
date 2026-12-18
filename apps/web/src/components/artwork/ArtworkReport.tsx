@@ -6,10 +6,12 @@ import {
   MISSING_LANGUAGE_REASON,
   formatPageSize,
   fromCopyDeck,
+  isRasterFile,
   languageName,
   panelVerdict,
   reasonLabel,
   runHeadline,
+  textLayers,
   type PanelVerdict,
 } from "@/lib/artwork/describe";
 import type { ArtworkSummary, PanelCheck, PanelRow, RunSummary } from "@/lib/artwork/queries";
@@ -53,9 +55,10 @@ export function ArtworkReport({
   reportHref?: string;
 }) {
   // A deck whose every text the person left out has nothing to compare, so the headline says nothing of it.
-  const headline = runHeadline(run, panels, Boolean(deckLanguages?.length));
+  // T-313: an image upload's one row is the whole image, never counted as panels found.
+  const raster = isRasterFile(art.mimeType);
+  const headline = runHeadline(run, panels, Boolean(deckLanguages?.length), raster);
   const failures = [...new Set(panels.flatMap((p) => (p.failureCode ? [p.failureCode] : [])))];
-  const read = panels.filter((p) => p.status === "extracted");
   const facts: [string, string][] = [
     // The design's rows are File, Size, Pages, Fonts embedded, Text layers, Received. Size and fonts are not stored yet
     // (waived on #41), so Version and Page size stand in their places.
@@ -63,7 +66,7 @@ export function ArtworkReport({
     ["Version", String(art.version)],
     ["Pages", art.pageCount == null ? "—" : String(art.pageCount)],
     ["Page size", formatPageSize(art.pageSizeMm)],
-    ["Text layers", `${read.length} of ${panels.length} panels`],
+    ["Text layers", textLayers(panels, raster)],
     ["Received", art.createdAt.slice(0, 16).replace("T", " ")],
   ];
   return (
@@ -118,7 +121,7 @@ export function ArtworkReport({
                         data-reason-codes={verdict.reasonCodes.join(" ") || undefined}
                       >
                         <th scope="row" className="py-[11px] pl-0 pr-[8px] text-left align-baseline text-[13.5px] font-medium">
-                          {languageName(p.language)}
+                          {raster ? "Whole image" : languageName(p.language)}
                         </th>
                         <td className="py-[11px] pl-0 pr-[8px] align-baseline font-mono text-[10.5px] uppercase text-n600">
                           {p.status === "extracted"
@@ -237,7 +240,7 @@ export function ArtworkReport({
                     const n = panels.filter((p) => p.failureCode === code).length;
                     return (
                       <li key={code} className="border-l-2 border-l-na pl-[11px] text-[12.5px] leading-[1.5]">
-                        Character height, position and legibility: {n} {n === 1 ? "panel" : "panels"},{" "}
+                        Character height, position and legibility: {raster ? "the whole image" : `${n} ${n === 1 ? "panel" : "panels"}`},{" "}
                         {FAILURE_LABEL[code]?.toLowerCase() ?? code}
                       </li>
                     );

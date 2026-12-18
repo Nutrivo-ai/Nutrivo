@@ -1,6 +1,6 @@
 import { registrationWords } from "@/lib/registration/model";
 import { describe, expect, it } from "vitest";
-import { bannerFor, buildFix, languageName, modelDetail, pinLine, requiredTerm, type FixFindingRow, type FixRows } from "./fix";
+import { bannerFor, buildFix, labelPanelsLine, languageName, modelDetail, pinLine, requiredTerm, type FixFindingRow, type FixRows } from "./fix";
 import type { CheckRow } from "./model";
 
 const WS = "11111111-1111-4111-8111-111111111111";
@@ -395,5 +395,14 @@ describe("language names", () => {
     expect(languageName("sv")).toBe("Swedish");
     expect(languageName("und")).toBe("Undetermined language");
     expect(languageName(null)).toBe("Undetermined language");
+  });
+});
+
+describe("the label's panel count (T-313)", () => {
+  it("[D01.fail.1][T-313] an image upload's one geometry-less row is not counted as a language panel", () => {
+    expect(labelPanelsLine([{ readable: false, widthMm: 0, heightMm: 0 }])).toBe("No panels read · image file");
+    expect(labelPanelsLine([{ readable: false, widthMm: 120, heightMm: 80 }])).toBe("1 language panel");
+    expect(labelPanelsLine([{ readable: true, widthMm: 120, heightMm: 80 }, { readable: true, widthMm: 120, heightMm: 80 }])).toBe("2 language panels");
+    expect(labelPanelsLine([])).toBe("0 language panels");
   });
 });

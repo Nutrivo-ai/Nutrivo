@@ -80,6 +80,25 @@ export function unlocks(art: ArtworkSummary): string {
   }
 }
 
+/**
+ * T-313: an image upload (PNG, JPEG, HEIC, TIFF; stored with an image/* MIME type) is one not-assessable 'rasterised'
+ * panel with no geometry (docs/06 "Raster uploads"). That row stands for the whole image, not for a printed panel found
+ * on it: nothing split the image into panels, so a raster file is never shown with a count of panels.
+ */
+export function isRasterFile(mimeType: string | null | undefined): boolean {
+  return typeof mimeType === "string" && mimeType.startsWith("image/");
+}
+
+/** The words used where a panel count would stand, for a raster file (T-313). */
+export const RASTER_NO_PANELS = "No panels read · image file";
+
+/** The "Text layers" fact of S-NV2-025: "<read> of <panels> panels", or no count for a raster file (T-313). */
+export function textLayers(panels: PanelRow[], rasterFile = false): string {
+  if (rasterFile) return RASTER_NO_PANELS;
+  const read = panels.filter((p) => p.status === "extracted").length;
+  return `${read} of ${panels.length} panels`;
+}
+
 export type RunHeadline = { tag: string; title: string; body: string; tone: "clear" | "action" | "blocked" };
 
 /** T-309 (Q6 on issue 585): the design's "Content rules ran against the copy you provided separately" is not said, because
@@ -87,7 +106,7 @@ export type RunHeadline = { tag: string; title: string; body: string; tone: "cle
 export const COPY_DECK_HEADLINE =
   "The copy deck's text is compared with what is printed as a quality note; it is not judged, because only printed text is.";
 
-export function runHeadline(run: RunSummary, panels: PanelRow[], copyDeckConfirmed = false): RunHeadline {
+export function runHeadline(run: RunSummary, panels: PanelRow[], copyDeckConfirmed = false, rasterFile = false): RunHeadline {
   const read = panels.filter((p) => p.status === "extracted").length;
   const failures = [...new Set(panels.flatMap((p) => (p.failureCode ? [p.failureCode] : [])))];
   const what = failures.map((c) => FAILURE_LABEL[c]?.toLowerCase() ?? c).join(", ");
@@ -105,6 +124,15 @@ export function runHeadline(run: RunSummary, panels: PanelRow[], copyDeckConfirm
       title: "We read the text we could and stopped where we could not.",
       body: `${panels.length - read} of ${panels.length} panels could not be read (${what}). Character height, position and legibility cannot be measured on them, so the geometry check is not assessed there rather than passed.${copyDeckConfirmed ? ` ${COPY_DECK_HEADLINE}` : ""}`,
       tone: "action",
+    };
+  }
+  if (rasterFile) {
+    // T-313: no "0 of 1 panels": the one row is the whole image, not a panel that was found and then not read.
+    return {
+      tag: "Not readable · image file · no panels read",
+      title: "This is an image, so nothing on it was read or measured.",
+      body: "Photos and other images are not read at launch, so the image was not split into panels and no text or height on it was read. The geometry check is not assessed rather than passed, and no market reads clear on the strength of this file.",
+      tone: "blocked",
     };
   }
   return {

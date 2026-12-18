@@ -9,6 +9,7 @@
 //   no wording is ever composed here, and a finding without one shows its rule and citation instead (CLAUDE.md 7);
 // - pins clear only through a new check of a new artwork version: nothing here marks a finding done.
 import type { Provenance } from "@/components/kit/states";
+import { RASTER_NO_PANELS } from "@/lib/artwork/describe";
 import { registrationWords } from "@/lib/registration/model";
 import { findingOf, nodeCode, type CheckRow, type FindingRow, type GapRow, type PanelRow, type TextObjectRow } from "./model";
 
@@ -116,6 +117,17 @@ export type FixPanel = {
   /** Something is missing from this panel: it is outlined. */
   missing: boolean;
 };
+
+/**
+ * The label's heading count, "Label · N language panels". T-313: an image upload is one unreadable panel with bbox
+ * [0, 0, 0, 0] (docs/06 "Raster uploads": geometry is never guessed, and only a raster has none), which stands for the
+ * whole image rather than a printed panel found on it, so it is not counted as one.
+ */
+export function labelPanelsLine(panels: Pick<FixPanel, "readable" | "widthMm" | "heightMm">[]): string {
+  const raster = panels.length > 0 && panels.every((p) => !p.readable && p.widthMm === 0 && p.heightMm === 0);
+  if (raster) return RASTER_NO_PANELS;
+  return `${panels.length} ${panels.length === 1 ? "language panel" : "language panels"}`;
+}
 
 export type FixGroup = { checkId: string; panelId: string | null; title: string; open: number; items: FixItem[] };
 

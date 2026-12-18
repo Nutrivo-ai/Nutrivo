@@ -5,7 +5,7 @@ import posthog from "posthog-js";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { Button, ErrorState, LoadingState, cx } from "@/components/kit";
-import { ACCEPT_ATTR, checkFile, rejectionMessage, toRejection, uploadArtwork, type UploadStage } from "@/lib/artwork/upload";
+import { ACCEPT_ATTR, RASTER_NOTICE, checkFile, rejectionMessage, toRejection, uploadArtwork, type UploadStage } from "@/lib/artwork/upload";
 import { resolveRequestId, REQUEST_ID_HEADER } from "@/lib/observability/request-id";
 import { productRefusal, provisionalName, type Refusal } from "@/lib/products/rules";
 import { createClient } from "@/lib/supabase/client";
@@ -95,6 +95,10 @@ export function StartFromLabel({ workspaceId, familyId }: { workspaceId: string;
         <p className="m-0 text-[12.5px] leading-[1.5] text-n700">
           A PDF or Illustrator file of the printed label, or a PNG, JPEG, HEIC or TIFF image. The product is created with the file&apos;s name, which you can change,
           {familyId ? " in the family picked on the left," : ""} and the artwork goes straight to its check.
+        </p>
+        {/* T-313: said before a file is chosen. No design draws this line, so it takes the hint style above. */}
+        <p className="mt-[6px] mb-0 text-[12.5px] leading-[1.5] text-n700" data-raster-notice>
+          {RASTER_NOTICE}
         </p>
         <input ref={input} type="file" accept={ACCEPT_ATTR} className="sr-only" tabIndex={-1} aria-label="Label file" onChange={(e) => {
           const file = e.target.files?.[0];

@@ -206,7 +206,8 @@ and is about 30 times slower. The founder decision on #39 made it development-on
 - **Raster uploads.** PNG, JPEG, HEIC/HEIF and TIFF are typed by their magic numbers and never reach pdfium. They are
   one panel, not_assessable `rasterised`, bbox `[0, 0, 0, 0]`, with no page count or size, because geometry is never
   guessed (D01.fail.1). Photos are not read at launch (D-15: no OCR geometry); the screen's remedy says so and asks for
-  the print PDF with live text. Every other file goes to the engine, which names one it cannot open `unreadable`.
+  the print PDF with live text. Since T-313 the drop zone says so before a file is chosen, and the screens never show
+  that one panel as a count of panels found (it stands for the whole image). Every other file goes to the engine, which names one it cannot open `unreadable`.
 - **Persisting.** One transaction inserts the `app.extraction_runs` row first, `on conflict (idempotency_key) do
   nothing`, then its panels, their text objects (`reading_order` in content order) and `artwork_versions.page_count`
   and `page_size_mm` (the first page). The key is the engine's key plus the artwork version id, so the same file in two
