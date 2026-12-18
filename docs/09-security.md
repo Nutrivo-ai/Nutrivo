@@ -102,6 +102,9 @@ found certificates issued for a report other than the market's latest clear chec
 `20261114142050_security_sweep.sql` fixes them and adds the RPC rate limits. **Scans:** gitleaks clean on history and tree; `pip-audit` clean
 after the T-1103 lock bumps (pillow 13, certifi, opentelemetry, pypdf); `pnpm audit --prod` clean, with one moderate,
 dev-only advisory (`minimatch` under `eslint-config-next`). The nightly audit keeps both, at high and above.
+`vite` is a direct, exact-pinned devDependency of apps/web although no code imports it (#627): it is only a peer
+(of vitest and, optionally, of `@sentry/cloudflare` under `@sentry/nextjs`), and pnpm never moves an auto-installed
+peer off its locked version, not through `pnpm update` and not through `overrides`. Bump it there when an advisory needs it.
 
 ## The record
 Insert-only tables (docs/03-data-model.md) have privileges revoked and a rejecting trigger, so even the service key
