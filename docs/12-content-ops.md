@@ -154,7 +154,8 @@ target × source. It never writes a rule.
   extracted only when the stored text has every unit it names: if any is missing (for example `Annex` of an act whose
   annexes are numbered), the whole target is withheld as `units_not_in_source`, with the missing units listed, and
   no model is called.
-- **First key (K01).** `extraction_primary.v5` runs on the extraction model class. v5 (T-215) adds a threshold's
+- **First key (K01).** `extraction_primary.v6` runs on the extraction model class. v6 (T-231) adds a prescribed
+  wording's `applicability` (below, §Conditions beside each wording). v5 (T-215) adds a threshold's
   `conditions`: each qualifier printed on it, verbatim (the case it applies to and any proviso letting another level
   apply), so a text printing several thresholds for different cases gives one candidate per case, each with its own
   case; the target's `extract` names the case. A threshold whose `conditions` are printed verifies only when one list item of the
@@ -192,11 +193,50 @@ target × source. It never writes a rule.
   is also what keeps a term from being translated. The comparison operator is worded differently in every language,
   so it is not checked here: the second key compares it, and thresholds always go to a person. When the
   model abstains, the result is withheld as `not_found`.
-- **Second key (K02).** `extraction_secondary.v5` runs on the judgement model class with its own prompt and the same
+- **Second key (K02).** `extraction_secondary.v6` runs on the judgement model class with its own prompt and the same
   inputs. It never sees the first answer. `agree` is computed field by field: `found`, the article reference and
   every param, with case, whitespace and list order ignored. Excerpts are not compared. The second key's answer gets
   the same printed-text recovery as the first (quotation-mark and dash style only) before it is checked and compared. The per-field map is in
-  `second_value.fields`.
+  `second_value.fields`. A prescribed wording's `applicability` is compared per wording (T-231).
+- **Conditions beside each wording (T-231, staging QA 17 Dec 2026).** A `prescribed_wording` answer carries
+  `applicability`: one entry for each value of `wordings` and `alternatives`, with the conditions the text prints
+  beside it, each copied: `species` (the words limiting the animals it may be used for, such as "for pets other than
+  cats and dogs"), `feed_types` (the words limiting the type of feed, such as "for ‘complementary feed’") and
+  `replaces` (each prescribed designation it stands for or replaces, unquoted). Every copied value must be printed
+  inside the excerpt, and every wording and alternative must have exactly one entry naming it, or the answer is
+  withheld `excerpt_not_in_source` like any other unverified one. K02 keys the entries by wording, so a difference in
+  any one of them is its own disagreement, `params.applicability.[<wording>].species` (or `.feed_types`,
+  `.replaces`), and a wording only one key gives conditions for is one too. A candidate from before v6 has no
+  `applicability` and is superseded by a new row on the next run (§Stale candidates); content-staging re-extracts.
+- **Contradictions (T-231).** A key's answer whose wording excludes the species or feed type it is filed under is
+  withheld from acceptance with the reason stored beside it (`content/contradictions.py`): `contradictions` lists
+  `{field, wording, filed_under, reason}`, the field joins `unverified_fields` and `verified` is false, so
+  `app.accept_candidate` refuses that key's extraction. Unlike an unverbatim answer the candidate is still written
+  (it supersedes a stale row and the reviewer sees why), goes to `needs_review`, and the run's JSON line lists
+  `contradictions` as `<key>:<reason>:<field>`. The other key's answer, when it has none, stays acceptable. The
+  check only ever withholds; it never decides that a wording applies. A first value of `prescribed_wording` or
+  `additive_condition` stored before this check (no `contradictions` key, e.g. an additive candidate from
+  `additive_extraction_*.v1`) is stale, so the next run supersedes it with a new row (§Stale candidates) whatever its
+  decision, and the reviewer reviews that row. An answer that is both unverbatim and contradicted is withheld as not
+  verbatim and writes nothing. A stored contradiction is logged `extraction contradicted` with its reason codes.
+  Reasons:
+  - prescribed_wording: `conditional_wording_filed_as_prescribed` (a value of `wordings` printed with a species or
+    feed-type limit, or standing for another designation: it is an alternative), `alternative_replaces_nothing` (an
+    alternative that stands for no designation) and `replaces_unknown_designation` (it stands for one the answer does
+    not prescribe).
+  - additive_condition, per `species_wordings` key: `excludes_species` (a part of the register string names the
+    animal, or pets as a category ("pets", "pet animals"; not "pet birds"), after "except", "other than", "excluding", "apart from" or "with the exception of"),
+    `species_not_named` (no `;`-separated part names the animal or opens with every species: "All animal species",
+    "All animals", "All species or categories of animals"; "All avian species" does not) and `species_not_checkable`
+    (a source language other than `en`; the target runs on `en` only, Q3). These words are English matching on the
+    register's own strings, used only to withhold. Prompts `additive_extraction_*.v2` ask both keys to list a string
+    under an animal only when it names that animal or all species and no exception names it.
+- **Raw HTML (T-231).** The register serves some strings with markup (`All animal species <b>with the exception
+  of</b> …`, a trailing `<br>&nbsp;`). The snapshot the keys read, the strings a candidate pins (old pins included)
+  and every string of a model's answer are stored without it: tags removed, a line-break tag as one space, character
+  references as their characters, whitespace left at either end trimmed, the text otherwise as served
+  (`nutrivo_worker.markup.strip_markup`). The engine's `authorised_for_species` and the register review after each
+  import compare the register's served strings the same way, so an accepted wording still matches its row.
 - **Decision.** A candidate stays `pending`. It becomes `needs_review` when the keys disagree, when the second key is
   not verbatim, and always for `threshold`, `prescribed_wording` and `claim_judgement`. Nothing here sets `accepted`, writes
   `decided_by`, or touches `ref.rules`, `ref.rule_versions` or a ruleset. Acceptance is a person's click (K03, T-204).
@@ -221,7 +261,7 @@ target × source. It never writes a rule.
   with no example of its own is withheld `claim_not_evaluated` (and fails the harness with `no_examples`). With both, the
   rule is still withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
 - **Additive rules (T-212).** An `additive_condition` target is extracted from its act's named units like any other,
-  with its own prompts (`additive_extraction_primary.v1`, `additive_extraction_secondary.v1`) and a second data block:
+  with its own prompts (`additive_extraction_primary.v2`, `additive_extraction_secondary.v2` since T-231; v1 before) and a second data block:
   the distinct species strings of the `ref.feed_additives` rows written from the newest stored register pull (rows
   only an older pull wrote are left out). `check` and the article come from the act; `species_wordings.dog` and
   `.cat` are register strings, and each must equal one of that snapshot's strings exactly, unsplit, or the

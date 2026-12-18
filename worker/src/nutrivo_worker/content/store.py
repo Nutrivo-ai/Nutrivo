@@ -14,6 +14,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from ..db import PgStore
+from ..markup import strip_markup
 from ..sources.store import BUCKET, StorageClient
 from .extract import OPEN_DECISIONS, Candidate, RegisterSnapshot, SourceRow
 
@@ -42,8 +43,10 @@ class PgSourceReader:
 
 class PgRegisterReader:
     """The EU Register of Feed Additives as imported (T-202): the newest stored entries pull that ref.feed_additives
-    rows were written from, and the distinct species strings of those rows, unsplit and as served. Rows an earlier
-    pull wrote and the newest does not support (`stale`, docs/12) are left out. None when nothing was imported."""
+    rows were written from, and the distinct species strings of those rows, unsplit and as served but for raw HTML,
+    which is stripped (T-231: `markup.strip_markup`; the engine and the register review compare the same way). Rows an
+    earlier pull wrote and the newest does not support (`stale`, docs/12) are left out. None when nothing was
+    imported."""
 
     def __init__(self, conn):  # type: ignore[no-untyped-def]
         self.conn = conn
@@ -60,7 +63,8 @@ class PgRegisterReader:
                 """select distinct sp from ref.feed_additives a, unnest(a.species) as sp
                     where a.source_id = %s and sp is not null and btrim(sp) <> '' order by sp""",
                 (src["id"],)).fetchall()
-        return RegisterSnapshot(str(src["id"]), src["sha256"], tuple(r["sp"] for r in species))
+        strings = dict.fromkeys(strip_markup(r["sp"]) for r in species)
+        return RegisterSnapshot(str(src["id"]), src["sha256"], tuple(sorted(s for s in strings if s.strip())))
 
 
 class PgCandidateStore:
