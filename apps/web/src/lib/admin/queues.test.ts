@@ -88,5 +88,7 @@ describe("[T-233] internal codes carry a one-line tooltip", () => {
     const parts = splitCodes(text);
     expect(parts.map((p) => p.text).join("")).toBe(text);
     expect(parts.filter((p) => p.code).map((p) => p.text)).toEqual(["K01", "K02", "D-31", "data_missing"]);
+    // Only the table's own keys: inherited names are plain text.
+    expect(splitCodes("constructor toString").every((p) => !p.code)).toBe(true);
   });
 });

@@ -419,7 +419,7 @@ called under the person's own session, so the database names them as the decider
   spelled from its stored term key ("Designates: Complete milk replacer feed (complete_milk_replacer_feed)"), and an
   entry whose string another candidate of the same language also prints names that other key, so the two Finnish
   `juottorehu` entries are told apart (T-233). Nothing is translated: the key is what the register stores.
-- **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above. Accepting asks
+- **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above.
   The queue shows 25 cards a page, with Previous and Next, and filters by rule key (contains), status (pending, needs
   review, superseded) and agreement (keys agree, disagree, second key pending); a `#c-<id>` link opens the page holding
   that card, clearing filters that hide it (T-233). Accepting asks

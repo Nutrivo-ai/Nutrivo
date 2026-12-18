@@ -29,5 +29,5 @@ export function splitCodes(text: string): { text: string; code: boolean }[] {
   return text
     .split(PATTERN)
     .filter((part) => part !== "")
-    .map((part) => ({ text: part, code: part in CODES }));
+    .map((part) => ({ text: part, code: Object.hasOwn(CODES, part) }));
 }
