@@ -55,6 +55,15 @@ export function slowCalls(calls: { ms: number | null; at: string; request_id: st
   };
 }
 
+/**
+ * Milliseconds until call `i` of a run paced at `perMinute` is due, counted from `anchorMs` (0 when it is already due).
+ * The anchor is when sampling starts, after any warm-up (#628): an anchor taken before a slow warm-up leaves the first
+ * calls overdue, and they all go out at once.
+ */
+export function dueIn(anchorMs: number, i: number, perMinute: number, nowMs: number): number {
+  return Math.max(0, anchorMs + (i * 60_000) / perMinute - nowMs);
+}
+
 /** The edge location in a cf-ray header ("8f1c2d3e4a5b6c7d-SEA" is SEA); "none" without one. */
 export function edgeOf(ray: string | null | undefined): string {
   const m = /-([A-Z]{3})$/.exec(ray ?? "");

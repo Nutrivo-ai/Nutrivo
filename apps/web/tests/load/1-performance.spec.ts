@@ -11,7 +11,7 @@ import { FUNCTION_REGION } from "../../src/lib/public/region";
 import { visitorHeaders } from "../../src/lib/public/visitor-proof";
 import { haveStack, signIn } from "../e2e/support/people";
 import { budget, judgeP95, networkFloor, OUT, outcome, p95By, pool, profile, spread, timed, withhold } from "./support/budgets";
-import { slowCalls, tail } from "./support/stats";
+import { dueIn, roundTo, slowCalls, tail } from "./support/stats";
 import { finished, issuedReport, loadWorkspace, product, registerArtwork, type LoadWorkspace } from "./support/seed";
 
 const EXTRACT_TIMEOUT_MS = 10 * 60_000;
@@ -73,8 +73,10 @@ test.describe("performance budgets", () => {
     const context = await browser.newContext();
     await signIn(context, load.owner, baseURL!);
     const url = `/w/${load.ws}/board`;
-    // One warm-up load, so a cold server's first compile of the route is not counted.
-    await context.request.get(url);
+    // One warm-up load, so a cold server's first compile of the route is not counted. Its time is reported (#628).
+    const warmup = performance.now();
+    await context.request.get(url, { headers: { "x-request-id": "board-warmup" } }).catch(() => null);
+    const warmupMs = roundTo(performance.now() - warmup, 0.1);
     // Where Vercel answered: x-vercel-id is "<edge>::<function region>::<id>" ("none" locally), so a run shows whether the
     // board rendered in fra1, next to the database (issue 348).
     const vercel: Record<string, number> = {};
@@ -113,7 +115,7 @@ test.describe("performance budgets", () => {
     judgeP95("performance.board_300_recipes_p95_ms", "ms", ok, {
       recipes: profile.recipes, failed: runs.length - ok.length, p50_ms: spread(ok).p50_ms, vercel_regions: vercel,
       tail: tail(runs.map((r) => (r.ok ? r.ms : null)), budget("performance.board_300_recipes_p95_ms")),
-      web_floor: { ...spread(floor), n: floor.length, failed: floorFailed, concurrency: 1, cache },
+      web_floor: { ...spread(floor), n: floor.length, failed: floorFailed, concurrency: 1, cache }, warmup_ms: warmupMs,
       slow_calls: slowCalls(runs.map((r) => ({ ms: r.ok ? r.ms : null, at: r.at, request_id: boardRequestId(r.i) })),
         budget("performance.board_300_recipes_p95_ms")),
     }, scaled, !scaled);
@@ -166,12 +168,11 @@ test.describe("performance budgets", () => {
     const base = process.env.NEXT_PUBLIC_SUPABASE_URL!.replace(/\/$/, "");
     const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
     const perMinute = 1000; // under the function's per-instance limit (1200 a minute, verify.js)
-    const started = Date.now();
     let limited = 0;
     // Where the platform ran each call (hosted Edge Functions run in the region nearest the caller, not the database's;
     // absent on the local stack): reported so a p95 can be read against the hop to the database.
     const regions: Record<string, number> = {};
-    const call = async (i: number) =>
+    const call = async (i: number, requestId = `load-${i}`) =>
       fetch(`${base}/functions/v1/verify/${ref}`, {
         headers: {
           Authorization: `Bearer ${anon}`,
@@ -181,16 +182,23 @@ test.describe("performance budgets", () => {
           // X-Forwarded-For on (the run of 30 Nov 2026 had 941 of 1,000 refused as one client). Without the secret the
           // function keys on this runner's address and the per-client limit (60 a minute) answers most calls 429.
           ...(await visitorHeaders("verify", `198.51.100.${(i % 250) + 1}`)),
-          "x-request-id": `load-${i}`,
+          "x-request-id": requestId,
           // As the app calls it (src/lib/public/verify.ts): the function runs next to the database in eu-central-1,
           // not in the region nearest this runner (spec/nfr.yaml: latency is measured as EU visitors get it).
           "x-region": FUNCTION_REGION,
         },
       });
-    await call(0); // warm-up: the edge runtime's first boot of the function is not a request a person waits for
+    // Warm-up: the edge runtime's first boot of the function is not a request a person waits for. Its own request id, so
+    // the logs tell it apart from the samples.
+    const warmup = performance.now();
+    await call(0, "load-warmup").catch(() => null);
+    const warmupMs = roundTo(performance.now() - warmup, 0.1);
+    // The pace is counted from here, after the warm-up (#628): counted from before it, a slow warm-up left the first
+    // calls overdue, and they all went out at once, `concurrency` wide, until the run caught up with its schedule.
+    const started = Date.now();
     const runs = await pool(profile.verify_calls, profile.concurrency, async (i) => {
-      const due = started + (i * 60_000) / perMinute;
-      if (due > Date.now()) await new Promise((r) => setTimeout(r, due - Date.now()));
+      const wait = dueIn(started, i, perMinute, Date.now());
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
       const at = new Date().toISOString();
       const started1 = performance.now();
       const res = await call(i).catch(() => null);
@@ -216,6 +224,7 @@ test.describe("performance budgets", () => {
       failed: runs.filter((r) => r.ok === false).length, rate_limited: limited, p50_ms: spread(ok).p50_ms,
       tail: tail(runs.map((r) => (r.ok ? r.ms : null)), budget("performance.verify_endpoint_p95_ms")),
       rate_limited_latency: { ...spread(limitedMs), n: limitedMs.length }, edge_regions: regions, network_floor: network,
+      warmup_ms: warmupMs,
       slow_calls: slowCalls(runs.map((r) => ({ ms: r.ok ? r.ms : null, at: r.at, request_id: `load-${r.i}` })),
         budget("performance.verify_endpoint_p95_ms")),
     });
