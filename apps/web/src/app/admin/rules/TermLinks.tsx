@@ -7,6 +7,7 @@ import { Blueprint, Button, cx } from "@/components/kit";
 import type { AcceptedRule, LinkableDetector, LinkableTerm } from "@/lib/admin/reads";
 import { MATCHES, SCOPES, currentLinks, hasLinks, label, linkKind, takesDetectors, type CurrentLinks } from "@/lib/admin/staff";
 import { relinkRule } from "../actions";
+import { WithCodes } from "@/components/admin/CodeTip";
 
 // D-31 (T-211): a rule judges printed text only through accepted register terms, linked by the person who accepts it.
 // The fields follow the rule's shape (private.term_link_fields, T-209); the database checks every link again.
@@ -42,10 +43,10 @@ function TermChoices({ name, legend, terms, chosen, hint }: { name: string; lege
 function DetectorChoices({ detectors, chosen }: { detectors: LinkableDetector[]; chosen: string[] }) {
   return (
     <fieldset data-detector-links className="m-0 p-0 border-0">
-      <legend className={caption}>Detected by structured detectors (D-46)</legend>
+      <legend className={caption}><WithCodes text="Detected by structured detectors (D-46)" /></legend>
       <p className="mt-[4px] mb-0 text-[12px] text-n600">
         Accepted detectors for a particular the act prints no wording for. Each needs an accepted detector in every language of the
-        markets it covers, or a language-neutral one. A miss is withheld (not_detected), never failed.
+        markets it covers, or a language-neutral one. A miss is withheld (<WithCodes text="not_detected" />), never failed.
       </p>
       <div className="mt-[6px] max-h-[180px] overflow-y-auto border border-rule bg-paper py-[6px] px-[8px] flex flex-col gap-[4px]">
         {detectors.map((d) => (
@@ -71,7 +72,7 @@ export function LinkFields({ shape, terms, detectors = [], current = EMPTY }: { 
   const withDetectors = takesDetectors(shape);
   return (
     <fieldset data-links={kind} className="m-0 p-0 border-0 flex flex-col gap-[10px]">
-      <legend className={caption}>Term links (D-31)</legend>
+      <legend className={caption}><WithCodes text="Term links (D-31)" /></legend>
       {!shape ? (
         <p className="m-0 text-[13px] text-n700">Choose the shape first: the links depend on it.</p>
       ) : kind === "none" ? (
@@ -179,7 +180,7 @@ function RuleLinksRow({ rule, terms, detectors, said, setSaid }: { rule: Accepte
         {rule.ruleKey} <span className="font-mono text-[11px] font-normal text-n600">v{rule.version} · {label(rule.shape)} · {rule.nodeId}</span>
       </p>
       <p className="mt-[2px] mb-0 text-[13px] text-n700">{rule.title}</p>
-      <p data-current-links className="mt-[4px] mb-0 text-[12.5px] text-n700">{linkSummary(rule)}</p>
+      <p data-current-links className="mt-[4px] mb-0 text-[12.5px] text-n700"><WithCodes text={linkSummary(rule)} /></p>
       {kind === "none" ? null : (
         <details className="mt-[8px]">
           <summary className="cursor-pointer text-[13px] text-ink underline">Change the term links</summary>
@@ -196,7 +197,7 @@ function RuleLinksRow({ rule, terms, detectors, said, setSaid }: { rule: Accepte
           </form>
         </details>
       )}
-      {said?.rule === rule.ruleKey && said.tone === "refused" ? <p className="mt-[6px] mb-0 text-[13px] text-blocked">{said.text}</p> : null}
+      {said?.rule === rule.ruleKey && said.tone === "refused" ? <p className="mt-[6px] mb-0 text-[13px] text-blocked"><WithCodes text={said.text} /></p> : null}
     </li>
   );
 }
@@ -212,7 +213,7 @@ export function AcceptedRules({ rules, terms, detectors }: { rules: AcceptedRule
         Each rule&rsquo;s latest accepted version and the register terms it judges printed text by. A rule without links is withheld.
       </p>
       <p role="status" data-said="relink" data-tone={said?.tone ?? ""} className={cx("mt-[8px] mb-0 text-[13px] min-h-[20px]", said?.tone === "refused" ? "text-blocked" : "text-n700")}>
-        {said?.tone === "done" ? said.text : ""}
+        {said?.tone === "done" ? <WithCodes text={said.text} /> : ""}
       </p>
       {rules.length === 0 ? (
         <p className="mt-[8px] mb-0 text-[13px] text-n700">No rule is accepted yet.</p>
