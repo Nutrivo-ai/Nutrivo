@@ -6,7 +6,10 @@ import { useState, useTransition, type FormEvent } from "react";
 import { Blueprint, Button, EmptyState, Panel, SectionHeading, cx } from "@/components/kit";
 import type { CoverageRow, Draft, DraftDetail, Jurisdiction } from "@/lib/admin/reads";
 import { COVERAGE_STATES, DOMAINS, REASON_CODES, label, type ActionResult } from "@/lib/admin/staff";
+import { gapExample } from "@/lib/admin/model";
 import { createDraft, openGap, releaseRuleset, setDraftCoverage, setDraftMember } from "../actions";
+import { WithCodes } from "@/components/admin/CodeTip";
+import { CODES } from "@/lib/admin/codes";
 
 const field = "block w-full mt-[4px] border border-n400 rounded-control bg-paper py-[6px] px-[8px] text-[13px] text-ink";
 const caption = "block font-mono text-[9.5px] tracking-[0.12em] uppercase text-n600";
@@ -34,12 +37,12 @@ function useWrite() {
 function Said({ outcome, name }: { outcome: Outcome; name: string }) {
   return (
     <p role="status" data-said={name} data-tone={outcome?.tone ?? ""} className={cx("m-0 text-[13px]", outcome?.tone === "refused" ? "text-blocked" : "text-n700")}>
-      {outcome?.text ?? ""}
+      <WithCodes text={outcome?.text ?? ""} />
     </p>
   );
 }
 
-function CreateDraft() {
+function CreateDraft({ suggested }: { suggested: string }) {
   const { pending, outcome, write } = useWrite();
   const router = useRouter();
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -54,7 +57,7 @@ function CreateDraft() {
     <form onSubmit={submit} aria-label="Start a draft" className="mt-[12px] flex flex-col gap-[8px]">
       <label className="text-[13px]">
         <span className={caption}>New draft id</span>
-        <input name="id" required pattern="[0-9]{4}\.[0-9]{2}-[a-z0-9]+" placeholder="2026.11-a" className={field} />
+        <input name="id" required pattern="[0-9]{4}\.[0-9]{2}-[a-z0-9]+" defaultValue={suggested} placeholder={suggested} className={field} />
       </label>
       <label className="text-[13px]">
         <span className={caption}>Notes</span>
@@ -72,7 +75,7 @@ function Release({ draft, blockers, detail }: { draft: Draft; blockers: string[]
   return (
     <Blueprint edge={blockers.length ? "border-l-4 border-l-action" : "border-l-4 border-l-clear"} className="py-[16px] px-[18px]">
       <div data-release-gate={blockers.length ? "blocked" : "open"}>
-        <p className="m-0 font-mono text-[10px] tracking-[0.13em] uppercase text-n600">Release gate · K05</p>
+        <p className="m-0 font-mono text-[10px] tracking-[0.13em] uppercase text-n600">Release gate · <WithCodes text="K05" /></p>
         <p className="mt-[8px] mb-0 text-[15px] font-semibold">
           {blockers.length ? `Draft ${draft.id} cannot be released yet` : `Draft ${draft.id} passed its fixture run`}
         </p>
@@ -228,7 +231,7 @@ function CoverageCell({ draft, row, gaps }: { draft: Draft; row: CoverageRow; ga
         <span className={caption}>Gap (needed unless complete)</span>
         <select name="gap_id" defaultValue={row.gapId ?? ""} className={field}>
           <option value="">None</option>
-          {own.map((g) => <option key={g.gapId} value={g.gapId}>{g.gapId} · {label(g.reasonCode)}</option>)}
+          {own.map((g) => <option key={g.gapId} value={g.gapId} title={CODES[g.reasonCode]}>{g.gapId} · {label(g.reasonCode)}</option>)}
           {row.gapId && !own.some((g) => g.gapId === row.gapId) ? <option value={row.gapId}>{row.gapId}</option> : null}
         </select>
       </label>
@@ -245,6 +248,11 @@ function CoverageCell({ draft, row, gaps }: { draft: Draft; row: CoverageRow; ga
 
 function OpenGap({ node, nodes }: { node: string | null; nodes: Jurisdiction[] }) {
   const { pending, outcome, write } = useWrite();
+  // T-233: the example gap id follows the node and domain chosen, as the seed names gaps.
+  const offered = nodes.filter((n) => n.nodeType !== "region");
+  const [chosenNode, setChosenNode] = useState(node ?? offered[0]?.id ?? "");
+  const [domain, setDomain] = useState<string>(DOMAINS[0]);
+  const [reason, setReason] = useState<string>(REASON_CODES[0]);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -255,26 +263,30 @@ function OpenGap({ node, nodes }: { node: string | null; nodes: Jurisdiction[] }
       <form onSubmit={submit} aria-label="Open a gap" className="flex flex-col gap-[8px]">
         <label className="text-[13px]">
           <span className={caption}>Gap id</span>
-          <input name="gap_id" required pattern="GAP-[A-Z0-9_\-]+" placeholder="GAP-EU-SE-TYPE_GEOMETRY" className={field} />
+          <input name="gap_id" required pattern="GAP-[A-Z0-9_\-]+" placeholder={gapExample(chosenNode, domain)} aria-describedby="gap-id-example" className={field} />
         </label>
+        <p id="gap-id-example" className="-mt-[4px] mb-0 font-mono text-[10.5px] text-n600">
+          For example {gapExample(chosenNode, domain)}
+        </p>
         <label className="text-[13px]">
           <span className={caption}>Node</span>
-          <select name="node" required defaultValue={node ?? ""} className={field}>
-            {nodes.filter((n) => n.nodeType !== "region").map((n) => <option key={n.id} value={n.id}>{n.id} · {n.name}</option>)}
+          <select name="node" required value={chosenNode} onChange={(e) => setChosenNode(e.target.value)} className={field}>
+            {offered.map((n) => <option key={n.id} value={n.id}>{n.id} · {n.name}</option>)}
           </select>
         </label>
         <label className="text-[13px]">
           <span className={caption}>Domain</span>
-          <select name="domain" required defaultValue={DOMAINS[0]} className={field}>
+          <select name="domain" required value={domain} onChange={(e) => setDomain(e.target.value)} className={field}>
             {DOMAINS.map((d) => <option key={d} value={d}>{label(d)}</option>)}
           </select>
         </label>
         <label className="text-[13px]">
           <span className={caption}>Reason</span>
-          <select name="reason_code" required defaultValue={REASON_CODES[0]} className={field}>
-            {REASON_CODES.map((r) => <option key={r} value={r}>{label(r)}</option>)}
+          <select name="reason_code" required value={reason} onChange={(e) => setReason(e.target.value)} aria-describedby="gap-reason-line" className={field}>
+            {REASON_CODES.map((r) => <option key={r} value={r} title={CODES[r]}>{label(r)}</option>)}
           </select>
         </label>
+        <p id="gap-reason-line" data-reason-line className="-mt-[4px] mb-0 text-[12px] text-n600">{CODES[reason]}</p>
         <label className="text-[13px]">
           <span className={caption}>What is missing</span>
           <textarea name="description" required rows={3} className={field} />
@@ -295,6 +307,7 @@ export function CoverageConsole({
   nodes,
   coverageNodes,
   node,
+  suggestedDraftId,
 }: {
   drafts: Draft[];
   latestRelease: string | null;
@@ -304,6 +317,8 @@ export function CoverageConsole({
   nodes: Jurisdiction[];
   coverageNodes: string[];
   node: string | null;
+  /** T-233: the current month's first free draft ID, worked out on the server (defaultDraftId). */
+  suggestedDraftId: string;
 }) {
   const router = useRouter();
   const rows = detail && node ? detail.coverage.filter((c) => c.nodeId === node).sort((a, b) => DOMAINS.indexOf(a.domain as never) - DOMAINS.indexOf(b.domain as never)) : [];
@@ -328,9 +343,9 @@ export function CoverageConsole({
                 ))}
               </ul>
             )}
-            <CreateDraft />
+            <CreateDraft suggested={suggestedDraftId} />
           </Panel>
-          <OpenGap node={node} nodes={nodes} />
+          <OpenGap key={node ?? ""} node={node} nodes={nodes} />
         </div>
 
         <div className="flex flex-col gap-[22px] min-w-0">
@@ -349,7 +364,7 @@ export function CoverageConsole({
               )}
               <Members draft={draft} detail={detail} />
               <section aria-label="Coverage">
-                <SectionHeading note="Complete only when every member rule of the node and domain is accepted and tested (BE-10)">
+                <SectionHeading note={<WithCodes text="Complete only when every member rule of the node and domain is accepted and tested (BE-10)" />}>
                   Coverage
                 </SectionHeading>
                 {coverageNodes.length ? (
