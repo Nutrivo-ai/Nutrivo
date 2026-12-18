@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { indexingHeaders, indexingRewrites } from "./src/lib/indexing";
 
 // Release = the git SHA (docs/17): Vercel sets VERCEL_GIT_COMMIT_SHA, CI sets GITHUB_SHA.
 const release = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "";
@@ -20,6 +21,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY || process.env.POSTHOG_KEY || "",
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST || process.env.POSTHOG_HOST || "",
   },
+  // T-315: outside production every response says noindex, nofollow and /robots.txt disallows all; production gets
+  // neither, as before. NUTRIVO_ENV is the build's environment (staging or prod Infisical project), never the hostname.
+  headers: async () => indexingHeaders(process.env.NUTRIVO_ENV),
+  rewrites: async () => indexingRewrites(process.env.NUTRIVO_ENV),
   // The repository root, so the public pricing page can import config/pricing.ts, the single source of prices that the
   // Stripe catalogue script also reads (docs/08-billing.md, T-603). File tracing uses the same root.
   outputFileTracingRoot: path.join(__dirname, "../.."),

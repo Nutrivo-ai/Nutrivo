@@ -82,6 +82,12 @@
 - The worker refuses to start (exit 2) when `NUTRIVO_ENV` is staging or prod and `ANTHROPIC_API_KEY` or any
   `ANTHROPIC_MODEL_*` is set (D-11). The error names the variable, never its value.
 - Stripe keys are test mode in dev and staging, and live only in prod after gate G8.
+- Search engines (T-315): only a web build with `NUTRIVO_ENV=prod` is indexable. Every other build (staging, CI, dev,
+  or one with `NUTRIVO_ENV` unset) sends `X-Robots-Tag: noindex, nofollow` on every response, static assets included,
+  and answers `/robots.txt` with `User-agent: *` / `Disallow: /` (`apps/web/src/lib/indexing.ts`, wired in
+  `next.config.ts`). Production sends no such header and still has no `/robots.txt` (404). The switch is the build's
+  `NUTRIVO_ENV`, never the hostname or `VERCEL_ENV` (staging is its own project's Production deploy, #19), so the staging
+  Infisical project must keep `NUTRIVO_ENV=staging` and prod `NUTRIVO_ENV=prod`, as Stripe and `/kit` already need.
 - Email (D-16): the worker sends through SES in eu-central-1 only when `NUTRIVO_ENV` is staging or prod, and through
   the local stack's Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) everywhere else. `EMAIL_MODE` may only
   confirm that pairing: the worker refuses to start on any other. SES needs `SES_FROM_ADDRESS` and the platform's AWS
