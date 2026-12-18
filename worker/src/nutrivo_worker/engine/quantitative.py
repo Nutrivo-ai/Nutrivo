@@ -29,6 +29,7 @@ import datetime as dt
 from typing import Any
 
 from ..errors import SafeError
+from ..markup import strip_markup
 from .core import DATA_MISSING, RuleContext, RuleResult, TextLine, contains_term, evaluator, find_printed, normalise
 
 NO_TRUE_SCALE = "no_true_scale"
@@ -229,9 +230,11 @@ def _additive_outcome(check: str, line: dict[str, Any], params: dict[str, Any], 
         printed = reg.get("species")
         if not isinstance(allowed, list) or not isinstance(printed, list):
             return "unknown"
-        wanted = {normalise(a) for a in allowed if isinstance(a, str)}
+        # Raw HTML in a register string is not part of its wording (T-231): both sides compare without it.
+        wanted = {normalise(strip_markup(a)) for a in allowed if isinstance(a, str)}
         # the register's species strings are unsplit: only an exact match proves authorisation, a miss proves nothing
-        return "passed" if any(isinstance(p, str) and normalise(p) in wanted for p in printed) else "unknown"
+        return ("passed" if any(isinstance(p, str) and normalise(strip_markup(p)) in wanted for p in printed)
+                else "unknown")
     if check == "within_max_content":
         limit, amount = _measure(reg.get("max_content")), _number(line.get("amount"))
         unit = line.get("unit")

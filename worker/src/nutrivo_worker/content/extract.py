@@ -39,19 +39,20 @@ import sentry_sdk
 from .. import observability as obs
 from ..errors import ModelError, SafeError
 from ..logs import get_logger, kv
+from ..markup import strip_markup
 from ..models import ModelResult, Models
-from . import articles
+from . import articles, contradictions
 from .schemas import IN_UNITS, NUMBERS, OUTPUT_SCHEMAS, REGISTER, VERBATIM
 from .targets import REFUSED_SOURCES, Target
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v5"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213);
-                        # v5: threshold conditions (T-215)
+PROMPT_VERSION = "v6"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213);
+                        # v5: threshold conditions (T-215); v6: prescribed_wording applicability (T-231)
 PRIMARY, SECONDARY = "extraction_primary", "extraction_secondary"
 # additive_condition reads the register snapshot beside the act, so it has its own prompts (T-212).
 ADDITIVE_PRIMARY, ADDITIVE_SECONDARY, ADDITIVE_PROMPT_VERSION = (
-    "additive_extraction_primary", "additive_extraction_secondary", "v1")
+    "additive_extraction_primary", "additive_extraction_secondary", "v2")   # v2: no excluding strings (T-231)
 OPEN_DECISIONS = ("pending", "needs_review")          # the only decisions extraction ever writes
 # Extracted twice and always reviewed: thresholds and prescribed wordings (D-10); additive_condition, whose species
 # strings are a reading of the register a person must confirm (T-212); and the printed criteria a claim is judged
@@ -128,6 +129,7 @@ class Result:
     disagreements: list[str] | None = None
     reason: str | None = None
     missing_units: list[str] | None = None   # with units_not_in_source: the named units the stored text lacks
+    contradictions: list[str] | None = None  # T-231: "<key>:<reason>:<field>" for each key's contradiction
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -226,7 +228,7 @@ def as_printed(shape: str, output: dict[str, Any], text: str) -> tuple[dict[str,
 def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str]:
     """The fields the stored text does not bear out: empty means every value was read from it. The excerpt must be
     printed in the units, every verbatim param inside the excerpt (or, for IN_UNITS fields, inside the units), at least
-    one claim_judgement criterion, and every number among the numbers printed in its
+    one claim_judgement criterion, one applicability entry per prescribed wording and alternative, and every number among the numbers printed in its
     own verbatim field. The comparison (`operator`) is worded differently in every language and is not checked here;
     the second key compares it and thresholds always go to a person."""
     excerpt = output.get("excerpt") or ""
@@ -238,6 +240,9 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
             missing.append(f"params.{path}")
     if shape == "threshold" and "params.conditions" not in missing and not _one_item(params, excerpt):
         missing.append("params.conditions")
+    if (shape == "prescribed_wording" and "params.applicability" not in missing
+            and not contradictions.applicability_complete(params)):
+        missing.append("params.applicability")  # T-231: one entry per wording and alternative, naming nothing else
     if shape == "claim_judgement" and not params.get("criteria"):
         missing.append("params.criteria")   # the harness refuses a rule with nothing to judge against
     for items_key, number, printed in NUMBERS.get(shape, ()):
@@ -280,11 +285,15 @@ def _one_item(params: dict[str, Any], excerpt: str) -> bool:
 
 def stale(shape: str, candidate: Candidate) -> bool:
     """A candidate whose first extraction lacks a param the shape's current schema requires (e.g. a threshold from
-    before `conditions`, T-215): superseded by a new candidate row, never edited (corrections are rows)."""
+    before `conditions`, T-215), or, for a shape the contradiction check reads, was stored before that check ran (no
+    `contradictions` key, T-231: an additive candidate from `additive_extraction_*.v1` may file "… except dogs" under
+    dog, or carry raw HTML): superseded by a new candidate row, never edited (corrections are rows)."""
     first = (candidate.first_value or {}).get("extraction") or {}
     params = first.get("params")
     if not first.get("found") or not isinstance(params, dict):
         return False
+    if shape in contradictions.CHECKED_SHAPES and "contradictions" not in (candidate.first_value or {}):
+        return True
     model = next(a for a in get_args(OUTPUT_SCHEMAS[shape].model_fields["params"].annotation) if a is not type(None))
     return any(name not in params for name, field in model.model_fields.items() if field.is_required())
 
@@ -337,13 +346,31 @@ def _article_key(ref: str) -> str:
     return "".join(ch for ch in ref.casefold() if ch.isalnum() or ch in "()")
 
 
+def _by_wording(params: Any) -> Any:
+    """prescribed_wording's `applicability` keyed by its wording (T-231 (a)), so each wording's species, feed types and
+    replaced designations are compared field by field with the other key's for the same wording: a difference in any
+    one of them is a disagreement named `params.applicability[<wording>].<field>`, and a wording only one key gives
+    conditions for is one too."""
+    if not isinstance(params, dict) or not isinstance(params.get("applicability"), list):
+        return params
+    table: dict[str, Any] = {}
+    for entry in params["applicability"]:
+        if isinstance(entry, dict) and isinstance(entry.get("wording"), str):
+            rest = {k: v for k, v in entry.items() if k != "wording"}
+            if isinstance(rest.get("replaces"), list):
+                rest["replaces"] = [contradictions.bare(r) if isinstance(r, str) else r for r in rest["replaces"]]
+            table[f"[{contradictions.bare(entry['wording'])}]"] = rest
+    return {**params, "applicability": table}
+
+
 def compare(first: dict[str, Any], second: dict[str, Any]) -> dict[str, bool]:
-    """Field by field: found, the article reference and every param (lists compared as sets, case-folded). The
-    excerpts are not compared: two correct excerpts may differ in extent; both are checked against the text."""
+    """Field by field: found, the article reference and every param (lists compared as sets, case-folded), with each
+    wording's applicability compared per wording. The excerpts are not compared: two correct excerpts may differ in
+    extent; both are checked against the text."""
     a: dict[str, Any] = {"found": first.get("found"), "article_ref": _article_key(first.get("article_ref") or "")}
     b: dict[str, Any] = {"found": second.get("found"), "article_ref": _article_key(second.get("article_ref") or "")}
-    _flatten("params", _norm(first.get("params")), a)
-    _flatten("params", _norm(second.get("params")), b)
+    _flatten("params", _norm(_by_wording(first.get("params"))), a)
+    _flatten("params", _norm(_by_wording(second.get("params"))), b)
     return {k: a.get(k) == b.get(k) for k in sorted(set(a) | set(b))}
 
 
@@ -353,6 +380,7 @@ class Extracted:
     value: dict[str, Any]        # what the candidate row stores
     output: dict[str, Any]       # the model's validated answer
     verified: bool
+    contradicted: bool = False   # verified but for its contradictions (T-231): stored, never acceptable
 
 
 def _inputs(target: Target, row: SourceRow, units: dict[str, articles.Unit],
@@ -382,18 +410,36 @@ def _extract(models: Models, key: Literal["primary", "secondary"], target: Targe
     res: ModelResult = models.call_full(purpose, version, _inputs(target, row, units, register),
                                         OUTPUT_SCHEMAS[target.shape], store=store)
     text = "\n".join(u.text for u in units.values())
-    output, recovered = as_printed(target.shape, res.raw_output, text)
+    output, recovered = as_printed(target.shape, without_markup(res.raw_output), text)
     missing = (unverified_fields(target.shape, output, text) + register_unverified(target.shape, output, register)
                if output.get("found") else [])
+    found = (contradictions.find(target.shape, output.get("params"), row.language) if output.get("found") else [])
+    # Computed before the contradiction fields join `missing`: an answer that is also not verbatim stays withheld as
+    # not verbatim and is never stored; only an otherwise verified answer is stored with its contradictions.
+    contradicted = bool(found) and not missing
+    for c in found:
+        if c["field"] not in missing:
+            missing.append(c["field"])
     value = {"extraction": output, "verified": not missing, "unverified_fields": missing,
-             "printed_fields": recovered,
+             "printed_fields": recovered, "contradictions": found,
              "prompt_version": f"{purpose}.{version}", "model_id": res.model_id, "provider": res.provider,
              "input_hash": res.input_hash, "source_sha256": row.sha256, "units": list(units)}
     if target.shape in REGISTER and register is not None:
         # The strings the key read, pinned whole: a resumed second key reads these, never a newer import.
         value["register"] = {"source_id": register.source_id, "sha256": register.sha256,
                              "species": list(register.species)}
-    return Extracted(value, output, not missing)
+    return Extracted(value, output, not missing, contradicted)
+
+
+def without_markup(value: Any) -> Any:
+    """Every string of a model's answer with raw HTML removed (T-231 (c)), the rest of it as given."""
+    if isinstance(value, str):
+        return strip_markup(value)
+    if isinstance(value, list):
+        return [without_markup(v) for v in value]
+    if isinstance(value, dict):
+        return {k: without_markup(v) for k, v in value.items()}
+    return value
 
 
 @contextlib.contextmanager
@@ -445,13 +491,17 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                 one = _extract(models, "primary", target, row, units, store, register)
                 if not one.output.get("found"):
                     return Result(**base, status="withheld", reason="not_found")  # type: ignore[arg-type]
-                if not one.verified:
+                if not one.verified and not one.contradicted:
                     log.warning("extraction not verbatim", extra=kv(rule_key=target.key, source_id=row.id,
                                                                      fields=",".join(one.value["unverified_fields"])))
                     reason = ("species_not_in_register" if all(f in _register_paths(target.shape)
                                                        for f in one.value["unverified_fields"])
                               else "excerpt_not_in_source")
                     return Result(**base, status="withheld", reason=reason)  # type: ignore[arg-type]
+                if one.contradicted:
+                    log.info("extraction contradicted", extra=kv(
+                        rule_key=target.key, source_id=row.id,
+                        reasons=",".join(sorted({c["reason"] for c in one.value["contradictions"]}))))
                 first, first_value, status = one.output, one.value, "stored"
                 if supersedes:      # stored on the new row, so the review queue can show which row is stale
                     first_value = {**first_value, "supersedes": supersedes}
@@ -465,14 +515,16 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
         decision = "needs_review" if (not agree or target.shape in REVIEW_SHAPES) else "pending"
         second_value = {**two.value, "fields": fields}
         disagreements = [k for k, ok in fields.items() if not ok] + (["second.unverified"] if not two.verified else [])
+        found = [f"{name}:{c['reason']}:{c['field']}" for name, v in (("first", first_value), ("second", two.value))
+                 for c in v.get("contradictions") or []]
         if store is None or candidate_id is None:
             return Result(**base, status="extracted", agree=agree, decision=decision,  # type: ignore[arg-type]
-                          disagreements=disagreements or None)
+                          disagreements=disagreements or None, contradictions=found or None)
         if not store.set_second(candidate_id, second_value, agree, decision):
             return Result(**base, status="unchanged", candidate_id=candidate_id,  # type: ignore[arg-type]
                           reason="decided_meanwhile")
         return Result(**base, status=status, candidate_id=candidate_id, agree=agree,  # type: ignore[arg-type]
-                      decision=decision, disagreements=disagreements or None,
+                      decision=decision, disagreements=disagreements or None, contradictions=found or None,
                       reason=f"supersedes:{supersedes}" if supersedes else None)
 
 
@@ -485,7 +537,9 @@ def pinned_register(value: dict[str, Any]) -> RegisterSnapshot | None:
     if not isinstance(species, list) or not species or not all(isinstance(x, str) for x in species):
         return None
     sha = pinned.get("sha256")
-    return RegisterSnapshot(pinned["source_id"], sha if isinstance(sha, str) else None, tuple(species))
+    # a pin from before T-231 may hold raw HTML: read as the snapshot now serves it
+    return RegisterSnapshot(pinned["source_id"], sha if isinstance(sha, str) else None,
+                            tuple(dict.fromkeys(strip_markup(x) for x in species)))
 
 
 def _register_paths(shape: str) -> set[str]:

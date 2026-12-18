@@ -132,10 +132,10 @@ def test_K01_main_first_extraction_from_the_stored_text_writes_a_candidate_with_
     assert cand["article"] == "Art. 15" and cand["source_ref"] == "02009R0767-20181226 en Art. 15(d)"
     first = cand["first_value"]
     assert first["extraction"]["excerpt"] == "the batch or lot reference number;" and first["verified"] is True
-    assert first["source_sha256"] == SHA and first["prompt_version"] == "extraction_primary.v5"
+    assert first["source_sha256"] == SHA and first["prompt_version"] == "extraction_primary.v6"
     assert first["model_id"] == "eu.extract" and first["units"] == ["Art. 15"]
     # One app.model_calls row per call, with the prompt file that produced it.
-    assert [c["prompt_version"] for c in store.model_calls] == ["extraction_primary.v5", "extraction_secondary.v5"]
+    assert [c["prompt_version"] for c in store.model_calls] == ["extraction_primary.v6", "extraction_secondary.v6"]
     assert store.locks == [("src-en", BATCH.key)]
 
 
@@ -191,7 +191,7 @@ def test_K02_main_second_extraction_is_independent_and_agreement_is_computed_fie
     assert cand["article"] == "Annex I" and cand["agree"] is False
     fields = cand["second_value"]["fields"]
     assert fields["params.value"] is False and fields["params.operator"] is True and fields["article_ref"] is True
-    assert cand["second_value"]["prompt_version"] == "extraction_secondary.v5"
+    assert cand["second_value"]["prompt_version"] == "extraction_secondary.v6"
     # An abstaining second key disagrees on `found` and goes to a person.
     m2, _ = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer(found=False)})
     (res,) = extract.run([BATCH], Reader(), Store(), m2)
@@ -427,7 +427,7 @@ def test_T213_K01_main_claim_judgement_extracts_the_printed_question_and_criteri
     # Art. 13(3)(a) lies outside the excerpt, which cannot span two articles, yet it is printed in the units.
     assert not articles.contains(first["extraction"]["excerpt"], point_13_3_a)
     assert first["verified"] is True and params["question"] == question and point_13_3_a in params["criteria"]
-    assert first["units"] == ["Art. 11", "Art. 13"] and first["prompt_version"] == "extraction_primary.v5"
+    assert first["units"] == ["Art. 11", "Art. 13"] and first["prompt_version"] == "extraction_primary.v6"
 
 
 def test_T213_K01_must_1_a_question_or_criterion_not_printed_in_the_stored_text_is_withheld(tmp_path):
