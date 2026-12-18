@@ -82,12 +82,16 @@
 - The worker refuses to start (exit 2) when `NUTRIVO_ENV` is staging or prod and `ANTHROPIC_API_KEY` or any
   `ANTHROPIC_MODEL_*` is set (D-11). The error names the variable, never its value.
 - Stripe keys are test mode in dev and staging, and live only in prod after gate G8.
-- Search engines (T-315): only a web build with `NUTRIVO_ENV=prod` is indexable. Every other build (staging, CI, dev,
-  or one with `NUTRIVO_ENV` unset) sends `X-Robots-Tag: noindex, nofollow` on every response, static assets included,
-  and answers `/robots.txt` with `User-agent: *` / `Disallow: /` (`apps/web/src/lib/indexing.ts`, wired in
-  `next.config.ts`). Production sends no such header and still has no `/robots.txt` (404). The switch is the build's
-  `NUTRIVO_ENV`, never the hostname or `VERCEL_ENV` (staging is its own project's Production deploy, #19), so the staging
-  Infisical project must keep `NUTRIVO_ENV=staging` and prod `NUTRIVO_ENV=prod`, as Stripe and `/kit` already need.
+- Search engines (T-315): a web build whose `NUTRIVO_ENV` is set to anything but `prod` (staging, ci, dev) sends
+  `X-Robots-Tag: noindex, nofollow` on every response, static assets included, and answers `/robots.txt` with
+  `User-agent: *` / `Disallow: /` (`apps/web/src/lib/indexing.ts`, wired in `next.config.ts`). A `prod` build, and a
+  build with `NUTRIVO_ENV` unset, add neither: production sends no such header and still has no `/robots.txt` (404),
+  and a lost variable can never de-index it. The switch is never the hostname or `VERCEL_ENV` (staging is its own
+  project's Production deploy, #19). It is read when `next.config.ts` runs, i.e. at `vercel build` on the deploy
+  runner, from that job's environment and what `vercel pull` returns, not from Vercel's runtime variables that Stripe
+  and `/kit` read. `NUTRIVO_ENV` is not in `config/secrets.yaml`, and the deploy jobs do not set it for the web build
+  yet, so staging is hidden only once its build gets `NUTRIVO_ENV=staging` (asked on #638; the nightly
+  `tests/e2e/indexing.spec.ts` run against staging fails until then).
 - Email (D-16): the worker sends through SES in eu-central-1 only when `NUTRIVO_ENV` is staging or prod, and through
   the local stack's Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) everywhere else. `EMAIL_MODE` may only
   confirm that pairing: the worker refuses to start on any other. SES needs `SES_FROM_ADDRESS` and the platform's AWS

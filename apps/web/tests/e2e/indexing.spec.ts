@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-// T-315 (staging QA 17 Dec 2026, item 7): outside production every response says noindex, nofollow and /robots.txt
-// disallows all. This runs on the CI build (NUTRIVO_ENV=ci) and nightly against staging (make acceptance-staging), never
-// against production: it is not @smoke. Production's side (no header, no robots.txt) is proven by
-// src/lib/indexing*.test.ts and src/app/api/robots/route.test.ts.
+// T-315 (staging QA 17 Dec 2026, item 7): a build with NUTRIVO_ENV set and not prod says noindex, nofollow on every
+// response and /robots.txt disallows all. This runs on the CI build (NUTRIVO_ENV=ci) and nightly against staging (make
+// acceptance-staging), never against production: it is not @smoke. Production's side (no header, no robots.txt, also
+// with NUTRIVO_ENV unset) is proven by src/lib/indexing*.test.ts and src/app/api/robots/route.test.ts.
 test.describe("not indexable outside production (T-315)", () => {
   test("[T-315] pages, API routes, 404s and static assets carry X-Robots-Tag: noindex, nofollow", async ({ request }) => {
     const home = await request.get("/");

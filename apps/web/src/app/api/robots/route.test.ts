@@ -17,9 +17,9 @@ describe("GET /api/robots, served as /robots.txt outside production (T-315)", ()
     expect(await response.text()).toBe("User-agent: *\nDisallow: /\n");
   });
 
-  it("[T-315] an unset environment disallows all too", async () => {
+  it("[T-315] an unset environment answers 404, like production", async () => {
     vi.stubEnv("NUTRIVO_ENV", undefined);
-    expect(await (await GET()).text()).toContain("Disallow: /");
+    expect((await GET()).status).toBe(404);
   });
 
   it("[T-315] production answers 404, as it had no robots.txt before", async () => {

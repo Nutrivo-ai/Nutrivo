@@ -17,9 +17,11 @@ describe("next.config.ts indexing (T-315)", () => {
     expect(JSON.stringify(rewrites)).toContain('"source":"/robots.txt"');
   });
 
-  it("[T-315] a production build adds neither", async () => {
-    const { headers, rewrites } = await load("prod");
-    expect(JSON.stringify(headers ?? [])).not.toContain("X-Robots-Tag");
-    expect(JSON.stringify(rewrites ?? [])).not.toContain("robots.txt");
+  it("[T-315] a production build and a build with NUTRIVO_ENV unset add neither", async () => {
+    for (const env of ["prod", undefined]) {
+      const { headers, rewrites } = await load(env);
+      expect(JSON.stringify(headers ?? []), String(env)).not.toContain("X-Robots-Tag");
+      expect(JSON.stringify(rewrites ?? []), String(env)).not.toContain("robots.txt");
+    }
   });
 });

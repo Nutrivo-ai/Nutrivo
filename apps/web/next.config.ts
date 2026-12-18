@@ -21,8 +21,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY || process.env.POSTHOG_KEY || "",
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST || process.env.POSTHOG_HOST || "",
   },
-  // T-315: outside production every response says noindex, nofollow and /robots.txt disallows all; production gets
-  // neither, as before. NUTRIVO_ENV is the build's environment (staging or prod Infisical project), never the hostname.
+  // T-315: when the build's NUTRIVO_ENV is set and not prod (staging, ci, dev) every response says noindex, nofollow and
+  // /robots.txt disallows all. prod or unset gets neither, as before (lib/indexing.ts). Never the hostname.
   headers: async () => indexingHeaders(process.env.NUTRIVO_ENV),
   rewrites: async () => indexingRewrites(process.env.NUTRIVO_ENV),
   // The repository root, so the public pricing page can import config/pricing.ts, the single source of prices that the
