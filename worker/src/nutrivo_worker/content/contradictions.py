@@ -27,8 +27,11 @@ from typing import Any
 from . import articles
 
 SPECIES_WORDS: dict[str, tuple[str, ...]] = {"dog": ("dog", "dogs"), "cat": ("cat", "cats")}
-# An exception naming these leaves the animal out too ("… fish and pets.").
-EXCLUDED_WITH: tuple[str, ...] = ("pet", "pets")
+# An exception naming pets as a whole category leaves the animal out too ("… fish and pets."); "pet" as a modifier
+# ("except pet birds") names another animal and is not one of these.
+EXCLUDED_WITH: tuple[str, ...] = ("pets", "pet animals")
+# The shapes this check reads: a first value of these stored without `contradictions` predates it (extract.stale).
+CHECKED_SHAPES: tuple[str, ...] = ("additive_condition", "prescribed_wording")
 _EXCEPT = re.compile(r"\b(?:except|excluding|other than|apart from|with the exception of)\b", re.IGNORECASE)
 _ALL = re.compile(r"^\s*all\s+(?:animal\s+species|animals|species)\b", re.IGNORECASE)
 _QUOTES = "\"'‘’‚‛“”„‟«»‹›"

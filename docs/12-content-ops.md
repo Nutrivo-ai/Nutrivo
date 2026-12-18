@@ -214,13 +214,18 @@ target × source. It never writes a rule.
   `app.accept_candidate` refuses that key's extraction. Unlike an unverbatim answer the candidate is still written
   (it supersedes a stale row and the reviewer sees why), goes to `needs_review`, and the run's JSON line lists
   `contradictions` as `<key>:<reason>:<field>`. The other key's answer, when it has none, stays acceptable. The
-  check only ever withholds; it never decides that a wording applies. Reasons:
+  check only ever withholds; it never decides that a wording applies. A first value of `prescribed_wording` or
+  `additive_condition` stored before this check (no `contradictions` key, e.g. an additive candidate from
+  `additive_extraction_*.v1`) is stale, so the next run supersedes it with a new row (§Stale candidates) whatever its
+  decision, and the reviewer reviews that row. An answer that is both unverbatim and contradicted is withheld as not
+  verbatim and writes nothing. A stored contradiction is logged `extraction contradicted` with its reason codes.
+  Reasons:
   - prescribed_wording: `conditional_wording_filed_as_prescribed` (a value of `wordings` printed with a species or
     feed-type limit, or standing for another designation: it is an alternative), `alternative_replaces_nothing` (an
     alternative that stands for no designation) and `replaces_unknown_designation` (it stands for one the answer does
     not prescribe).
   - additive_condition, per `species_wordings` key: `excludes_species` (a part of the register string names the
-    animal, or pets, after "except", "other than", "excluding", "apart from" or "with the exception of"),
+    animal, or pets as a category ("pets", "pet animals"; not "pet birds"), after "except", "other than", "excluding", "apart from" or "with the exception of"),
     `species_not_named` (no `;`-separated part names the animal or opens with every species: "All animal species",
     "All animals", "All species or categories of animals"; "All avian species" does not) and `species_not_checkable`
     (a source language other than `en`; the target runs on `en` only, Q3). These words are English matching on the

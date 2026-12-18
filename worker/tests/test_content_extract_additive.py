@@ -216,7 +216,8 @@ def test_K02_must_1_T212_a_resumed_second_key_reads_the_pinned_register_and_the_
 def test_T212_a_first_value_without_its_pinned_register_is_withheld_never_resumed_on_another_pull(tmp_path):
     store = Store()
     store.insert_first("src-1831-en", TARGET.key, "Art. 3", "x",
-                       {"extraction": answer(), "verified": True, "register": {"source_id": "reg-pull-1"}})
+                       {"extraction": answer(), "verified": True, "register": {"source_id": "reg-pull-1"},
+                        "contradictions": []})      # written after T-231, so not stale: only its pin is broken
     m, _ = models(tmp_path, {})
     (res,) = extract.run([TARGET], Reader([src()], BODY), store, m, register=Register())
     assert (res.status, res.reason) == ("withheld", "register_not_pinned") and store.model_calls == []

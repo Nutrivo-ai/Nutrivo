@@ -297,3 +297,41 @@ def test_T231_K02_main_a_stored_species_wording_never_carries_html_and_still_mat
     before = {"r1": register_review.RegisterRow("TEST additive", None, (raw,), None, None, "p1")}
     after = {"r1": register_review.RegisterRow("TEST additive", None, (raw, "Cats"), None, None, "p2")}
     assert [r.rule_key for r in register_review.report([rule], before, after, [])] == ["TEST.T231"]
+
+
+def test_T231_K02_must_1_a_pre_T231_additive_candidate_is_superseded_and_its_excluding_string_never_accepted(
+        tmp_path):
+    # As on staging: written by additive_extraction_*.v1, both keys done, "… except dogs" under dog, verified, and no
+    # `contradictions` key. It must not stay `unchanged` and acceptable.
+    old = additive.answer(dog=("All animal species", EXCEPT_DOGS), cat=("All animal species",))
+    snapshot = RegisterSnapshot("reg-pull-1", "f" * 64, SPECIES)
+    store = Store()
+    old_value = {"extraction": old, "verified": True, "unverified_fields": [],
+                 "prompt_version": "additive_extraction_primary.v1",
+                 "register": {"source_id": "reg-pull-1", "sha256": "f" * 64, "species": list(SPECIES)}}
+    old_id = store.insert_first("src-1831-en", additive.TARGET.key, "Art. 3", "09999R1831-20210327 en Art. 3(1)",
+                                old_value)
+    store.set_second(old_id, {**old_value, "prompt_version": "additive_extraction_secondary.v1", "fields": {}},
+                     True, "needs_review")
+    before = json.loads(json.dumps(store.all_rows[0]))
+    assert extract.stale("additive_condition", Candidate(old_id, old_value, old_value, "needs_review"))
+    m, _ = models(tmp_path, {("eu.extract", additive.TARGET.key): old, ("eu.judge", additive.TARGET.key): old})
+    (res,) = extract.run([additive.TARGET], Reader([additive.src()], additive.BODY), store, m,
+                         register=additive.Register(snapshot))
+    assert (res.status, res.reason) == ("stored", f"supersedes:{old_id}")
+    assert res.contradictions == ["first:excludes_species:params.species_wordings.dog",
+                                  "second:excludes_species:params.species_wordings.dog"]
+    assert store.all_rows[0] == before                                   # the old row is never edited
+    new = store.all_rows[1]
+    assert new["first_value"]["supersedes"] == old_id and new["first_value"]["verified"] is False
+    assert new["second_value"]["verified"] is False                      # neither key is acceptable
+    # A candidate this code stored is not stale again: a rerun leaves it unchanged.
+    m, _ = models(tmp_path, {})
+    (again,) = extract.run([additive.TARGET], Reader([additive.src()], additive.BODY), store, m,
+                           register=additive.Register(snapshot))
+    assert (again.status, again.candidate_id) == ("unchanged", new["id"])
+
+
+def test_T231_pet_as_a_modifier_does_not_exclude_dogs_or_cats():
+    assert contradictions.species_reason("All animal species except pet birds", "dog", "en") is None
+    assert contradictions.species_reason("All animal species except fish and pets", "cat", "en") == "excludes_species"

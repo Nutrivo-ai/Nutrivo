@@ -285,11 +285,15 @@ def _one_item(params: dict[str, Any], excerpt: str) -> bool:
 
 def stale(shape: str, candidate: Candidate) -> bool:
     """A candidate whose first extraction lacks a param the shape's current schema requires (e.g. a threshold from
-    before `conditions`, T-215): superseded by a new candidate row, never edited (corrections are rows)."""
+    before `conditions`, T-215), or, for a shape the contradiction check reads, was stored before that check ran (no
+    `contradictions` key, T-231: an additive candidate from `additive_extraction_*.v1` may file "… except dogs" under
+    dog, or carry raw HTML): superseded by a new candidate row, never edited (corrections are rows)."""
     first = (candidate.first_value or {}).get("extraction") or {}
     params = first.get("params")
     if not first.get("found") or not isinstance(params, dict):
         return False
+    if shape in contradictions.CHECKED_SHAPES and "contradictions" not in (candidate.first_value or {}):
+        return True
     model = next(a for a in get_args(OUTPUT_SCHEMAS[shape].model_fields["params"].annotation) if a is not type(None))
     return any(name not in params for name, field in model.model_fields.items() if field.is_required())
 
@@ -410,6 +414,8 @@ def _extract(models: Models, key: Literal["primary", "secondary"], target: Targe
     missing = (unverified_fields(target.shape, output, text) + register_unverified(target.shape, output, register)
                if output.get("found") else [])
     found = (contradictions.find(target.shape, output.get("params"), row.language) if output.get("found") else [])
+    # Computed before the contradiction fields join `missing`: an answer that is also not verbatim stays withheld as
+    # not verbatim and is never stored; only an otherwise verified answer is stored with its contradictions.
     contradicted = bool(found) and not missing
     for c in found:
         if c["field"] not in missing:
@@ -492,6 +498,10 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                                                        for f in one.value["unverified_fields"])
                               else "excerpt_not_in_source")
                     return Result(**base, status="withheld", reason=reason)  # type: ignore[arg-type]
+                if one.contradicted:
+                    log.info("extraction contradicted", extra=kv(
+                        rule_key=target.key, source_id=row.id,
+                        reasons=",".join(sorted({c["reason"] for c in one.value["contradictions"]}))))
                 first, first_value, status = one.output, one.value, "stored"
                 if supersedes:      # stored on the new row, so the review queue can show which row is stale
                     first_value = {**first_value, "supersedes": supersedes}
