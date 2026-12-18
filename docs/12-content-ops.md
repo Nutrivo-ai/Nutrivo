@@ -319,8 +319,24 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   key and `find`, an English pointer to which printed term is meant. The pointers were written from the stored English
   text; they are never values.
 - **Sources and units.** As for rules: a stored `eurlex` text of the group's act whose body matches its sha256, cut to
-  the units the group names. Anything else fails before any model is called.
-- **Two keys.** `term_extraction_primary.v1` (extraction class) and `term_extraction_secondary.v1` (judgement class,
+  the units the group names. Anything else fails before any model is called. Term units are read as rendered
+  (`articles.split_units(rendered=True)`, T-232): a line break in the HTML source inside a paragraph is a space, and
+  the EUR-Lex consolidation markers (`▼B`, `▼M3`, `►M4 … ◄`) are dropped as the publisher's notes, not words of the
+  act. Read line by line, Annex II point 5 printed ‘crude fat’ over three lines (‘ / ►M4 / crude fat ◄ ’) and no term
+  in it could be verified. The stored body and its sha256 are untouched; rule and detector extraction keep the
+  line-by-line reading.
+- **Links (T-232).** A term may name the key it `replaces` (another key of the file), and a group the `condition`
+  that limits its terms and `own_language: true` when its unit lists expressions for several languages (Annex II
+  point 3(b) prints every listed language's pet-food expression in every version). Both keys then also return,
+  verbatim, the replaced term, the printed condition and the words naming the language; each must be printed as
+  whole words in the passage that locates the term, and the two keys must read the same, or the term is withheld
+  (`link_not_printed`, `keys_disagree_on_link`). The link is the targets file's; the printed words are its evidence
+  and are reported with each `stored` result for the reviewer. `ref.term_entries` has no column for them, so the
+  register row holds the term only, and a person links the key to a rule (D-31, `detect.term_keys`,
+  `alternative_term_keys`) with the rule's applicability. Which expression is the text's own language's in an
+  `own_language` group rests on the two keys and the reviewer: the code checks that the language words are printed
+  beside the term, not which language they name.
+- **Two keys.** `term_extraction_primary.v2` (extraction class) and `term_extraction_secondary.v2` (judgement class,
   its own prompt, never the first answer) each return, per term key, the printed term, its article reference and an
   excerpt. A candidate entry is written only when both found it, each key's term is printed as whole words (up to
   whitespace) on one printed line of the units ('Crude fibre' is not printed in 'Crude fibres'), the two are the same string, and at least one excerpt locates it there. The excerpt is a
@@ -328,7 +344,8 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   `„ “` unreliably, and the Swedish primary key truncated excerpts at `”`. The term itself is never matched loosely,
   and only the printed term is stored. A trailing ellipsis (‘best before …’, the act's placeholder for the date) is
   dropped. Otherwise the term is withheld (`not_found`, `keys_disagree` with both strings shown,
-  `excerpt_not_in_source`, `second_not_verbatim`, `units_not_in_source`).
+  `excerpt_not_in_source`, `second_not_verbatim`, `units_not_in_source`, and for a linked term `link_not_printed`,
+  `keys_disagree_on_link`). v2 (T-232) adds the link fields; v1 read the same terms without them.
 - **What a row holds.** `term_key`, `language`, `term`, `kind`, `article_ref` (the first key's), `source_id`; status
   `candidate` and `ruleset_version` null. The model calls are in `app.model_calls` and one Langfuse trace per group ×
   source (`content:terms:<group>:<source_id>`).
@@ -352,6 +369,14 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   (content/candidates/research/t226-term-groups.md, which quotes each one). So EU.767.SPECIES_AND_USE,
   PET_FOOD_CONTACT, EMPHASIS_PERCENTAGE and LANGUAGE have no group in `eu-core-terms.yaml`, and none may be added from
   label convention. Each stays withheld `data_missing`, and its node × domain partial with a gap (D-47).
+- **Pet-food alternatives (T-232, staging QA 17 Dec 2026 item 3).** Annex II point 5 lets pet food use other
+  expressions for crude protein, crude fat and crude ash, and point 3(b) lists expressions allowed in the designation
+  of feed for pets. Before T-232 no group named Annex II, so none of the 95 staging candidates was one of them.
+  `EU.767.TERMS.PET_FOOD_ANALYTICAL_ALTERNATIVES` (four keys, each `replaces` an Annex VII key) and
+  `EU.767.TERMS.PET_FOOD_DESIGNATION` (`pet_food`, `own_language`) read them; the stored text gives point 3(b) an
+  expression of its own only in en and fi of the five stored languages, so sv, da and de are `not_found` there.
+  content/candidates/research/t232-pet-food-alternatives.md quotes the stored text and records the consolidation
+  check (02009R0767-20181226 is the latest; no later consolidation or amending act in CELLAR on 18 Dec 2026).
 
 ## Running the pipeline on staging
 Sessions hold only the dev identity, and staging's secrets are in the GitHub environment `staging` (docs/16), so the

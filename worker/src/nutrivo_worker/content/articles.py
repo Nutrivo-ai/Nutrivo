@@ -6,7 +6,14 @@ An annex heading is one word and its numeral, labelled by the Roman numeral whic
 prints (the Swedish 76/211 prints "BILAGA 1"); an act's only annex heading, one word without a number ("ANNEX",
 "BILAGA"), is labelled "Annex". Any other heading gives no unit rather than a guessed one.
 A unit runs from its heading to the next heading. Text is kept as printed; only whitespace is collapsed, one line per
-block element, so a verbatim excerpt can be checked with `contains`."""
+block element, so a verbatim excerpt can be checked with `contains`.
+
+`split_units(body, rendered=True)` (term extraction, T-232) reads the text as a browser renders it instead: a line
+break in the HTML source inside a paragraph is a space, not a new line, and the EUR-Lex consolidation markers
+(`▼B`, `▼M3` before an amended passage, `►M4 … ◄` around an amended phrase) are dropped, because they are the
+publisher's editorial notes and not words of the act. Without that, Annex II point 5 of 767/2009 prints the replaced
+term over three lines (`‘` / `►M4` / `crude fat ◄ ’`) and no term in it can be read. Nothing else changes: the stored
+body and its sha256 are untouched, and rule and detector extraction keep the default."""
 from __future__ import annotations
 
 import re
@@ -20,6 +27,11 @@ _ARTICLE = re.compile(r"(\d+\s?[a-z]?)\b")
 _ANNEX_NUMBERED = re.compile(r"^\S+\s+(?:([IVXLC]+)|(\d{1,2}))$")
 _NUMERALS = ((90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"))
 _ART, _ANX = "\x00art\x00", "\x00anx\x00"
+# A consolidation marker as EUR-Lex prints it, alone in its element: ▼B, ▼M3, ►M4, ►C1, ◄.
+_MARKER = re.compile(r"^\s*(?:[▼►][A-Z]{1,2}\d{0,3}|◄)\s*$")
+_MARK = "\x01"
+_OPENING = "‘‚“„«‹»”(["       # a quotation mark that opens when whitespace or nothing stands before it
+_CLOSING = "’”“«»‹›\"'),.;:!?]"
 
 
 @dataclass(frozen=True)
@@ -35,10 +47,11 @@ def normalise(text: str) -> str:
 
 
 class _Flatten(HTMLParser):
-    def __init__(self) -> None:
+    def __init__(self, rendered: bool = False) -> None:
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
         self.skip = 0
+        self.rendered = rendered
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _SKIP:
@@ -63,8 +76,26 @@ class _Flatten(HTMLParser):
             self.parts.append("\n")
 
     def handle_data(self, data: str) -> None:
-        if not self.skip:
-            self.parts.append(data)
+        if self.skip:
+            return
+        if self.rendered:
+            data = _MARK if _MARKER.match(data) else data.replace("\n", " ")
+        self.parts.append(data)
+
+
+def _drop_markers(line: str) -> str:
+    """A line with its consolidation markers taken out, with the space a browser shows where the marker stood kept
+    only between two words: ‘ ►M4 crude fat ◄ ’ is ‘crude fat’, 'Crude fat ◄ , if' is 'Crude fat, if'."""
+    out = ""
+    for i, piece in enumerate(line.split(_MARK)):
+        if i == 0:
+            out = piece
+            continue
+        left, right = out.rstrip(), piece.lstrip()
+        opened = bool(left) and left[-1] in _OPENING and (len(left) == 1 or left[-2].isspace())
+        joined = not left or not right or opened or right[0] in _CLOSING
+        out = left + ("" if joined else " ") + right
+    return out
 
 
 def _label(kind: str, heading: str, only_annex: bool = False) -> str | None:
@@ -88,10 +119,11 @@ def _roman(n: int) -> str:
     return out
 
 
-def split_units(body: bytes) -> dict[str, Unit]:
+def split_units(body: bytes, rendered: bool = False) -> dict[str, Unit]:
     """Articles and annexes by label. A label printed twice (a consolidated text repeating a heading) keeps the
-    first; text before the first heading (title, citations, recitals) belongs to no unit."""
-    parser = _Flatten()
+    first; text before the first heading (title, citations, recitals) belongs to no unit. `rendered`: as a browser
+    shows the text, without consolidation markers (module docstring)."""
+    parser = _Flatten(rendered)
     parser.feed(body.decode("utf-8", "replace"))
     parser.close()
     flat = "".join(parser.parts)
@@ -99,7 +131,8 @@ def split_units(body: bytes) -> dict[str, Unit]:
     chunks = []
     for chunk in re.split(f"(?={_ART}|{_ANX})", flat):
         kind = chunk[:len(_ART)]
-        lines = [line for line in (normalise(x) for x in chunk[len(_ART):].split("\n")) if line]
+        lines = [line for line in (normalise(_drop_markers(x) if rendered else x)
+                                   for x in chunk[len(_ART):].split("\n")) if line]
         if kind in (_ART, _ANX) and lines:
             chunks.append((kind, lines))
     only_annex = sum(1 for kind, _ in chunks if kind == _ANX) == 1
