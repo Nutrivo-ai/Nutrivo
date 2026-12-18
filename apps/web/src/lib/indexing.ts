@@ -14,6 +14,9 @@ export const ROBOTS_DISALLOW_ALL = "User-agent: *\nDisallow: /\n";
 /** The route that serves ROBOTS_DISALLOW_ALL; /robots.txt is rewritten to it outside production. */
 export const ROBOTS_ROUTE = "/api/robots";
 
+/** next.config.ts env key holding the build's decision ("true" | "false"), inlined into server code at build time. */
+export const BUILD_INDEXABLE_KEY = "NUTRIVO_BUILD_INDEXABLE";
+
 /** The build-time environment the decision reads; the default is this process's. */
 export type IndexingEnv = { nutrivoEnv?: string; vercelEnv?: string };
 const current = (): IndexingEnv => ({ nutrivoEnv: process.env.NUTRIVO_ENV, vercelEnv: process.env.VERCEL_ENV });
@@ -34,4 +37,17 @@ export function indexingHeaders(env: IndexingEnv = current()) {
 export function indexingRewrites(env: IndexingEnv = current()) {
   if (isIndexable(env)) return [];
   return [{ source: "/robots.txt", destination: ROBOTS_ROUTE }];
+}
+
+/**
+ * The decision as built, for code that runs at request time (/api/robots). On Vercel the runtime has no NUTRIVO_ENV
+ * (scripts/deploy/vercel.sh exports it into `vercel build` only), so it reads the value next.config.ts inlined under
+ * BUILD_INDEXABLE_KEY. Next.js replaces only the literal process.env.NUTRIVO_BUILD_INDEXABLE, hence no lookup by key.
+ * Where nothing was inlined (unit tests) it decides from this process's environment.
+ */
+export function builtIndexable(): boolean {
+  const built = process.env.NUTRIVO_BUILD_INDEXABLE;
+  if (built === "true") return true;
+  if (built === "false") return false;
+  return isIndexable();
 }

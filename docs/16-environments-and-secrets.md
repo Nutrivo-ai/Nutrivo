@@ -85,7 +85,9 @@
 - Search engines (T-315): staging, CI, dev and Vercel preview builds send `X-Robots-Tag: noindex, nofollow` on every
   response, static assets included, and answer `/robots.txt` with `User-agent: *` / `Disallow: /`
   (`apps/web/src/lib/indexing.ts`, wired in `next.config.ts`). Production sends no such header and still has no
-  `/robots.txt` (404). The decision is made when `next.config.ts` runs, i.e. at build time, from two variables:
+  `/robots.txt` (404). The decision is made when `next.config.ts` runs, i.e. at build time, and is inlined as
+  `NUTRIVO_BUILD_INDEXABLE` for `/api/robots`, which runs per request where Vercel's runtime has no `NUTRIVO_ENV`. It
+  reads two variables:
   - `NUTRIVO_ENV` set to anything but `prod` hides the build. `scripts/deploy/vercel.sh` exports it as the deploy target
     (`staging` or `prod`) before `vercel build`, like `function-secrets.sh`; it is not an Infisical secret
     (`config/secrets.yaml`). `scripts/ci/e2e.sh` sets `ci`. Unset hides nothing, so a production build that lost it
