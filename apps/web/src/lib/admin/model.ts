@@ -10,7 +10,25 @@ export type Extraction = {
   params: Json | null;
   /** Can be accepted: a verified finding with params, article and excerpt (what app.accept_candidate checks). */
   acceptable: boolean;
+  /** T-231: what the contradiction check found in this key's answer; each one withholds it from acceptance. */
+  contradictions: Contradiction[];
+  /** T-231: the value was stored after the contradiction check ran (it has a `contradictions` key, empty or not). */
+  checked: boolean;
 };
+
+/** T-231 (content/contradictions.py): a wording filed under something it excludes, and why. */
+export type Contradiction = { field: string; wording: string; filedUnder: string; reason: string };
+
+function contradictionsOf(value: Record<string, Json>): Contradiction[] {
+  const list = value.contradictions;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((c) => {
+    if (!c || typeof c !== "object" || Array.isArray(c)) return [];
+    const o = c as Record<string, Json>;
+    const str = (k: string) => (typeof o[k] === "string" ? (o[k] as string) : "");
+    return [{ field: str("field"), wording: str("wording"), filedUnder: str("filed_under"), reason: str("reason") }];
+  });
+}
 
 export function extraction(value: Json | null): Extraction | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -22,7 +40,11 @@ export function extraction(value: Json | null): Extraction | null {
   const excerpt = typeof e.excerpt === "string" ? e.excerpt : null;
   const params = e.params ?? null;
   const isObject = params !== null && typeof params === "object" && !Array.isArray(params);
-  return { verified, found, articleRef, excerpt, params, acceptable: verified && found && !!articleRef && !!excerpt && isObject };
+  const v = value as Record<string, Json>;
+  return {
+    verified, found, articleRef, excerpt, params, acceptable: verified && found && !!articleRef && !!excerpt && isObject,
+    contradictions: contradictionsOf(v), checked: "contradictions" in v,
+  };
 }
 
 /** T-221: a rule candidate as supersession reads it: its source and key, and the row its first value supersedes. */
@@ -124,4 +146,142 @@ export function fixtureSummary(input: Json, expected: Json | null): FixtureSumma
     facts: facts.length ? facts.join(" · ") : null,
     expected: expects,
   };
+}
+
+// ─── T-233 · review queues at scale ──────────────────────────────────────────────────────────────
+/** The rule queue shows this many cards a page (staging QA 17 Dec 2026: ~100 cards at once was ~18.5k nodes). */
+export const QUEUE_PAGE_SIZE = 25;
+
+export type QueueStatus = "all" | "pending" | "needs_review" | "superseded";
+export type QueueAgreement = "all" | "agree" | "disagree" | "second_pending";
+export type QueueFilter = { key: string; status: QueueStatus; agreement: QueueAgreement };
+export const NO_FILTER: QueueFilter = { key: "", status: "all", agreement: "all" };
+
+/** What the filters read of a rule candidate. */
+export type Queued = { id: string; ruleKey: string | null; decision: string; agree: boolean | null; supersededBy: string | null };
+
+export function matchesFilter(c: Queued, f: QueueFilter): boolean {
+  const key = f.key.trim().toLowerCase();
+  if (key && !(c.ruleKey ?? "").toLowerCase().includes(key)) return false;
+  if (f.status === "superseded" && !c.supersededBy) return false;
+  if ((f.status === "pending" || f.status === "needs_review") && (c.decision !== f.status || c.supersededBy)) return false;
+  if (f.agreement === "agree" && c.agree !== true) return false;
+  if (f.agreement === "disagree" && c.agree !== false) return false;
+  if (f.agreement === "second_pending" && c.agree !== null) return false;
+  return true;
+}
+
+export type QueuePage<T> = { items: T[]; page: number; pages: number; from: number; to: number; total: number };
+
+/** One page (1-based, clamped) of the candidates the filter keeps, in queue order. */
+export function queuePage<T extends Queued>(all: T[], f: QueueFilter, page: number, size = QUEUE_PAGE_SIZE): QueuePage<T> {
+  const kept = all.filter((c) => matchesFilter(c, f));
+  const pages = Math.max(1, Math.ceil(kept.length / size));
+  const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+  const items = kept.slice((p - 1) * size, p * size);
+  return { items, page: p, pages, from: items.length ? (p - 1) * size + 1 : 0, to: (p - 1) * size + items.length, total: kept.length };
+}
+
+/** The page a candidate is on under a filter, or null when the filter hides it (a #c-<id> link opens that page). */
+export function pageOfCandidate(all: Queued[], f: QueueFilter, id: string, size = QUEUE_PAGE_SIZE): number | null {
+  const i = all.filter((c) => matchesFilter(c, f)).findIndex((c) => c.id === id);
+  return i < 0 ? null : Math.floor(i / size) + 1;
+}
+
+/**
+ * What a term entry designates, in the register's own words: its stored term key, spelled out
+ * ('complete_milk_replacer_feed' → 'Complete milk replacer feed'). Two keys can print the same string in one language
+ * (the Finnish 767/2009 prints 'juottorehu' for both milk replacer designations, docs/12); the key tells them apart.
+ * Nothing is translated or written here: the key is what the register stores.
+ */
+export function designation(termKey: string): string {
+  const words = termKey.replace(/[_\s]+/g, " ").trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : termKey;
+}
+
+/** For each entry, the other term keys whose entries print the same string in the same language. */
+export function sameWording(entries: { id: string; termKey: string; language: string; term: string }[]): Map<string, string[]> {
+  const groups = new Map<string, Set<string>>();
+  const norm = (e: { language: string; term: string }) => `${e.language.toLowerCase()}\u0000${e.term.trim().toLocaleLowerCase(e.language)}`;
+  for (const e of entries) groups.set(norm(e), (groups.get(norm(e)) ?? new Set()).add(e.termKey));
+  const out = new Map<string, string[]>();
+  for (const e of entries) {
+    const others = [...(groups.get(norm(e)) ?? [])].filter((k) => k !== e.termKey).sort();
+    if (others.length) out.set(e.id, others);
+  }
+  return out;
+}
+
+/**
+ * The draft ID Coverage and release offers: the current month (UTC, as the other day-keyed jobs, docs/04) and the
+ * first letter no draft of that month has taken, in the YYYY.MM-x form app.create_ruleset_draft takes.
+ */
+export function defaultDraftId(now: Date, taken: string[]): string {
+  const month = `${now.getUTCFullYear()}.${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const used = new Set(taken);
+  for (const letter of "abcdefghijklmnopqrstuvwxyz") if (!used.has(`${month}-${letter}`)) return `${month}-${letter}`;
+  let n = 27;
+  while (used.has(`${month}-${n}`)) n++;
+  return `${month}-${n}`;
+}
+
+/** The Open a gap example for a node and domain, named as the seed names gaps: 'GAP-' || node || '-' || upper(domain). */
+export function gapExample(node: string | null, domain: string): string {
+  return `GAP-${node || "EU"}-${domain.toUpperCase()}`;
+}
+
+// ─── T-231 follow-up on T-233 · contradictions and stale rows in the rule queue ──────────────────
+const ANIMALS: Record<string, string> = { dog: "dogs", cat: "cats" };
+const many = (filed: string) => ANIMALS[filed] ?? filed;
+
+/**
+ * A stored contradiction in plain words, for the reviewer (the reasons of docs/12 §Contradictions):
+ * "Excludes dogs: 'All species … except dogs' is filed under dog". An unknown reason is shown as its code.
+ */
+export function contradictionText(c: Contradiction): string {
+  const w = `'${c.wording}'`;
+  switch (c.reason) {
+    case "excludes_species":
+      return `Excludes ${many(c.filedUnder)}: ${w} is filed under ${c.filedUnder}`;
+    case "species_not_named":
+      return `Does not name ${many(c.filedUnder)}: ${w} is filed under ${c.filedUnder}`;
+    case "species_not_checkable":
+      return `Not checkable: ${w} is filed under ${c.filedUnder}, and only English register strings can be checked`;
+    case "conditional_wording_filed_as_prescribed":
+      return `Conditional wording filed as prescribed: ${w} is printed with a species or feed-type limit, or stands for another designation, yet is filed under ${c.filedUnder}`;
+    case "alternative_replaces_nothing":
+      return `Replaces nothing: the alternative ${w} stands for no designation`;
+    case "replaces_unknown_designation":
+      return `Replaces an unknown designation: ${w} stands for a designation this answer does not prescribe`;
+    default:
+      return `${c.reason || "contradiction"}: ${w} is filed under ${c.filedUnder}`;
+  }
+}
+
+/** The shapes the contradiction check reads (CHECKED_SHAPES in content/contradictions.py). */
+export const CHECKED_SHAPES = ["additive_condition", "prescribed_wording"] as const;
+
+/**
+ * A candidate's shape as far as the queue can tell: its rule's, when the rule exists, else the one its params belong to
+ * (the closed schemas of content/schemas.py: `wordings` only in prescribed_wording, `species_wordings` only in
+ * additive_condition). Used only to warn; never to accept.
+ */
+export function checkedShape(existing: string | null, params: Json | null): string | null {
+  if (existing) return existing;
+  if (!params || typeof params !== "object" || Array.isArray(params)) return null;
+  if ("wordings" in params) return "prescribed_wording";
+  if ("species_wordings" in params) return "additive_condition";
+  return null;
+}
+
+/**
+ * T-231 handover: a candidate of a checked shape whose first extraction predates the contradiction check is stale
+ * (extract.stale), and the next run supersedes it with a new row. When that re-extraction was withheld (or has not
+ * run), no newer row supersedes it, so app.accept_candidate would still take it: the queue marks it instead.
+ */
+export function staleUnsuperseded(c: { first: Extraction | null; supersededBy: string | null; shape: string | null }): boolean {
+  if (c.supersededBy || !c.first?.found) return false;
+  const p = c.first.params;
+  if (!p || typeof p !== "object" || Array.isArray(p)) return false;
+  return (CHECKED_SHAPES as readonly string[]).includes(c.shape ?? "") && !c.first.checked;
 }
