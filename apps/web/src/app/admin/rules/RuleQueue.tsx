@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type 
 import { Blueprint, Button, EmptyState, cx } from "@/components/kit";
 import type { AcceptedRule, Extraction, FixtureReview, Jurisdiction, LinkableDetector, LinkableTerm, RuleCandidate } from "@/lib/admin/reads";
 import { languageName } from "@/lib/admin/language";
-import { NO_FILTER, pageOfCandidate, queuePage, type QueueAgreement, type QueueFilter, type QueueStatus } from "@/lib/admin/model";
+import { NO_FILTER, contradictionText, pageOfCandidate, queuePage, staleUnsuperseded, type QueueAgreement, type QueueFilter, type QueueStatus } from "@/lib/admin/model";
 import { DOMAINS, EFFECT_TYPES, SHAPES, label } from "@/lib/admin/staff";
 import { acceptCandidate, rejectCandidate } from "../actions";
 import { ClaimJudgementFields } from "./ClaimJudgement";
@@ -41,6 +41,18 @@ function ExtractionColumn({ name, x, lang }: { name: string; x: Extraction | nul
           <p className="mt-[6px] mb-0 font-mono text-[10.5px] text-n700">
             {x.verified ? "VERBATIM" : "NOT VERBATIM"} · {x.found ? "FOUND" : "NOT FOUND"}
           </p>
+          {x.contradictions.length ? (
+            <div data-contradictions className="mt-[8px] border-l-2 border-blocked pl-[10px]">
+              <p className="m-0 font-mono text-[10px] tracking-[0.08em] uppercase text-blocked">
+                Withheld from acceptance: {x.contradictions.length === 1 ? "a contradiction" : `${x.contradictions.length} contradictions`}
+              </p>
+              <ul className="mt-[4px] mb-0 pl-[16px] text-[12.5px] leading-[1.5] text-n800">
+                {x.contradictions.map((c, i) => (
+                  <li key={i} data-contradiction={c.reason} lang={lang ?? undefined}>{contradictionText(c)}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           <p className="mt-[6px] mb-0 text-[13px]">{x.articleRef ?? "No article reference"}</p>
           <pre className="mt-[6px] mb-0 p-[8px] bg-panel border border-rule font-mono text-[11px] whitespace-pre-wrap break-words">
             {JSON.stringify(x.params ?? {}, null, 2)}
@@ -77,6 +89,8 @@ function Candidate({ c, nodes, terms, detectors, queued, outcome, setOutcome, hi
   const router = useRouter();
   const [pending, start] = useTransition();
   const blocked = blockedReason(c);
+  // T-231 handover: a stale row that no newer row supersedes would still be accepted by the database.
+  const stale = staleUnsuperseded(c);
   // The links depend on the shape: the existing rule's, or the one chosen for a new rule key.
   const [shape, setShape] = useState<string | null>(c.existingRule?.shape ?? null);
 
@@ -110,6 +124,7 @@ function Candidate({ c, nodes, terms, detectors, queued, outcome, setOutcome, hi
         <div className="flex flex-wrap items-baseline gap-[10px]">
           <p className="m-0 font-mono text-[10px] tracking-[0.13em] uppercase text-action">
             {c.supersededBy ? "Superseded · " : null}
+            {stale ? "Stale · " : null}
             {c.decision === "needs_review" ? "Needs review" : "Pending"} ·{" "}
             {c.agree === true ? "keys agree" : c.agree === false ? "keys disagree, to a person" : "second key pending"}
           </p>
@@ -129,6 +144,14 @@ function Candidate({ c, nodes, terms, detectors, queued, outcome, setOutcome, hi
             candidate that can still be accepted: never on a blocked or superseded one. */}
         {c.first && c.second && !blocked ? <ReviewerHints hints={hints} /> : null}
 
+        {stale ? (
+          <p data-stale="re-extraction-withheld" className="mt-[14px] mb-0 border-l-2 border-action pl-[10px] text-[13px] text-n800">
+            <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-action">Stale: re-extraction withheld, review before accepting · </span>
+            Its first extraction was stored before the contradiction check (T-231), so the next run should have replaced it
+            with a newer row. No newer row supersedes it: the re-extraction was withheld or has not run. Read the stored text
+            again before accepting, or reject it and extract again.
+          </p>
+        ) : null}
         {blocked ? (
           <p data-blocked="true" data-superseded-by={c.supersededBy ?? undefined} className="mt-[14px] mb-0 text-[13px] text-n700">
             <span className="font-mono text-[10px] tracking-[0.08em] uppercase text-action">

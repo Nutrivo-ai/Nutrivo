@@ -462,7 +462,11 @@ called under the person's own session, so the database names them as the decider
 - **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above.
   The queue shows 25 cards a page, with Previous and Next, and filters by rule key (contains), status (pending, needs
   review, superseded) and agreement (keys agree, disagree, second key pending); a `#c-<id>` link opens the page holding
-  that card, clearing filters that hide it (T-233). Accepting asks
+  that card, clearing filters that hide it (T-233). Each key's stored contradictions (T-231) are listed under that key
+  in plain words ("Excludes dogs: 'All species … except dogs' is filed under dog"), and that key cannot be chosen.
+  A candidate of a shape the contradiction check reads whose first extraction predates the check, and which no newer
+  row supersedes (its re-extraction was withheld or has not run), is marked "Stale: re-extraction withheld, review
+  before accepting"; the shape is its rule's, else the one its params belong to. Accepting asks
   for the extraction checked against the text plus what the extraction does not hold; applicability has no default.
   The term links (D-31, T-211) follow the rule's shape and are chosen from the accepted register, each term showing
   the languages it has an accepted entry in. They are optional, and a rule without them is withheld. A

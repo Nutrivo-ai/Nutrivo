@@ -455,6 +455,41 @@ test.describe("@local-only /admin content console", () => {
     expect(errors).toEqual([]);
   });
 
+  test("[T-231] the rule card shows stored contradictions, and marks a stale row whose re-extraction was withheld", async ({ page, context, baseURL }) => {
+    // Synthetic rows as the K01/K02 run stores them (T-231): one whose first key filed a wording under an animal it
+    // excludes, and one stored before the contradiction check (no `contradictions` key) that no newer row supersedes.
+    const KEY = `TEST.T231.${RUN}`;
+    const extractionOf = (params: { [key: string]: Json }) => ({ found: true, article_ref: "TEST Art. 5(1)", excerpt: `TEST synthetic excerpt five ${run}`, params });
+    const additive = { check: "authorised_for_species", species_wordings: { dog: [`TEST all species except dogs ${run}`], cat: [] } };
+    const contradicted: Json = {
+      verified: false, unverified_fields: ["params.species_wordings.dog"], extraction: extractionOf(additive),
+      contradictions: [{ field: "params.species_wordings.dog", wording: `TEST all species except dogs ${run}`, filed_under: "dog", reason: "excludes_species" }],
+    };
+    const clean: Json = { verified: true, unverified_fields: [], extraction: extractionOf({ ...additive, species_wordings: { dog: [], cat: [] } }), contradictions: [] };
+    const wording = extractionOf({ wordings: [`TEST wording ${run}`], alternatives: [] });
+    const rows = await admin().schema("ref").from("rule_candidates").insert([
+      { source_id: enSource, article: "TEST Art. 5", proposed_rule_key: `${KEY}.CONTRADICTED`, first_value: contradicted, second_value: clean, agree: false, decision: "needs_review" },
+      { source_id: enSource, article: "TEST Art. 5", proposed_rule_key: `${KEY}.STALE`, first_value: { verified: true, extraction: wording }, second_value: { verified: true, extraction: wording }, agree: true, decision: "needs_review" },
+    ]).select("id, proposed_rule_key").order("proposed_rule_key");
+    if (rows.error) throw rows.error;
+    const [bad, stale] = rows.data.map((r) => r.id);
+
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    await openRules(page, KEY);
+    const card = page.locator(`[data-candidate="${bad}"]`);
+    await expect(card.locator('[data-contradiction="excludes_species"]')).toHaveText(`Excludes dogs: 'TEST all species except dogs ${run}' is filed under dog`);
+    await expect(card.getByLabel("First key")).toBeDisabled();
+    await expect(card.getByLabel("Second key")).toBeEnabled();
+    await expect(card.locator("[data-stale]")).toHaveCount(0);
+
+    const old = page.locator(`[data-candidate="${stale}"]`);
+    await expect(old.locator('[data-stale="re-extraction-withheld"]')).toContainText("Stale: re-extraction withheld, review before accepting");
+    await expect(old).toContainText("Stale · ");
+    await axe(page);
+    expect(errors).toEqual([]);
+  });
+
   test("[T-233] Coverage and release: the draft ID defaults to this month, and the gap example follows the node", async ({ page, context, baseURL }) => {
     await signIn(context, staff, baseURL!);
     const errors = watch(page);

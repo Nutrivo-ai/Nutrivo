@@ -4,7 +4,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import { AdminReadError } from "./server";
-import { extraction, supersededBy, type DraftMember, type Extraction, type FixtureRun } from "./model";
+import { checkedShape, extraction, supersededBy, type DraftMember, type Extraction, type FixtureRun } from "./model";
 import { DOMAINS } from "./staff";
 
 export { releaseBlockers, type DraftMember, type Extraction, type FixtureRun } from "./model";
@@ -125,6 +125,8 @@ export type RuleCandidate = {
    * names it), or null. A superseded candidate is kept as it is and is never accepted (P0052).
    */
   supersededBy: string | null;
+  /** The rule's shape, or the one the first extraction's params belong to (model.checkedShape); null when unknown. */
+  shape: string | null;
 };
 
 export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
@@ -163,6 +165,7 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
   ]);
   return rows.map((r) => {
     const rule = r.proposed_rule_key ? byKey.get(r.proposed_rule_key) : undefined;
+    const first = extraction(r.first_value);
     return {
       id: r.id,
       ruleKey: r.proposed_rule_key,
@@ -171,10 +174,11 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
       agree: r.agree,
       createdAt: r.created_at,
       source: source(r.source as SourceRow | SourceRow[] | null),
-      first: extraction(r.first_value),
+      first,
       second: extraction(r.second_value),
       existingRule: rule ? { shape: rule.shape, domain: rule.domain, nodeId: rule.node_id, title: rule.title } : null,
       supersededBy: superseded.get(r.id) ?? null,
+      shape: checkedShape(rule?.shape ?? null, first?.params ?? null),
     };
   });
 }
