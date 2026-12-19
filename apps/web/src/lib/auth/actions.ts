@@ -15,11 +15,13 @@ import {
   PASSWORD_PROBLEM,
   PROVIDERS,
   RESET_AFTER_MFA,
+  type EnrolReason,
   checkPassword,
   providerChoice,
   safeNext,
 } from "./rules";
-import { landingPath, sessionGate } from "./session";
+import { landingPath, readEnrolReason, sessionGate } from "./session";
+import { isStaff } from "@/lib/admin/staff";
 
 export type FormState =
   | { status: "idle" }
@@ -176,7 +178,7 @@ export async function setNewPassword(_: FormState, form: FormData): Promise<Form
 
 export type MfaStart =
   | { mode: "challenge"; factorId: string }
-  | { mode: "enrol"; factorId: string; qr: string; secret: string }
+  | { mode: "enrol"; factorId: string; qr: string; secret: string; reason: EnrolReason }
   | { mode: "problem"; problem: string };
 
 /**
@@ -202,7 +204,8 @@ export async function startMfa(): Promise<MfaStart> {
     await report("mfa_enrol", enrolled.error);
     return { mode: "problem", problem: "Two-step sign-in could not be set up just now. Reload the page to try again." };
   }
-  return { mode: "enrol", factorId: enrolled.data.id, qr: enrolled.data.totp.qr_code, secret: enrolled.data.totp.secret };
+  const reason = await readEnrolReason(supabase, user.user.id, isStaff(user.user));
+  return { mode: "enrol", factorId: enrolled.data.id, qr: enrolled.data.totp.qr_code, secret: enrolled.data.totp.secret, reason };
 }
 
 /** The six-digit code from the authenticator app. On success the session is aal2 and goes on to the page asked for. */

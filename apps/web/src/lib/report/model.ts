@@ -231,7 +231,7 @@ function panelCaption(p: PanelRow, objects: TextObjectRow[]): string {
         : objects.some((o) => o.is_ocr)
           ? "text read by OCR"
           : "vector text extracted";
-  return `Page ${p.page} · panel ${p.panel_index + 1} · ${size} · ${read}`;
+  return `Page ${p.page + 1} · panel ${p.panel_index + 1} · ${size} · ${read}`;
 }
 
 /**

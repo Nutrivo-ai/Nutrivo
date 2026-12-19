@@ -70,9 +70,9 @@ async function seedArtwork(workspaceId: string, name: string) {
   const panels = await service
     .from("artwork_panels")
     .insert([
-      { ...base, page: 1, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", language_confidence: 0.99, status: "extracted" },
-      { ...base, page: 1, panel_index: 1, bbox_mm: [105, 0, 210, 297], language: "fr", language_confidence: 0.98, status: "extracted" },
-      { ...base, page: 1, panel_index: 2, bbox_mm: [210, 0, 315, 297], language: "pl", status: "not_assessable", failure_code: "outlined_text" },
+      { ...base, page: 0, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", language_confidence: 0.99, status: "extracted" },
+      { ...base, page: 0, panel_index: 1, bbox_mm: [105, 0, 210, 297], language: "fr", language_confidence: 0.98, status: "extracted" },
+      { ...base, page: 0, panel_index: 2, bbox_mm: [210, 0, 315, 297], language: "pl", status: "not_assessable", failure_code: "outlined_text" },
     ])
     .select("id, panel_index");
   if (panels.error) throw panels.error;

@@ -29,7 +29,7 @@ suite("classification view (S-NV2-002, D03)", () => {
   it("[D03.main] shows each suggested value with the printed words it rests on, in their own language", () => {
     const v = describe(suggestion);
     expect(v.confirmed).toBe(false);
-    expect(v.status).toBe("Suggested from the label · 2 of 5 filled · not confirmed");
+    expect(v.status).toBe("Suggested from the label · 2 of 5 label fields filled (species, life stage, product class, intended use and PARNUT status) · not confirmed");
     expect(v.fields[0]).toEqual({
       field: "species",
       label: "Species",
@@ -76,7 +76,7 @@ suite("classification view (S-NV2-002, D03)", () => {
       ],
     ]);
     expect(v.fields[5].cite).toBe("Left for you: a person states it, it is never read from the label");
-    expect(v.status).toBe("Suggested from the label · 2 of 5 filled · not confirmed");
+    expect(v.status).toBe("Suggested from the label · 2 of 5 label fields filled (species, life stage, product class, intended use and PARNUT status) · not confirmed");
   });
 
   it("[D03.main] T-220: confirmed facts read Yes, No and a percentage, set by a person; No is a fact, not unknown", () => {
@@ -122,5 +122,14 @@ suite("classification view (S-NV2-002, D03)", () => {
     });
     const unconfirmed = describe({ ...suggestion, milk_product_content_exceeding: true });
     expect(unconfirmed.fields.at(-1)).toMatchObject({ value: "Yes", source: "—" });
+  });
+});
+
+suite("the classification counter names what it counts (T-314)", () => {
+  it("[T-314] the counter counts the five label fields, names them, and leaves out the facts a person states", () => {
+    const v = describe(suggestion);
+    expect(v.fields.length).toBeGreaterThan(5); // the facts are listed too
+    expect(v.status).toContain("2 of 5 label fields filled (species, life stage, product class, intended use and PARNUT status)");
+    for (const fact of ["organic", "Milk"]) expect(v.status).not.toContain(fact);
   });
 });

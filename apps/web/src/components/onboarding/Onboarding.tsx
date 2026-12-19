@@ -13,6 +13,8 @@ import {
   ONBOARDING,
   OPERATOR_PROBLEM,
   STEPS,
+  backTarget,
+  canGoBackFrom,
   countryLabel,
   countryOf,
   workspaceNameFromEmail,
@@ -68,11 +70,19 @@ export function Onboarding(props: Props) {
   }, [created, router]);
 
   const step = props.step;
-  const sent = account.status === "sent";
+  // T-314 (staging QA 17 Dec 2026 item 9): Back works on the step shown. On the check-email screen it returns to the
+  // account form, to correct the address; on step 03 it shows step 02 as chosen, read-only, since the workspace and its
+  // region exist by then. The answer Back was pressed on is kept, so a new answer (a new object) shows again.
+  const [backFrom, setBackFrom] = useState<OnboardingState | null>(null);
+  const [reviewing, setReviewing] = useState(false);
+  const sent = account.status === "sent" && backFrom !== account;
+  const shownStep = backTarget(step, { sent, reviewing });
   // Between app.create_workspace answering and the page re-reading the person, step 02 waits on the new workspace.
   const moving = step === 2 && (created.status === "created" || created.status === "exists");
   const pending = signingUp || creating || saving || moving;
   const canContinue = !pending && !(step === 1 && sent) && !(step === 2 && region !== FREE_REGION);
+  const canGoBack = !pending && canGoBackFrom(step, { sent, reviewing });
+  const back = () => (step === 1 ? setBackFrom(account) : setReviewing(true));
   const nextLabel = step === 1 ? (signingUp ? "Creating…" : "Continue") : step === 2 ? (creating || moving ? "Creating the workspace…" : "Continue") : saving ? "Saving…" : "Continue";
 
   return (
@@ -91,7 +101,7 @@ export function Onboarding(props: Props) {
         ) : null}
       </header>
 
-      <Rail step={step} />
+      <Rail step={shownStep} />
 
       <main id="main" className="flex-1 pt-[34px] pb-[60px] px-[16px] md:px-[32px]">
         <div className="max-w-[1040px] mx-auto">
@@ -101,6 +111,8 @@ export function Onboarding(props: Props) {
             ) : (
               <AccountStep action={accountAction} pending={signingUp} problem={account.status === "problem" ? account.problem : null} />
             )
+          ) : step === 3 && reviewing ? (
+            <RegionChosen workspaceName={props.workspaceName} />
           ) : step === 2 ? (
             <RegionStep
               regions={props.regions}
@@ -123,12 +135,17 @@ export function Onboarding(props: Props) {
 
       <div className="sticky bottom-0 border-t border-ink bg-paper py-[14px] px-[16px] md:px-[32px]">
         <div className="max-w-[1040px] mx-auto flex items-center gap-[16px] flex-wrap md:flex-nowrap">
-          {/* The account exists from step 01 on and the workspace from step 02, so there is nothing to go back to. */}
-          <button type="button" disabled className={cx(QUIET, "py-[11px] px-[18px] text-[14px] text-ink")}>
+          {/* Step 02 has nothing to go back to: the account exists from step 01 on (lib/onboarding/rules.ts canGoBackFrom). */}
+          <button type="button" disabled={!canGoBack} onClick={back} className={cx(QUIET, "py-[11px] px-[18px] text-[14px] text-ink")}>
             Back
           </button>
-          <p className="m-0 flex-1 font-mono text-[10.5px] tracking-[0.05em] text-n600">{NOTE[step]}</p>
-          {step === 3 ? (
+          <p className="m-0 flex-1 font-mono text-[10.5px] tracking-[0.05em] text-n600">{NOTE[shownStep]}</p>
+          {step === 3 && reviewing ? (
+            <button type="button" onClick={() => setReviewing(false)} className={cx(PRIMARY, "py-[11px] px-[22px] text-[14px]")}>
+              Continue
+            </button>
+          ) : null}
+          {step === 3 && !reviewing ? (
             <a href={`/w/${props.workspaceId}`} className={cx(QUIET, "py-[11px] px-[16px] text-[13.5px] text-n700 no-underline")}>
               I&apos;ll do this later — take me to the platform
             </a>
@@ -136,6 +153,7 @@ export function Onboarding(props: Props) {
           <button
             type="submit"
             form={FORM}
+            hidden={step === 3 && reviewing}
             disabled={!canContinue}
             aria-describedby={step === 2 && region !== FREE_REGION ? "onb-region-note" : undefined}
             className={cx(PRIMARY, "py-[11px] px-[22px] text-[14px]")}
@@ -370,6 +388,19 @@ function CheckEmail({ email }: { email: string }) {
   );
 }
 
+/** Step 02 as chosen, shown by Back on step 03: the workspace exists, so its region is read here, never picked again. */
+function RegionChosen({ workspaceName }: { workspaceName: string }) {
+  return (
+    <section data-testid="onboarding-region-chosen" aria-labelledby="onb-title" className={cx(CARD, "py-[26px] px-[28px]")}>
+      <div id="onb-title">
+        <StepHead n={2} title="Where do you sell">
+          {workspaceName} covers the EU on Free. A region is sold whole; a second region is a plan change, not a second onboarding.
+        </StepHead>
+      </div>
+    </section>
+  );
+}
+
 /** S-ONB-002: the region, sold whole. Free is the EU (docs/08-billing, A01 steps 2 and 3); the UK and the US come with a paid plan. */
 function RegionStep({
   regions,
@@ -529,8 +560,9 @@ function OperatorStep({
     <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] gap-[24px] items-start">
       <section data-testid="onboarding-operator" aria-labelledby="onb-title" className={cx(CARD, "py-[26px] px-[28px]")}>
         <div id="onb-title">
-          <StepHead n={3} title="The responsible operator">
-            {workspaceName} is ready. Name the business responsible for your labels; every product inherits it unless it names its own.
+          {/* The design's step 03 is "Your first recipe", as the rail names it (T-314); its recipe fields come with C01. */}
+          <StepHead n={3} title={STEPS[2]}>
+            {workspaceName} is ready. First, the business responsible for your labels: every recipe inherits it unless it names its own.
           </StepHead>
         </div>
         <form
@@ -545,25 +577,41 @@ function OperatorStep({
               <span className="font-mono text-[9.5px] tracking-[0.08em] text-blocked">REQUIRED</span>
             </div>
             <div className="mt-[12px] flex flex-col gap-[12px]">
-              <input name="operatorName" value={name} onChange={(e) => setName(e.target.value)} type="text" required maxLength={300} aria-label="Operator name" placeholder="Operator name" className={INPUT} />
-              <input
-                name="operatorAddress"
-                value={address}
-                onChange={(e) => {
-                  setAddress(e.target.value);
-                  setEditedAfter(outcome);
-                }}
-                onBlur={(e) => setCommitted(e.currentTarget.value)}
-                type="text"
-                required
-                maxLength={500}
-                aria-label="Operator address"
-                placeholder="Exactly as printed on the label"
-                aria-describedby="onb-country"
-                className={INPUT}
-              />
+              {/* T-314 (staging QA 17 Dec 2026 item 9): every field has a visible label; a placeholder is not one. */}
+              <div>
+                <label htmlFor="onb-operator-name" className={LABEL}>
+                  Operator name
+                </label>
+                <input id="onb-operator-name" name="operatorName" value={name} onChange={(e) => setName(e.target.value)} type="text" required maxLength={300} placeholder="Exactly as printed on the label" className={INPUT} />
+              </div>
+              <div>
+                <label htmlFor="onb-operator-address" className={LABEL}>
+                  Operator address
+                </label>
+                <input
+                  id="onb-operator-address"
+                  name="operatorAddress"
+                  value={address}
+                  onChange={(e) => {
+                    setAddress(e.target.value);
+                    setEditedAfter(outcome);
+                  }}
+                  onBlur={(e) => setCommitted(e.currentTarget.value)}
+                  type="text"
+                  required
+                  maxLength={500}
+                  placeholder="Exactly as printed on the label"
+                  aria-describedby="onb-country"
+                  className={INPUT}
+                />
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-[1.4fr_1fr] gap-[12px] items-end">
-                <input name="approval" value={approval} onChange={(e) => setApproval(e.target.value)} type="text" maxLength={100} aria-label="Establishment or approval number" aria-describedby="onb-approval-hint" className={INPUT} />
+                <div>
+                  <label htmlFor="onb-approval" className={LABEL}>
+                    Establishment or approval number
+                  </label>
+                  <input id="onb-approval" name="approval" value={approval} onChange={(e) => setApproval(e.target.value)} type="text" maxLength={100} aria-describedby="onb-approval-hint" className={INPUT} />
+                </div>
                 <p id="onb-approval-hint" className="m-0 text-[11.5px] leading-[1.4] text-n600">Establishment number, if you hold one. Optional.</p>
               </div>
             </div>

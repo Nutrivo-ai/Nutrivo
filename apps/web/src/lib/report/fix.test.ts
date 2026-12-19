@@ -95,8 +95,8 @@ function rows(extra: Partial<FixRows> = {}): FixRows {
       finding("f-se", "c-se-sv", "EU-SE", { gap_id: "GAP-EU-SE-CLAIMS" }),
     ],
     panels: [
-      { id: "p-de", page: 1, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", status: "extracted", failure_code: null },
-      { id: "p-sv", page: 1, panel_index: 1, bbox_mm: [105, 0, 210, 297], language: "sv", status: "extracted", failure_code: null },
+      { id: "p-de", page: 0, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", status: "extracted", failure_code: null },
+      { id: "p-sv", page: 0, panel_index: 1, bbox_mm: [105, 0, 210, 297], language: "sv", status: "extracted", failure_code: null },
     ],
     textObjects: [
       { id: "t-additive", panel_id: "p-de", text: "Ernährungsphysiologische Zusatzstoffe: Vitamin D3", bbox_mm: [8, 98, 97, 108], is_ocr: false, reading_order: 2 },
