@@ -215,6 +215,20 @@ def test_command_unexpected_answer_exits_2(command, capsys):
     assert code == 2 and "users list" in err
 
 
+def test_a_listing_that_never_ends_stops_at_max_pages(monkeypatch):
+    class Endless:
+        calls = 0
+
+        def send(self, method, url, headers, data=None):
+            Endless.calls += 1
+            return Response(200, {}, json.dumps({"users": [user(f"u{Endless.calls}", "x@example.com")]}).encode(), url)
+
+    monkeypatch.setattr(staff, "MAX_PAGES", 5)
+    with pytest.raises(staff.AdminApiError) as exc:
+        staff.listing(admin(Endless()))
+    assert "did not end after 5 pages" in str(exc.value) and Endless.calls == 5
+
+
 def test_server_errors_retry_then_fail_without_a_change():
     fake = FakeAuth([user("u1", "alex@example.com")], fail=[503, "transport", 502])
     with pytest.raises(staff.AdminApiError):
@@ -239,8 +253,7 @@ def test_list_prints_the_emails_that_hold_the_flag():
                      user("u5", "e@example.com", nutrivo_staff="true")])
     out = staff.listing(admin(fake))
     assert out["staff"] == ["a@example.com", "b@example.com"] and out["count"] == 2
-    assert out["irregular"] == [{"email": "d@example.com", "nutrivo_staff": False},
-                                {"email": "e@example.com", "nutrivo_staff": "true"}]
+    assert out["irregular"] == [{"email": "e@example.com", "nutrivo_staff": "true"}]   # false is simply not staff
     assert fake.puts() == []
 
 

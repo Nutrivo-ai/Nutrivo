@@ -499,8 +499,11 @@ nearly flagged every user). The command uses the service role through the admin 
 `nutrivo_staff: true` and a revoke removes the key; no other key is sent, and the read-back must show every other key
 unchanged or the run fails as `unexpected_change`. It prints one JSON line with the user's id, email, `rows: 1` and
 app_metadata before and after; `--dry-run` shows what would change and changes nothing. `nutrivo staff list` prints
-the emails whose flag is exactly true, and any user whose flag has another value as `irregular` (revoke and grant it
-again). On staging a founder runs Actions → `staff-access` with `action`, `email` and `dry_run` (ticked by default):
+the emails whose flag is exactly true; a flag of `false` is not staff and is not listed, and any other value (such as
+the string `"true"`, which `private.is_staff` would accept though /admin does not) is listed as `irregular`: revoke
+it, then grant it only if the person should be staff. Users are read with offset paging, so a user deleted between
+two page reads can shift another past the listing; `grant` and `revoke` then refuse `no_match`, and `list` may miss
+one email in that rare race (accepted on staging; to settle before a production workflow). On staging a founder runs Actions → `staff-access` with `action`, `email` and `dry_run` (ticked by default):
 first as a dry run, then unticked. It runs only from main, checks the email before staging's secrets load and passes
 it through the environment, never into the script. Production has no such workflow yet; that is a later founder
 decision. **No audit row:** `app.audit_events` is workspace data written with the caller's person record

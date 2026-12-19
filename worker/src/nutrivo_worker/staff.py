@@ -161,13 +161,14 @@ def change(admin: AuthAdmin, action: str, email: str, *, dry_run: bool) -> dict[
 
 
 def listing(admin: AuthAdmin) -> dict[str, Any]:
-    """Emails whose flag is exactly true (what /admin accepts, apps/web/src/lib/admin/staff.ts). A flag present with
-    any other value is listed apart as `irregular`: the database's private.is_staff casts it to boolean, so a
-    string "true" would pass there; a person revokes and grants it again."""
+    """Emails whose flag is exactly true (what /admin accepts, apps/web/src/lib/admin/staff.ts). `false` is not staff
+    anywhere and is not listed. Any other value is listed apart as `irregular`: the database's private.is_staff casts
+    it to boolean, so a string "true" passes there although /admin refuses it. A person revokes it, then grants it
+    only if that person should be staff."""
     staff, irregular = [], []
     for u in admin.users():
         meta = _meta(u)
-        if FLAG not in meta:
+        if FLAG not in meta or meta[FLAG] is False:
             continue
         if meta[FLAG] is True:
             staff.append(u.get("email") or f"(no email) {u.get('id')}")
