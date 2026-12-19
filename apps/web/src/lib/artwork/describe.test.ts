@@ -6,6 +6,7 @@ import {
   fileLine,
   fromCopyDeck,
   isRasterFile,
+  isResultOf,
   languageName,
   missingLanguages,
   panelVerdict,
@@ -29,6 +30,16 @@ const panel = (index: number, failureCode: string | null): PanelRow => ({
 });
 
 describe("what an extraction says", () => {
+  it("[#655] the previous version's card never stands in for the version just read", () => {
+    // Before router.refresh() lands, latest is still version 1 ("a"), Complete: not the result of version 2 ("b").
+    expect(isResultOf(art(run("succeeded")), "b")).toBe(false);
+    expect(isResultOf(null, "b")).toBe(false);
+    // The new version, registered but its run not yet read back: not a result yet either.
+    expect(isResultOf({ ...art(null), id: "b" }, "b")).toBe(false);
+    expect(isResultOf({ ...art(run("succeeded")), id: "b" }, "b")).toBe(true);
+    expect(isResultOf({ ...art(run("failed", ["rasterised"])), id: "b" }, "b")).toBe(true);
+  });
+
   it("the card is Complete only when every panel was read", () => {
     expect(cardStatus(run("succeeded"))).toEqual({ label: "Complete", tone: "clear" });
     expect(cardStatus(run("partial")).label).toBe("Partial");

@@ -216,9 +216,10 @@ test.describe("re-check a revision, and coverage per product", () => {
     const chooser = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "Upload a new version" }).click();
     await (await chooser).setFiles({ name: "salmon-rice-12kg-v7.pdf", mimeType: "application/pdf", buffer: fs.readFileSync(synthetic("clean_3lang")) });
+    // The revision's own card: the version-1 card already reads "succeeded", so its file name is what is waited for (#655).
     const card = page.locator("[data-artwork-card]").filter({ visible: true });
-    await expect(card).toHaveAttribute("data-artwork-card", "succeeded", { timeout: STEP_MS });
-    await expect(card).toContainText("salmon-rice-12kg-v7.pdf");
+    await expect(card).toContainText("salmon-rice-12kg-v7.pdf", { timeout: STEP_MS });
+    await expect(card).toHaveAttribute("data-artwork-card", "succeeded");
     await expect(page.getByText(/Your free recipe is in use/)).toHaveCount(0);
 
     // Check it: the bar now counts the revision's three printed languages, and the check runs again.
