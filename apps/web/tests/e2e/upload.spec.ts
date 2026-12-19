@@ -14,7 +14,8 @@ import { expectLikeBaseline } from "./support/baseline";
 import { isLocalDatabase, sql } from "./support/sql";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
 import { FALLBACK_POLL_MS, QUIET_RECHECK_MS, SETTLE_READS_MS } from "../../src/lib/jobs/watch";
-import { COPY_DECK_HEADLINE } from "../../src/lib/artwork/describe";
+import { COPY_DECK_HEADLINE, FAILURE_REMEDY } from "../../src/lib/artwork/describe";
+import { RASTER_NOTICE } from "../../src/lib/artwork/upload";
 
 const SYNTH = path.join(REPO_ROOT, "fixtures/synth/out");
 const EXTRACTION_MS = 90_000;
@@ -371,6 +372,47 @@ test.describe("upload and extract", () => {
     await axe(page);
     await page.getByRole("link", { name: "← Back to upload & scope" }).click();
     await expect(page).toHaveURL(new RegExp(`/products/${productId}/check$`));
+    expect(errors).toEqual([]);
+  });
+
+  test("[D01.fail.1][T-313] a raster upload is told what it gets before a file is chosen, and is never counted as panels", async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    test.setTimeout(EXTRACTION_MS + 60_000);
+    const productId = await product(ws, "Photo Adult 2 kg");
+    await signIn(context, editor, baseURL!);
+    const errors = watch(page);
+    await page.goto(`/w/${ws}/products/${productId}/check`);
+    // Before any file is chosen, the drop zone says photos are not read and asks for the print PDF with live text.
+    const notice = page.locator("[data-dropzone] [data-raster-notice]");
+    await expect(notice).toHaveText(RASTER_NOTICE);
+    await axe(page);
+
+    // An image still uploads, to its Not readable result.
+    const chooser = page.waitForEvent("filechooser");
+    await page.getByRole("button", { name: "Choose a file" }).click();
+    // A 1 × 1 PNG: the worker types it by its signature and never reads its pixels (docs/06 "Raster uploads").
+    const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+    await (await chooser).setFiles({ name: "pack-photo.png", mimeType: "image/png", buffer: png });
+    await expect(card(page)).toHaveAttribute("data-artwork-card", "failed", { timeout: EXTRACTION_MS });
+    await expect(card(page)).toContainText("Not readable");
+    await expect(card(page)).toContainText("pack-photo.png · raster image · no live text");
+
+    await page.getByRole("link", { name: "What ran, per panel →" }).click();
+    const headline = page.locator('[data-run-status="failed"]');
+    await expect(headline).toHaveText("Not readable · image file · no panels read");
+    await expect(page.locator("[data-artwork-headline]")).toContainText("not read at launch");
+    // The remedy: the print PDF with live text.
+    await expect(page.getByText(FAILURE_REMEDY.rasterised)).toBeVisible();
+    await expect(page.getByText(/\b\d+ of \d+ panels?\b/)).toHaveCount(0);
+    await expect(page.getByText("No panels read · image file")).toBeVisible();
+    const rows = page.locator("tr[data-panel]");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Whole image");
+    await expect(rows.first()).toHaveAttribute("data-panel-state", "not_assessed");
+    await axe(page);
     expect(errors).toEqual([]);
   });
 

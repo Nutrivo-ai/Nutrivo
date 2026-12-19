@@ -1,6 +1,6 @@
 import { registrationWords } from "@/lib/registration/model";
 import { describe, expect, it } from "vitest";
-import { bannerFor, buildFix, languageName, modelDetail, pinLine, requiredTerm, type FixFindingRow, type FixRows } from "./fix";
+import { bannerFor, buildFix, labelPanelsLine, languageName, modelDetail, pinLine, requiredTerm, type FixFindingRow, type FixRows } from "./fix";
 import type { CheckRow } from "./model";
 
 const WS = "11111111-1111-4111-8111-111111111111";
@@ -305,7 +305,7 @@ describe("Fix mode model (S-FIX-001, D07)", () => {
       findings: [finding("f-outlined", "c-se-sv", "EU-SE", { gap_id: null, rule_key: TYPE_OF_FEED, reason_code: "outlined_text" })],
     });
     const se = market(buildFix(failed), "EU-SE");
-    expect(se.panels[0]).toMatchObject({ readable: false, chip: { state: "not_assessed", label: "Couldn’t read" } });
+    expect(se.panels[0]).toMatchObject({ readable: false, failureCode: "outlined_text", chip: { state: "not_assessed", label: "Couldn’t read" } });
     expect(se.panels[0].failureNote).toMatch(/^Sweden can’t be checked on this panel until it is read/);
     expect(se.state).not.toBe("clear");
   });
@@ -395,5 +395,18 @@ describe("language names", () => {
     expect(languageName("sv")).toBe("Swedish");
     expect(languageName("und")).toBe("Undetermined language");
     expect(languageName(null)).toBe("Undetermined language");
+  });
+});
+
+describe("the label's panel count (T-313)", () => {
+  it("[D01.fail.1][T-313] a PDF pdfium cannot open (one geometry-less 'unreadable' panel) is not called an image file", () => {
+    expect(labelPanelsLine([{ failureCode: "unreadable" }])).toBe("1 language panel");
+  });
+
+  it("[D01.fail.1][T-313] an image upload's one 'rasterised' row is not counted as a language panel", () => {
+    expect(labelPanelsLine([{ failureCode: "rasterised" }])).toBe("No panels read · image file");
+    expect(labelPanelsLine([{ failureCode: "outlined_text" }])).toBe("1 language panel");
+    expect(labelPanelsLine([{ failureCode: null }, { failureCode: null }])).toBe("2 language panels");
+    expect(labelPanelsLine([])).toBe("0 language panels");
   });
 });

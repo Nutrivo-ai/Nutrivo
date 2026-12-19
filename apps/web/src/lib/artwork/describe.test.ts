@@ -5,12 +5,15 @@ import {
   cardStatus,
   fileLine,
   fromCopyDeck,
+  isRasterFile,
   languageName,
   missingLanguages,
   panelVerdict,
   reasonLabel,
   runHeadline,
+  textLayers,
 } from "./describe";
+import { RASTER_NOTICE } from "./upload";
 import type { ArtworkSummary, PanelCheck, PanelRow, RunSummary } from "./queries";
 
 const run = (status: RunSummary["status"], failureCodes: string[] = []): RunSummary => ({
@@ -170,5 +173,36 @@ describe("T-309 From copy deck (Q3 and Q6 on #585)", () => {
     expect(without.body).not.toContain("copy deck");
     expect(with_.body).not.toMatch(/content rules ran/i);
     expect(with_.title).toBe(without.title);
+  });
+});
+
+describe("T-313: a raster upload says what it gets", () => {
+  const photo: PanelRow = { id: "r", page: 0, index: 0, language: "und", status: "not_assessable", failureCode: "rasterised", textObjects: 0 };
+
+  it("[D01.fail.1][T-313] the drop zone's notice names the four image types and asks for the print PDF with live text", () => {
+    for (const t of ["PNG", "JPEG", "HEIC", "TIFF"]) expect(RASTER_NOTICE).toContain(t);
+    expect(RASTER_NOTICE).toContain("not read at launch");
+    expect(RASTER_NOTICE).toContain("print PDF with live text");
+  });
+
+  it("[D01.fail.1][T-313] an image file is Not readable with the remedy, and never shown as a count of panels found", () => {
+    expect(isRasterFile("image/png")).toBe(true);
+    expect(isRasterFile("image/heic")).toBe(true);
+    expect(isRasterFile("application/pdf")).toBe(false);
+    expect(isRasterFile(null)).toBe(false);
+    const h = runHeadline(run("failed", ["rasterised"]), [photo], false, true);
+    expect(h.tone).toBe("blocked");
+    expect(h.tag).toBe("Not readable · image file · no panels read");
+    expect(h.tag).not.toMatch(/\d+ of \d+ panels?/);
+    expect(h.body).toContain("not read at launch");
+    expect(h.body).toContain("not assessed rather than passed");
+    expect(textLayers([photo], true)).toBe("No panels read · image file");
+  });
+
+  it("[T-313] a PDF keeps its panel counts", () => {
+    expect(runHeadline(run("failed", ["outlined_text"]), [panel(0, "outlined_text"), panel(1, "outlined_text")]).tag).toBe(
+      "Not readable · 0 of 2 panels",
+    );
+    expect(textLayers([panel(0, null), panel(1, "outlined_text")])).toBe("1 of 2 panels");
   });
 });
