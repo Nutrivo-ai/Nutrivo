@@ -84,10 +84,10 @@ def test_K01_main_T212_additive_condition_is_extracted_with_its_own_prompts_and_
     assert first["verified"] and second["verified"] and first["unverified_fields"] == []
     assert first["extraction"]["params"]["species_wordings"]["cat"] == ["All animal species", "Cats and dogs"]
     assert first["register"] == {"source_id": "reg-pull-1", "sha256": "f" * 64, "species": list(SPECIES)}
-    assert first["prompt_version"] == "additive_extraction_primary.v1"
-    assert second["prompt_version"] == "additive_extraction_secondary.v1"
-    assert [c["prompt_version"] for c in store.model_calls] == ["additive_extraction_primary.v1",
-                                                                "additive_extraction_secondary.v1"]
+    assert first["prompt_version"] == "additive_extraction_primary.v2"
+    assert second["prompt_version"] == "additive_extraction_secondary.v2"
+    assert [c["prompt_version"] for c in store.model_calls] == ["additive_extraction_primary.v2",
+                                                                "additive_extraction_secondary.v2"]
     # Each key sees the named units and the register's strings, never the rest of the act.
     assert len(provider.users) == 2
     for user in provider.users:
@@ -216,7 +216,8 @@ def test_K02_must_1_T212_a_resumed_second_key_reads_the_pinned_register_and_the_
 def test_T212_a_first_value_without_its_pinned_register_is_withheld_never_resumed_on_another_pull(tmp_path):
     store = Store()
     store.insert_first("src-1831-en", TARGET.key, "Art. 3", "x",
-                       {"extraction": answer(), "verified": True, "register": {"source_id": "reg-pull-1"}})
+                       {"extraction": answer(), "verified": True, "register": {"source_id": "reg-pull-1"},
+                        "contradictions": []})      # written after T-231, so not stale: only its pin is broken
     m, _ = models(tmp_path, {})
     (res,) = extract.run([TARGET], Reader([src()], BODY), store, m, register=Register())
     assert (res.status, res.reason) == ("withheld", "register_not_pinned") and store.model_calls == []

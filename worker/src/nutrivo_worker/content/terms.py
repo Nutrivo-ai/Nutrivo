@@ -13,7 +13,16 @@ For each term group in content/candidates/eu-core-terms.yaml × stored source (o
    The excerpt is a locator, matched up to the style of quotation marks and dashes, which models do not reliably
    copy; the term never is, and only the printed term is stored. Anything else is withheld with a reason and
    writes nothing: a person never sees a term only one key read, or one not printed in that language's own text.
-5. Nothing here accepts or rejects a term: that is `app.decide_term`, a person's click in /admin/terms (K03).
+5. A term that the act allows instead of another (Reg. 767/2009 Annex II: ‘protein’ for ‘crude protein’ in pet food,
+   T-232) names the key it `replaces`, and its group the `condition` that limits it; a group whose unit lists
+   expressions for several languages (Annex II point 3(b)) is `own_language`. Both keys then also return, verbatim,
+   the replaced term, the printed condition and the words naming the language the term is given for. Each must be
+   printed in the passage that locates the term, and the two keys must read the same, or the term is withheld
+   (`link_not_printed`, `keys_disagree_on_link`). The link is the targets file's; the printed words are its evidence,
+   reported with the result for the reviewer.
+6. The units are read as rendered (`articles.split_units(rendered=True)`): the EUR-Lex consolidation markers are not
+   words of the act and would split a term over three lines.
+7. Nothing here accepts or rejects a term: that is `app.decide_term`, a person's click in /admin/terms (K03).
 
 Idempotent per (term key, language, source): an entry from the same source in any status is `unchanged`, and a
 group whose entries all exist calls no model. A rejected entry is never proposed again from the same text."""
@@ -40,7 +49,7 @@ from .targets import REFUSED_SOURCES, TargetError, resolve
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 PRIMARY, SECONDARY = "term_extraction_primary", "term_extraction_secondary"
 KINDS = ("prescribed_designation", "heading", "analytical_constituent", "category", "claim_term")  # ref.term_entries
 _TERM_KEY = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -56,6 +65,7 @@ Status = Literal["stored", "unchanged", "extracted", "skipped", "withheld", "fai
 class TermSpec:
     key: str
     find: str
+    replaces: str | None = None     # the term key this term may be used instead of (from the targets file)
 
 
 @dataclass(frozen=True)
@@ -66,6 +76,13 @@ class TermGroup:
     act: str | None
     units: tuple[str, ...]
     terms: tuple[TermSpec, ...]
+    condition: str | None = None    # an English pointer to the printed condition that limits the terms ('pet food')
+    own_language: bool = False      # the unit lists expressions for several languages: only the text's own counts
+
+    @property
+    def linked(self) -> bool:
+        """Whether a key must return, besides the term, the printed words that tie it to its use."""
+        return bool(self.condition or self.own_language or any(t.replaces for t in self.terms))
 
     @property
     def skip_reason(self) -> str | None:
@@ -83,6 +100,7 @@ def load_groups(path: Path, listed_acts: set[str]) -> list[TermGroup]:
     run: an unknown kind, a term key that is not snake_case, or a key named twice."""
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     out, seen = [], set()
+    replaces: list[tuple[str, str]] = []
     for g in data.get("groups") or []:
         name = str(g.get("group") or "")
         if not name or not g.get("candidate_source") or g.get("kind") not in KINDS or not g.get("terms"):
@@ -93,10 +111,21 @@ def load_groups(path: Path, listed_acts: set[str]) -> list[TermGroup]:
             if not _TERM_KEY.match(key) or not t.get("find") or key in seen:
                 raise TargetError(f"term group {name[:60]!r}: term key {key[:60]!r} is invalid or named twice")
             seen.add(key)
-            specs.append(TermSpec(key, str(t["find"])))
+            if t.get("replaces") is not None:
+                replaces.append((key, str(t["replaces"])))
+            specs.append(TermSpec(key, str(t["find"]), str(t["replaces"]) if t.get("replaces") is not None else None))
+        if g.get("condition") is not None and not str(g["condition"]).strip():
+            raise TargetError(f"term group {name[:60]!r}: condition is empty")
+        if not isinstance(g.get("own_language", False), bool):
+            raise TargetError(f"term group {name[:60]!r}: own_language is true or false")
         act, units = resolve(str(g["candidate_source"]))
         out.append(TermGroup(name, str(g["kind"]), str(g["candidate_source"]), act if act in listed_acts else None,
-                             units, tuple(specs)))
+                             units, tuple(specs), str(g["condition"]) if g.get("condition") else None,
+                             bool(g.get("own_language", False))))
+    # A link names a term key of the same file, never the term itself.
+    for key, target in replaces:
+        if target == key or target not in seen:
+            raise TargetError(f"term {key[:60]!r} replaces {target[:60]!r}, which is not another key of the file")
     return out
 
 
@@ -114,6 +143,12 @@ class TermAnswer(_Closed):
                                          "point 1'; empty when not found")
     excerpt: str = Field(description="The shortest passage of the units that prints the term, copied exactly, "
                                      "quotation marks included; empty when not found")
+    replaced_term: str = Field("", description="When the term has `replaces`: the term it may be used instead of, "
+                                               "exactly as printed in the excerpt; otherwise empty")
+    condition: str = Field("", description="When the group has `condition`: the printed words of the excerpt that "
+                                           "limit the term, exactly as printed; otherwise empty")
+    language_named: str = Field("", description="When the group is `own_language`: the printed words of the "
+                                                "excerpt naming the language the term is given for; otherwise empty")
 
 
 class TermsExtraction(_Closed):
@@ -127,9 +162,13 @@ class KeyRead:
     article_ref: str
     printed: bool       # the term is printed in the units, verbatim up to whitespace
     located: bool       # and inside the passage this key's excerpt locates
+    replaced_term: str = ""
+    condition: str = ""
+    language_named: str = ""
+    linked: bool = False  # every link word asked for is printed in the passage that locates the term
 
 
-def verify(answer: TermAnswer, units: list[str]) -> KeyRead:
+def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] = (False, False, False)) -> KeyRead:
     """A key's read of one term, against the text of each unit. The term must be printed as whole words, up to
     whitespace, on one printed line of a unit ('Crude fibre' is not printed in 'Crude fibres'), with an article
     reference for the person to check it against. The excerpt is a locator only: it is found within one unit up to
@@ -140,14 +179,18 @@ def verify(answer: TermAnswer, units: list[str]) -> KeyRead:
     found = bool(answer.found and term)
     printed = bool(found and answer.article_ref.strip()
                    and any(articles.printed_as_words(line, term) for u in units for line in u.split("\n")))
-    located = False
+    located = linked = False
+    words = [articles.normalise(answer.replaced_term), articles.normalise(answer.condition),
+             articles.normalise(answer.language_named)]
     if printed:
         for u in units:
             passage = articles.locate(u, answer.excerpt)
             if passage and articles.printed_as_words(passage, term):
                 located = True
+                # `needs` says which link words the term must carry: (replaced term, condition, language named).
+                linked = all(not need or (w and articles.printed_as_words(passage, w)) for need, w in zip(needs, words))
                 break
-    return KeyRead(found, term, answer.article_ref.strip(), printed, located)
+    return KeyRead(found, term, answer.article_ref.strip(), printed, located, *words, linked)
 
 
 # ── persistence ─────────────────────────────────────────────────────────────────────────────────────
@@ -170,6 +213,10 @@ class Result:
     reason: str | None = None
     first: str | None = None      # the two printed terms, shown only when the keys disagree (official text, no PII)
     second: str | None = None
+    replaces: str | None = None        # the term key this one may be used instead of (the targets file's link)
+    replaced_term: str | None = None   # and the printed words both keys read for it (official text)
+    condition: str | None = None
+    language_named: str | None = None
     missing_units: list[str] | None = None   # with units_not_in_source: the named units the stored text lacks
 
     def as_dict(self) -> dict[str, Any]:
@@ -178,25 +225,40 @@ class Result:
 
 # ── the run ─────────────────────────────────────────────────────────────────────────────────────────
 def _inputs(group: TermGroup, row: SourceRow, units: dict[str, articles.Unit], specs: list[TermSpec]) -> dict:
-    return {"group": {"key": group.group, "kind": group.kind, "named_in": group.candidate_source},
-            "terms": [{"key": s.key, "find": s.find} for s in specs],
+    def term(s: TermSpec) -> dict:
+        return {"key": s.key, "find": s.find, **({"replaces": s.replaces} if s.replaces else {})}
+    named = {"key": group.group, "kind": group.kind, "named_in": group.candidate_source}
+    if group.condition:
+        named["condition"] = group.condition
+    if group.own_language:
+        named["own_language"] = True
+    return {"group": named,
+            "terms": [term(s) for s in specs],
             "language": row.language or "",
             "units": "\n\n".join(f"[{u.label}]\n{u.text}" for u in units.values())}
 
 
-def _read(models: Models, purpose: str, inputs: dict, store: TermStore | None,
-          texts: list[str]) -> dict[str, KeyRead]:
+def _needs(group: TermGroup, spec: TermSpec) -> tuple[bool, bool, bool]:
+    return bool(spec.replaces), bool(group.condition), group.own_language
+
+
+def _read(models: Models, purpose: str, inputs: dict, store: TermStore | None, texts: list[str],
+          group: TermGroup) -> dict[str, KeyRead]:
     res = models.call_full(purpose, PROMPT_VERSION, inputs, TermsExtraction, store=store)
+    specs = {s.key: s for s in group.terms}
     out: dict[str, KeyRead] = {}
     for a in TermsExtraction.model_validate(res.raw_output).answers:
-        if a.key not in out:                     # the first answer for a key counts; unknown keys are ignored
-            out[a.key] = verify(a, texts)
+        if a.key not in out and a.key in specs:  # the first answer for a key counts; unknown keys are ignored
+            out[a.key] = verify(a, texts, _needs(group, specs[a.key]))
     return out
 
 
-def decide(first: KeyRead | None, second: KeyRead | None) -> str | None:
+def decide(first: KeyRead | None, second: KeyRead | None, needs: tuple[bool, bool, bool] = (False, False, False)
+           ) -> str | None:
     """None when the term may be written: both keys found it, each read is printed verbatim in the units, the two are
-    the same string, and at least one key's excerpt locates it. Otherwise the reason it is withheld."""
+    the same string, and at least one key's excerpt locates it. A linked term (`needs`) also needs each key's link
+    words printed in the passage that locates its term, and the same words from both keys. Otherwise the reason it
+    is withheld."""
     if not (first and first.found) and not (second and second.found):
         return "not_found"
     if not (first and first.found) or not (second and second.found):
@@ -209,6 +271,14 @@ def decide(first: KeyRead | None, second: KeyRead | None) -> str | None:
         return "keys_disagree"
     if not (first.located or second.located):
         return "excerpt_not_in_source"
+    if any(needs):
+        if not (first.located and first.linked and second.located and second.linked):
+            return "link_not_printed"
+        asked = [i for i, need in enumerate(needs) if need]
+        a = (first.replaced_term, first.condition, first.language_named)
+        b = (second.replaced_term, second.condition, second.language_named)
+        if any(a[i] != b[i] for i in asked):
+            return "keys_disagree_on_link"
     return None
 
 
@@ -238,7 +308,7 @@ def extract_group(group: TermGroup, row: SourceRow, reader: SourceReader, store:
             return results
         body = reader.body(row)
         check_body(row, body)
-        all_units = articles.split_units(body)
+        all_units = articles.split_units(body, rendered=True)
         # Every unit the group names, or none: terms are never read from part of what the group names.
         if missing := [label for label in group.units if label not in all_units]:
             return results + [Result(**base, status="withheld", term_key=s.key,  # type: ignore[arg-type]
@@ -247,23 +317,27 @@ def extract_group(group: TermGroup, row: SourceRow, reader: SourceReader, store:
         texts = [u.text for u in units.values()]
         inputs = _inputs(group, row, units, todo)
         with _trace(group, row):
-            first = _read(models, PRIMARY, inputs, store, texts)
-            second = _read(models, SECONDARY, inputs, store, texts)
+            first = _read(models, PRIMARY, inputs, store, texts, group)
+            second = _read(models, SECONDARY, inputs, store, texts, group)
         for spec in todo:
             a, b = first.get(spec.key), second.get(spec.key)
-            reason = decide(a, b)
+            needs = _needs(group, spec)
+            reason = decide(a, b, needs)
             if reason:
                 shown = {"first": a.term, "second": b.term} if reason == "keys_disagree" and a and b else {}
                 results.append(Result(**base, status="withheld", term_key=spec.key,  # type: ignore[arg-type]
                                       reason=reason, **shown))
                 continue
             assert a is not None
+            link = {"replaces": spec.replaces, "replaced_term": a.replaced_term if needs[0] else None,
+                    "condition": a.condition if needs[1] else None,
+                    "language_named": a.language_named if needs[2] else None}
             if store is None:
-                results.append(Result(**base, status="extracted", term_key=spec.key))  # type: ignore[arg-type]
+                results.append(Result(**base, status="extracted", term_key=spec.key, **link))  # type: ignore[arg-type]
                 continue
             entry = store.insert(spec.key, row.language or "", a.term, group.kind, a.article_ref, row.id)
             results.append(Result(**base, status="stored", term_key=spec.key,  # type: ignore[arg-type]
-                                  term_entry_id=entry))
+                                  term_entry_id=entry, **link))
         return results
 
 

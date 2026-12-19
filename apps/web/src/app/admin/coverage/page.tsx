@@ -1,8 +1,10 @@
 import { ScreenHeader } from "@/components/shell";
 import { readDraft, readDrafts, readJurisdictions, releaseBlockers } from "@/lib/admin/reads";
+import { defaultDraftId } from "@/lib/admin/model";
 import { staffReader } from "@/lib/admin/server";
 import { CoverageConsole } from "./CoverageConsole";
 import type { Metadata } from "next";
+import { WithCodes } from "@/components/admin/CodeTip";
 
 export const metadata: Metadata = { title: "Coverage and release · Nutrivo" };
 
@@ -20,7 +22,7 @@ export default async function CoveragePage({ searchParams }: PageProps<"/admin/c
   const node = typeof askedNode === "string" && coverageNodes.includes(askedNode) ? askedNode : (coverageNodes[0] ?? null);
   return (
     <>
-      <ScreenHeader crumb="Content operations · K04–K05" title="Coverage and release" />
+      <ScreenHeader crumb={<WithCodes text="Content operations · K04–K05" />} title="Coverage and release" />
       <CoverageConsole
         drafts={drafts}
         latestRelease={latestRelease}
@@ -30,6 +32,7 @@ export default async function CoveragePage({ searchParams }: PageProps<"/admin/c
         nodes={nodes}
         coverageNodes={coverageNodes}
         node={node}
+        suggestedDraftId={defaultDraftId(new Date(), drafts.map((d) => d.id))}
       />
     </>
   );

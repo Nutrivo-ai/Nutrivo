@@ -6,6 +6,7 @@ import { staffReader } from "@/lib/admin/server";
 import sheet from "../../../../../../content/candidates/research/nutrion-hints.json";
 import { RuleQueue } from "./RuleQueue";
 import type { Metadata } from "next";
+import { WithCodes } from "@/components/admin/CodeTip";
 
 export const metadata: Metadata = { title: "Rule review queue · Nutrivo" };
 
@@ -29,7 +30,7 @@ export default async function RulesPage() {
   ]);
   return (
     <>
-      <ScreenHeader crumb="Content operations · K01–K02" title="Rule review queue" />
+      <ScreenHeader crumb={<WithCodes text="Content operations · K01–K02" />} title="Rule review queue" />
       <RuleQueue candidates={candidates} hints={hintsByCandidate(candidates, sheet as HintSheet)} nodes={nodes} terms={terms} detectors={detectors} rules={rules} fixtures={fixtures} />
     </>
   );

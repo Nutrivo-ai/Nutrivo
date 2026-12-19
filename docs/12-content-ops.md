@@ -154,7 +154,8 @@ target × source. It never writes a rule.
   extracted only when the stored text has every unit it names: if any is missing (for example `Annex` of an act whose
   annexes are numbered), the whole target is withheld as `units_not_in_source`, with the missing units listed, and
   no model is called.
-- **First key (K01).** `extraction_primary.v5` runs on the extraction model class. v5 (T-215) adds a threshold's
+- **First key (K01).** `extraction_primary.v6` runs on the extraction model class. v6 (T-231) adds a prescribed
+  wording's `applicability` (below, §Conditions beside each wording). v5 (T-215) adds a threshold's
   `conditions`: each qualifier printed on it, verbatim (the case it applies to and any proviso letting another level
   apply), so a text printing several thresholds for different cases gives one candidate per case, each with its own
   case; the target's `extract` names the case. A threshold whose `conditions` are printed verifies only when one list item of the
@@ -192,11 +193,50 @@ target × source. It never writes a rule.
   is also what keeps a term from being translated. The comparison operator is worded differently in every language,
   so it is not checked here: the second key compares it, and thresholds always go to a person. When the
   model abstains, the result is withheld as `not_found`.
-- **Second key (K02).** `extraction_secondary.v5` runs on the judgement model class with its own prompt and the same
+- **Second key (K02).** `extraction_secondary.v6` runs on the judgement model class with its own prompt and the same
   inputs. It never sees the first answer. `agree` is computed field by field: `found`, the article reference and
   every param, with case, whitespace and list order ignored. Excerpts are not compared. The second key's answer gets
   the same printed-text recovery as the first (quotation-mark and dash style only) before it is checked and compared. The per-field map is in
-  `second_value.fields`.
+  `second_value.fields`. A prescribed wording's `applicability` is compared per wording (T-231).
+- **Conditions beside each wording (T-231, staging QA 17 Dec 2026).** A `prescribed_wording` answer carries
+  `applicability`: one entry for each value of `wordings` and `alternatives`, with the conditions the text prints
+  beside it, each copied: `species` (the words limiting the animals it may be used for, such as "for pets other than
+  cats and dogs"), `feed_types` (the words limiting the type of feed, such as "for ‘complementary feed’") and
+  `replaces` (each prescribed designation it stands for or replaces, unquoted). Every copied value must be printed
+  inside the excerpt, and every wording and alternative must have exactly one entry naming it, or the answer is
+  withheld `excerpt_not_in_source` like any other unverified one. K02 keys the entries by wording, so a difference in
+  any one of them is its own disagreement, `params.applicability.[<wording>].species` (or `.feed_types`,
+  `.replaces`), and a wording only one key gives conditions for is one too. A candidate from before v6 has no
+  `applicability` and is superseded by a new row on the next run (§Stale candidates); content-staging re-extracts.
+- **Contradictions (T-231).** A key's answer whose wording excludes the species or feed type it is filed under is
+  withheld from acceptance with the reason stored beside it (`content/contradictions.py`): `contradictions` lists
+  `{field, wording, filed_under, reason}`, the field joins `unverified_fields` and `verified` is false, so
+  `app.accept_candidate` refuses that key's extraction. Unlike an unverbatim answer the candidate is still written
+  (it supersedes a stale row and the reviewer sees why), goes to `needs_review`, and the run's JSON line lists
+  `contradictions` as `<key>:<reason>:<field>`. The other key's answer, when it has none, stays acceptable. The
+  check only ever withholds; it never decides that a wording applies. A first value of `prescribed_wording` or
+  `additive_condition` stored before this check (no `contradictions` key, e.g. an additive candidate from
+  `additive_extraction_*.v1`) is stale, so the next run supersedes it with a new row (§Stale candidates) whatever its
+  decision, and the reviewer reviews that row. An answer that is both unverbatim and contradicted is withheld as not
+  verbatim and writes nothing. A stored contradiction is logged `extraction contradicted` with its reason codes.
+  Reasons:
+  - prescribed_wording: `conditional_wording_filed_as_prescribed` (a value of `wordings` printed with a species or
+    feed-type limit, or standing for another designation: it is an alternative), `alternative_replaces_nothing` (an
+    alternative that stands for no designation) and `replaces_unknown_designation` (it stands for one the answer does
+    not prescribe).
+  - additive_condition, per `species_wordings` key: `excludes_species` (a part of the register string names the
+    animal, or pets as a category ("pets", "pet animals"; not "pet birds"), after "except", "other than", "excluding", "apart from" or "with the exception of"),
+    `species_not_named` (no `;`-separated part names the animal or opens with every species: "All animal species",
+    "All animals", "All species or categories of animals"; "All avian species" does not) and `species_not_checkable`
+    (a source language other than `en`; the target runs on `en` only, Q3). These words are English matching on the
+    register's own strings, used only to withhold. Prompts `additive_extraction_*.v2` ask both keys to list a string
+    under an animal only when it names that animal or all species and no exception names it.
+- **Raw HTML (T-231).** The register serves some strings with markup (`All animal species <b>with the exception
+  of</b> …`, a trailing `<br>&nbsp;`). The snapshot the keys read, the strings a candidate pins (old pins included)
+  and every string of a model's answer are stored without it: tags removed, a line-break tag as one space, character
+  references as their characters, whitespace left at either end trimmed, the text otherwise as served
+  (`nutrivo_worker.markup.strip_markup`). The engine's `authorised_for_species` and the register review after each
+  import compare the register's served strings the same way, so an accepted wording still matches its row.
 - **Decision.** A candidate stays `pending`. It becomes `needs_review` when the keys disagree, when the second key is
   not verbatim, and always for `threshold`, `prescribed_wording` and `claim_judgement`. Nothing here sets `accepted`, writes
   `decided_by`, or touches `ref.rules`, `ref.rule_versions` or a ruleset. Acceptance is a person's click (K03, T-204).
@@ -221,7 +261,7 @@ target × source. It never writes a rule.
   with no example of its own is withheld `claim_not_evaluated` (and fails the harness with `no_examples`). With both, the
   rule is still withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
 - **Additive rules (T-212).** An `additive_condition` target is extracted from its act's named units like any other,
-  with its own prompts (`additive_extraction_primary.v1`, `additive_extraction_secondary.v1`) and a second data block:
+  with its own prompts (`additive_extraction_primary.v2`, `additive_extraction_secondary.v2` since T-231; v1 before) and a second data block:
   the distinct species strings of the `ref.feed_additives` rows written from the newest stored register pull (rows
   only an older pull wrote are left out). `check` and the article come from the act; `species_wordings.dog` and
   `.cat` are register strings, and each must equal one of that snapshot's strings exactly, unsplit, or the
@@ -279,8 +319,24 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   key and `find`, an English pointer to which printed term is meant. The pointers were written from the stored English
   text; they are never values.
 - **Sources and units.** As for rules: a stored `eurlex` text of the group's act whose body matches its sha256, cut to
-  the units the group names. Anything else fails before any model is called.
-- **Two keys.** `term_extraction_primary.v1` (extraction class) and `term_extraction_secondary.v1` (judgement class,
+  the units the group names. Anything else fails before any model is called. Term units are read as rendered
+  (`articles.split_units(rendered=True)`, T-232): a line break in the HTML source inside a paragraph is a space, and
+  the EUR-Lex consolidation markers (`▼B`, `▼M3`, `►M4 … ◄`) are dropped as the publisher's notes, not words of the
+  act. Read line by line, Annex II point 5 printed ‘crude fat’ over three lines (‘ / ►M4 / crude fat ◄ ’) and no term
+  in it could be verified. The stored body and its sha256 are untouched; rule and detector extraction keep the
+  line-by-line reading.
+- **Links (T-232).** A term may name the key it `replaces` (another key of the file), and a group the `condition`
+  that limits its terms and `own_language: true` when its unit lists expressions for several languages (Annex II
+  point 3(b) prints every listed language's pet-food expression in every version). Both keys then also return,
+  verbatim, the replaced term, the printed condition and the words naming the language; each must be printed as
+  whole words in the passage that locates the term, and the two keys must read the same, or the term is withheld
+  (`link_not_printed`, `keys_disagree_on_link`). The link is the targets file's; the printed words are its evidence
+  and are reported with each `stored` result for the reviewer. `ref.term_entries` has no column for them, so the
+  register row holds the term only, and a person links the key to a rule (D-31, `detect.term_keys`,
+  `alternative_term_keys`) with the rule's applicability. Which expression is the text's own language's in an
+  `own_language` group rests on the two keys and the reviewer: the code checks that the language words are printed
+  beside the term, not which language they name.
+- **Two keys.** `term_extraction_primary.v2` (extraction class) and `term_extraction_secondary.v2` (judgement class,
   its own prompt, never the first answer) each return, per term key, the printed term, its article reference and an
   excerpt. A candidate entry is written only when both found it, each key's term is printed as whole words (up to
   whitespace) on one printed line of the units ('Crude fibre' is not printed in 'Crude fibres'), the two are the same string, and at least one excerpt locates it there. The excerpt is a
@@ -288,7 +344,8 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   `„ “` unreliably, and the Swedish primary key truncated excerpts at `”`. The term itself is never matched loosely,
   and only the printed term is stored. A trailing ellipsis (‘best before …’, the act's placeholder for the date) is
   dropped. Otherwise the term is withheld (`not_found`, `keys_disagree` with both strings shown,
-  `excerpt_not_in_source`, `second_not_verbatim`, `units_not_in_source`).
+  `excerpt_not_in_source`, `second_not_verbatim`, `units_not_in_source`, and for a linked term `link_not_printed`,
+  `keys_disagree_on_link`). v2 (T-232) adds the link fields; v1 read the same terms without them.
 - **What a row holds.** `term_key`, `language`, `term`, `kind`, `article_ref` (the first key's), `source_id`; status
   `candidate` and `ruleset_version` null. The model calls are in `app.model_calls` and one Langfuse trace per group ×
   source (`content:terms:<group>:<source_id>`).
@@ -312,6 +369,14 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   (content/candidates/research/t226-term-groups.md, which quotes each one). So EU.767.SPECIES_AND_USE,
   PET_FOOD_CONTACT, EMPHASIS_PERCENTAGE and LANGUAGE have no group in `eu-core-terms.yaml`, and none may be added from
   label convention. Each stays withheld `data_missing`, and its node × domain partial with a gap (D-47).
+- **Pet-food alternatives (T-232, staging QA 17 Dec 2026 item 3).** Annex II point 5 lets pet food use other
+  expressions for crude protein, crude fat and crude ash, and point 3(b) lists expressions allowed in the designation
+  of feed for pets. Before T-232 no group named Annex II, so none of the 95 staging candidates was one of them.
+  `EU.767.TERMS.PET_FOOD_ANALYTICAL_ALTERNATIVES` (four keys, each `replaces` an Annex VII key) and
+  `EU.767.TERMS.PET_FOOD_DESIGNATION` (`pet_food`, `own_language`) read them; the stored text gives point 3(b) an
+  expression of its own only in en and fi of the five stored languages, so sv, da and de are `not_found` there.
+  content/candidates/research/t232-pet-food-alternatives.md quotes the stored text and records the consolidation
+  check (02009R0767-20181226 is the latest; no later consolidation or amending act in CELLAR on 18 Dec 2026).
 
 ## Running the pipeline on staging
 Sessions hold only the dev identity, and staging's secrets are in the GitHub environment `staging` (docs/16), so the
@@ -390,8 +455,18 @@ called under the person's own session, so the database names them as the decider
 - **`/admin/terms`** (S-NV2-029): the candidate terms, one at a time, with their stored source, its language and the
   English row of the same term key marked *reference only*. Accept and Reject call `app.decide_term`. An entry whose
   source is not the stored official text in its own language says why and cannot be accepted (BE-11). Hold for review
-  writes nothing and moves to the next entry (#35).
-- **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above. Accepting asks
+  writes nothing and moves to the next entry (#35). Each entry, in the list and on its card, says what it designates,
+  spelled from its stored term key ("Designates: Complete milk replacer feed (complete_milk_replacer_feed)"), and an
+  entry whose string another candidate of the same language also prints names that other key, so the two Finnish
+  `juottorehu` entries are told apart (T-233). Nothing is translated: the key is what the register stores.
+- **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above.
+  The queue shows 25 cards a page, with Previous and Next, and filters by rule key (contains), status (pending, needs
+  review, superseded) and agreement (keys agree, disagree, second key pending); a `#c-<id>` link opens the page holding
+  that card, clearing filters that hide it (T-233). Each key's stored contradictions (T-231) are listed under that key
+  in plain words ("Excludes dogs: 'All species … except dogs' is filed under dog"), and that key cannot be chosen.
+  A candidate of a shape the contradiction check reads whose first extraction predates the check, and which no newer
+  row supersedes (its re-extraction was withheld or has not run), is marked "Stale: re-extraction withheld, review
+  before accepting"; the shape is its rule's, else the one its params belong to. Accepting asks
   for the extraction checked against the text plus what the extraction does not hold; applicability has no default.
   The term links (D-31, T-211) follow the rule's shape and are chosen from the accepted register, each term showing
   the languages it has an accepted entry in. They are optional, and a rule without them is withheld. A
@@ -404,11 +479,16 @@ called under the person's own session, so the database names them as the decider
   market, facts) and expected outcome, and which outcomes are already confirmed. Confirm and Reject call
   `app.decide_rule_fixture` (#360). A refusal shows the database's reason, and an empty list says that nothing is
   waiting.
-- **`/admin/coverage`**: start a draft, put accepted versions in it, open gaps, and set each node × domain. Complete is
+- **`/admin/coverage`**: start a draft (its ID defaults to the current UTC month and the first free letter,
+  `2026.12-a`), put accepted versions in it, open gaps (the example gap ID follows the chosen node and domain, as the
+  seed names gaps: `GAP-EU-AT-TYPE_GEOMETRY`; the chosen reason code is said in one line), and set each node × domain. Complete is
   refused (P0010) until every member rule for it is accepted and tested. The release panel lists what blocks the
   release (missing confirmed fixtures, no fixture run, a run that failed or judged too few) and shows the database's
   refusal as it is. It counts confirmed fixtures only. A draft's run is recorded by `nutrivo fixtures run --draft <id>` (T-210, docs/05 §The runner); on staging, by the `content-staging` workflow with `steps: fixtures-run`.
 - **`/admin/glossary`**: the latest release's glossary, read only.
+- **Internal codes** (K01–K05, BE-xx, D-xx and the withheld reason codes such as `data_missing`) carry a one-line
+  tooltip on hover and keyboard focus wherever the console prints them, worded from where each is defined
+  (`apps/web/src/lib/admin/codes.ts`, T-233).
 
 ## Candidate targets
 `content/candidates/eu-core.yaml` lists the first targets. **Every citation there is a candidate written from
