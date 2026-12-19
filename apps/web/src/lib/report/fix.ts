@@ -108,6 +108,8 @@ export type FixPanel = {
   /** "Not a German-language panel", for a panel in none of the market's languages. */
   notLine: string | null;
   readable: boolean;
+  /** docs/06 failure code of a panel that was not read ('rasterised', 'outlined_text', 'unreadable', …); null when read. */
+  failureCode: string | null;
   failureNote: string | null;
   caption: string;
   widthMm: number;
@@ -119,12 +121,13 @@ export type FixPanel = {
 };
 
 /**
- * The label's heading count, "Label · N language panels". T-313: an image upload is one unreadable panel with bbox
- * [0, 0, 0, 0] (docs/06 "Raster uploads": geometry is never guessed, and only a raster has none), which stands for the
- * whole image rather than a printed panel found on it, so it is not counted as one.
+ * The label's heading count, "Label · N language panels". T-313: an image upload is one not-assessable panel with
+ * failure code 'rasterised' that stands for the whole image (docs/06 "Raster uploads"), not a printed panel found on it,
+ * so it is not counted as one. Keyed on the failure code, not on missing geometry: a PDF pdfium cannot open is also one
+ * geometry-less panel, 'unreadable', and is not an image.
  */
-export function labelPanelsLine(panels: Pick<FixPanel, "readable" | "widthMm" | "heightMm">[]): string {
-  const raster = panels.length > 0 && panels.every((p) => !p.readable && p.widthMm === 0 && p.heightMm === 0);
+export function labelPanelsLine(panels: Pick<FixPanel, "failureCode">[]): string {
+  const raster = panels.length > 0 && panels.every((p) => p.failureCode === "rasterised");
   if (raster) return RASTER_NO_PANELS;
   return `${panels.length} ${panels.length === 1 ? "language panel" : "language panels"}`;
 }
@@ -502,6 +505,7 @@ export function buildFix(rows: FixRows): FixModel {
             chip,
             notLine: judged ? null : `Not a ${joinOr(languages.map(languageName))}-language panel`,
             readable,
+            failureCode: readable ? null : (panel.failure_code ?? null),
             failureNote: readable
               ? null
               : judged
