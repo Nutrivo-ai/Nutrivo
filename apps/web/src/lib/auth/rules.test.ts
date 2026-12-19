@@ -3,6 +3,8 @@ import {
   CONTINUE,
   EXPIRED_LINK,
   callbackFailure,
+  enrolCopy,
+  enrolReason,
   checkPassword,
   linkType,
   mfaGate,
@@ -75,6 +77,30 @@ describe("mfaGate: two-step at sign-in", () => {
 
   it("a person without signing authority or a factor is not forced to enrol", () => {
     expect(mfaGate({ currentLevel: "aal1", nextLevel: "aal1" }, false)).toBe("ok");
+  });
+});
+
+describe("enrolReason: the two-step setup copy states the real reason (T-314 item 6)", () => {
+  it("[T-314] a signer is told signing authority requires it, whatever else they are", () => {
+    expect(enrolReason({ signer: true, staff: true, admin: true })).toBe("signing");
+    expect(enrolCopy("signing")).toMatch(/holds signing authority, so .* is required/);
+  });
+
+  it("[T-314] staff without a grant are told the console requires it, never that they hold signing authority", () => {
+    expect(enrolReason({ signer: false, staff: true, admin: true })).toBe("staff");
+    expect(enrolCopy("staff")).toMatch(/Nutrivo staff .* is required/);
+    expect(enrolCopy("staff")).not.toMatch(/signing authority/);
+  });
+
+  it("[T-314] an admin is told it is recommended, not required", () => {
+    expect(enrolReason({ signer: false, staff: false, admin: true })).toBe("admin");
+    expect(enrolCopy("admin")).toMatch(/recommended for every admin/);
+    expect(enrolCopy("admin")).not.toMatch(/required|signing authority/);
+  });
+
+  it("[T-314] anybody else chose it, and the copy claims no requirement", () => {
+    expect(enrolReason({ signer: false, staff: false, admin: false })).toBe("chosen");
+    expect(enrolCopy("chosen")).not.toMatch(/required|signing authority|recommended/);
   });
 });
 

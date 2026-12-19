@@ -8,6 +8,22 @@ export const ONBOARDING = "/onboarding";
 export const STEPS = ["Account", "Where you sell", "Your first recipe", "Your artwork", "Your first answer"] as const;
 export type Step = 1 | 2 | 3;
 
+/**
+ * T-314 (staging QA 17 Dec 2026 item 9): Back on the step shown. The check-email screen goes back to the account form;
+ * step 03 goes back to step 02 as chosen (read-only: the workspace exists). Step 02 has nothing before it to change,
+ * since the account exists, and the account form is the first screen.
+ */
+export function canGoBackFrom(step: Step, shown: { sent: boolean; reviewing: boolean }): boolean {
+  if (step === 1) return shown.sent;
+  if (step === 3) return !shown.reviewing;
+  return false;
+}
+
+/** The step the rail marks as current: step 02 while step 03's Back shows it. */
+export function backTarget(step: Step, shown: { sent: boolean; reviewing: boolean }): Step {
+  return step === 3 && shown.reviewing ? 2 : step;
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const isEmail = (email: string) => EMAIL.test(email);
 

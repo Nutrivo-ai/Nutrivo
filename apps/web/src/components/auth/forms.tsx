@@ -13,7 +13,7 @@ import {
   type FormState,
   type MfaStart,
 } from "@/lib/auth/actions";
-import { checkPassword, MIN_PASSWORD, safeNext, SIGN_IN_PROBLEM, signInProblem } from "@/lib/auth/rules";
+import { checkPassword, enrolCopy, MIN_PASSWORD, safeNext, SIGN_IN_PROBLEM, signInProblem } from "@/lib/auth/rules";
 import { AuthCard, Field, Fields, Primary, Problem, QuietLink, Secondary } from "./AuthCard";
 import { ProviderButtons } from "./ProviderButtons";
 
@@ -192,7 +192,7 @@ export function MfaForm() {
       title={enrol ? "Set up two-step sign-in" : "Type your two-step code"}
       body={
         enrol
-          ? "Your account holds signing authority, so a code from an authenticator app is required in addition to your password. Scan the code below with the app, then type the six digits it shows."
+          ? enrolCopy(start.reason)
           : "Open your authenticator app and type the six digits it shows for Nutrivo."
       }
     >

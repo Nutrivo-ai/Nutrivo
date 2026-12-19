@@ -31,7 +31,7 @@ describe("public coverage, computed only from public.coverage_snapshot()", () =>
       { domain: "mandatory_particulars", state: "partial" },
       { domain: "composition", state: "complete" },
     ]);
-    expect(us.nodes[0]).toMatchObject({ name: "US-TX", depth: "not_encoded", rules: 0, lastChecked: null });
+    expect(us.nodes[0]).toMatchObject({ name: "Texas", depth: "not_encoded", rules: 0, lastChecked: null });
     expect([us.complete, us.partial, us.notEncoded]).toEqual([0, 0, 1]);
   });
 
@@ -57,11 +57,12 @@ describe("public coverage, computed only from public.coverage_snapshot()", () =>
     expect(depthOf(["not_encoded", "not_encoded"])).toBe("not_encoded");
   });
 
-  it("names EU member states by ISO 3166 and leaves every other node as its id", () => {
+  it("[T-314] names EU member states by ISO 3166 and UK and US nodes by their reference name, never their code", () => {
     expect(nodeName("EU-SE")).toBe("Sweden");
     expect(nodeName("EU-GR")).toBe("Greece");
-    expect(nodeName("UK-NI")).toBe("UK-NI");
-    expect(nodeName("US-FED")).toBe("US-FED");
+    expect(nodeName("UK-NI")).toBe("Northern Ireland");
+    expect(nodeName("US-FED")).toBe("US federal (FDA CVM)");
+    expect(nodeName("US-WY")).toBe("Wyoming");
     expect(nodeName("EU")).toBe("EU");
   });
 });

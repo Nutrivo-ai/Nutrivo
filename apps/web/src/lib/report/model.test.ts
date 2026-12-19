@@ -62,9 +62,9 @@ function rows(extra: Partial<ReportRows> = {}): ReportRows {
       finding("f4", "c-be-fr", "EU-BE"),
     ],
     panels: [
-      { id: "p-de", page: 1, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", status: "extracted", failure_code: null },
-      { id: "p-nl", page: 1, panel_index: 1, bbox_mm: [105, 0, 210, 297], language: "nl", status: "extracted", failure_code: null },
-      { id: "p-fr", page: 1, panel_index: 2, bbox_mm: [210, 0, 315, 297], language: "fr", status: "extracted", failure_code: null },
+      { id: "p-de", page: 0, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", status: "extracted", failure_code: null },
+      { id: "p-nl", page: 0, panel_index: 1, bbox_mm: [105, 0, 210, 297], language: "nl", status: "extracted", failure_code: null },
+      { id: "p-fr", page: 0, panel_index: 2, bbox_mm: [210, 0, 315, 297], language: "fr", status: "extracted", failure_code: null },
     ],
     textObjects: [],
     gaps: [
@@ -178,5 +178,12 @@ describe("label report model (D07)", () => {
     expect(de.panel!.caption).toBe("Page 1 · panel 1 · 105 × 297 mm · vector text extracted");
     expect(de.findings[0]).toMatchObject({ id: "f7", pin: "1", measure: "Measured 1.91 mm · required 2.00 mm" });
     expect(de.findings[1]).toMatchObject({ id: "f1", pin: "—" });
+  });
+
+  it("[T-314] panel captions count pages from 1: the worker stores pdfium's 0-based page index", () => {
+    const report = buildReport(rows());
+    const captions = report.sets.map((s) => s.panel?.caption).filter(Boolean);
+    expect(captions.length).toBeGreaterThan(0);
+    for (const c of captions) expect(c).toMatch(/^Page 1 · panel \d+ /);
   });
 });

@@ -77,7 +77,7 @@ async function seedProduct(ws: string, name: string, markets: string[]): Promise
   if (run.error) throw run.error;
   const panel = await service
     .from("artwork_panels")
-    .insert({ workspace_id: ws, product_id: productId, artwork_version_id: av.data.id, extraction_run_id: run.data.id, page: 1, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", language_confidence: 0.99, status: "extracted" })
+    .insert({ workspace_id: ws, product_id: productId, artwork_version_id: av.data.id, extraction_run_id: run.data.id, page: 0, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", language_confidence: 0.99, status: "extracted" })
     .select("id")
     .single();
   if (panel.error) throw panel.error;

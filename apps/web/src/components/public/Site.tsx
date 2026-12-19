@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { SEGMENTS, SIGN_IN, START, START_LABEL, segmentHref } from "@/lib/public/links";
 import { sx } from "@/lib/public/sx";
 import { COMPANY_HREF, COMPANY_INFO } from "@/lib/public/company";
+import { AccountMenu } from "./site/AccountMenu";
 
 // Pieces every public design file draws the same way (design/public/). Each route keeps its own file's header where
 // the files differ; Coverage - public and Segment Pages share the one below.
@@ -47,7 +48,7 @@ export function SiteHeader({ items, current }: { items: NavItem[]; current: NavI
           </Link>
         ))}
       </nav>
-      <Link href={SIGN_IN} style={sx("font-size: 13px; color: var(--n700)")}>Sign in</Link>
+      <AccountMenu signedOut={<Link href={SIGN_IN} style={sx("font-size: 13px; color: var(--n700)")}>Sign in</Link>} />
       <Link href={START} className="pub-primary" style={sx("background: var(--accent); color: var(--paper); padding: 9px 16px; border-radius: 3px; font-size: 13.5px; font-weight: 500")}>
         {START_LABEL}
       </Link>
