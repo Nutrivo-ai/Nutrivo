@@ -491,25 +491,29 @@ called under the person's own session, so the database names them as the decider
   (`apps/web/src/lib/admin/codes.ts`, T-233).
 
 ## Staff access
-Staff access is `app_metadata.nutrivo_staff: true` on the person's Supabase user, which only the Auth admin API can set
-(docs/09). It is granted and revoked with `nutrivo staff grant|revoke --email <address> [--dry-run]`, never with SQL
-in the SQL Editor (founder request, 18 Dec 2026: the editor dropped lines twice, and an UPDATE without a WHERE once
-nearly flagged every user). The command uses the service role through the admin API, finds exactly one user by email
-(case-insensitive) and refuses none or several (exit 3, `no_match` or `several_matches`). A grant merges
+Staff access is `app_metadata.nutrivo_staff: true` on the person's Supabase user, which only the Auth admin API can
+set (docs/09). It is granted and revoked with `nutrivo staff grant|revoke --email <address> [--dry-run]`, never with
+SQL in the SQL Editor (founder request, 18 Dec 2026: the editor dropped lines twice, and an UPDATE without a WHERE
+once nearly flagged every user). The command uses the service role through the admin API, finds exactly one user by
+email (case-insensitive) and refuses none or several (exit 3, `no_match` or `several_matches`). A grant merges
 `nutrivo_staff: true` and a revoke removes the key; no other key is sent, and the read-back must show every other key
 unchanged or the run fails as `unexpected_change`. It prints one JSON line with the user's id, email, `rows: 1` and
 app_metadata before and after; `--dry-run` shows what would change and changes nothing. `nutrivo staff list` prints
 the emails whose flag is exactly true; a flag of `false` is not staff and is not listed, and any other value (such as
 the string `"true"`, which `private.is_staff` would accept though /admin does not) is listed as `irregular`: revoke
-it, then grant it only if the person should be staff. Users are read with offset paging, so a user deleted between
-two page reads can shift another past the listing; `grant` and `revoke` then refuse `no_match`, and `list` may miss
-one email in that rare race (accepted on staging; to settle before a production workflow). On staging a founder runs Actions → `staff-access` with `action`, `email` and `dry_run` (ticked by default):
-first as a dry run, then unticked. It runs only from main, checks the email before staging's secrets load and passes
-it through the environment, never into the script. Production has no such workflow yet; that is a later founder
-decision. **No audit row:** `app.audit_events` is workspace data written with the caller's person record
-(`private.write_audit`), and a staff change has neither a workspace nor a person behind the service role, so none is
-written. The Actions run is the record: who started it, when, and the before and after line in its log and summary.
-The person enrols an authenticator app at their first sign-in to /admin (aal2).
+it, then grant it only if the person should be staff. Users are read with offset paging, so a user deleted between two
+page reads can shift another past the listing; `grant` and `revoke` then refuse `no_match`, and `list` may miss one
+email in that rare race (accepted on staging; to settle before a production workflow). On staging a founder runs
+Actions → `staff-access` with `action`, `email` and `dry_run` (ticked by default): first as a dry run, then unticked.
+It runs only from main, checks the email before staging's secrets load and passes it through the environment, never
+into the script. Production has no such workflow yet; that is a later founder decision. **No audit row:**
+`app.audit_events` is workspace data written with the caller's person record (`private.write_audit`), and a staff
+change has neither a workspace nor a person behind the service role, so none is written. The Actions run is the
+record: who started it, when, and the before and after line in its log and summary. **A revoke is not immediate at the
+database.** /admin re-reads the user on every request, so the console closes at once, but `private.is_staff()` reads
+the JWT: an access token issued before the revoke still passes staff RLS and the staff RPCs until it expires. To cut
+access off at once, also end the person's sessions (a founder's step on staging); otherwise the cut-off waits for the
+token to expire. The person enrols an authenticator app at their first sign-in to /admin (aal2).
 
 ## Candidate targets
 `content/candidates/eu-core.yaml` lists the first targets. **Every citation there is a candidate written from
