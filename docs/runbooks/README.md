@@ -12,6 +12,10 @@ a founder starts, and a session's part is a pull request that fixes forward.
 | [restore-drill.md](restore-drill.md) | Each month: prove a backup restores (gate G7) |
 | [../pilot-runbook.md](../pilot-runbook.md) | A pilot customer starts |
 
+**Staff access on staging.** To give or take a person's `/admin` access, run Actions → `staff-access` (`grant` or
+`revoke` with their email; `list` to see who holds it), first as a dry run, then with `dry_run` unticked. Never edit
+`app_metadata` by SQL in the SQL Editor (docs/12 §Staff access). Production has no such workflow yet.
+
 Every workflow, script, `make` target, Sentry monitor, doctor check, label and RPC these runbooks name is checked
 against the repository by `scripts/runbooks/test_runbooks.py` (in `protocol` and `make verify-fast`), so a rename that
 leaves a runbook stale fails CI. Write references so the checker sees them: paths and RPCs in backticks, workflows as

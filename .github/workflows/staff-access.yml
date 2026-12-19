@@ -1,0 +1,95 @@
+name: staff-access
+# Grants, revokes or lists staff access (`app_metadata.nutrivo_staff`, docs/09) on staging, replacing hand-written SQL
+# in the Supabase SQL Editor (founder request, 18 Dec 2026; docs/12 §Staff access). A founder runs it from Actions →
+# staff-access → Run workflow. It runs `nutrivo staff`, which goes through the Supabase Auth admin API with the service
+# role, finds exactly one user by email (case-insensitive) and refuses none or several, changes only the
+# `nutrivo_staff` key, and prints that user's app_metadata before and after. `dry_run` is on by default: untick it to
+# change anything. Staging only; production is a later founder decision and has no job here. The run itself is the
+# record (who started it, when, and the before and after line): no audit_events row fits a staff change (docs/12).
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [list, grant, revoke]
+        default: list
+        required: true
+      email:
+        description: "grant and revoke only: the user's email, exactly one user must have it"
+        type: string
+        default: ''
+        required: false
+      dry_run:
+        description: Show what would change; change nothing (untick to grant or revoke)
+        type: boolean
+        default: true
+concurrency: { group: staff-access, cancel-in-progress: false }
+permissions: { contents: read }
+
+jobs:
+  staff:
+    environment: staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NUTRIVO_ENV: staging
+      ACTION: ${{ inputs.action }}
+      EMAIL: ${{ inputs.email }}
+      DRY: ${{ inputs.dry_run && '--dry-run' || '' }}
+    defaults:
+      run: { working-directory: worker, shell: bash }
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        working-directory: .
+        run: |
+          echo "::error::staff-access runs only from main (staging's secrets are for main only)"
+          exit 1
+      # Checked before staging's secrets are loaded. The email is read from the environment, never interpolated into
+      # the script, and must look like a plain address; `nutrivo staff` checks it again and matches it exactly.
+      - name: Check the inputs
+        working-directory: .
+        run: |
+          case "$ACTION" in
+            list)
+              if [ -n "$EMAIL" ]; then
+                echo "::error::list takes no email"
+                exit 1
+              fi ;;
+            grant|revoke)
+              if [ "${#EMAIL}" -gt 254 ] || ! [[ "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$ ]]; then
+                echo "::error::$ACTION needs email, one plain email address"
+                exit 1
+              fi ;;
+            *)
+              echo "::error::unknown action"
+              exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Installed before the secrets are loaded, so no package build or install hook runs with staging's keys.
+      - name: Install the worker
+        run: uv sync --frozen
+      - uses: ./.github/actions/infisical
+        with:
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-id: ${{ vars.INFISICAL_PROJECT_ID }}
+          domain: ${{ vars.INFISICAL_DOMAIN || 'https://app.infisical.com' }}
+          env-slug: staging
+      # One JSON line on stdout: the user's id, email, rows (1) and app_metadata before and after; or the refusal and
+      # its reason (exit 3). No token or other user is printed. `list` prints the emails that hold the flag.
+      - name: Run nutrivo staff
+        run: |
+          if [ "$ACTION" = list ]; then
+            uv run --frozen nutrivo staff list | tee ../staff-access.json
+          else
+            uv run --frozen nutrivo staff "$ACTION" --email "$EMAIL" $DRY | tee ../staff-access.json
+          fi
+      - name: Summary
+        if: ${{ !cancelled() }}
+        working-directory: .
+        run: |
+          [ -f staff-access.json ] || exit 0
+          { echo '### staff-access'; echo; echo '```'; cat staff-access.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

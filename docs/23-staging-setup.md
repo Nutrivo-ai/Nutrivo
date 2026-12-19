@@ -70,8 +70,9 @@ User Created" (D-27, T-109).
 4. Run **doctor** again with `all` and `strict` ticked. Link that run on T-010's issue.
 
 ## 5. Then, for gate G6
-- In the staging Supabase project, give Alex Retzlik's user `"nutrivo_staff": true` in its app metadata. He enrols an
-  authenticator app at first sign-in to /admin.
+- Give Alex Retzlik's staging user staff access: Actions → **staff-access** → Run workflow with `grant` and his
+  email, first with `dry_run` ticked, then unticked (docs/12 §Staff access). Never by SQL in the SQL Editor. He enrols
+  an authenticator app at first sign-in to /admin.
 - Tell a Claude session that staging is up. It fills the review queue (EUR-Lex fetch, importers, K01/K02 against
   staging; docs/12). Alex then works the queue (T-208).
 

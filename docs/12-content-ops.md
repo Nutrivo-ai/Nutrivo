@@ -410,6 +410,24 @@ called under the person's own session, so the database names them as the decider
   refusal as it is. It counts confirmed fixtures only. A draft's run is recorded by `nutrivo fixtures run --draft <id>` (T-210, docs/05 §The runner); on staging, by the `content-staging` workflow with `steps: fixtures-run`.
 - **`/admin/glossary`**: the latest release's glossary, read only.
 
+## Staff access
+Staff access is `app_metadata.nutrivo_staff: true` on the person's Supabase user, which only the Auth admin API can set
+(docs/09). It is granted and revoked with `nutrivo staff grant|revoke --email <address> [--dry-run]`, never with SQL
+in the SQL Editor (founder request, 18 Dec 2026: the editor dropped lines twice, and an UPDATE without a WHERE once
+nearly flagged every user). The command uses the service role through the admin API, finds exactly one user by email
+(case-insensitive) and refuses none or several (exit 3, `no_match` or `several_matches`). A grant merges
+`nutrivo_staff: true` and a revoke removes the key; no other key is sent, and the read-back must show every other key
+unchanged or the run fails as `unexpected_change`. It prints one JSON line with the user's id, email, `rows: 1` and
+app_metadata before and after; `--dry-run` shows what would change and changes nothing. `nutrivo staff list` prints
+the emails whose flag is exactly true, and any user whose flag has another value as `irregular` (revoke and grant it
+again). On staging a founder runs Actions → `staff-access` with `action`, `email` and `dry_run` (ticked by default):
+first as a dry run, then unticked. It runs only from main, checks the email before staging's secrets load and passes
+it through the environment, never into the script. Production has no such workflow yet; that is a later founder
+decision. **No audit row:** `app.audit_events` is workspace data written with the caller's person record
+(`private.write_audit`), and a staff change has neither a workspace nor a person behind the service role, so none is
+written. The Actions run is the record: who started it, when, and the before and after line in its log and summary.
+The person enrols an authenticator app at their first sign-in to /admin (aal2).
+
 ## Candidate targets
 `content/candidates/eu-core.yaml` lists the first targets. **Every citation there is a candidate written from
 general knowledge: paragraph letters especially must be confirmed against the consolidated text before any
