@@ -10,6 +10,7 @@ import { useExtractJob, type JobView } from "@/lib/artwork/progress";
 import type { ArtworkSummary } from "@/lib/artwork/queries";
 import {
   ACCEPT_ATTR,
+  RASTER_NOTICE,
   rejectionMessage,
   uploadArtwork,
   type RegisterFailure,
@@ -199,6 +200,10 @@ export function ArtworkUpload({
             {latest
               ? "A new file becomes the next version. Replacing the file costs nothing, and re-checks are unlimited."
               : "Drop the print PDF here, or choose it. Every printed language panel is read from the file itself."}
+          </p>
+          {/* T-313: said before a file is chosen. No design draws this line, so it takes the hint style above. */}
+          <p className="mt-[6px] mb-0 text-[12.5px] leading-[1.45] text-n700" data-raster-notice>
+            {RASTER_NOTICE}
           </p>
           <div className="mt-[10px]">
             <Button variant={latest || state.step === "rejected" || state.step === "failed" ? "secondary" : "primary"} onClick={choose}>

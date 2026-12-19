@@ -16,6 +16,7 @@ import {
   marketName,
   marketResults,
   movesOn,
+  panelsLine,
   progressView,
   segments,
   settled,
@@ -299,7 +300,7 @@ export function CheckProgressView({
         </div>
         <span className="text-[17px] font-semibold">{product}</span>
         <span className={`${mono} text-[12px] text-n600`}>
-          {plural(scope.nodeIds.length, "market")} · {plural(scope.panels, "printed panel")}
+          {plural(scope.nodeIds.length, "market")} · {panelsLine(scope)}
         </span>
       </aside>
 
