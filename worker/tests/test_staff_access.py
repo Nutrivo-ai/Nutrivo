@@ -170,7 +170,49 @@ def test_users_are_read_across_pages():
     fake = FakeAuth(people)
     out = staff.change(admin(fake), "grant", f"p{staff.PER_PAGE * 2 + 1}@example.com", dry_run=True)
     assert out["user_id"] == f"u{staff.PER_PAGE * 2 + 1}"
-    assert len([c for c in fake.calls if c[0] == "GET"]) == 3
+    assert len([c for c in fake.calls if c[0] == "GET"]) == 4          # three pages, then an empty one
+
+
+def test_a_server_that_caps_per_page_is_read_to_the_end():
+    people = [user(f"u{i}", f"p{i}@example.com", nutrivo_staff=True) for i in range(120)]
+    fake = FakeAuth(people, per_page_cap=50)
+    out = staff.listing(admin(fake))
+    assert out["count"] == 120
+    assert staff.change(admin(fake), "revoke", "p119@example.com", dry_run=True)["user_id"] == "u119"
+
+
+def test_a_user_seen_on_two_pages_is_one_match():
+    class Shifting(FakeAuth):
+        def send(self, method, url, headers, body=None):
+            resp = super().send(method, url, headers, body)
+            if method == "GET" and "page=1&" in url:      # a sign-up shifts offset paging after page 1 was read
+                self.users = {"new": user("new", "new@example.com"), **self.users}
+            return resp
+
+    fake = Shifting([user(f"u{i}", f"p{i}@example.com") for i in range(staff.PER_PAGE)])
+    out = staff.change(admin(fake), "grant", f"p{staff.PER_PAGE - 1}@example.com", dry_run=True)
+    assert out["status"] == "would_change"
+
+
+@pytest.mark.parametrize("body", [b"<html>", b'{"aud": "authenticated"}', b'{"users": [{"email": "a@example.com"}]}',
+                                  b'{"users": [{"id": "u1", "email": "a@example.com", "app_metadata": "x"}]}'])
+def test_an_unexpected_answer_is_an_api_error_not_a_crash(body):
+    class Odd:
+        calls = 0
+
+        def send(self, method, url, headers, data=None):
+            Odd.calls += 1
+            return Response(200, {}, body if "page=1&" in url else b'{"users": []}', url)
+
+    with pytest.raises(staff.AdminApiError) as exc:
+        staff.change(admin(Odd()), "grant", "a@example.com", dry_run=True)
+    assert "did not end" not in str(exc.value) and Odd.calls <= 2
+
+
+def test_command_unexpected_answer_exits_2(command, capsys):
+    command.fail = [200]                                   # a 200 whose body is "{}": no users list
+    code, _, err = run(capsys, "list")
+    assert code == 2 and "users list" in err
 
 
 def test_server_errors_retry_then_fail_without_a_change():

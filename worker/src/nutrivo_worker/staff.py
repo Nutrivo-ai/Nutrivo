@@ -79,24 +79,39 @@ class AuthAdmin:
                 last = str(exc)
                 continue
             if resp.status == 200:
-                return json.loads(resp.body or b"null")
+                try:
+                    return json.loads(resp.body or b"null")
+                except ValueError:
+                    raise AdminApiError(f"auth admin {method} {path.split('?')[0]} answered a body that is not JSON") \
+                        from None
             last = f"HTTP {resp.status}"
             if resp.status < 500:
                 break
         raise AdminApiError(f"auth admin {method} {path.split('?')[0]} failed ({last})")
 
     def users(self) -> list[dict[str, Any]]:
-        out: list[dict[str, Any]] = []
+        """Every user, read page by page until a page comes back empty: a server may cap per_page below what was asked,
+        so a short page is not the end. A user seen twice (offset paging shifts when someone signs up meanwhile) is
+        kept once, by id. A user without an id is an unexpected answer, not a user to match."""
+        seen: dict[str, dict[str, Any]] = {}
         for page in range(1, MAX_PAGES + 1):
             body = self._call("GET", "/admin/users?" + urlencode({"page": page, "per_page": PER_PAGE}))
-            batch = (body or {}).get("users") or []
-            out.extend(batch)
-            if len(batch) < PER_PAGE:
-                return out
+            batch = body.get("users") if isinstance(body, dict) else None
+            if not isinstance(batch, list):
+                raise AdminApiError("auth admin user listing answered without a users list")
+            if not batch:
+                return list(seen.values())
+            for u in batch:
+                if not isinstance(u, dict) or not isinstance(u.get("id"), str) or not u["id"]:
+                    raise AdminApiError("auth admin user listing answered a user without an id")
+                seen.setdefault(u["id"], u)
         raise AdminApiError(f"auth admin user listing did not end after {MAX_PAGES} pages")
 
     def user(self, user_id: str) -> dict[str, Any]:
-        return self._call("GET", f"/admin/users/{quote(user_id, safe='')}")  # type: ignore[no-any-return]
+        body = self._call("GET", f"/admin/users/{quote(user_id, safe='')}")
+        if not isinstance(body, dict) or body.get("id") != user_id:
+            raise AdminApiError("auth admin user read answered another shape")
+        return body
 
     def merge_app_metadata(self, user_id: str, patch: Mapping[str, Any]) -> dict[str, Any]:
         return self._call("PUT", f"/admin/users/{quote(user_id, safe='')}",  # type: ignore[no-any-return]
@@ -104,7 +119,10 @@ class AuthAdmin:
 
 
 def _meta(user: Mapping[str, Any]) -> dict[str, Any]:
-    return dict(user.get("app_metadata") or {})
+    meta = user.get("app_metadata") or {}
+    if not isinstance(meta, dict):
+        raise AdminApiError("auth admin answered app_metadata that is not an object")
+    return dict(meta)
 
 
 def find_one(admin: AuthAdmin, email: str) -> dict[str, Any]:
