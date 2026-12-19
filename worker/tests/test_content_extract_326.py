@@ -27,6 +27,11 @@ def _answer(excerpt, params):
     return {"found": True, "article_ref": "Art. 15(a)", "excerpt": excerpt, "abstain_reason": None, "params": params}
 
 
+def _plain(*wordings):
+    """T-231: each prescribed wording with no condition printed beside it."""
+    return [{"wording": w, "species": [], "feed_types": [], "replaces": []} for w in wordings]
+
+
 def _check(shape, output, text):
     out, _ = extract.as_printed(shape, output, text)
     return extract.unverified_fields(shape, out, text)
@@ -35,11 +40,13 @@ def _check(shape, output, text):
 def test_incident_326_a_string_cut_at_a_printed_quote_is_withheld_and_the_full_copy_verifies():
     # The model typed " for the printed “, which closed the JSON string: the excerpt stops at „Einzelfuttermittel.
     cut = _answer("die Futtermittelart: „Einzelfuttermittel",
-                  {"wordings": ["Einzelfuttermittel", "Alleinfuttermittel"], "alternatives": []})
-    assert _check("prescribed_wording", cut, DE_15A) == ["params.wordings"]
+                  {"wordings": ["Einzelfuttermittel", "Alleinfuttermittel"], "alternatives": [],
+                   "applicability": _plain("Einzelfuttermittel", "Alleinfuttermittel")})
+    assert _check("prescribed_wording", cut, DE_15A) == ["params.wordings", "params.applicability.wording"]
     whole = _answer("die Futtermittelart: „Einzelfuttermittel“, „Alleinfuttermittel“ oder „Ergänzungsfuttermittel“;",
                     {"wordings": ["Einzelfuttermittel", "Alleinfuttermittel", "Ergänzungsfuttermittel"],
-                     "alternatives": []})
+                     "alternatives": [],
+                     "applicability": _plain("Einzelfuttermittel", "Alleinfuttermittel", "Ergänzungsfuttermittel")})
     assert _check("prescribed_wording", whole, DE_15A) == []
 
 

@@ -21,9 +21,25 @@ class MandatoryParticular(_Closed):
     conditions: list[str] = Field(description="Qualifiers copied exactly from the text (e.g. when it applies)")
 
 
+class Applicability(_Closed):
+    """What one wording or alternative may be used for, as the text prints it beside it (T-231): never a summary."""
+    wording: str = Field(description="One value of `wordings` or `alternatives`, exactly as given there")
+    species: list[str] = Field(description="The words that limit the animals this wording may be used for, copied "
+                                           "exactly from the text (e.g. a phrase naming the pets it is for or the "
+                                           "animals it is not for); empty when the text prints no such limit")
+    feed_types: list[str] = Field(description="The words that limit the type of feed this wording may be used for, "
+                                              "copied exactly from the text; empty when the text prints no such "
+                                              "limit")
+    replaces: list[str] = Field(description="Each designation this wording may be used for or instead of, exactly as "
+                                            "printed and without quotes, each one of `wordings`; empty for a "
+                                            "prescribed designation itself")
+
+
 class PrescribedWording(_Closed):
     wordings: list[str] = Field(description="Each prescribed designation exactly as printed, without quotes")
     alternatives: list[str] = Field(description="Designations the text permits instead, exactly as printed")
+    applicability: list[Applicability] = Field(description="One entry per value of `wordings` and `alternatives`, "
+                                                           "with the conditions the text prints on it")
 
 
 class Threshold(_Closed):
@@ -117,7 +133,8 @@ OUTPUT_SCHEMAS: dict[str, type[_Envelope]] = {
 
 VERBATIM: dict[str, tuple[str, ...]] = {
     "mandatory_particular": ("particular", "conditions"),
-    "prescribed_wording": ("wordings", "alternatives"),
+    "prescribed_wording": ("wordings", "alternatives", "applicability.wording", "applicability.species",
+                           "applicability.feed_types", "applicability.replaces"),
     "threshold": ("quantity", "value_text", "unit", "then", "conditions"),
     "character_height": ("target", "bands.text", "bands.quantity_unit"),
     "claim_judgement": ("question", "criteria"),

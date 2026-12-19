@@ -20,6 +20,8 @@ from typing import Any, Literal
 
 from psycopg.rows import dict_row
 
+from ..markup import strip_markup
+
 REPORT = "accepted_additive_rules_register_changed"
 Change = Literal["added", "changed", "stale"]
 
@@ -57,7 +59,7 @@ def species_of(params: Any) -> frozenset[str]:
     wordings = params.get("species_wordings") if isinstance(params, dict) else None
     if not isinstance(wordings, dict):
         return frozenset()
-    return frozenset(s for k in ("dog", "cat") for s in (wordings.get(k) or []) if isinstance(s, str))
+    return frozenset(strip_markup(s) for k in ("dog", "cat") for s in (wordings.get(k) or []) if isinstance(s, str))
 
 
 def changes(before: Mapping[str, RegisterRow], after: Mapping[str, RegisterRow],
@@ -85,7 +87,7 @@ def report(rules: Iterable[AcceptedRule], before: Mapping[str, RegisterRow], aft
         for rid in sorted(changed):
             strings = set(before[rid].species if rid in before else ()) | set(after[rid].species if rid in after
                                                                                 else ())
-            if strings & rule.species:
+            if {strip_markup(x) for x in strings} & rule.species:   # T-231: raw HTML is not wording
                 rows.append({"id": rid, "change": changed[rid]})
         if rows:
             out.append(RuleReport(rule.rule_key, rule.version, rows))

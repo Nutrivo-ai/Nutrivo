@@ -135,7 +135,8 @@ export function ScreenHeader({
   memberships,
   aside,
 }: {
-  crumb: string;
+  /** A string, or text with parts such as an internal code given a tooltip (T-233). */
+  crumb: ReactNode;
   title: string;
   current?: WorkspaceMembership;
   memberships?: WorkspaceMembership[];
