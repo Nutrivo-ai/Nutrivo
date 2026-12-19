@@ -200,7 +200,10 @@ test.describe("coverage (P01)", () => {
       expect(text, "no coverage percentage").not.toMatch(/\d\s*%/);
       const stats = page.getByTestId("region-stats");
       await expect(stats.locator('[data-stat="Markets in the ruleset"]')).toHaveText(String(region.nodes.length));
-      for (const claim of REMOVED_IN_REVIEW) expect(text, claim).not.toContain(claim);
+      // A market the released snapshot itself lists is named (T-314: US-TX reads "Texas"); that is the ruleset, not a
+      // claim beyond it (PR #142), so only such exact market names are let through.
+      const listed = new Set(coverage.regions.flatMap((r) => r.nodes.map((n) => n.name)));
+      for (const claim of REMOVED_IN_REVIEW.filter((c) => !listed.has(c))) expect(text, claim).not.toContain(claim);
       await expect(stats.locator('[data-stat="Complete"]')).toHaveText(String(region.complete));
       await expect(stats.locator('[data-stat="Partial"]')).toHaveText(String(region.partial));
       await expect(stats.locator('[data-stat="Not encoded"]')).toHaveText(String(region.notEncoded));

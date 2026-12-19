@@ -178,7 +178,14 @@ test.describe("A01 sign up and create a workspace", () => {
     await expect(operator).toContainText("COUNTRY TO BE SAVED · SE · SWEDEN");
     await expect(operator.getByRole("alert")).toHaveCount(0); // the address changed since that refusal
     await operator.getByLabel("Establishment or approval number").blur(); // no focus ring in the crop
+    // T-314 (staging QA 17 Dec 2026 item 9): the three operator fields carry visible labels, as every other field of the
+    // Onboarding Flow file does; the design draws this block without them. They are hidden for the comparison only, so
+    // everything the design draws is still compared, and shown again after it.
+    const labels = operator.getByTestId("onboarding-operator-block").locator("label");
+    await expect(labels).toHaveCount(3);
+    await labels.evaluateAll((ls) => ls.forEach((l) => ((l as HTMLElement).style.display = "none")));
     await expectLikeBaseline(page, operator.getByTestId("onboarding-operator-block"), "S-ONB-003", CARD["S-ONB-003"], maxDiff);
+    await labels.evaluateAll((ls) => ls.forEach((l) => ((l as HTMLElement).style.display = "")));
     // While the fixed operator saves, the refusal it fixes is not shown or announced again: any alert added to the
     // page is reported, and the save is held for a second so the "Saving…" state is long enough to watch.
     const alerts: string[] = [];
