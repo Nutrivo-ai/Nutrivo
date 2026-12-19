@@ -98,11 +98,13 @@ function Row({ row, href }: { row: CoverageRow; href: string }) {
         ) : (
           <ul className="m-0 p-0 list-none flex flex-col gap-[4px]">
             {row.gaps.map((g) => (
+              // T-314 (staging QA 17 Dec 2026 item 9): the plain sentence leads, as the design's gaps column reads; the
+              // gap ID follows it, still the link to the gap on the node page (D07.must.2).
               <li key={g.id}>
+                {g.description ? <span className="block">{g.description}</span> : null}
                 <a href={`${href}#${encodeURIComponent(g.id)}`} className="font-mono text-[10px] kit-transition" data-gap-id={g.id}>
                   {g.id}
                 </a>
-                {g.description ? <span className="block">{g.description}</span> : null}
               </li>
             ))}
           </ul>

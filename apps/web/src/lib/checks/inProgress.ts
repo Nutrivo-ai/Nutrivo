@@ -9,6 +9,7 @@
 //     marks the job succeeded or failed (worker db.py);
 //   - every app.checks row and its findings are written in one transaction at the end, so a failed run saved nothing.
 // Naming the market-and-panel pair being checked needs a per-check event (a backend request): counts only until then.
+import { RASTER_NO_PANELS } from "@/lib/artwork/describe";
 import { describeCheckJob, type CheckJobView } from "./run";
 import type { JobRow } from "@/lib/jobs/watch";
 
@@ -106,6 +107,27 @@ export function checkedIn(createdAt: string | null | undefined, updatedAt: strin
   return `Checked in ${duration(Math.max(0, Math.round((to - from) / 1000)))}`;
 }
 
+/**
+ * The screen header's title (T-314, staging QA 17 Dec 2026 item 6): it follows the design's frames (Check queued, Check
+ * in progress, Check finished, Check failed) instead of staying on Check in progress once the job has ended. A withheld
+ * check has finished too; the eyebrow and the chips say that nothing could be assessed.
+ */
+export function titleFor(view: ProgressView): string {
+  switch (view.kind) {
+    case "queued":
+      return "Check queued";
+    case "running":
+    case "stalled":
+    case "unreadable":
+      return "Check in progress";
+    case "done":
+    case "withheld":
+      return "Check finished";
+    case "failed":
+      return "Check failed";
+  }
+}
+
 /** The header crumb per state. */
 export function crumbFor(view: ProgressView): string {
   switch (view.kind) {
@@ -132,7 +154,19 @@ export const SLOW_AFTER_S = 120;
 export type StepState = "done" | "active" | "waiting" | "stopped";
 
 /** What the job runs over: its markets (sorted, as the worker takes them) and the checked extraction's panels. */
-export type CheckScope = { nodeIds: string[]; panels: number; languages: string[] };
+export type CheckScope = {
+  nodeIds: string[];
+  panels: number;
+  languages: string[];
+  /** T-313: the checked artwork is an image (PNG, JPEG, HEIC, TIFF). Its one panel row stands for the whole image, so
+   * `panels` still sizes the job's count, but no count of panels found is shown. */
+  rasterFile?: boolean;
+};
+
+/** What the screen says for the panels the check runs over: a count, or none for an image file (T-313). */
+export function panelsLine(scope: CheckScope): string {
+  return scope.rasterFile ? RASTER_NO_PANELS : plural(scope.panels, "printed panel");
+}
 
 export type Segment = { nodeId: string; state: StepState };
 
@@ -186,7 +220,12 @@ export function steps(view: ProgressView, scope: CheckScope, took: string | null
       key: "panels",
       name: "Panels and languages found",
       state: panelsState,
-      detail: panelsState === "waiting" ? "" : `${plural(scope.panels, "panel")} · ${plural(scope.languages.length, "language")}`,
+      detail:
+        panelsState === "waiting"
+          ? ""
+          : scope.rasterFile
+            ? RASTER_NO_PANELS
+            : `${plural(scope.panels, "panel")} · ${plural(scope.languages.length, "language")}`,
     },
     { key: "markets", name: "Markets and languages checked", state: markets, detail: total > 0 ? `${n} of ${total}` : `${n}` },
     { key: "result", name: "Result", state: finished ? "done" : "waiting", detail: finished && took ? took : "" },

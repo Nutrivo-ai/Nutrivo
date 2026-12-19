@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Page } from "@/components/public/Site";
+import { AccountMenu } from "@/components/public/site/AccountMenu";
 import { PUBLIC_ROUTES } from "@/lib/public/links";
 import { sx } from "@/lib/public/sx";
 import { LEGAL_DOCS, LEGAL_ORDER, type LegalKey } from ".";
@@ -48,6 +49,7 @@ function LegalHeader({ current }: { current: LegalKey }) {
           </Link>
         ))}
       </nav>
+      <AccountMenu signedOut={null} />
     </header>
   );
 }

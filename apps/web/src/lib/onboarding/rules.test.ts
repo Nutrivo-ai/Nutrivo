@@ -3,6 +3,9 @@ import {
   AUTH_BUSY_PROBLEM,
   EMAIL_REFUSED_PROBLEM,
   ISO_COUNTRIES,
+  STEPS,
+  backTarget,
+  canGoBackFrom,
   checkAccount, countryLabel, countryOf,
   isAuthBusy,
   readOperator,
@@ -139,5 +142,18 @@ describe("signInPathAnswer (S-ONB-001, A01.fail.1, issue 266)", () => {
   it("the refusal never names the account or the address", () => {
     expect(EMAIL_REFUSED_PROBLEM).not.toMatch(/already|exists|registered|account/i);
     expect(EMAIL_REFUSED_PROBLEM).not.toContain("@");
+  });
+});
+
+describe("Back on the onboarding step shown (T-314)", () => {
+  it("[T-314] Back works on the check-email screen and on step 03, and the rail follows the step shown", () => {
+    expect(canGoBackFrom(1, { sent: false, reviewing: false })).toBe(false); // the first screen
+    expect(canGoBackFrom(1, { sent: true, reviewing: false })).toBe(true); // to correct the address
+    expect(canGoBackFrom(2, { sent: false, reviewing: false })).toBe(false); // the account exists
+    expect(canGoBackFrom(3, { sent: false, reviewing: false })).toBe(true);
+    expect(canGoBackFrom(3, { sent: false, reviewing: true })).toBe(false);
+    expect(backTarget(3, { sent: false, reviewing: true })).toBe(2);
+    expect(backTarget(3, { sent: false, reviewing: false })).toBe(3);
+    expect(STEPS[2]).toBe("Your first recipe"); // step 03's heading and its rail label, as the design
   });
 });

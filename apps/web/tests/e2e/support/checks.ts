@@ -73,8 +73,8 @@ export async function seedProduct(workspaceId: string, name: string, markets: st
   const panels = await service
     .from("artwork_panels")
     .insert([
-      { ...base, page: 1, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", language_confidence: 0.99, status: "extracted" },
-      { ...base, page: 1, panel_index: 1, bbox_mm: [105, 0, 210, 297], language: "fr", language_confidence: 0.99, status: "extracted" },
+      { ...base, page: 0, panel_index: 0, bbox_mm: [0, 0, 105, 297], language: "de", language_confidence: 0.99, status: "extracted" },
+      { ...base, page: 0, panel_index: 1, bbox_mm: [105, 0, 210, 297], language: "fr", language_confidence: 0.99, status: "extracted" },
     ])
     .select("id, language");
   if (panels.error) throw panels.error;

@@ -687,6 +687,43 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   PDF with live text. None of these lines is inside a compared baseline region (the Artwork card, the rulebook head
   and the S-NV2-025 regions in upload.spec.ts and classification.spec.ts).
 
+### Built in T-314: staging QA fixes (staging QA 17 Dec 2026, items 6 to 9)
+- **Two-step setup copy** (`/auth/mfa`, `lib/auth/rules.ts` `enrolReason`, `enrolCopy`) names the real reason for
+  enrolling. A signing grant and staff status say "required" (A02.fail.2, #35 Q6). A workspace admin is told two-step is
+  recommended (docs/pilot-runbook.md). Anybody else chose it on /account, and the copy claims no requirement.
+- **Check in progress** changes its heading with the job: Check queued, Check in progress, Check finished (also when
+  withheld) and Check failed, as the design's frames are titled (`titleFor`). While results are still being read, it
+  keeps Check in progress, as the rest of the screen does.
+- **Panel captions** count pages from 1. `app.artwork_panels.page` holds pdfium's 0-based page index, as the worker
+  writes it, so the caption adds one. The e2e seeds now write 0 for a first page, as the worker does.
+- **Time zone of a check: waits for a founder (#637).** The check screen prints browser-local times with no zone, and
+  Fix mode prints UTC. Neither docs/10 nor design/ names a zone, so the question is on the issue.
+- **Onboarding.** Step 03's heading is the design's "Your first recipe", the name the rail gives it (its recipe fields
+  come with C01). Back works where there is somewhere to go back to:
+  - On the check-email screen it returns to the account form, to correct the address.
+  - On step 03 it shows step 02 as chosen, read-only, with the rail on step 02. The workspace and its region exist by
+    then, and Continue returns to step 03.
+  - Step 02 has nothing before it to change.
+  - Step 03's operator fields have visible labels.
+- **Public coverage.** Every row has its FULL DETAIL link, the market shown below included (marked `aria-current`), as
+  the design's rows with a node do. UK and US nodes read by name. `public.coverage_snapshot` carries ids only and anon
+  cannot read `ref.jurisdictions`, so `lib/jurisdictions/names.ts` copies the seed's names. A test fails if the two
+  drift.
+- **Public headers** (Coverage and Segment Pages, the 1.0 site, Pricing, FAQ and About, Legal) show a signed-in person an
+  Account menu: Open Nutrivo (`/auth/continue`), Your account and Sign out. The public files draw only the signed-out
+  header, so the page is rendered signed out and stays static. The session is read in the browser, and the menu replaces
+  "Sign in" (or, where the design has no Sign in, appears at the end).
+- **Board market count: kept as the design draws it.** The Board's subline counts its columns: the markets the
+  workspace's products are sold in, a market outside the plan included (`markets.length` in the Board file). Settings'
+  "n IN REACH" counts every market in the purchased regions, as the Workspace Settings file draws it ("27 MARKETS IN
+  REACH"). They count different things by design. Making them one number would break one of the two designs, so this is
+  explained on #637.
+- **Classification's counter** names what it counts: "n of 5 label fields filled (species, life stage, product class,
+  intended use and PARNUT status)". The facts a person states are listed too, but not counted.
+- **Coverage gap rows** (S-NV2-013 table) lead with the plain sentence, as the design's gaps column reads. The gap ID
+  follows it, still linking to the gap on the node page. The node page's "Named gaps on this node" keeps the ID first,
+  as the Nutrivo 2.0 file draws it.
+
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
 (spec/nfr.yaml).

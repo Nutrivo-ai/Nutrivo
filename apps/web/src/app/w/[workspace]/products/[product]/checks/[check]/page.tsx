@@ -3,6 +3,7 @@ import { CheckInProgress } from "@/components/checks/CheckInProgress";
 import { NoPermissionState } from "@/components/kit";
 import { Screen } from "@/components/shell";
 import { isUuid, readArtwork, readPanels, readProduct } from "@/lib/artwork/queries";
+import { isRasterFile } from "@/lib/artwork/describe";
 import type { JobRow, JobStatus } from "@/lib/jobs/watch";
 import { createClient } from "@/lib/supabase/server";
 import { ShellReadError } from "@/lib/workspace/memberships";
@@ -60,7 +61,7 @@ async function read(db: Db, workspaceId: string, productId: string, jobId: strin
     product: product.name,
     artwork: label.artwork,
     // The worker takes the markets in sorted order (worker handlers/check.py), each against every panel.
-    scope: { nodeIds: [...new Set(job.node_ids ?? [])].sort(), panels: label.panels, languages: label.languages },
+    scope: { nodeIds: [...new Set(job.node_ids ?? [])].sort(), panels: label.panels, languages: label.languages, rasterFile: label.rasterFile },
     rulesetVersion: typeof payload.ruleset_version === "string" ? payload.ruleset_version : null,
     // private.enqueue stamps the request that queued the job; carried on so the watcher's events keep it (docs/17).
     requestId: typeof payload.request_id === "string" ? payload.request_id : null,
@@ -81,11 +82,11 @@ async function read(db: Db, workspaceId: string, productId: string, jobId: strin
  * engine/store.py), so their count makes the total; the languages found are those of the extracted panels.
  */
 async function checkedLabel(db: Db, productId: string, artworkId: string | undefined) {
-  const none = { artwork: null, panels: 0, languages: [] as string[] };
+  const none = { artwork: null, panels: 0, languages: [] as string[], rasterFile: false };
   if (!artworkId) return none;
   const artwork = await readArtwork(db, productId, artworkId);
   if (!artwork) return none;
-  const found = { ...none, artwork: { version: artwork.version, fileName: artwork.fileName } };
+  const found = { ...none, artwork: { version: artwork.version, fileName: artwork.fileName }, rasterFile: isRasterFile(artwork.mimeType) };
   const run = artwork.run;
   // As the worker (engine/store.py): the latest run counts once it is no longer queued or running, whatever its outcome.
   if (!run || run.status === "queued" || run.status === "running") return found;

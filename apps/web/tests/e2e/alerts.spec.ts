@@ -141,7 +141,7 @@ async function seed(ws: string): Promise<Seeded> {
     app
       .from("artwork_panels")
       .insert({
-        workspace_id: ws, product_id: dog, artwork_version_id: av.id, extraction_run_id: run.id, page: 1, panel_index: 0,
+        workspace_id: ws, product_id: dog, artwork_version_id: av.id, extraction_run_id: run.id, page: 0, panel_index: 0,
         bbox_mm: [0, 0, 105, 297], language: "en", language_confidence: 0.99, status: "extracted",
       })
       .select("id")

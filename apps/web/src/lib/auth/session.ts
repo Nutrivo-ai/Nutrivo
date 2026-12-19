@@ -1,10 +1,11 @@
 // T-103: what the server reads about the signed-in person to decide where they may go next. Reads only, under the
 // person's own session (RLS); nothing here writes.
+import * as Sentry from "@sentry/nextjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { ONBOARDING } from "@/lib/onboarding/rules";
 import { readMemberships, ShellReadError } from "@/lib/workspace/memberships";
-import { mfaGate, type MfaGate } from "./rules";
+import { enrolReason, mfaGate, type EnrolReason, type MfaGate } from "./rules";
 
 type Client = SupabaseClient<Database>;
 
@@ -41,6 +42,23 @@ export async function sessionGate(supabase: Client, userId: string): Promise<Mfa
   if (error) throw new ShellReadError("the assurance level", { message: error.message, code: error.code });
   // With a verified factor the grant cannot change the answer, so it is read only for people without one.
   return mfaGate(data, data.nextLevel !== "aal2" && (await holdsSigningGrant(supabase, userId)));
+}
+
+/**
+ * T-314: why this person is enrolling a factor on /auth/mfa, from what RLS lets them read about themselves. Staff
+ * status comes from app_metadata only (docs/09); a failed read falls back to "chosen", which claims no requirement.
+ */
+export async function readEnrolReason(supabase: Client, userId: string, staff: boolean): Promise<EnrolReason> {
+  try {
+    const person = await personId(supabase, userId);
+    const signer = person ? await holdsSigningGrant(supabase, userId) : false;
+    const admin = person ? (await readMemberships(supabase, person)).some((m) => m.role === "admin") : false;
+    return enrolReason({ signer, staff, admin });
+  } catch (error) {
+    // The copy is the only thing that depends on it, so the enrolment goes on; the failure is reported (docs/17).
+    Sentry.captureException(error, { tags: { area: "auth", step: "mfa_enrol_reason" } });
+    return enrolReason({ signer: false, staff, admin: false });
+  }
 }
 
 /**

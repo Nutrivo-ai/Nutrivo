@@ -163,7 +163,7 @@ test.describe("A01 sign up and create a workspace", () => {
     await page.getByRole("button", { name: "Continue" }).click();
 
     const operator = page.getByTestId("onboarding-operator");
-    await expect(operator.getByRole("heading", { level: 1, name: "The responsible operator" })).toBeVisible();
+    await expect(operator.getByRole("heading", { level: 1, name: "Your first recipe" })).toBeVisible();
     await axe(page);
     await operator.getByLabel("Operator name").fill("Halden Pet Nutrition AB");
     await operator.getByLabel("Operator address").fill("Industrivägen 4, 412 63 Göteborg, Sweden");
@@ -178,7 +178,14 @@ test.describe("A01 sign up and create a workspace", () => {
     await expect(operator).toContainText("COUNTRY TO BE SAVED · SE · SWEDEN");
     await expect(operator.getByRole("alert")).toHaveCount(0); // the address changed since that refusal
     await operator.getByLabel("Establishment or approval number").blur(); // no focus ring in the crop
+    // T-314 (staging QA 17 Dec 2026 item 9): the three operator fields carry visible labels, as every other field of the
+    // Onboarding Flow file does; the design draws this block without them. They are hidden for the comparison only, so
+    // everything the design draws is still compared, and shown again after it.
+    const labels = operator.getByTestId("onboarding-operator-block").locator("label");
+    await expect(labels).toHaveCount(3);
+    await labels.evaluateAll((ls) => ls.forEach((l) => ((l as HTMLElement).style.display = "none")));
     await expectLikeBaseline(page, operator.getByTestId("onboarding-operator-block"), "S-ONB-003", CARD["S-ONB-003"], maxDiff);
+    await labels.evaluateAll((ls) => ls.forEach((l) => ((l as HTMLElement).style.display = "")));
     // While the fixed operator saves, the refusal it fixes is not shown or announced again: any alert added to the
     // page is reported, and the save is held for a second so the "Saving…" state is long enough to watch.
     const alerts: string[] = [];
@@ -286,6 +293,50 @@ test.describe("A01 sign up and create a workspace", () => {
     // And the same refusal again is shown again.
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(operator.getByRole("alert")).toContainText("operator's name");
+  });
+
+  test("[T-314] the rail names the step shown, step 03's fields have visible labels, and Back works on it", async ({ page, context, baseURL }) => {
+    const who = await person("t314-back");
+    await workspace(who, "Back Rail");
+    await signIn(context, who, baseURL!);
+    const errors = watch(page);
+    await page.goto("/onboarding");
+    await page.waitForLoadState("networkidle"); // hydrated: Back is a client control
+    const rail = page.getByRole("navigation", { name: "Onboarding steps" });
+    const operator = page.getByTestId("onboarding-operator");
+    // The rail's current step and the heading name the same step (the design's "Your first recipe").
+    await expect(rail.locator("[aria-current=step]")).toContainText("Your first recipe");
+    await expect(operator.getByRole("heading", { level: 1, name: "Your first recipe" })).toBeVisible();
+    // Every field has a visible label, not only an accessible name or a placeholder.
+    for (const name of ["Operator name", "Operator address", "Establishment or approval number"]) {
+      await expect(operator.locator("label", { hasText: name })).toBeVisible();
+      await expect(operator.getByLabel(name)).toBeVisible();
+    }
+    // Back shows step 02 as chosen, read-only, and the rail follows it; Continue returns to step 03.
+    await page.getByRole("button", { name: "Back" }).click();
+    const chosen = page.getByTestId("onboarding-region-chosen");
+    await expect(chosen.getByRole("heading", { level: 1, name: "Where do you sell" })).toBeVisible();
+    await expect(chosen).toContainText("Back Rail covers the EU on Free.");
+    await expect(rail.locator("[aria-current=step]")).toContainText("Where you sell");
+    await expect(page.getByRole("button", { name: "Back" })).toBeDisabled();
+    await axe(page);
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(operator.getByRole("heading", { level: 1, name: "Your first recipe" })).toBeVisible();
+    await expect(rail.locator("[aria-current=step]")).toContainText("Your first recipe");
+    expect(errors).toEqual([]);
+  });
+
+  test("[T-314] Back on the check-email screen returns to the account form, to correct the address", async ({ page }) => {
+    const email = emailFor("t314-back-email");
+    await page.goto("/onboarding");
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByRole("button", { name: "Back" })).toBeDisabled(); // the first screen has nothing before it
+    await fillAccount(page, email, "Johanna Holm", secret());
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    await expect(page.getByTestId("onboarding-check-email")).toContainText(`We sent a link to ${email}.`);
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByTestId("onboarding-check-email")).toHaveCount(0);
+    await expect(page.getByLabel("Work email")).toBeVisible();
   });
 
   test("step 03 can be left for later: the workspace stays, without an operator, and onboarding picks up there", async ({ page, context, baseURL }) => {

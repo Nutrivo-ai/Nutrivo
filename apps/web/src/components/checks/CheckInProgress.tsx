@@ -9,12 +9,14 @@ import { languageName } from "@/lib/artwork/describe";
 import {
   checkedIn,
   crumbFor,
+  titleFor,
   elapsed,
   isSlow,
   isTerminal,
   marketName,
   marketResults,
   movesOn,
+  panelsLine,
   progressView,
   segments,
   settled,
@@ -94,7 +96,8 @@ export function CheckInProgress(props: CheckInProgressProps) {
 
   const took = terminal && view.kind !== "failed" ? checkedIn(createdAt, updatedAt) : null;
   return (
-    <Screen route={ROUTE} crumb={crumbFor(view)} aside={props.rulesetVersion ? <RulesetPin version={props.rulesetVersion} /> : undefined}>
+    // The title follows what the screen shows: never Finished while the results are still read (settling).
+    <Screen route={ROUTE} title={titleFor(shown)} crumb={crumbFor(view)} aside={props.rulesetVersion ? <RulesetPin version={props.rulesetVersion} /> : undefined}>
       <CheckProgressView
         workspaceId={props.workspaceId}
         productId={props.productId}
@@ -297,7 +300,7 @@ export function CheckProgressView({
         </div>
         <span className="text-[17px] font-semibold">{product}</span>
         <span className={`${mono} text-[12px] text-n600`}>
-          {plural(scope.nodeIds.length, "market")} · {plural(scope.panels, "printed panel")}
+          {plural(scope.nodeIds.length, "market")} · {panelsLine(scope)}
         </span>
       </aside>
 

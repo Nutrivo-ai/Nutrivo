@@ -13,6 +13,7 @@ import { parse } from "yaml";
 import { REPO_ROOT } from "../visual/screens";
 import { excludeInside, expectLikeBaseline } from "./support/baseline";
 import { admin, haveStack, person, signIn, workspace, type Person } from "./support/people";
+import { RASTER_NOTICE } from "../../src/lib/artwork/upload";
 
 const maxDiff = (parse(fs.readFileSync(path.join(REPO_ROOT, "spec/nfr.yaml"), "utf8")) as { quality: { visual_max_diff_pixel_ratio: number } })
   .quality.visual_max_diff_pixel_ratio;
@@ -142,6 +143,15 @@ test.describe("products, families, stages and the free allowance", () => {
     expect(row).toMatchObject({ name: "Salmon & Rice Adult 12 kg", stage: "active", species: "dog", life_stage: "adult maintenance", format: "complete feed · dry", families: { name: "Salmon & Rice Adult" } });
     const { data: nodes } = await db().from("product_nodes").select("node_id, display_state").eq("product_id", productId).order("node_id");
     expect(nodes).toEqual([{ node_id: "EU-DE", display_state: "not_assessed" }, { node_id: "EU-FR", display_state: "not_assessed" }]);
+    expect(errors).toEqual([]);
+  });
+
+  test("[D01.fail.1][T-313] Start from the label says, before a file is chosen, that photos are not read", async ({ page, context, baseURL }) => {
+    await signIn(context, editor, baseURL!);
+    const errors = watch(page);
+    await page.goto(`/w/${ws}/products/new`);
+    await expect(page.locator("[data-start-from-label] [data-raster-notice]")).toHaveText(RASTER_NOTICE);
+    await axe(page);
     expect(errors).toEqual([]);
   });
 

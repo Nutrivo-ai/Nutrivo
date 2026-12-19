@@ -44,6 +44,14 @@ export const ACCEPTED: Record<ArtworkKind, { mime: string; ext: string; label: s
   tiff: { mime: "image/tiff", ext: "tif", label: "TIFF", names: [".tif", ".tiff"], also: [] },
 };
 
+/**
+ * T-313 (staging QA 17 Dec 2026, item 5): what an image upload gets, said in the drop zone before a file is chosen.
+ * Images are accepted and stored, then read as one not-assessable 'rasterised' result (docs/06 "Raster uploads"):
+ * there is no OCR at launch (D-15), so nothing on a photo is read, measured or checked.
+ */
+export const RASTER_NOTICE =
+  "Photos and other images (PNG, JPEG, HEIC, TIFF) are not read at launch: they upload, but no text, panel or height on them is read or checked. For a check, upload the print PDF with live text.";
+
 /** The file input's accept attribute: a hint only; checkFile decides. */
 export const ACCEPT_ATTR = [
   ...Object.values(ACCEPTED).map((a) => a.mime),

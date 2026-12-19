@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { COMPANY_HREF, COMPANY_INFO } from "@/lib/public/company";
 import { CONTACT, PUBLIC_ROUTES, SIGN_IN } from "@/lib/public/links";
+import { AccountMenu } from "./AccountMenu";
 import { MobileMenu } from "./MobileMenu";
 
 // The header and footer of the 1.0 public site (S-WEB-001 to 009, D-33): design/public/Nutrivo Site.dc.html, the
@@ -33,10 +34,10 @@ export function SiteHeader({ current, phoneSignIn = true }: { current?: "verify"
           <Link href={VERIFY} aria-current={current === "verify" ? "page" : undefined} className={`${navLink}${current === "verify" ? " font-semibold" : ""}`}>
             Verify a report
           </Link>
-          <Link href={SIGN_IN} className={`${navLink} py-[9px] px-[16px] border border-rule rounded-control`}>Sign in</Link>
+          <AccountMenu signedOut={<Link href={SIGN_IN} className={`${navLink} py-[9px] px-[16px] border border-rule rounded-control`}>Sign in</Link>} />
         </nav>
         <div className="flex md:hidden items-center gap-[4px]">
-          {phoneSignIn && <Link href={SIGN_IN} className={`${navLink} text-[14px] py-[12px] px-[8px]`}>Sign in</Link>}
+          {phoneSignIn && <AccountMenu signedOut={<Link href={SIGN_IN} className={`${navLink} text-[14px] py-[12px] px-[8px]`}>Sign in</Link>} />}
           <MobileMenu items={[{ label: "Pricing", href: PUBLIC_ROUTES.pricing }, { label: "Verify a report", href: VERIFY }]} />
         </div>
       </div>

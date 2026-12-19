@@ -145,7 +145,8 @@ database (P0292). Removing a member ends the membership, revokes grants and sign
 - **Links.** Every expired or used link lands on `/auth/forgot?link=expired`.
 - **Two-step.** In the web app, a person with a verified TOTP factor is challenged to `aal2` before reaching a
   workspace or setting a new password through a reset link, and a person holding a signing grant with no factor enrols
-  first (`/auth/mfa`). The database enforces `aal2` only for signing (P0292). A token at `aal1` for an account with a
+  first (`/auth/mfa`). The enrolment copy names the real reason (T-314): a signing grant or staff status requires it, a
+  workspace admin is told it is recommended, and anybody else chose it. The database enforces `aal2` only for signing (P0292). A token at `aal1` for an account with a
   factor still reads and writes under RLS through the API, outside the web app; whether to require `aal2` in the
   database for such accounts is an open question for a founder (#25, question 7).
 - **Staff (T-205, #35 Q6).** `/admin` requires `aal2` for every staff member: one with a verified factor proves it,
