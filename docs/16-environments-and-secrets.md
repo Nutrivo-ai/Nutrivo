@@ -82,6 +82,23 @@
 - The worker refuses to start (exit 2) when `NUTRIVO_ENV` is staging or prod and `ANTHROPIC_API_KEY` or any
   `ANTHROPIC_MODEL_*` is set (D-11). The error names the variable, never its value.
 - Stripe keys are test mode in dev and staging, and live only in prod after gate G8.
+- Search engines (T-315): staging, CI, dev and Vercel preview builds send `X-Robots-Tag: noindex, nofollow` on every
+  response, static assets included, and answer `/robots.txt` with `User-agent: *` / `Disallow: /`
+  (`apps/web/src/lib/indexing.ts`, wired in `next.config.ts`). Production sends no such header and still has no
+  `/robots.txt` (404). The decision is made when `next.config.ts` runs, i.e. at build time, and is inlined as
+  `NUTRIVO_BUILD_INDEXABLE` for `/api/robots`, which runs per request where Vercel's runtime has no `NUTRIVO_ENV`. It
+  reads two variables:
+  - `NUTRIVO_ENV` set to anything but `prod` hides the build. `scripts/deploy/vercel.sh` exports it as the deploy target
+    (`staging` or `prod`) before `vercel build`, like `function-secrets.sh`; it is not an Infisical secret
+    (`config/secrets.yaml`). `scripts/ci/e2e.sh` sets `ci`. Unset hides nothing, so a production build that lost it
+    can never de-index itself.
+  - `VERCEL_ENV=preview` hides the Git-connected previews Vercel builds of the `nutrivo` project. The deploy jobs only
+    make `--prod` deploys, where it is `production`. Staging is never recognised by `VERCEL_ENV` or its hostname: it is
+    its own project's Production deploy (#19).
+
+  Tests: unit tests for prod, staging, preview and unset; `tests/e2e/indexing.spec.ts` on the CI build and nightly on
+  staging; its `@smoke` test after every deploy (`make smoke ENV=staging|prod` passes `SMOKE_ENV`) checks that staging
+  is hidden and production is not; `scripts/deploy/test_deploy.py` checks that `vercel build` sees the target.
 - Email (D-16): the worker sends through SES in eu-central-1 only when `NUTRIVO_ENV` is staging or prod, and through
   the local stack's Mailpit (`MAILPIT_URL`, default `http://127.0.0.1:54324`) everywhere else. `EMAIL_MODE` may only
   confirm that pairing: the worker refuses to start on any other. SES needs `SES_FROM_ADDRESS` and the platform's AWS

@@ -16,6 +16,10 @@ vercel_expect_project "$TARGET"
 # Staging has its own project (#19): both targets are production deploys of their own project, so both roll back
 # instantly with `vercel rollback`.
 env=production; flag=--prod
+# The web build's own environment name (T-315): next.config.ts reads NUTRIVO_ENV when `vercel build` runs it, to send
+# X-Robots-Tag: noindex and a disallow-all /robots.txt on staging and neither on prod. It is the target, never an
+# Infisical value or the hostname, like function-secrets.sh; it also names Sentry's browser environment.
+export NUTRIVO_ENV="$TARGET"
 vercel_cli pull --yes --environment="$env" --token="$VERCEL_TOKEN" >/dev/null
 vercel_cli build $flag --token="$VERCEL_TOKEN" >/dev/null
 url="$(vercel_cli deploy --prebuilt $flag --token="$VERCEL_TOKEN")"

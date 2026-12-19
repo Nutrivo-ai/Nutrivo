@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
+import { BUILD_INDEXABLE_KEY, indexingHeaders, indexingRewrites, isIndexable } from "./src/lib/indexing";
 
 // Release = the git SHA (docs/17): Vercel sets VERCEL_GIT_COMMIT_SHA, CI sets GITHUB_SHA.
 const release = process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "";
@@ -19,7 +20,14 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || "",
     NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY || process.env.POSTHOG_KEY || "",
     NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST || process.env.POSTHOG_HOST || "",
+    // T-315: this build's indexing decision, inlined so /api/robots follows the build, not Vercel's runtime variables
+    // (which have no NUTRIVO_ENV: vercel.sh exports it into the build only).
+    [BUILD_INDEXABLE_KEY]: String(isIndexable()),
   },
+  // T-315: staging, CI, dev and Vercel previews say noindex, nofollow on every response and /robots.txt disallows all;
+  // prod, or NUTRIVO_ENV unset, gets neither, as before. Decided from this build's environment (lib/indexing.ts).
+  headers: async () => indexingHeaders(),
+  rewrites: async () => indexingRewrites(),
   // The repository root, so the public pricing page can import config/pricing.ts, the single source of prices that the
   // Stripe catalogue script also reads (docs/08-billing.md, T-603). File tracing uses the same root.
   outputFileTracingRoot: path.join(__dirname, "../.."),
