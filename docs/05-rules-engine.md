@@ -13,7 +13,7 @@ one version of each member rule. **A rule of an existing shape needs no code. A 
 | Shape | Params (values always come from an extraction of a stored source) | Fails when |
 |---|---|---|
 | mandatory_particular | `particular`, `conditions` (extraction); `detect.term_keys` and/or `detect.detector_keys` (D-46), `scope` (each panel in a node language, or any panel) (links) | The particular is absent from the panel; never when it links a detector (a miss is withheld `not_detected`) or is conditional (`conditions` not empty) |
-| prescribed_wording | `wordings`, `alternatives` (extraction, source text only); `term_key`, `alternative_term_keys`, `match` (exact, case-folded) (links) | The printed wording differs from the term register entry for that language |
+| prescribed_wording | `wordings`, `alternatives`, `applicability` (each one's printed species, feed-type and replaced-designation conditions, T-231; extraction, source text only, for the reviewer); `term_key`, `alternative_term_keys`, `match` (exact, case-folded) (links) | The printed wording differs from the term register entry for that language |
 | threshold | `quantity`, `operator`, `value`, `unit`, `then` (what becomes required), `conditions` (the case and any proviso, verbatim source text, never read against a panel) | The condition holds and the consequence is missing |
 | character_height | `target`, `height_definition` (x_height, cap_height or figure_height), `bands` (quantity range to minimum mm) | Measured height below the band minimum |
 | additive_condition | `check` (authorised_for_species, within_max_content, declaration_required), register fields | The additive breaks its register conditions |

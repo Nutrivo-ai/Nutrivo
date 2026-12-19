@@ -48,3 +48,24 @@ groups:
     candidate_source: Reg. 767/2009, Annex VII (Chapter II, point 1, the heading of the analytical constituents)
     terms:
       - {key: heading_analytical_constituents, find: "the heading under which analytical constituents are listed"}
+  # T-232 (staging QA 17 Dec 2026, item 3). Written on 18 Dec 2026 by reading Annex II of the same stored text
+  # (02009R0767-20181226, sha256 da76a11a… for en; content/candidates/research/t232-pet-food-alternatives.md quotes
+  # it in en, sv, da, fi and de). `replaces` is the term key the act lets the term stand in for, and `condition`
+  # the limit it prints; both keys must read the replaced term and the condition from the same printed passage
+  # as the term (docs/12). Pointers, never values.
+  - group: EU.767.TERMS.PET_FOOD_ANALYTICAL_ALTERNATIVES
+    kind: analytical_constituent
+    candidate_source: Reg. 767/2009, Annex II (point 5, the expressions that may replace analytical constituents for pet food)
+    condition: "the analytical-constituent expressions may be replaced only for pet food"
+    terms:
+      - {key: protein_pet_food, replaces: crude_protein, find: "the expression that may replace crude protein for pet food"}
+      - {key: fat_content_pet_food, replaces: crude_fat, find: "the expression that may replace crude fat for pet food"}
+      - {key: incinerated_residue_pet_food, replaces: crude_ash, find: "the first of the two expressions that may replace crude ash for pet food"}
+      - {key: inorganic_matter_pet_food, replaces: crude_ash, find: "the second of the two expressions that may replace crude ash for pet food"}
+  - group: EU.767.TERMS.PET_FOOD_DESIGNATION
+    kind: prescribed_designation
+    candidate_source: Reg. 767/2009, Annex II (point 3(b), the expressions allowed in the designation of feed for pets)
+    condition: "allowed in the designation of feed for pets"
+    own_language: true
+    terms:
+      - {key: pet_food, find: "the expression allowed in the designation of feed for pets for the language this text is written in, if the text gives one"}
