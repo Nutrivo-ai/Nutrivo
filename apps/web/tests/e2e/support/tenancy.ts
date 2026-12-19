@@ -235,7 +235,7 @@ begin
   insert into app.extraction_runs (id, workspace_id, product_id, artwork_version_id, engine, engine_version, status, idempotency_key, started_at, finished_at)
     values (run, ws, prod, av, 'tenant_isolation', 'e2e', 'succeeded', 'extract:' || av::text, now(), now());
   insert into app.artwork_panels (id, workspace_id, product_id, artwork_version_id, extraction_run_id, page, panel_index, bbox_mm, language, language_confidence, status)
-    values (panel, ws, prod, av, run, 1, 0, '{0,0,105,297}', 'de', 0.99, 'extracted');
+    values (panel, ws, prod, av, run, 0, 0, '{0,0,105,297}', 'de', 0.99, 'extracted');
   insert into app.text_objects (workspace_id, product_id, panel_id, text, bbox_mm, font_name, font_size_pt, x_height_mm, cap_height_mm, is_ocr, confidence, reading_order)
     values (ws, prod, panel, tag || ' Alleinfuttermittel', '{8,14,97,22}', 'Inter', 12, 2.2, 3.0, false, 1, 1);
   -- T-308: a copy deck of the artwork, read (one text placed in German) and confirmed by a person.

@@ -9,6 +9,7 @@ import {
   panelsLine,
   checkedIn,
   crumbFor,
+  titleFor,
   elapsed,
   isSlow,
   isTerminal,
@@ -266,5 +267,15 @@ describe("Check in progress: the finished view agrees with its chips", () => {
     expect(steps({ kind: "running", checks: 0 }, image, null).find((x) => x.key === "panels")?.detail).toBe("No panels read · image file");
     expect(panelsLine(image)).toBe("No panels read · image file");
     expect(panelsLine(SCOPE)).toBe("5 printed panels");
+  });
+});
+
+describe("titleFor: the heading changes when the check ends (T-314)", () => {
+  it("[T-314] the heading leaves Check in progress once the check finishes, as the design's frames", () => {
+    expect(titleFor({ kind: "queued", retrying: false, checks: 0 })).toBe("Check queued");
+    expect(titleFor({ kind: "running", checks: 2 })).toBe("Check in progress");
+    expect(titleFor({ kind: "done", checks: 5, clear: 1, action: 0, notAssessed: 0 } as never)).toBe("Check finished");
+    expect(titleFor({ kind: "withheld", checks: 5, clear: 0, action: 0, notAssessed: 5 } as never)).toBe("Check finished");
+    expect(titleFor({ kind: "failed" } as never)).toBe("Check failed");
   });
 });

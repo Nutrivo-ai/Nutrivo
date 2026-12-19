@@ -323,9 +323,8 @@ function RegionIndex({ coverage, region, detail }: { coverage: Coverage; region:
             <p role="cell" data-col="depth" style={sx(`margin: 0; padding: 12px 15px; font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; color: ${DEPTH[n.depth].color}`)}>{DEPTH[n.depth].label}</p>
             <div role="cell" style={sx("padding: 12px 15px")}>
               <p data-col="gaps" style={sx("margin: 0; font-size: 12px; line-height: 1.45; color: var(--n700); overflow-wrap: anywhere")}>{n.gaps.length ? n.gaps.join(", ") : "None open."}</p>
-              {n.id !== detail.id ? (
-                <Link href={href(region.id, n.id)} scroll={false} aria-label={`Full detail: ${n.name}`} style={sx("display: inline-block; margin-top: 6px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.07em")}>FULL DETAIL →</Link>
-              ) : null}
+              {/* Every row links to its detail, the one shown included (T-314), as the design's rows with a node do. */}
+              <Link href={href(region.id, n.id)} scroll={false} aria-label={`Full detail: ${n.name}`} aria-current={n.id === detail.id ? "location" : undefined} style={sx("display: inline-block; margin-top: 6px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.07em")}>FULL DETAIL →</Link>
             </div>
           </div>
         ))}

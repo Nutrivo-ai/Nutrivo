@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteMark } from "@/components/public/Site";
+import { AccountMenu } from "@/components/public/site/AccountMenu";
 import { Ladder } from "@/components/public/pricing/Ladder";
 import { CONTACT, PUBLIC_ROUTES, SEGMENTS, START, segmentHref } from "@/lib/public/links";
 import { addonAmount, amount, euros, FREE_RECIPES, inWords, PARTNER, plan } from "@/lib/public/pricing";
@@ -94,6 +95,7 @@ export default function PricingPage() {
           <Link href={PUBLIC_ROUTES.coverage} style={sx("font-size: 13.5px")}>Coverage</Link>
           <Link href={segmentHref(SEGMENTS[0].slug)} style={sx("font-size: 13.5px")}>Who it is for</Link>
           <Link href={START} className="pub-tab" style={sx("border: 1px solid var(--accent); color: var(--accent-700); border-radius: 3px; padding: 8px 15px; font-size: 13.5px")}>Check one recipe free</Link>
+          <AccountMenu signedOut={null} />
         </div>
       </header>
 

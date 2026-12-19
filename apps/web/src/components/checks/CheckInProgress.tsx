@@ -9,6 +9,7 @@ import { languageName } from "@/lib/artwork/describe";
 import {
   checkedIn,
   crumbFor,
+  titleFor,
   elapsed,
   isSlow,
   isTerminal,
@@ -95,7 +96,8 @@ export function CheckInProgress(props: CheckInProgressProps) {
 
   const took = terminal && view.kind !== "failed" ? checkedIn(createdAt, updatedAt) : null;
   return (
-    <Screen route={ROUTE} crumb={crumbFor(view)} aside={props.rulesetVersion ? <RulesetPin version={props.rulesetVersion} /> : undefined}>
+    // The title follows what the screen shows: never Finished while the results are still read (settling).
+    <Screen route={ROUTE} title={titleFor(shown)} crumb={crumbFor(view)} aside={props.rulesetVersion ? <RulesetPin version={props.rulesetVersion} /> : undefined}>
       <CheckProgressView
         workspaceId={props.workspaceId}
         productId={props.productId}
