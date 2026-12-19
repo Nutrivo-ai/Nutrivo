@@ -4,7 +4,8 @@
 Every `app` table has RLS. Membership is derived from `auth.uid()` through `private` helpers; no policy trusts a
 workspace id from the request. Scope narrows a membership to families and market nodes (a region id covers its
 children). External members and `access_ends_at` are enforced in the same helpers. Staff access comes from
-`app_metadata.nutrivo_staff`, which only the Supabase admin API can set. The web app uses the service role in one place: `/admin` reads
+`app_metadata.nutrivo_staff`, which only the Supabase admin API can set (`nutrivo staff`, run on staging by the
+`staff-access` workflow, never SQL; docs/12 §Staff access). The web app uses the service role in one place: `/admin` reads
 the staff tooling tables server-side after checking that flag on the person's own session (T-205); its writes are
 the staff RPCs under that session, never the service role. The anon role reaches nothing in `app`
 or `ref` and can execute only `verify_reference` and `coverage_snapshot`. On the hosted projects the grants are the

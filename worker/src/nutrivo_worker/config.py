@@ -246,6 +246,11 @@ class Settings(BaseModel):
             raise ConfigError("STRIPE_SECRET_KEY is not set")
         return self.stripe_secret_key.get_secret_value()
 
+    def require_auth_admin(self) -> tuple[str, str]:
+        if not (self.supabase_url and self.supabase_service_role_key):
+            raise ConfigError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed for the Auth admin API")
+        return self.supabase_url, self.supabase_service_role_key.get_secret_value()
+
     def require_storage(self) -> tuple[str, str]:
         if not (self.supabase_url and self.supabase_service_role_key):
             raise ConfigError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are needed to store sources")

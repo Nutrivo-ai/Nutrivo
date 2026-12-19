@@ -24,7 +24,10 @@
   nutrivo fixtures draft [--rule <key>] [--dry-run]
                    proposed passed, failed and withheld fixtures for accepted rule versions, built from their own
                    params and linked accepted terms and checked by the engine first; a person confirms them in
-                   /admin/rules (#360; exit 0 when nothing failed, 1 when a version failed)"""
+                   /admin/rules (#360; exit 0 when nothing failed, 1 when a version failed)
+  nutrivo staff grant|revoke --email <address> [--dry-run] | staff list
+                   staff access (app_metadata.nutrivo_staff) through the Auth admin API, for exactly one user by
+                   email; before and after on stdout (exit 0 done or unchanged, 2 error, 3 refused; docs/12)"""
 from __future__ import annotations
 
 import argparse
@@ -598,6 +601,45 @@ def cmd_demo_snapshot(settings: Settings, args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_staff(settings: Settings, args: argparse.Namespace) -> int:
+    """stdout carries one JSON line: the result, or the refusal with its reason. Logs carry the user id only."""
+    import sentry_sdk
+
+    from . import staff
+
+    url, key = settings.require_auth_admin()
+    admin = staff.AuthAdmin(url, key)
+    try:
+        with observability.transaction("cli.staff", f"staff {args.staff_command}"):
+            out = _staff_run(staff, admin, args)
+    except staff.StaffRefused as exc:
+        print(json.dumps({"action": args.staff_command, "status": "refused", "reason": exc.reason, "rows": 0}))
+        print(f"nutrivo: refused ({exc.reason}): {exc}", file=sys.stderr)
+        return 3
+    except staff.UnexpectedChange as exc:
+        sentry_sdk.capture_exception(exc)
+        print(json.dumps(exc.result, ensure_ascii=False))
+        print(f"nutrivo: {exc}", file=sys.stderr)
+        return 2
+    except staff.AdminApiError as exc:
+        sentry_sdk.capture_exception(exc)
+        print(f"nutrivo: {exc}", file=sys.stderr)
+        return 2
+    finally:
+        observability.flush()
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
+def _staff_run(staff, admin, args: argparse.Namespace) -> dict:  # type: ignore[no-untyped-def]
+    if args.staff_command == "list":
+        return staff.listing(admin)  # type: ignore[no-any-return]
+    out = staff.change(admin, args.staff_command, args.email, dry_run=args.dry_run)
+    log.info("staff access " + out["status"], extra=kv(action=out["action"], user_id=out["user_id"],
+                                                     dry_run=out["dry_run"]))
+    return out  # type: ignore[no-any-return]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nutrivo", description="Nutrivo worker commands")
     sub = parser.add_subparsers(dest="command", metavar="command")
@@ -701,6 +743,14 @@ def main(argv: list[str] | None = None) -> int:
     fx_draft = fixtures.add_parser("draft", help="propose passed, failed and withheld fixtures for accepted versions")
     fx_draft.add_argument("--rule", help="only this rule key")
     fx_draft.add_argument("--dry-run", action="store_true", help="build and check against the engine; write nothing")
+    st = sub.add_parser("staff", help="staff access (app_metadata.nutrivo_staff) via the Auth admin API (docs/12)")
+    st_sub = st.add_subparsers(dest="staff_command", metavar="command", required=True)
+    for action, text in (("grant", "set nutrivo_staff: true for exactly one user"),
+                         ("revoke", "remove nutrivo_staff from exactly one user")):
+        sp = st_sub.add_parser(action, help=text)
+        sp.add_argument("--email", required=True, help="the user's email (matched case-insensitively, exactly once)")
+        sp.add_argument("--dry-run", action="store_true", help="show what would change; change nothing")
+    st_sub.add_parser("list", help="the emails that hold the flag")
     args = parser.parse_args(argv)
     if not args.command or (args.command == "fixtures" and not args.fixtures_command):
         parser.print_help()
@@ -720,7 +770,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"nutrivo: configuration error: {exc}", file=sys.stderr)
             return 2
     if args.command != "config":   # the watch's and the harness's stdout carry their reports alone
-        watching = (args.command == "sources" and args.sources_command == "watch") or args.command == "evals"
+        watching = ((args.command == "sources" and args.sources_command == "watch")
+                    or args.command in ("evals", "staff"))
         _start(settings, log_stream=sys.stderr if watching else None, command=args.command)
     try:
         if args.command == "sources":
@@ -743,6 +794,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_report_rerender(settings, args)
         if args.command == "evals":
             return cmd_evals_claims(settings, args)
+        if args.command == "staff":
+            return cmd_staff(settings, args)
         if args.command == "demo-snapshot":
             return cmd_demo_snapshot(settings, args)
         return {"work": cmd_work, "reap": cmd_reap, "config": cmd_config}[args.command](settings)
