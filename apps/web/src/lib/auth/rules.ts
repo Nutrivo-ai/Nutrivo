@@ -82,6 +82,36 @@ export function mfaGate(assurance: Assurance, holdsSigningGrant: boolean): MfaGa
 }
 
 /**
+ * Why /auth/mfa is enrolling this person (T-314, staging QA 17 Dec 2026 item 6): the copy names the real reason
+ * instead of always saying "holds signing authority". A signing grant and staff status require two-step (A02.fail.2,
+ * #35 Q6); a workspace admin is only recommended it (docs/pilot-runbook.md); anybody else chose it on /account.
+ */
+export type EnrolReason = "signing" | "staff" | "admin" | "chosen";
+
+export function enrolReason(who: { signer: boolean; staff: boolean; admin: boolean }): EnrolReason {
+  if (who.signer) return "signing";
+  if (who.staff) return "staff";
+  if (who.admin) return "admin";
+  return "chosen";
+}
+
+const SCAN = "Scan the code below with the app, then type the six digits it shows.";
+
+/** The enrolment card's body for each reason. Only signing authority and staff status say "required". */
+export function enrolCopy(reason: EnrolReason): string {
+  switch (reason) {
+    case "signing":
+      return `Your account holds signing authority, so a code from an authenticator app is required in addition to your password. ${SCAN}`;
+    case "staff":
+      return `Nutrivo staff open the console with two-step sign-in, so a code from an authenticator app is required in addition to your password. ${SCAN}`;
+    case "admin":
+      return `You are an admin of a workspace, and two-step sign-in is recommended for every admin: a code from an authenticator app in addition to your password. ${SCAN}`;
+    case "chosen":
+      return `Two-step sign-in asks for a code from an authenticator app in addition to your password. ${SCAN}`;
+  }
+}
+
+/**
  * What an email link (confirmation, sign-in link, reset) may carry back to /auth/callback when it failed. Every
  * failure lands on the recovery page, which offers a fresh link (A07.fail.1). Nothing is shown from the provider's
  * description, so a failure never says more than "expired or used".

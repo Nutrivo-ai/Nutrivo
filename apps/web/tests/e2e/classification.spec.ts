@@ -195,7 +195,7 @@ test.describe("classify the product", () => {
     await expect(row(page, "milk_replacer")).toContainText("Left for you: a person states it, it is never read from the label");
     await expect(row(page, "species")).toContainText("Left for you: the suggestion was not sure enough");
     await expect(row(page, "product_class")).toContainText("Left for you: the quoted words are not on the label");
-    await expect(panel(page).getByTestId("classification-status")).toContainText("0 of 5 filled");
+    await expect(panel(page).getByTestId("classification-status")).toContainText("0 of 5 label fields filled (species, life stage, product class, intended use and PARNUT status)");
     await axe(page);
     expect(errors).toEqual([]);
   });

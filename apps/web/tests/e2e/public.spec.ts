@@ -10,7 +10,7 @@ import { axe, crawl, INVENTED, maxDiffPixelRatio, open, REMOVED_IN_REVIEW } from
 import { createClient } from "@supabase/supabase-js";
 import { addonAmount, euros, PARTNER, plans, priceLabel } from "../../src/lib/public/pricing";
 import { isoDay, shapeCoverage, type Coverage, type Snapshot } from "../../src/lib/public/coverage";
-import { haveStack } from "./support/people";
+import { haveStack, person, signIn } from "./support/people";
 import { START } from "../../src/lib/public/links";
 
 /**
@@ -177,6 +177,20 @@ test.describe("coverage (P01)", () => {
     expect(errors).toEqual([]);
   });
 
+  test("[T-314] every coverage row links to its full detail, the market shown included, and UK and US rows show names", async ({ page }) => {
+    const coverage = await snapshot();
+    for (const region of coverage.regions) {
+      await page.goto(`/coverage?region=${region.id}`);
+      for (const node of region.nodes) {
+        const row = page.locator(`[data-node="${node.id}"]`);
+        await expect(row.getByRole("link", { name: `Full detail: ${node.name}` })).toHaveCount(1);
+        if (region.id !== "EU") expect(node.name, node.id).not.toBe(node.id);
+      }
+      // The market shown below is the one its row marks.
+      await expect(page.locator(`[data-node="${region.nodes[0].id}"]`).getByRole("link", { name: /full detail/i })).toHaveAttribute("aria-current", "location");
+    }
+  });
+
   test("[P01.must.1] The coverage page shows only released coverage: no invented numbers, no named specialists (D-19)", async ({ page }) => {
     const coverage = await snapshot();
     for (const region of coverage.regions) {
@@ -186,7 +200,10 @@ test.describe("coverage (P01)", () => {
       expect(text, "no coverage percentage").not.toMatch(/\d\s*%/);
       const stats = page.getByTestId("region-stats");
       await expect(stats.locator('[data-stat="Markets in the ruleset"]')).toHaveText(String(region.nodes.length));
-      for (const claim of REMOVED_IN_REVIEW) expect(text, claim).not.toContain(claim);
+      // A market the released snapshot itself lists is named (T-314: US-TX reads "Texas"); that is the ruleset, not a
+      // claim beyond it (PR #142), so only such exact market names are let through.
+      const listed = new Set(coverage.regions.flatMap((r) => r.nodes.map((n) => n.name)));
+      for (const claim of REMOVED_IN_REVIEW.filter((c) => !listed.has(c))) expect(text, claim).not.toContain(claim);
       await expect(stats.locator('[data-stat="Complete"]')).toHaveText(String(region.complete));
       await expect(stats.locator('[data-stat="Partial"]')).toHaveText(String(region.partial));
       await expect(stats.locator('[data-stat="Not encoded"]')).toHaveText(String(region.notEncoded));
@@ -327,5 +344,36 @@ test.describe("public home (S-WEB-001, P01, P02)", () => {
     await axe(page);
     expect(errors).toEqual([]);
     await crawl(page, "/");
+  });
+});
+
+test.describe("the public header and a signed-in person (T-314)", () => {
+  test.skip(!haveStack(), "needs the local Supabase stack: run through scripts/ci/e2e.sh (make e2e)");
+
+  test("[T-314] the public header shows a signed-in person their account menu, and a signed-out one Sign in", async ({ page, context, baseURL }) => {
+    await page.goto("/coverage");
+    await expect(page.getByTestId("header").getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(page.getByTestId("account-menu")).toHaveCount(0);
+
+    const who = await person("t314-public-menu");
+    await signIn(context, who, baseURL!);
+    for (const route of ["/coverage", "/pricing", "/faq", "/"]) {
+      await page.goto(route);
+      const menu = page.getByTestId("account-menu").first();
+      await expect(menu, route).toBeVisible();
+      await expect(page.getByRole("link", { name: "Sign in" }).filter({ visible: true }), route).toHaveCount(0);
+    }
+    await page.goto("/coverage");
+    const menu = page.getByTestId("account-menu");
+    await menu.getByRole("button", { name: "Account" }).click();
+    await expect(menu).toContainText(`SIGNED IN AS ${who.email.toUpperCase()}`);
+    await expect(menu.getByRole("link", { name: "Open Nutrivo" })).toHaveAttribute("href", "/auth/continue");
+    await expect(menu.getByRole("link", { name: "Your account" })).toHaveAttribute("href", "/account");
+    await axe(page);
+    await page.keyboard.press("Escape");
+    await expect(menu.getByRole("link", { name: "Open Nutrivo" })).toBeHidden();
+    await menu.getByRole("button", { name: "Account" }).click();
+    await menu.getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/sign-in$/);
   });
 });

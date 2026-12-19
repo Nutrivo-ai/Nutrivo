@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SiteMark } from "@/components/public/Site";
+import { AccountMenu } from "@/components/public/site/AccountMenu";
 import { PUBLIC_ROUTES } from "@/lib/public/links";
 import { sx } from "@/lib/public/sx";
 import { COMPANY_HREF, COMPANY_LINE } from "@/lib/public/company";
@@ -41,6 +42,7 @@ export function FaqHeader({ current }: { current: FaqPageKey }) {
         </nav>
         <Link href={PUBLIC_ROUTES.pricing} style={sx("font-size: 13.5px")}>Pricing</Link>
         <Link href={PUBLIC_ROUTES.coverage} style={sx("font-size: 13.5px")}>Coverage</Link>
+        <AccountMenu signedOut={null} />
       </div>
     </header>
   );

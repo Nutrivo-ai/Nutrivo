@@ -106,6 +106,27 @@ export function checkedIn(createdAt: string | null | undefined, updatedAt: strin
   return `Checked in ${duration(Math.max(0, Math.round((to - from) / 1000)))}`;
 }
 
+/**
+ * The screen header's title (T-314, staging QA 17 Dec 2026 item 6): it follows the design's frames (Check queued, Check
+ * in progress, Check finished, Check failed) instead of staying on Check in progress once the job has ended. A withheld
+ * check has finished too; the eyebrow and the chips say that nothing could be assessed.
+ */
+export function titleFor(view: ProgressView): string {
+  switch (view.kind) {
+    case "queued":
+      return "Check queued";
+    case "running":
+    case "stalled":
+    case "unreadable":
+      return "Check in progress";
+    case "done":
+    case "withheld":
+      return "Check finished";
+    case "failed":
+      return "Check failed";
+  }
+}
+
 /** The header crumb per state. */
 export function crumbFor(view: ProgressView): string {
   switch (view.kind) {

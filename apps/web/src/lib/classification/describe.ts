@@ -35,6 +35,15 @@ export const FIELD_LABEL: Record<Field, string> = {
   parnut_status: "PARNUT status",
 };
 
+/**
+ * T-314 (staging QA 17 Dec 2026 item 9): the fields the suggestion's counter counts, named, since the panel also lists
+ * the facts a person states (FACTS), which the model never fills and the counter leaves out.
+ */
+const COUNTED = (() => {
+  const names = FIELDS.map((f) => (f === "parnut_status" ? FIELD_LABEL[f] : FIELD_LABEL[f].toLowerCase()));
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+})();
+
 // Display names for the provisional vocabularies (question Q3 on #44); an unknown stored value is shown as stored.
 const VALUE_LABEL: Record<string, string> = {
   dog: "Dog",
@@ -148,6 +157,6 @@ export function describe(row: ClassificationRow): ClassificationView {
   const filled = fields.filter((f) => f.value !== null).length;
   const status = confirmed
     ? `Confirmed ${row.confirmed_at!.slice(0, 10)}`
-    : `Suggested from the label · ${filled} of ${FIELDS.length} filled · not confirmed`;
+    : `Suggested from the label · ${filled} of ${FIELDS.length} label fields filled (${COUNTED}) · not confirmed`;
   return { id: row.id, confirmed, status, fields: [...fields, ...facts] };
 }

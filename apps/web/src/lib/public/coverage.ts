@@ -5,6 +5,7 @@
 import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { jurisdictionName } from "@/lib/jurisdictions/names";
 
 export const DOMAINS = [
   "mandatory_particulars",
@@ -43,7 +44,7 @@ export type Snapshot = { ruleset_version: string | null; nodes: SnapshotRow[] };
 
 export type NodeCoverage = {
   id: string;
-  /** EU member states by their ISO 3166 name; any other node by its id (the snapshot carries no names). */
+  /** By name: EU member states by their ISO 3166 name, UK and US nodes by their reference name (T-314). */
   name: string;
   region: string;
   depth: DomainState;
@@ -68,17 +69,8 @@ export type RegionCoverage = {
 export type Coverage = { rulesetVersion: string | null; regions: RegionCoverage[] };
 
 const REGION_ORDER = ["EU", "UK", "US"];
-const isoName = new Intl.DisplayNames(["en"], { type: "region", fallback: "none" });
-
-export function nodeName(id: string): string {
-  const match = /^EU-([A-Z]{2})$/.exec(id);
-  if (!match) return id;
-  try {
-    return isoName.of(match[1]) ?? id;
-  } catch {
-    return id;
-  }
-}
+/** T-314: every node by its name, UK and US included (lib/jurisdictions/names.ts). */
+export const nodeName = jurisdictionName;
 
 /** A node or region's depth from the states of its parts. */
 export function depthOf(states: DomainState[]): DomainState {

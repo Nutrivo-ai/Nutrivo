@@ -319,6 +319,19 @@ test.describe("re-check a revision, and coverage per product", () => {
     expect(errors).toEqual([]);
   });
 
+  test("[T-314] a coverage gap row leads with its plain sentence and puts the gap ID second", async ({ page, context, baseURL }) => {
+    await signIn(context, viewer, baseURL!);
+    await page.goto(`/w/${ws}/library/coverage?product=${productId}`);
+    const items = page.locator('[data-region="coverage"] td[data-gaps] li');
+    await expect(items.first()).toBeVisible();
+    for (const item of await items.all()) {
+      const first = item.locator(":scope > *").first();
+      await expect(first).not.toHaveAttribute("data-gap-id", /.+/); // the sentence, not the ID
+      await expect(first).not.toHaveText("");
+      await expect(item.locator(":scope > *").nth(1)).toHaveAttribute("data-gap-id", /.+/);
+    }
+  });
+
   test("[D09.must.1] The same table as the public page (BE-10).", async ({ page, context, baseURL }) => {
     // What the public page reads: public.coverage_snapshot(), as anyone.
     const anon = await admin().rpc("coverage_snapshot");
