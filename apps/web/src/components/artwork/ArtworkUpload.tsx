@@ -3,9 +3,9 @@
 import posthog from "posthog-js";
 import * as Sentry from "@sentry/nextjs";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Button, ErrorState, LoadingState, NoPermissionState, cx } from "@/components/kit";
-import { cardStatus, fileLine, unlocks } from "@/lib/artwork/describe";
+import { cardStatus, fileLine, isResultOf, unlocks } from "@/lib/artwork/describe";
 import { useExtractJob, type JobView } from "@/lib/artwork/progress";
 import type { ArtworkSummary } from "@/lib/artwork/queries";
 import {
@@ -26,6 +26,10 @@ const STAGE_LABEL: Record<UploadStage, string> = {
   uploading: "Uploading",
   registering: "Registering the artwork",
 };
+
+// After an extraction, the server's read is asked again this often, this many times, before the screen says so (#655).
+const REFRESH_EVERY_MS = 4_000;
+const REFRESH_TRIES = 8;
 
 const TONE: Record<string, string> = {
   clear: "text-clear",
@@ -66,9 +70,11 @@ export function ArtworkUpload({
   const [retry, setRetry] = useState<{ pending: boolean; refusal: RetryRefusal | null }>({ pending: false, refusal: null });
   const job = useExtractJob(db, state.step === "extracting" ? state.artworkVersionId : null, { generation });
   const [refreshed, setRefreshed] = useState<string | null>(null);
+  const [refreshTries, setRefreshTries] = useState(0);
 
   if (state.step === "extracting" && job.view.phase === "done" && refreshed !== state.artworkVersionId) {
     setRefreshed(state.artworkVersionId);
+    setRefreshTries(0);
     router.refresh();
   }
 
@@ -120,9 +126,24 @@ export function ArtworkUpload({
   }
 
   const done = state.step === "extracting" && job.view.phase === "done";
+  // #655: the card is drawn from the server's `latest`, which still names the previous version until router.refresh()
+  // lands. Until it names the version just read, the previous file is never shown as this upload's result.
+  const fresh = done && isResultOf(latest, state.artworkVersionId);
+  const awaitingRefresh = done && !fresh;
+  const refreshGaveUp = awaitingRefresh && refreshTries >= REFRESH_TRIES;
+  useEffect(() => {
+    if (!awaitingRefresh || refreshTries >= REFRESH_TRIES) return;
+    const timer = setTimeout(() => {
+      setRefreshTries((n) => n + 1);
+      router.refresh();
+    }, REFRESH_EVERY_MS);
+    return () => clearTimeout(timer);
+  }, [awaitingRefresh, refreshTries, router]);
   const busy =
-    state.step === "uploading" || (state.step === "extracting" && job.view.phase !== "done" && job.view.phase !== "failed");
-  const showLatest = latest?.run && (state.step === "idle" || done);
+    state.step === "uploading" ||
+    (state.step === "extracting" && job.view.phase !== "done" && job.view.phase !== "failed") ||
+    (awaitingRefresh && !refreshGaveUp);
+  const showLatest = latest?.run && (state.step === "idle" || fresh);
   const choose = () => input.current?.click();
 
   return (
@@ -139,6 +160,21 @@ export function ArtworkUpload({
           onRetry={() => void retryFailed(state.artworkVersionId)}
           onCheckAgain={() => setGeneration((g) => g + 1)}
         />
+      ) : null}
+
+      {state.step === "extracting" && awaitingRefresh ? (
+        refreshGaveUp ? (
+          <ErrorState
+            where="ARTWORK · NOT SHOWN"
+            title="The result could not be shown"
+            body={`${state.fileName} was read and nothing is lost, but this screen did not load its result. Reading the page again shows it.`}
+            action={{ label: "Read it again", onClick: () => window.location.reload(), variant: "primary" }}
+          />
+        ) : (
+          <LoadingState label={`Showing the result · ${state.fileName}`}>
+            The file has been read. Its result appears here in a moment.
+          </LoadingState>
+        )
       ) : null}
 
       {state.step === "uploading" ? (

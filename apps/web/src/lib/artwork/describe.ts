@@ -52,6 +52,12 @@ export function cardStatus(run: RunSummary | null): CardStatus {
   }
 }
 
+/** Whether the server's latest artwork is the result of the version just read, so its card may be shown (#655). Until
+ * router.refresh() lands, `latest` still names the previous version, whose card must not stand in for this upload. */
+export function isResultOf(latest: ArtworkSummary | null, artworkVersionId: string): boolean {
+  return latest?.id === artworkVersionId && latest.run !== null;
+}
+
 /** The card's mono line: "<file> · vector text extracted" and its kin. */
 export function fileLine(art: ArtworkSummary): string {
   const name = art.fileName ?? `artwork v${art.version}`;
