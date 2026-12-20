@@ -11,12 +11,12 @@ import re
 import psycopg
 import pytest
 from fakes import FakeProvider
+from psycopg.rows import dict_row
 from test_content_extract import EN_767, SHA, Reader, row
 
 from nutrivo_worker.config import WORKER_ROOT, Settings
 from nutrivo_worker.content import articles, terms
 from nutrivo_worker.content.store import PgSourceReader, PgTermStore
-from nutrivo_worker.db import connect
 from nutrivo_worker.models import Models
 from nutrivo_worker.sources.fetch import load_sources
 
@@ -70,10 +70,10 @@ class Store:
         return {k: (r["id"], r["status"]) for (s, lang, k), r in self.rows.items()
                 if s == source_id and lang == language and k in term_keys}
 
-    def insert(self, term_key, language, term, kind, article_ref, source_id):
+    def insert(self, term_key, language, term, kind, article_ref, source_id, evidence):
         rid = f"term-{len(self.rows) + 1}"
         self.rows[(source_id, language, term_key)] = {"id": rid, "term": term, "kind": kind, "status": "candidate",
-                                                      "article_ref": article_ref}
+                                                      "article_ref": article_ref, "evidence": evidence}
         return rid
 
     def insert_model_call(self, r):
@@ -221,7 +221,7 @@ class Storage:
 @pytest.fixture
 def conn():
     try:
-        c = connect(DSN)
+        c = psycopg.connect(DSN, row_factory=dict_row, connect_timeout=10)   # rolled back below: evidence is insert-only
     except psycopg.OperationalError:
         pytest.skip("no local database; run make db-start")
     (sid,) = [r["id"] for r in c.execute(
@@ -230,8 +230,7 @@ def conn():
                    %(sha)s, 'eurlex/' || %(celex)s || '/en/' || %(sha)s || '.xhtml') returning id""",
         {"celex": CELEX, "sha": SHA}).fetchall()]
     yield c, sid
-    c.execute("delete from ref.term_entries where source_id = %s", (sid,))
-    c.execute("delete from ref.sources where id = %s", (sid,))
+    c.rollback()
     c.close()
 
 
@@ -249,6 +248,12 @@ def test_term_candidates_on_postgres_are_candidates_only_and_idempotent(conn, tm
         ("complete_feed", "complete feed", "candidate", None)]
     assert not c.execute("select 1 from ref.term_decisions d join ref.term_entries t on t.id = d.term_entry_id"
                          " where t.source_id = %s", (sid,)).fetchall()
+    # T-317: each entry is written with its evidence, the passage of Art. 15 as printed.
+    ev = c.execute("""select t.term_key, e.unit_label, e.passage, e.located_by from ref.term_evidence e
+                        join ref.term_entries t on t.id = e.term_entry_id where e.source_id = %s order by 1""",
+                   (sid,)).fetchall()
+    assert [(r["term_key"], r["unit_label"], r["passage"], r["located_by"]) for r in ev] == [
+        ("complementary_feed", "Art. 15", LINE, "extraction"), ("complete_feed", "Art. 15", LINE, "extraction")]
     provider.calls.clear()
     assert {r.status for r in terms.run([group], reader, store, m, languages=["en"])} == {"unchanged"}
     assert provider.calls == []

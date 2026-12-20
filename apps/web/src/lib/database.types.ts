@@ -2420,6 +2420,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"term_evidence": {
+                  Row: {
+                    "condition": string | null,"condition_required": boolean,"created_at": string,"id": string,"language_named": string | null,"language_required": boolean,"located_by": string,"passage": string,"replaced_term": string | null,"replaces": string | null,"source_id": string,"term_entry_id": string,"unit_label": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "condition"?: string | null,"condition_required"?: boolean,"created_at"?: string,"id"?: string,"language_named"?: string | null,"language_required"?: boolean,"located_by": string,"passage": string,"replaced_term"?: string | null,"replaces"?: string | null,"source_id": string,"term_entry_id": string,"unit_label": string
+                  }
+                  Update: {
+                    "condition"?: string | null,"condition_required"?: boolean,"created_at"?: string,"id"?: string,"language_named"?: string | null,"language_required"?: boolean,"located_by"?: string,"passage"?: string,"replaced_term"?: string | null,"replaces"?: string | null,"source_id"?: string,"term_entry_id"?: string,"unit_label"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "term_evidence_source_id_fkey"
+      columns: ["source_id"]
+isOneToOne: false
+      referencedRelation: "sources"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "term_evidence_term_entry_id_fkey"
+      columns: ["term_entry_id"]
+isOneToOne: true
+      referencedRelation: "term_entries"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
