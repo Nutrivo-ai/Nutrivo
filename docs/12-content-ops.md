@@ -349,6 +349,22 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
 - **What a row holds.** `term_key`, `language`, `term`, `kind`, `article_ref` (the first key's), `source_id`; status
   `candidate` and `ruleset_version` null. The model calls are in `app.model_calls` and one Langfuse trace per group ×
   source (`content:terms:<group>:<source_id>`).
+- **Its evidence (T-317).** In the same transaction, `ref.term_evidence` keeps the passage that located the term: the
+  first key's located passage, else the second's, as printed (the act's quotation marks and dashes, whitespace
+  collapsed), its unit, the targets file's link and, for a linked term, the printed replaced term, condition and
+  language words both keys read. Staff only, insert-only, review-only: no verdict path reads it. The database refuses
+  evidence that is not from the entry's own source or does not print the term and each link word.
+- **Backfill (T-317).** `scripts/env/run.sh dev -- uv run nutrivo content terms-evidence [--dry-run]` locates every
+  candidate with no evidence (written before T-317) again, with no model: in its own stored source, which must pass
+  the same source and sha256 checks, in the units of its term group, read as rendered, the term printed as whole words
+  on one printed line (T-232's rules). That line is the passage; for a linked term a line also printing the replaced
+  term (the replaced key's entry from the same source) is preferred. With no model the printed condition and language
+  words are not known, so they stay empty and the card says *not recorded*: check them in the excerpt. It writes
+  evidence rows only, never a term, a status or a decision, and reports each candidate it cannot locate as
+  `not_located` with its reason (`no_term_group`, `source_not_stored`, `source_language_differs`, a source refusal,
+  `units_not_in_source`, `not_printed`); a changed body fails the run (`source_hash_mismatch`). `app.decide_term`
+  accepts a term only with located evidence (P0058), so an unlocated candidate can only be rejected and extracted
+  again. A rejected entry is not proposed again from the same text, so that needs a newly stored text of the act.
 - **Idempotent.** An entry already read from the same source, in any status, is `unchanged`; a group whose entries
   all exist calls no model; a rejected entry is not proposed again from the same text. A new consolidated text gives
   new candidates.
@@ -382,7 +398,8 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
 Sessions hold only the dev identity, and staging's secrets are in the GitHub environment `staging` (docs/16), so the
 pipeline runs there as the `content-staging` workflow: a founder starts it from Actions → content-staging → Run
 workflow, on `main`. With `steps: all` it runs, in order, `nutrivo sources fetch`, `sources import additives` and
-`materials`, `content extract` (a second pass resumes any failed second key), `content terms` and `fixtures draft`
+`materials`, `content extract` (a second pass resumes any failed second key), `content terms`, `content terms-evidence`
+(T-317, no model; also run with `steps: terms`, or alone as `steps: terms-evidence`) and `fixtures draft`
 (proposed fixtures for accepted versions, no model call, #360); one step can be run alone, and `dry_run` writes
 nothing. `steps: fixtures-run` with `draft_id` (never part of `all`, and refused with `dry_run`) runs
 `nutrivo fixtures run --draft <id>`: the draft's confirmed fixtures, recorded in `ref.fixture_runs` for the release
@@ -404,7 +421,7 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
   without links is withheld until then. The new version needs its own confirmed passed, failed and withheld
   fixtures (the next `nutrivo fixtures draft` proposes them), and it reaches checks only through the next release.
 - **Terms** are accepted or rejected with `app.decide_term`, only from the stored official text in the term's own
-  language. The candidates come from `nutrivo content terms` (above).
+  language and only with located evidence (P0058, T-317). The candidates come from `nutrivo content terms` (above).
 - **Detectors** (D-46, T-218) are accepted or rejected once with `app.decide_detector` (staff at aal2), only from a
   stored official text in the detector's own language (or any stored official text for a language-neutral one).
   A detector row exists only when both extraction keys agreed on its kind and params; the database refuses anything
@@ -458,7 +475,12 @@ called under the person's own session, so the database names them as the decider
   writes nothing and moves to the next entry (#35). Each entry, in the list and on its card, says what it designates,
   spelled from its stored term key ("Designates: Complete milk replacer feed (complete_milk_replacer_feed)"), and an
   entry whose string another candidate of the same language also prints names that other key, so the two Finnish
-  `juottorehu` entries are told apart (T-233). Nothing is translated: the key is what the register stores.
+  `juottorehu` entries are told apart (T-233). Nothing is translated: the key is what the register stores. T-317:
+  the list entries are plain links (`?entry=<id>`), and Hold is a link to the next entry: navigating the queue writes
+  nothing and sends no decision request. Each card shows its excerpt from its own stored text, in the term's
+  language with the term marked, "Exact match in excerpt" yes or no (letter for letter, as whole words), and for a
+  linked term whether its condition is printed (or *not recorded*, for a backfilled one) and the replaced term.
+  Accept is disabled for an entry without located evidence, which says why; it can still be rejected.
 - **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above.
   The queue shows 25 cards a page, with Previous and Next, and filters by rule key (contains), status (pending, needs
   review, superseded) and agreement (keys agree, disagree, second key pending); a `#c-<id>` link opens the page holding

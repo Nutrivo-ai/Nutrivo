@@ -8,6 +8,7 @@ import type { RuleCandidate, TermCandidate } from "@/lib/admin/reads";
 import { languageName } from "@/lib/admin/language";
 import { label } from "@/lib/admin/staff";
 import { designation, sameWording } from "@/lib/admin/model";
+import { conditionState, exactMatch, highlight, linked } from "@/lib/admin/evidence";
 import { decideTerm } from "../actions";
 import { WithCodes } from "@/components/admin/CodeTip";
 
@@ -30,15 +31,85 @@ export function fromOwnText(t: TermCandidate) {
   return Boolean(t.source?.storedOfficial && t.source.language === t.language);
 }
 
-function Item({ on, onClick, children, ...rest }: { on: boolean; onClick: () => void; className: string; "data-term-id": string; children: ReactNode }) {
+/** T-317: a term is accepted only with evidence locating it in its own stored source (app.decide_term refuses, P0058). */
+export function acceptable(t: TermCandidate) {
+  return fromOwnText(t) && t.evidence !== null;
+}
+
+const entryHref = (id: string) => `/admin/terms?entry=${encodeURIComponent(id)}`;
+
+// T-317: each entry is a plain link (?entry=<id>), which only reads; the entry on show is not a control.
+function Item({ on, id, children, className }: { on: boolean; id: string; className: string; children: ReactNode }) {
   return on ? (
-    <div aria-current="true" {...rest}>
+    <div aria-current="true" data-term-id={id} className={className}>
       {children}
     </div>
   ) : (
-    <button type="button" onClick={onClick} {...rest}>
+    <Link href={entryHref(id)} data-term-id={id} className={className}>
       {children}
-    </button>
+    </Link>
+  );
+}
+
+const YES_NO = (v: boolean) => (v ? "Yes" : "No");
+
+/** T-317: the passage of its own stored source that located the term, in the term's language, the term marked. */
+function Evidence({ t }: { t: TermCandidate }) {
+  const e = t.evidence;
+  if (!e) {
+    return (
+      <p data-evidence="missing" className="mt-[8px] mb-0 text-[13px] leading-[1.55] text-blocked max-w-[70ch]">
+        No passage of the stored {languageName(t.language)} text locates this term, so it cannot be accepted (P0058). Reject it, and
+        extract it again from the {languageName(t.language)} text.
+      </p>
+    );
+  }
+  const condition = conditionState(e);
+  const facts = [
+    { k: "Exact match in excerpt", v: YES_NO(exactMatch(e.passage, t.term)) },
+    ...(condition
+      ? [
+          {
+            k: "Condition printed",
+            v:
+              condition === "printed"
+                ? `Yes: ${e.condition}`
+                : condition === "not_printed"
+                  ? "No"
+                  : "Not recorded: located without a model; check the excerpt",
+          },
+        ]
+      : []),
+    ...(e.replaces ? [{ k: "Replaces", v: `${e.replacedTerm ?? "Not recorded"} (${e.replaces})` }] : []),
+    ...(e.languageRequired ? [{ k: "Language named", v: e.languageNamed ?? "Not recorded" }] : []),
+  ];
+  return (
+    <div data-evidence={e.locatedBy} className="mt-[14px]">
+      <p className="m-0 font-mono text-[9.5px] tracking-[0.12em] uppercase text-n600">
+        Excerpt · {e.unitLabel} · {languageName(t.language)} text
+      </p>
+      <blockquote lang={t.language} data-excerpt className="mt-[6px] mx-0 mb-0 border-l border-ink bg-panel py-[10px] px-[12px] text-[13px] leading-[1.55] text-ink max-w-[70ch]">
+        {highlight(e.passage, t.term).map((p, i) =>
+          p.mark ? (
+            <mark key={i} className="bg-accent-100 text-ink font-semibold">
+              {p.text}
+            </mark>
+          ) : (
+            <span key={i}>{p.text}</span>
+          ),
+        )}
+      </blockquote>
+      <dl className="mt-[6px] mb-0 grid grid-cols-1 sm:grid-cols-2 gap-x-[22px]" data-linked={linked(e) ? "true" : undefined}>
+        {facts.map((f) => (
+          <div key={f.k} className="py-[6px]">
+            <dt className="m-0 font-mono text-[9.5px] tracking-[0.12em] uppercase text-n600">{f.k}</dt>
+            <dd data-fact={f.k} className="mt-[2px] mx-0 mb-0 text-[13px] leading-[1.45]">
+              {f.v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
 
@@ -46,10 +117,10 @@ type Outcome = { tone: "done" | "refused"; text: string } | null;
 
 export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; rules: RuleCandidate[]; initial: string | null }) {
   const router = useRouter();
-  const [selectedId, setSelectedId] = useState<string | null>(initial ?? terms[0]?.id ?? null);
+  // T-317: the entry on show is the URL's (?entry=<id>); moving through the queue is navigation, never a write.
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [pending, start] = useTransition();
-  const index = Math.max(0, terms.findIndex((t) => t.id === selectedId));
+  const index = Math.max(0, terms.findIndex((t) => t.id === initial));
   const selected = terms[index] ?? null;
   // T-233: entries printing the same string in one language (two Finnish 'juottorehu' keys) are told apart by key.
   const twins = sameWording(terms);
@@ -63,7 +134,7 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
       const result = await decideTerm(selected.id, decision, null);
       if (result.ok) {
         setOutcome({ tone: "done", text: `${decision === "accept" ? "Accepted" : "Rejected"}: ${selected.term} (${selected.language.toUpperCase()}). The decision is recorded with your name.` });
-        setSelectedId(after);
+        router.push(after && after !== selected.id ? entryHref(after) : "/admin/terms");
         router.refresh();
       } else {
         setOutcome({ tone: "refused", text: result.message });
@@ -73,9 +144,8 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
 
   function hold() {
     if (!selected) return;
-    // #35 question 3: holding writes nothing. The entry stays a candidate and the queue moves on.
+    // #35 question 3: holding writes nothing. The entry stays a candidate and the queue moves on (the link navigates).
     setOutcome({ tone: "done", text: `Held for review: ${selected.term} stays in the queue as a candidate. Nothing was recorded.` });
-    setSelectedId(next());
   }
 
   return (
@@ -104,9 +174,8 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
                     {/* The entry on show is not a control: choosing it again would do nothing. */}
                     <Item
                       on={on}
-                      data-term-id={t.id}
-                      onClick={() => setSelectedId(t.id)}
-                      className={cx("block w-full text-left border-0 py-[10px] px-[12px] text-ink", on ? "bg-accent-100" : "bg-transparent cursor-pointer hover:bg-panel")}
+                      id={t.id}
+                      className={cx("block w-full text-left border-0 py-[10px] px-[12px] text-ink no-underline", on ? "bg-accent-100" : "bg-transparent cursor-pointer hover:bg-panel")}
                     >
                       <span className="flex items-baseline gap-[8px]">
                         <span className={cx("flex-1 text-[13px] leading-[1.55]", on ? "font-semibold" : "font-normal")}>{t.term}</span>
@@ -176,6 +245,7 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
                       from the {languageName(selected.language)} text.
                     </p>
                   )}
+                  <Evidence t={selected} />
                   <dl className="mt-[18px] mb-0 grid grid-cols-1 sm:grid-cols-2 gap-x-[22px]">
                     {[
                       { k: "Entry class", v: label(selected.kind).replace(/^./, (c) => c.toUpperCase()) },
@@ -200,17 +270,22 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
                     ))}
                   </dl>
                   <div data-region="decision" className="mt-[20px] border-t border-ink pt-[16px] flex flex-wrap gap-[8px] items-center">
-                    <button
-                      type="button"
-                      disabled={pending}
+                    {/* T-317: Hold is a link to the next entry: it reads, and records nothing (#35). */}
+                    <Link
+                      href={entryHref(next() ?? selected.id)}
                       onClick={hold}
-                      className="bg-accent text-paper border-0 font-mono text-[10.5px] tracking-[0.04em] py-[8px] px-[12px] cursor-pointer hover:bg-accent-600 disabled:opacity-45"
+                      aria-disabled={pending || undefined}
+                      data-hold
+                      className={cx(
+                        "inline-block bg-accent text-paper border-0 font-mono text-[10.5px] tracking-[0.04em] py-[8px] px-[12px] no-underline hover:bg-accent-600",
+                        pending && "pointer-events-none opacity-45",
+                      )}
                     >
                       HOLD FOR REVIEW
-                    </button>
+                    </Link>
                     <button
                       type="button"
-                      disabled={pending || !fromOwnText(selected)}
+                      disabled={pending || !acceptable(selected)}
                       onClick={() => decide("accept")}
                       className="bg-transparent text-ink border border-n400 font-mono text-[10.5px] tracking-[0.04em] py-[8px] px-[12px] cursor-pointer hover:border-accent disabled:opacity-45 disabled:cursor-not-allowed"
                     >

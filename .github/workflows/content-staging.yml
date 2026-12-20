@@ -3,8 +3,8 @@ name: content-staging
 # Infisical identity, and staging's secrets live in the GitHub environment `staging`, which only jobs on main can read
 # (docs/16, docs/22 §3). So a founder runs this from Actions → content-staging → Run workflow. It runs the same commands
 # as the local stack, in order: fetch the official texts, import the additive register and the feed-material
-# catalogue, extract candidate rules (K01/K02), extract candidate terms, then propose rule fixtures for accepted
-# versions (#360). Every step writes reference data, candidates or proposed fixtures only: nothing accepts, confirms,
+# catalogue, extract candidate rules (K01/K02), extract candidate terms, locate the evidence of candidate terms that
+# have none (T-317, no model), then propose rule fixtures for accepted versions (#360). Every step writes reference data, candidates or proposed fixtures only: nothing accepts, confirms,
 # rejects or releases (non-negotiable 7); a person does that in /admin. `fixtures-run` (never part of `all`) runs a
 # ruleset draft's confirmed fixtures and records the run the release gate reads (K05, docs/12); it releases nothing.
 on:
@@ -13,7 +13,7 @@ on:
       steps:
         description: What to run
         type: choice
-        options: [all, fetch, import, extract, terms, fixtures, fixtures-run]
+        options: [all, fetch, import, extract, terms, terms-evidence, fixtures, fixtures-run]
         default: all
         required: true
       draft_id:
@@ -100,6 +100,12 @@ jobs:
       - name: Extract candidate terms (K01/K02 for terms)
         if: env.STEPS == 'all' || env.STEPS == 'terms'
         run: uv run --frozen nutrivo content terms $DRY | tee -a ../content-staging.jsonl
+      - name: Locate the evidence of candidate terms (T-317, no model)
+        if: env.STEPS == 'all' || env.STEPS == 'terms' || env.STEPS == 'terms-evidence'
+        # Re-locates each candidate term without evidence in its own stored source, by the extraction's matching rules,
+        # and writes ref.term_evidence rows only (never a term or a decision); any it cannot locate is reported
+        # not_located, and can only be rejected in /admin/terms (P0058).
+        run: uv run --frozen nutrivo content terms-evidence $DRY | tee -a ../content-staging.jsonl
       - name: Propose rule fixtures for accepted versions (#360)
         if: env.STEPS == 'all' || env.STEPS == 'fixtures'
         # No model call: inputs come from each accepted version's params and its linked accepted terms, and each is

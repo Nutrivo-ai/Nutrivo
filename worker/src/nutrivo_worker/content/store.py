@@ -17,6 +17,7 @@ from ..db import PgStore
 from ..markup import strip_markup
 from ..sources.store import BUCKET, StorageClient
 from .extract import OPEN_DECISIONS, Candidate, RegisterSnapshot, SourceRow
+from .terms import Evidence
 
 
 class PgSourceReader:
@@ -39,6 +40,14 @@ class PgSourceReader:
 
     def body(self, row: SourceRow) -> bytes:
         return self.storage.get(BUCKET, row.storage_path or "")
+
+    def source(self, source_id: str) -> SourceRow | None:
+        """One stored source by id: the text a term entry was read from (the T-317 backfill)."""
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            r = cur.execute("""select id, kind, celex, language, title, url, sha256, storage_path
+                                 from ref.sources where id = %s""", (source_id,)).fetchone()
+        return SourceRow(str(r["id"]), r["kind"], r["celex"], r["language"], r["title"], r["url"], r["sha256"],
+                         r["storage_path"]) if r else None
 
 
 class PgRegisterReader:
@@ -113,7 +122,8 @@ class PgCandidateStore:
 class PgTermStore:
     """ref.term_entries over DATABASE_URL (service role). Inserts candidate entries only: status is the column default
     ('candidate'), ruleset_version stays null, and nothing here updates an entry or writes ref.term_decisions; a
-    person accepts or rejects through app.decide_term (K03)."""
+    person accepts or rejects through app.decide_term (K03). Each entry's evidence (ref.term_evidence, T-317) is
+    written with it, or later by the no-model backfill; evidence is insert-only too."""
 
     def __init__(self, conn):  # type: ignore[no-untyped-def]
         self.conn = conn
@@ -136,12 +146,51 @@ class PgTermStore:
                                    order by term_key, created_at""", (source_id, language, term_keys)).fetchall()
         return {r["term_key"]: (str(r["id"]), r["status"]) for r in rows}
 
-    def insert(self, term_key: str, language: str, term: str, kind: str, article_ref: str, source_id: str) -> str:
-        with self.conn.cursor(row_factory=dict_row) as cur:
+    def insert(self, term_key: str, language: str, term: str, kind: str, article_ref: str, source_id: str,
+               evidence: Evidence) -> str:
+        """The entry and its evidence (T-317) in one transaction: no candidate is written without the passage that
+        located it."""
+        with self.conn.transaction(), self.conn.cursor(row_factory=dict_row) as cur:
             r = cur.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id)
                                values (%s, %s, %s, %s, %s, %s) returning id""",
                             (term_key, language, term, kind, article_ref, source_id)).fetchone()
+            self._evidence(cur, str(r["id"]), source_id, evidence)
         return str(r["id"])
+
+    @staticmethod
+    def _evidence(cur, entry_id: str, source_id: str, e: Evidence) -> bool:  # type: ignore[no-untyped-def]
+        r = cur.execute("""insert into ref.term_evidence (term_entry_id, source_id, unit_label, passage, replaces,
+                                                          condition_required, language_required, replaced_term,
+                                                          condition, language_named, located_by)
+                           values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                           on conflict (term_entry_id) do nothing returning id""",
+                        (entry_id, source_id, e.unit_label, e.passage, e.replaces, e.condition_required,
+                         e.language_required, e.replaced_term, e.condition, e.language_named,
+                         e.located_by)).fetchone()
+        return r is not None
+
+    # ── the T-317 backfill (terms_evidence): reads, and evidence rows only ──────────────────────────
+    def unevidenced(self) -> list[dict[str, Any]]:
+        """Candidate entries with no evidence, oldest first."""
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            rows = cur.execute("""select t.id, t.term_key, t.language, t.term, t.source_id from ref.term_entries t
+                                   where t.status = 'candidate'
+                                     and not exists (select 1 from ref.term_evidence e where e.term_entry_id = t.id)
+                                   order by t.created_at, t.id""").fetchall()
+        return [{**r, "id": str(r["id"]), "source_id": str(r["source_id"]) if r["source_id"] else None} for r in rows]
+
+    def sibling_term(self, source_id: str, language: str, term_key: str) -> str | None:
+        """The printed term of `term_key` read from the same source, unless rejected: the replaced term of a link."""
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            r = cur.execute("""select term from ref.term_entries where source_id = %s and language = %s
+                                 and term_key = %s and status <> 'rejected' order by created_at limit 1""",
+                            (source_id, language, term_key)).fetchone()
+        return r["term"] if r else None
+
+    def add_evidence(self, entry_id: str, source_id: str, evidence: Evidence) -> bool:
+        """True when written; False when the entry already has evidence. Writes nothing else."""
+        with self.conn.transaction(), self.conn.cursor(row_factory=dict_row) as cur:
+            return self._evidence(cur, entry_id, source_id, evidence)
 
     def insert_model_call(self, row: dict[str, Any]) -> None:
         PgStore(self.conn).insert_model_call(row)

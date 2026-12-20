@@ -29,7 +29,7 @@ audit_events.
 
 **Insert-only:** checks, check_findings, reports, certificates, supersessions, supplier_documents, audit_events,
 payment_events, dunning_steps, allowance_consumptions, classifications, model_calls, share_access_log, ref.ruleset_versions,
-ref.ruleset_members, ref.term_decisions, ref.fixture_runs, ref.ruleset_seals, ref.ruleset_term_snapshots,
+ref.ruleset_members, ref.term_decisions, ref.term_evidence, ref.fixture_runs, ref.ruleset_seals, ref.ruleset_term_snapshots,
 ref.particular_detectors, ref.particular_detector_decisions, ref.ruleset_detectors,
 ref.ruleset_terms, envelopes, envelope_items,
 envelope_nodes, private.alert_sweeps, copy_decks, copy_deck_reads, copy_deck_texts, copy_deck_confirmations,
@@ -146,6 +146,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | P0055 | T-308: `app.confirm_copy_deck` refuses a copy deck a newer upload superseded; confirm the current one |
 | P0056 | T-308: `app.confirm_copy_deck` refuses a copy deck that has not been read yet, or whose read failed: nothing is confirmed before it is read |
 | P0057 | T-308: `app.confirm_copy_deck` refuses a copy deck already confirmed: a confirmed deck is read-only; upload it again to change it |
+| P0058 | T-317: `app.decide_term` refuses to accept a term entry without located evidence: no `ref.term_evidence` row from the entry's own source. Evidence is *located*, not an exact match: the row exists only when the term is printed (up to whitespace) in a passage of that source (`private.term_evidence_guard`); "Exact match in excerpt" on the card is a review aid, not this check. Rejecting needs no evidence, so such an entry can only be rejected, and is extracted again |
 
 ## Naming reconciliation
 | Handoff and BE register (5 Sep) | Workflow Register (25 Sep) | This repository |
@@ -157,7 +158,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | documents (report or certificate), certificate_chain | reports, certificates | app.reports, app.certificates (hash chain) |
 | artworks | artwork_versions, artwork_panels, text_objects | as the register, plus extraction_runs |
 | coverage | coverage_nodes, coverage_gaps | ref.coverage_nodes (versioned per ruleset), ref.coverage_gaps |
-| terms · glossary | term_entries, term_decisions | ref.term_entries, ref.term_decisions, ref.glossary_entries |
+| terms · glossary | term_entries, term_decisions | ref.term_entries, ref.term_decisions, ref.glossary_entries; ref.term_evidence (T-317, insert-only, staff only: one row per candidate entry, the passage of the entry's own source that located its term as printed (`passage`, `unit_label`), the targets file's link (`replaces`, `condition_required`, `language_required`) and the printed `replaced_term`, `condition` and `language_named` where read, and `located_by` extraction or backfill; refused unless the entry is a candidate from that source and the passage prints the term and each link word. Review-only: no verdict path reads it) |
 | detectors (D-46, T-218) | particular_detectors, particular_detector_decisions, ruleset_detectors | ref.particular_detectors (insert-only candidates from K01/K02: `detector_key`, `kind` quantity_with_unit · identifier_pattern · presence_of_code, `params`, `language` (null: language-neutral), `source_id`, `article_ref`, verbatim `excerpt`, `extraction_a`, `extraction_b`; refused unless both extractions agree on kind and params and the source is a stored official text in the detector's language; one kind per key), ref.particular_detector_decisions (insert-only, one per detector, `decided_by`; status is candidate until then), ref.ruleset_detectors (insert-only release snapshot). Members read accepted detectors; candidates and decisions are staff tooling only |
 | rule_key, supersedes_rule_id | rules, rule_versions (supersedes) | ref.rules(rule_key), ref.rule_versions(version, supersedes_version) |
 | node_type region · country · state · federal | kind region · state · node | BE-07 values |

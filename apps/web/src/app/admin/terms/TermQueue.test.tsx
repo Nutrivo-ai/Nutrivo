@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { TermCandidate } from "@/lib/admin/reads";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {}, push: () => {} }) }));
 vi.mock("../actions", () => ({ decideTerm: vi.fn() }));
 
 const { TermQueue } = await import("./TermQueue");
@@ -16,7 +16,12 @@ const source = (language: string) => ({
 const term = (over: Partial<TermCandidate>): TermCandidate => ({
   id: "t1", termKey: "complete_milk_replacer_feed", language: "fi", term: "TEST juottorehu", kind: "prescribed_designation",
   articleRef: "TEST Art. 15(a)", rulesetVersion: null, createdAt: "2026-12-15T00:00:00Z", source: source("fi"),
-  englishReference: "TEST complete milk replacer", ...over,
+  englishReference: "TEST complete milk replacer",
+  evidence: {
+    unitLabel: "Art. 15", passage: "TEST a) rehun tyyppi: TEST juottorehu", locatedBy: "extraction", replaces: null,
+    conditionRequired: false, languageRequired: false, replacedTerm: null, condition: null, languageNamed: null,
+  },
+  ...over,
 });
 const twins = [
   term({ id: "t1" }),
@@ -51,5 +56,66 @@ describe("[T-233] /admin/terms cards", () => {
     expect(derived).toContain('data-be11="refused"');
     expect(derived).toMatch(/<abbr[^>]*data-code="BE-11"[^>]*data-tip="BE-11 · [^"]+"[^>]*>BE-11<\/abbr>/);
     expect(derived).toMatch(/<button[^>]*disabled=""[^>]*>ACCEPT<\/button>/);
+  });
+});
+
+describe("[T-317] /admin/terms: each card shows the term in its evidence", () => {
+  it("[K03.main] [T-317] list entries are plain links that write nothing, and Hold is a link to the next entry", () => {
+    const html = renderToStaticMarkup(<TermQueue terms={twins} rules={[]} initial="t1" />);
+    // The entry on show is not a control; the other is a link to ?entry=<id>, and no list entry is a button.
+    expect(html).toMatch(/<div aria-current="true" data-term-id="t1"/);
+    expect(html).toMatch(/<a data-term-id="t2"[^>]*href="\/admin\/terms\?entry=t2">/);
+    expect(html).not.toMatch(/<button[^>]*data-term-id/);
+    expect(html).toMatch(/<a data-hold="true"[^>]*href="\/admin\/terms\?entry=t2">HOLD FOR REVIEW<\/a>/);
+  });
+
+  it("[K03.must.1] [T-317] the excerpt is in the term's own language, with the printed term marked and an exact match", () => {
+    const html = renderToStaticMarkup(<TermQueue terms={twins} rules={[]} initial="t1" />);
+    expect(html).toMatch(/<blockquote lang="fi" data-excerpt="true"[^>]*><span>TEST a\) rehun tyyppi: <\/span><mark[^>]*>TEST juottorehu<\/mark><\/blockquote>/);
+    expect(text(html)).toContain("Excerpt · Art. 15 · Finnish text");
+    expect(text(html)).toContain("Exact match in excerptYes");
+    expect(html).not.toContain('data-fact="Condition printed"');            // not a linked term
+    expect(html).toMatch(/<button[^>]*>ACCEPT<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>ACCEPT<\/button>/);
+  });
+
+  it("[K03.main] [T-317] Accept is disabled for a term with no located evidence, which can only be rejected", () => {
+    const html = renderToStaticMarkup(<TermQueue terms={[term({ id: "t5", evidence: null })]} rules={[]} initial="t5" />);
+    expect(html).toContain('data-evidence="missing"');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>ACCEPT<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>REJECT<\/button>/);
+  });
+
+  it("[T-317] a linked term says whether its condition is printed, or that the backfill did not record it", () => {
+    const linkedTerm = (over: Partial<NonNullable<TermCandidate["evidence"]>>) =>
+      term({
+        id: "t6", termKey: "protein_pet_food", term: "TEST valkuainen",
+        evidence: {
+          unitLabel: "Annex II", passage: "TEST raakavalkuainen: TEST valkuainen lemmikkieläinten ruuan osalta",
+          locatedBy: "extraction", replaces: "crude_protein", conditionRequired: true, languageRequired: false,
+          replacedTerm: "TEST raakavalkuainen", condition: "lemmikkieläinten ruuan osalta", languageNamed: null, ...over,
+        },
+      });
+    const read = text(renderToStaticMarkup(<TermQueue terms={[linkedTerm({})]} rules={[]} initial="t6" />));
+    expect(read).toContain("Condition printedYes: lemmikkieläinten ruuan osalta");
+    expect(read).toContain("ReplacesTEST raakavalkuainen (crude_protein)");
+    const backfilled = text(renderToStaticMarkup(
+      <TermQueue terms={[linkedTerm({ locatedBy: "backfill", condition: null, replacedTerm: null })]} rules={[]} initial="t6" />,
+    ));
+    expect(backfilled).toContain("Condition printedNot recorded: located without a model; check the excerpt");
+    expect(backfilled).toContain("ReplacesNot recorded (crude_protein)");
+  });
+});
+
+describe("[T-317] evidence helpers", () => {
+  it("[T-317] exact match is letter for letter and whole words; the highlight falls back to whitespace", async () => {
+    const { exactMatch, highlight } = await import("@/lib/admin/evidence");
+    expect(exactMatch("TEST ‘täysrehu’ tai", "täysrehu")).toBe(true);
+    expect(exactMatch("TEST täysrehut", "täysrehu")).toBe(false);         // part of a word
+    expect(exactMatch("TEST Täysrehu", "täysrehu")).toBe(false);          // case is never folded
+    expect(exactMatch("TEST complete  feed", "complete feed")).toBe(false);
+    expect(highlight("TEST complete  feed.", "complete feed")).toEqual([
+      { text: "TEST ", mark: false }, { text: "complete  feed", mark: true }, { text: ".", mark: false }]);
+    expect(highlight("TEST nothing", "absent")).toEqual([{ text: "TEST nothing", mark: false }]);
   });
 });
