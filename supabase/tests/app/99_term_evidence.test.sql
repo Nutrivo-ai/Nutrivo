@@ -115,7 +115,8 @@ select throws_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a3'
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-4000-8317-0000000000a1","role":"authenticated","aal":"aal2","app_metadata":{"nutrivo_staff":true}}', true);
 set local role authenticated;
-select is((select count(*)::int from ref.term_evidence), 2, '[T-317] staff read the evidence to review terms');
+select is((select count(*)::int from ref.term_evidence where source_id = '60000000-0000-4000-8317-0000000000a1'), 2,
+          '[T-317] staff read the evidence to review terms');
 select throws_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a3', 'accept')$$,
                  'P0058', null, '[K03.main] [T-317] a term without located evidence is never accepted');
 select is((select status from ref.term_entries where id = '80000000-0000-4000-8317-0000000000a3'), 'candidate',
