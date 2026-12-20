@@ -8,6 +8,7 @@
   nutrivo horizon record  a person records a horizon item from a watch report, with the stage and dates they give
   nutrivo content extract  K01/K02: candidates from content/candidates/eu-core.yaml over the stored sources
   nutrivo content terms    K01/K02 for terms: candidate term entries from content/candidates/eu-core-terms.yaml
+  nutrivo content terms-evidence  T-317: no-model backfill of each candidate term's located passage (evidence only)
   nutrivo content detectors  K01/K02 for structured detectors (D-46): candidates from content/candidates/eu-core-detectors.yaml
   nutrivo evals claims --rule-key <key> | --synthetic --lang xx
                    the claims evaluation harness as a Langfuse dataset run (exit 0 threshold met, 1 not, 2 error)
@@ -459,6 +460,35 @@ def cmd_content_terms(settings: Settings, args: argparse.Namespace) -> int:
     return 1 if counts.get("failed") else 0
 
 
+def cmd_content_terms_evidence(settings: Settings, args: argparse.Namespace) -> int:
+    """T-317, no model. Exit 0 when every candidate is located, unchanged or reported not_located; 1 when any failed.
+    Writes ref.term_evidence rows only, never a term, a status or a decision."""
+    from .content import terms, terms_evidence
+    from .content.store import PgSourceReader, PgTermStore
+    from .db import connect
+    from .logs import log_context
+    from .sources import fetch
+    from .sources.store import StorageClient
+
+    acts, _, _ = fetch.load_sources(Path(args.sources))
+    groups = terms.load_groups(Path(args.groups), {a.celex for a in acts})
+    conn = connect(settings.require_database())
+    try:
+        reader = PgSourceReader(conn, StorageClient(*settings.require_storage()))
+        with log_context(request_id=str(uuid.uuid4())), \
+                observability.transaction("content", "content:terms-evidence"):
+            results = terms_evidence.backfill(groups, reader, PgTermStore(conn), dry_run=args.dry_run)
+    finally:
+        conn.close()
+    counts: dict[str, int] = {}
+    for r in results:
+        print(json.dumps(r.as_dict(), ensure_ascii=False))
+        counts[r.status] = counts.get(r.status, 0) + 1
+    print(json.dumps({"summary": counts}))
+    observability.flush()
+    return 1 if counts.get("failed") else 0
+
+
 def cmd_evals_claims(settings: Settings, args: argparse.Namespace) -> int:
     """Read only. Exit 0 when every language meets the threshold (a synthetic run: when every case ran and was
     recorded), 1 when not, 2 when the set or the rule cannot be read. stdout carries the report alone."""
@@ -703,6 +733,11 @@ def main(argv: list[str] | None = None) -> int:
     tm.add_argument("--group", action="append", help="only this term group (repeatable)")
     tm.add_argument("--lang", action="append", help="only this language (repeatable)")
     tm.add_argument("--dry-run", action="store_true", help="extract and compare; write no term entry")
+    te = content_sub.add_parser("terms-evidence",
+                                help="T-317: locate each candidate term in its own stored source, no model (evidence only)")
+    te.add_argument("--groups", default=str(WORKER_ROOT.parent / "content" / "candidates" / "eu-core-terms.yaml"))
+    te.add_argument("--sources", default=str(WORKER_ROOT.parent / "content" / "sources.yaml"))
+    te.add_argument("--dry-run", action="store_true", help="locate and report; write no evidence")
     nh = content_sub.add_parser("nutrion-hints", help="T-224: the Nutrion reviewer hint sheet (D-45; never content)")
     nh.add_argument("--nutrion", required=True, help="a checkout of Retzlik/nutrion (read only)")
     nh.add_argument("--worklist", default=str(WORKER_ROOT.parent / "content" / "candidates" / "research" / "nutrion-targets.md"))
@@ -787,6 +822,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "content":
             if args.content_command == "terms":
                 return cmd_content_terms(settings, args)
+            if args.content_command == "terms-evidence":
+                return cmd_content_terms_evidence(settings, args)
             if args.content_command == "nutrion-hints":
                 return cmd_content_nutrion_hints(settings, args)
             if args.content_command == "detectors":

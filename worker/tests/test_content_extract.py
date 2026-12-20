@@ -210,15 +210,15 @@ def test_K02_must_1_nothing_reaches_the_rules_on_extraction_alone(tmp_path):
     with pytest.raises(ValueError):
         PgCandidateStore(conn=None).set_second("cand-1", {}, True, "accepted")
     # The extraction code writes candidates only: one insert and one update on ref.rule_candidates, one insert of
-    # a candidate term entry and one of a candidate structured detector (D-46; never ref.rules, ref.rule_versions, a
-    # ruleset, a term or detector decision, and no term or detector is ever updated), and nothing sets a person's
-    # decision.
+    # a candidate term entry, one of its evidence (T-317, insert-only) and one of a candidate structured detector (D-46;
+    # never ref.rules, ref.rule_versions, a ruleset, a term or detector decision, and no term, evidence or detector is
+    # ever updated), and nothing sets a person's decision.
     src = WORKER_ROOT / "src" / "nutrivo_worker" / "content"
     code = "\n".join(p.read_text() for p in sorted(src.glob("*.py")))
     writes = re.findall(r"(?i)(insert\s+into|update|delete\s+from|truncate)\s+(ref\.\w+|app\.\w+)", code)
     assert sorted((verb.split()[0].lower(), table) for verb, table in writes) == [
         ("insert", "ref.particular_detectors"), ("insert", "ref.rule_candidates"), ("insert", "ref.term_entries"),
-        ("update", "ref.rule_candidates")]
+        ("insert", "ref.term_evidence"), ("update", "ref.rule_candidates")]
     for forbidden in ("decided_by", "decided_at", "'accepted'", '"accepted"'):
         assert forbidden not in code, forbidden
 
