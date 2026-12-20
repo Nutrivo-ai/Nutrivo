@@ -22,6 +22,11 @@ monitors:
     job: REAPER_MONITOR
     schedule: "*/5 * * * *"
     project: worker
+  - slug: job-lost-sweep
+    source: worker
+    job: LOST_SWEEP_MONITOR
+    schedule: "*/5 * * * *"         # incident #667: runs in the reaper pass (docs/18)
+    project: worker
   - slug: source-watch
     source: worker
     job: SOURCE_WATCH_MONITOR

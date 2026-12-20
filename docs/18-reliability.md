@@ -5,6 +5,7 @@
 | Worker crashes | Render restart; Sentry heartbeat cron | Render restarts it; pgmq redelivers unacknowledged jobs after the visibility timeout | Heartbeat missing for 5 minutes |
 | Job throws | Sentry error | Retry with backoff, up to 5 attempts; handlers are idempotent | After the 5th attempt: job `failed`, user sees "retry", Sentry issue |
 | Worker dies mid-job | Reaper (pg_cron, every 5 min): `running` for over 15 min | Requeued | Requeued twice |
+| Job message lost (#667) | Lost-message sweep in the reaper pass: `queued` for over 5 min with no message in its queue | Message re-sent, up to 3 times; then `failed` with `job_lost` | Every re-send (Sentry warning); the give-up (Sentry error, user sees "retry") |
 | Model provider outage | Error rate; circuit breaker | No second provider for customer data (D-11): the job retries, then claim rules are withheld as `model_unavailable`, never passed | Breaker open for 10 minutes |
 | Email provider failure | Send errors | Retry from the queue | Persisting for an hour |
 | Missed Stripe webhook | Daily reconciliation against the Stripe API | Mirror corrected | Any correction made |
@@ -36,6 +37,25 @@
   - It requeues jobs `running` past the lease with a fresh message; a job with no attempts left becomes `failed`
     instead.
   - It warns Sentry when a reaped job has run at least twice.
+- **Lost-message sweep (incident #667).**
+  - In the same pass, with the Sentry `job-lost-sweep` check-in, the worker calls `private.resend_lost_jobs`. A job
+    `queued` for over `lost_after_s` (default 300 s) whose queue holds no message for it, visible or hidden, gets a
+    fresh `{job_id}` message, `app.jobs.resends` + 1 and its clock restarted. A job lost again after `max_resends`
+    (default 3) re-sends is set `failed` with `last_error` `job_lost: …`; the person sees the usual "retry". Each
+    re-send and each give-up is audited (`job.resent`, `job.lost`) and is a Sentry event.
+  - Defaults, chosen conservatively because nothing was written down: 5 minutes is well past any enqueue commit and
+    any normal pickup (the loop polls every second), and a message hidden for a retry backoff still counts as present,
+    so a backing-off job is never touched. Three re-sends spread over at least 15 minutes, then fail visibly.
+  - Safe against double sends: rows are locked with `skip locked`, and a duplicate message is harmless anyway, since
+    the claim runs a job once (a second message for a running job is hidden, for a finished one deleted).
+  - Candidates are chosen per kind with the "no message" test before the limit (an anti-join on the queue), so a
+    backlog of healthy queued jobs never hides a lost one; each is re-checked under its row lock.
+  - At most 500 jobs a pass, oldest first within a kind. A person's retry of a finished job resets `resends` to 0; the reaper's
+    requeue keeps it.
+  - Root cause of #667: on the local stack, a worker test's `pgmq.purge_queue` ran while `make load`'s worker shared
+    the database, deleting that run's message without a claim or an archive row. Tests now purge only through
+    `tests/pgtest.purge_queue`, which fails while any `nutrivo work` connection (`application_name`
+    `nutrivo-worker:work`) is open.
   - Whether it should move to pg_cron (a db-lane change) was raised on issue #17 (T-008, closed) and is not
     planned; a db-lane task can propose it.
 

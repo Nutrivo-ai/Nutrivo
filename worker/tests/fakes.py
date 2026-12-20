@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from nutrivo_worker.jobs import Claim, Job, Message, Reaped
+from nutrivo_worker.jobs import Claim, Job, Message, Reaped, Resent
 from nutrivo_worker.mail import Email, MailError
 from nutrivo_worker.models import Raw
 
@@ -32,6 +32,7 @@ class FakeJob:
     stale: bool = False
     workspace_id: str | None = None
     progress: dict[str, Any] = field(default_factory=dict)
+    resends: int = 0
 
 
 class FakeStore:
@@ -116,6 +117,20 @@ class FakeStore:
                 if j.status == "queued":
                     self.send(j.kind, {"job_id": job_id})
                 out.append(Reaped(job_id, j.kind, j.status, j.attempts))
+        return out
+
+    def resend_lost(self, lost_after_s: int, max_resends: int) -> list[Resent]:
+        """private.resend_lost_jobs without the clock: every queued job with no message in the queue is lost."""
+        out = []
+        for job_id, j in self.jobs.items():
+            if j.status != "queued" or any(m.body.get("job_id") == job_id for m in self.queue.values()):
+                continue
+            if j.resends >= max_resends:
+                j.status, j.last_error = "failed", f"job_lost: queued with no queue message after {j.resends} re-sends"
+            else:
+                j.resends += 1
+                self.send(j.kind, {"job_id": job_id})
+            out.append(Resent(job_id, j.kind, j.status, j.resends))
         return out
 
     def insert_model_call(self, row: dict[str, Any]) -> str:
