@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CheckScope, MarketResult, ProgressView } from "@/lib/checks/inProgress";
 import { REPO_ROOT } from "../../../tests/visual/screens";
 import { CheckProgressView, readWithRetries, RESULT_RETRIES_MS, stampFor } from "./CheckInProgress";
@@ -44,6 +44,11 @@ const RESULTS: MarketResult[] = [
   { nodeId: "EU-FI", state: "not_assessed", open: 0, actionLanguages: [] },
   { nodeId: "EU-SE", state: "clear", open: 0, actionLanguages: [] },
 ];
+
+// T-316: a zone stubbed by a test never leaks into the next one, even when an assertion fails first.
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("Check in progress view (S-CHK)", () => {
   it("[D04.main] running (S-CHK-001): the steps as they complete, the live count per market, a status region", () => {
@@ -182,7 +187,6 @@ describe("Check in progress view (S-CHK)", () => {
         "Requested 23:59:58 UTC · finished 00:00:31 UTC",
       );
     }
-    vi.unstubAllEnvs();
   });
 
   it("[D04.must.1] a finished job whose results are not read yet holds its status from screen readers", () => {

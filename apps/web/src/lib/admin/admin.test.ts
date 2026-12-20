@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extraction, fixtureSummary, releaseBlockers, supersededBy, type CandidateLink, type DraftMember } from "./model";
+import { extraction, fixtureRunLine, fixtureSummary, releaseBlockers, supersededBy, type CandidateLink, type DraftMember } from "./model";
 import { DEFAULT_MIN_CONFIDENCE, currentLinks, detectorBlocked, hasLinks, isStaff, judgementFromForm, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
 
 describe("/admin staff check (T-205)", () => {
@@ -274,5 +274,13 @@ describe("[T-217] a claim rule's examples and min_confidence come from the accep
   it("[K02.must.1] sends nothing for any other shape", () => {
     expect(judgementFromForm("mandatory_particular", rows([["min_confidence", "0.8"], ...example("sv", "x", "permitted")])))
       .toEqual({ ok: true, judgement: null });
+  });
+});
+
+describe("fixtureRunLine", () => {
+  it("[T-316] a fixture run's time is in UTC and labelled UTC", () => {
+    const run = { id: "r1", passed: true, ruleFixturesRan: 12, runner: "ci", ranAt: "2026-12-18T15:05:09+01:00" };
+    expect(fixtureRunLine(run, 14)).toBe("Latest fixture run: passed, 12 of 14 fixtures judged, by ci, 2026-12-18 14:05 UTC.");
+    expect(fixtureRunLine({ ...run, passed: false }, 14)).toContain("failed, 12 of 14");
   });
 });

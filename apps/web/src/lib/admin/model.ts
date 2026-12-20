@@ -1,5 +1,6 @@
 // T-205: the pure parts of the /admin reads (no database, no environment), so they are unit-tested without a stack.
 import type { Json } from "@/lib/database.types";
+import { formatUtc } from "@/lib/time/utc";
 import { languageName } from "./language";
 
 export type Extraction = {
@@ -79,6 +80,11 @@ export type DraftMember = {
 };
 
 export type FixtureRun = { id: string; passed: boolean; ruleFixturesRan: number; runner: string; ranAt: string };
+
+/** The console's run line; the run's time in UTC and labelled (T-316, docs/10 "Time"). */
+export function fixtureRunLine(run: FixtureRun, fixturesExpected: number): string {
+  return `Latest fixture run: ${run.passed ? "passed" : "failed"}, ${run.ruleFixturesRan} of ${fixturesExpected} fixtures judged, by ${run.runner}, ${formatUtc(run.ranAt, "iso")}.`;
+}
 
 /** What blocks a release, as far as the screen can tell before asking app.release_ruleset (which decides). */
 export function releaseBlockers(detail: { members: DraftMember[]; latestRun: FixtureRun | null; fixturesExpected: number }): string[] {

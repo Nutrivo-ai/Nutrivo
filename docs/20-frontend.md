@@ -726,8 +726,8 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
 ### Built in T-316: one time zone, and the T-314 review notes
 - **UTC everywhere** (founder decision 19 Dec 2026; docs/10 "Time"). Check in progress was the one screen in the
   browser's zone. It now reads "Requested 09:12:04 UTC · finished 09:12:31 UTC". Fix mode's pin line, Exports and full
-  export, the share panel, the brief envelope, the artwork "Received" row, the mobile verdict and a product's markets all
-  go through `formatUtc`. Report PDFs already print UTC from the worker's frozen templates and are unchanged.
+  export, the share panel, the brief envelope, the artwork "Received" row, the mobile verdict, a product's markets and
+  the admin coverage console's "Latest fixture run" all go through `formatUtc`. Report PDFs already print UTC from the worker's frozen templates and are unchanged.
 - **Onboarding step 02 as chosen** reads the workspace's `entitled_regions` and `plan` (`regionChosenLine`): "Back Rail
   covers the EU on Free.", or "… covers the EU and the UK on Standard." after a plan change. With no region it says so.
 - **Back from check-email clears the form.** The account form remounts empty, so the person types the corrected address
