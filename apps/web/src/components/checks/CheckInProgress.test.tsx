@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CheckScope, MarketResult, ProgressView } from "@/lib/checks/inProgress";
 import { REPO_ROOT } from "../../../tests/visual/screens";
 import { CheckProgressView, readWithRetries, RESULT_RETRIES_MS, stampFor } from "./CheckInProgress";
@@ -45,9 +45,14 @@ const RESULTS: MarketResult[] = [
   { nodeId: "EU-SE", state: "clear", open: 0, actionLanguages: [] },
 ];
 
+// T-316: a zone stubbed by a test never leaks into the next one, even when an assertion fails first.
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe("Check in progress view (S-CHK)", () => {
   it("[D04.main] running (S-CHK-001): the steps as they complete, the live count per market, a status region", () => {
-    const html = render({ kind: "running", checks: 7 }, { stamp: "Requested 10:00:00 · 41 seconds elapsed" });
+    const html = render({ kind: "running", checks: 7 }, { stamp: "Requested 10:00:00 UTC · 41 seconds elapsed" });
     expect(html).toContain('role="status"');
     expect(html).toContain("Label check · Running");
     expect(html).toContain("Checking the label");
@@ -166,11 +171,22 @@ describe("Check in progress view (S-CHK)", () => {
     const created = "2026-11-26T10:00:00Z";
     const updated = "2026-11-26T10:00:38Z";
     const now = Date.parse(created) + 41_000;
-    expect(stampFor({ kind: "running", checks: 1 }, created, updated, now)).toMatch(/^Requested \d\d:\d\d:\d\d · 41 seconds elapsed$/);
-    expect(stampFor({ kind: "queued", retrying: false, checks: 0 }, created, updated, now)).toMatch(/^Queued at \d\d:\d\d:\d\d · 41 seconds elapsed$/);
+    expect(stampFor({ kind: "running", checks: 1 }, created, updated, now)).toBe("Requested 10:00:00 UTC · 41 seconds elapsed");
+    expect(stampFor({ kind: "queued", retrying: false, checks: 0 }, created, updated, now)).toBe("Queued at 10:00:00 UTC · 41 seconds elapsed");
     expect(stampFor({ kind: "running", checks: 1 }, created, updated, Date.parse(created) + 130_000)).toMatch(/slow after 2 minutes$/);
-    expect(stampFor({ kind: "done", ...finished }, created, updated, now)).toMatch(/^Requested \d\d:\d\d:\d\d · finished \d\d:\d\d:\d\d$/);
-    expect(stampFor({ kind: "failed", reason: "r", checks: 1 }, created, updated, now)).toMatch(/· failed \d\d:\d\d:\d\d$/);
+    expect(stampFor({ kind: "done", ...finished }, created, updated, now)).toBe("Requested 10:00:00 UTC · finished 10:00:38 UTC");
+    expect(stampFor({ kind: "failed", reason: "r", checks: 1 }, created, updated, now)).toBe("Requested 10:00:00 UTC · failed 10:00:38 UTC");
+  });
+
+  it("[T-316] the stamp is in UTC and says so, whatever the browser's zone", () => {
+    const created = "2026-12-18T23:59:58Z";
+    const updated = "2026-12-19T00:00:31Z";
+    for (const tz of ["Europe/Berlin", "America/Los_Angeles", "UTC"]) {
+      vi.stubEnv("TZ", tz);
+      expect(stampFor({ kind: "done", ...finished }, created, updated, Date.parse(updated))).toBe(
+        "Requested 23:59:58 UTC · finished 00:00:31 UTC",
+      );
+    }
   });
 
   it("[D04.must.1] a finished job whose results are not read yet holds its status from screen readers", () => {

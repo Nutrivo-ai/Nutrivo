@@ -17,6 +17,7 @@ import {
   canGoBackFrom,
   countryLabel,
   countryOf,
+  regionChosenLine,
   workspaceNameFromEmail,
   type RegionCard,
   type Step,
@@ -36,7 +37,7 @@ type Region = RegionCard;
 type Props =
   | { step: 1 }
   | { step: 2; regions: Region[] }
-  | { step: 3; workspaceId: string; workspaceName: string };
+  | { step: 3; workspaceId: string; workspaceName: string; regions: string[]; plan: string };
 
 const NOTE: Record<Step, string> = {
   1: "Three fields, then confirm one region.",
@@ -112,7 +113,7 @@ export function Onboarding(props: Props) {
               <AccountStep action={accountAction} pending={signingUp} problem={account.status === "problem" ? account.problem : null} />
             )
           ) : step === 3 && reviewing ? (
-            <RegionChosen workspaceName={props.workspaceName} />
+            <RegionChosen line={regionChosenLine(props.workspaceName, props.regions, props.plan)} />
           ) : step === 2 ? (
             <RegionStep
               regions={props.regions}
@@ -389,12 +390,12 @@ function CheckEmail({ email }: { email: string }) {
 }
 
 /** Step 02 as chosen, shown by Back on step 03: the workspace exists, so its region is read here, never picked again. */
-function RegionChosen({ workspaceName }: { workspaceName: string }) {
+function RegionChosen({ line }: { line: string }) {
   return (
     <section data-testid="onboarding-region-chosen" aria-labelledby="onb-title" className={cx(CARD, "py-[26px] px-[28px]")}>
       <div id="onb-title">
         <StepHead n={2} title="Where do you sell">
-          {workspaceName} covers the EU on Free. A region is sold whole; a second region is a plan change, not a second onboarding.
+          {line} A region is sold whole; a second region is a plan change, not a second onboarding.
         </StepHead>
       </div>
     </section>

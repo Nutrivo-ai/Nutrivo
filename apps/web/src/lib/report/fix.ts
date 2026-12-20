@@ -11,6 +11,7 @@
 import type { Provenance } from "@/components/kit/states";
 import { RASTER_NO_PANELS } from "@/lib/artwork/describe";
 import { registrationWords } from "@/lib/registration/model";
+import { formatUtc } from "@/lib/time/utc";
 import { findingOf, nodeCode, type CheckRow, type FindingRow, type GapRow, type PanelRow, type TextObjectRow } from "./model";
 
 export type FixFindingRow = FindingRow & {
@@ -212,16 +213,7 @@ export function shortSha(sha: string | null): string {
 }
 
 export function when(iso: string): string {
-  return (
-    new Date(iso).toLocaleString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "UTC",
-    }) + " UTC"
-  );
+  return formatUtc(iso);
 }
 
 /** "Pinned to ruleset 2026.11-a · artwork 4f19…c02a · checked 29 Oct 2026, 10:00 UTC" (CLAUDE.md 5). */

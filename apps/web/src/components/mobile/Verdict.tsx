@@ -7,6 +7,7 @@ import { ButtonLink, CitationLink, EmptyState, GapLink, ProvenanceTag, StateGlyp
 import { Screen } from "@/components/shell";
 import type { Verdict as VerdictModel, VerdictSource } from "@/lib/verdict/model";
 import type { VerdictPage } from "@/lib/verdict/queries";
+import { formatUtc } from "@/lib/time/utc";
 
 // S-MOB-003 The verdict (product/Nutrivo Mobile.dc.html, "Read a verdict"): the state, the one thing to do next, and
 // where the answer came from, in the phone's three blocks. It renders at every width; the desktop Product × node
@@ -89,7 +90,7 @@ function Blocks({ verdict: v }: { verdict: VerdictModel }) {
         <Source source={v.source} />
         {v.pinned ? (
           <p data-pinned className="mt-[6px] mb-0 font-mono text-[10px] leading-[1.5] text-n600">
-            Checked {new Date(v.pinned.checkedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })} · ruleset{" "}
+            Checked {formatUtc(v.pinned.checkedAt, "longDate")} · ruleset{" "}
             {v.pinned.rulesetVersion} · {v.pinned.rulesetCurrent ? "current" : "superseded"}
             {v.pinned.artworkSha ? ` · artwork ${v.pinned.artworkSha.slice(0, 12)}` : ""}
           </p>

@@ -28,7 +28,7 @@ export default async function OnboardingPage() {
     return (
       <>
         <AnalyticsIdentity userId={data.user.id} workspaceId={picked.workspaceId} />
-        <Onboarding step={3} workspaceId={picked.workspaceId} workspaceName={picked.workspaceName} />
+        <Onboarding step={3} workspaceId={picked.workspaceId} workspaceName={picked.workspaceName} regions={picked.regions} plan={picked.plan} />
       </>
     );
   }

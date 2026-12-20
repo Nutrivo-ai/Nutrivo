@@ -6,7 +6,7 @@ import { useState, useTransition, type FormEvent } from "react";
 import { Blueprint, Button, EmptyState, Panel, SectionHeading, cx } from "@/components/kit";
 import type { CoverageRow, Draft, DraftDetail, Jurisdiction } from "@/lib/admin/reads";
 import { COVERAGE_STATES, DOMAINS, REASON_CODES, label, type ActionResult } from "@/lib/admin/staff";
-import { gapExample } from "@/lib/admin/model";
+import { fixtureRunLine, gapExample } from "@/lib/admin/model";
 import { createDraft, openGap, releaseRuleset, setDraftCoverage, setDraftMember } from "../actions";
 import { WithCodes } from "@/components/admin/CodeTip";
 import { CODES } from "@/lib/admin/codes";
@@ -81,7 +81,7 @@ function Release({ draft, blockers, detail }: { draft: Draft; blockers: string[]
         </p>
         <p className="mt-[6px] mb-0 text-[13px] text-n700">
           {run
-            ? `Latest fixture run: ${run.passed ? "passed" : "failed"}, ${run.ruleFixturesRan} of ${detail.fixturesExpected} fixtures judged, by ${run.runner}, ${run.ranAt.slice(0, 16).replace("T", " ")}.`
+            ? fixtureRunLine(run, detail.fixturesExpected)
             : "No fixture run is recorded for this draft."}
         </p>
         {blockers.length ? (

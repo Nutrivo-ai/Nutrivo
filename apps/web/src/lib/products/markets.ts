@@ -10,6 +10,7 @@
 // - every row opens its verdict, which names the coverage gap of a Not assessed (D07.must.2, docs/04 contract 4), and
 //   the label report holds one result set per language panel (D07.must.1).
 import type { VerdictState } from "@/components/kit/states";
+import { formatUtc } from "@/lib/time/utc";
 
 export type MarketsProductRow = { id: string; name: string; stage: string; species: string | null; life_stage: string | null; format: string | null };
 export type MarketsNodeRow = {
@@ -173,7 +174,7 @@ export function buildMarkets(rows: MarketsRows): MarketsModel {
     const last = checked[0];
     const current = !!rows.currentRuleset && last.ruleset_version === rows.currentRuleset;
     const older = markets.filter((n) => latest(n).length > 0 && !!rows.currentRuleset && n.ruleset_version !== rows.currentRuleset).length;
-    const day = new Date(last.at).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    const day = formatUtc(last.at, "longDate");
     const notes = [
       // With no released ruleset to compare against, neither Current nor Superseded can be said.
       `${day} against ruleset ${last.ruleset_version}.${rows.currentRuleset ? (current ? " Current." : " Superseded.") : ""}`,
