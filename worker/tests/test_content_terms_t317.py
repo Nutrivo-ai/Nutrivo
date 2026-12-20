@@ -14,7 +14,7 @@ from test_content_terms import Reader as EnReader
 from test_content_terms import models as en_models
 from test_content_terms_t232 import ALTERNATIVES, BODIES, GROUPS, POINT_5, SHAS, Reader, alt_answers, models, point, row
 
-from nutrivo_worker.content import terms, terms_evidence
+from nutrivo_worker.content import articles, terms, terms_evidence
 from nutrivo_worker.content.store import PgSourceReader, PgTermStore
 
 
@@ -114,13 +114,34 @@ def test_K03_main_T317_the_backfill_relocates_each_candidate_in_its_own_text_wit
     results = terms_evidence.backfill(list(GROUPS.values()), BackfillReader(), store)
     assert [(r.term_entry_id, r.status) for r in results] == [("e1", "located"), ("e2", "located"), ("e3", "located")]
     src, ev = store.evidence["e1"]
-    assert (src, ev.unit_label, ev.located_by, ev.passage) == ("src-sv", "Annex II", "backfill", point("sv", "5."))
+    # A linked term: the whole unit, line breaks kept, so the reviewer can see whether the condition is printed.
+    assert (src, ev.unit_label, ev.located_by, ev.passage) == ("src-sv", "Annex II", "backfill", unit("sv"))
     assert (ev.replaces, ev.replaced_term, ev.condition_required, ev.condition) == (
         "crude_protein", "råprotein", True, None)
     assert store.evidence["e2"][1].replaced_term == "Rohfett"
-    fi = store.evidence["e3"][1]             # no stored replaced term: the line is located, the link word not recorded
-    assert fi.passage == point("fi", "5.") and fi.replaces == "crude_ash" and fi.replaced_term is None
+    fi = store.evidence["e3"][1]             # no stored replaced term: the term is located, the link word not recorded
+    assert fi.passage == unit("fi") and fi.replaces == "crude_ash" and fi.replaced_term is None
     assert {r.reason for r in results} == {None}
+
+
+def unit(lang, label="Annex II"):
+    return articles.split_units(BODIES[lang], rendered=True)[label].text
+
+
+def test_K03_main_T317_a_backfilled_linked_term_keeps_its_whole_unit_and_an_unlinked_term_its_printed_line():
+    """[K03.main] [T-317] Without a model the condition of a linked term is not read: its evidence is the whole unit
+    holding the located line (every printed line, so the condition is there to see), whereas a term with no link
+    keeps only the printed line that locates it."""
+    plain = terms.TermGroup("G", "heading", "Reg. 767/2009, Annex II", "32009R0767", ("Annex II",),
+                            (terms.TermSpec("test_plain", "x"),))
+    store = BackfillStore([entry(1, "protein_pet_food", "de", "Protein"), entry(2, "test_plain", "de", "Protein")])
+    terms_evidence.backfill([ALTERNATIVES, plain], BackfillReader(), store)
+    linked, alone = store.evidence["e1"][1], store.evidence["e2"][1]
+    assert linked.passage == unit("de") and "\n" in linked.passage
+    assert POINT_5["de"][1] in linked.passage and point("de", "5.") in linked.passage.split("\n")
+    assert (linked.condition, linked.condition_required) == (None, True)
+    assert "\n" not in alone.passage and articles.printed_as_words(alone.passage, "Protein")
+    assert alone.passage in unit("de").split("\n")
 
 
 def test_K03_must_1_T317_the_backfill_never_locates_a_term_in_another_languages_text():
@@ -206,7 +227,7 @@ def test_K03_main_T317_on_postgres_the_backfill_writes_evidence_rows_only_and_on
     assert results[str(ids[1])].reason == "not_printed"
     ev = pg.execute("select * from ref.term_evidence where source_id = %s", (sid,)).fetchall()
     assert len(ev) == 1 and ev[0]["term_entry_id"] == ids[0] and ev[0]["located_by"] == "backfill"
-    assert ev[0]["passage"] == point("sv", "5.") and ev[0]["condition"] is None and ev[0]["condition_required"]
+    assert ev[0]["passage"] == unit("sv") and ev[0]["condition"] is None and ev[0]["condition_required"]
     assert pg.execute("select id, term, status from ref.term_entries where source_id = %s order by id",
                       (sid,)).fetchall() == entries
     assert (pg.execute("select count(*) n from ref.term_decisions").fetchone()["n"],

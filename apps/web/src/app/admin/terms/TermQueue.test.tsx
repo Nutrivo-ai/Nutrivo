@@ -102,7 +102,7 @@ describe("[T-317] /admin/terms: each card shows the term in its evidence", () =>
     const backfilled = text(renderToStaticMarkup(
       <TermQueue terms={[linkedTerm({ locatedBy: "backfill", condition: null, replacedTerm: null })]} rules={[]} initial="t6" />,
     ));
-    expect(backfilled).toContain("Condition printedNot recorded: located without a model; check the excerpt");
+    expect(backfilled).toContain("Condition printedNot recorded (located without a model); check it in the passage above");
     expect(backfilled).toContain("ReplacesNot recorded (crude_protein)");
   });
 });
@@ -117,5 +117,22 @@ describe("[T-317] evidence helpers", () => {
     expect(highlight("TEST complete  feed.", "complete feed")).toEqual([
       { text: "TEST ", mark: false }, { text: "complete  feed", mark: true }, { text: ".", mark: false }]);
     expect(highlight("TEST nothing", "absent")).toEqual([{ text: "TEST nothing", mark: false }]);
+  });
+
+  it("[K03.main] [T-317] a backfilled linked term shows its whole unit, line by line, with every printing of the term marked", () => {
+    const unit = "TEST 4. muu kohta\nTEST 5. raakavalkuainen: TEST valkuainen lemmikkieläinten ruuan osalta\nTEST 6. TEST valkuainen";
+    const html = renderToStaticMarkup(
+      <TermQueue
+        terms={[term({ id: "t7", termKey: "protein_pet_food", term: "TEST valkuainen", evidence: {
+          unitLabel: "Annex II", passage: unit, locatedBy: "backfill", replaces: "crude_protein", conditionRequired: true,
+          languageRequired: false, replacedTerm: null, condition: null, languageNamed: null } })]}
+        rules={[]}
+        initial="t7"
+      />,
+    );
+    expect(html).toMatch(/<blockquote lang="fi" data-excerpt="true" class="[^"]*whitespace-pre-line[^"]*">/);
+    expect(html).toContain('data-evidence="backfill"');
+    expect((html.match(/<mark[^>]*>TEST valkuainen<\/mark>/g) ?? []).length).toBe(2);
+    expect(text(html)).toContain("Condition printedNot recorded (located without a model); check it in the passage above");
   });
 });

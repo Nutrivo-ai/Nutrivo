@@ -357,9 +357,13 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
 - **Backfill (T-317).** `scripts/env/run.sh dev -- uv run nutrivo content terms-evidence [--dry-run]` locates every
   candidate with no evidence (written before T-317) again, with no model: in its own stored source, which must pass
   the same source and sha256 checks, in the units of its term group, read as rendered, the term printed as whole words
-  on one printed line (T-232's rules). That line is the passage; for a linked term a line also printing the replaced
-  term (the replaced key's entry from the same source) is preferred. With no model the printed condition and language
-  words are not known, so they stay empty and the card says *not recorded*: check them in the excerpt. It writes
+  on one printed line (T-232's rules). For a term with no link that line is the passage. With no model the printed
+  condition and language words of a linked term are not known, so they stay empty, and its passage is the whole unit
+  holding the located line (every printed line of it, line breaks kept), so the reviewer sees with their own eyes
+  whether the condition is printed (founders' answer on #671). Its card says "Condition printed: not recorded (located
+  without a model); check it in the passage above", and the gate stays on located evidence only. The replaced term is
+  the replaced key's own entry from the same source, kept only if that passage prints it; a line also printing it is
+  the one located. It writes
   evidence rows only, never a term, a status or a decision, and reports each candidate it cannot locate as
   `not_located` with its reason (`no_term_group`, `source_not_stored`, `source_language_differs`, a source refusal,
   `units_not_in_source`, `not_printed`); a changed body fails the run (`source_hash_mismatch`). `app.decide_term`
@@ -479,7 +483,8 @@ called under the person's own session, so the database names them as the decider
   the list entries are plain links (`?entry=<id>`), and Hold is a link to the next entry: navigating the queue writes
   nothing and sends no decision request. Each card shows its excerpt from its own stored text, in the term's
   language with the term marked, "Exact match in excerpt" yes or no (letter for letter, as whole words), and for a
-  linked term whether its condition is printed (or *not recorded*, for a backfilled one) and the replaced term.
+  linked term whether its condition is printed (or *not recorded*, for a backfilled one, whose excerpt is its whole
+  unit shown line by line) and the replaced term.
   Accept is disabled for an entry without located evidence, which says why; it can still be rejected.
 - **`/admin/rules`**: each rule candidate with both extractions side by side and the checklist above.
   The queue shows 25 cards a page, with Previous and Next, and filters by rule key (contains), status (pending, needs

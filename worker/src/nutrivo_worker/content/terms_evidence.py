@@ -7,7 +7,9 @@ as whole words, up to whitespace, on one printed line of those units. That line 
 
 No model is called. The term was read by the two keys when it was written; this only finds where it is printed. So:
 - the printed condition and the words naming the language are not known (a model read them): they stay None, and the
-  card says they were not recorded;
+  card says they were not recorded. For such a linked term the passage is the whole unit that holds the located line
+  (the point or paragraph and its neighbours, line breaks kept), so the reviewer sees with their own eyes whether the
+  condition is printed (founders' answer on #671, 20 Dec 2026);
 - the replaced term of a linked term (T-232 `replaces`) is the printed term of the replaced key read from the same
   source, kept only if it is printed in the passage; a line printing both is preferred;
 - otherwise, the first printed line in the order of the group's units.
@@ -72,9 +74,11 @@ def locate(term: str, group: TermGroup, spec: TermSpec, units: dict[str, article
         return None
     both = [x for x in lines if replaced and articles.printed_as_words(x[1], replaced)]
     label, line = (both or lines)[0]
-    passage = articles.normalise(line)
+    linked = bool(spec.replaces or group.condition or group.own_language)
+    # A linked term's condition was read by a model; without one, the reviewer reads it in the whole unit.
+    passage = units[label].text if linked else articles.normalise(line)
     return Evidence(label, passage, "backfill", spec.replaces, bool(group.condition), group.own_language,
-                    replaced if both else None), len(lines)
+                    replaced if both and articles.printed_as_words(passage, replaced or "") else None), len(lines)
 
 
 def backfill(groups: list[TermGroup], reader: Reader, store: Store, *, dry_run: bool = False) -> list[Result]:
