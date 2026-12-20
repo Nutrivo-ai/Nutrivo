@@ -1,4 +1,4 @@
--- Incident #661 · app.checks is indexed by job_id (migration 20261220083311), so the worker's per-job idempotency guard
+-- Incident #661 · app.checks is indexed by job_id (migration 20261220124633), so the worker's per-job idempotency guard
 -- (engine/store.py, handlers/recheck.py) and the reads of one job's checks cost what that job's rows cost, not a scan
 -- of every workspace's. With many other workspaces' checks present, those lookups use the index. Synthetic rows only,
 -- rolled back.

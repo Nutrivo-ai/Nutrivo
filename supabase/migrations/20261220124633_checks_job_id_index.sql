@@ -1,0 +1,15 @@
+-- Incident #661 (nightly F04.main on staging; Sentry NUTRIVO-WEB-Z, "could not read the board (findings): 57014").
+-- app.checks.job_id has no index of its own: the composite foreign key checks_job_id_ws_fkey (20261208124609) is
+-- (workspace_id, job_id) and has none either, and checks_latest leads with product_id, so every lookup by job alone
+-- scans the whole table, across every workspace:
+-- - the board's findings read (apps/web/src/lib/board/queries.ts, readFindings), which from this incident reads a
+--   batch of jobs' checks by job_id first and then their findings by check_id. F04.main's cause was the read it
+--   replaces: a check_findings read embedding checks!inner, filtered on checks.job_id, that PostgREST sends as a
+--   LIMITed LATERAL subquery, so Postgres walked check_findings_pkey across every workspace's findings and ran the
+--   RLS helpers on each row past authenticated's 8 s statement_timeout. Without this index the new checks read is a
+--   sequential scan of every workspace's checks (6 ms at 18k checks and growing); with it, 2.6 ms;
+-- - the worker's idempotency guards, once per check job and per recheck (engine/store.py, handlers/recheck.py:
+--   `select 1 from app.checks where job_id = $1 limit 1`), and the report's sibling checks (reporting/store.py).
+-- Additive only (docs/18 expand): no RLS, grant, policy or function changes, so the previous worker and web release
+-- work unchanged. Plain (not concurrent) like 20261123162450, since migrations run in a transaction.
+create index if not exists checks_job on app.checks (job_id);
