@@ -161,30 +161,45 @@ async function readFindings(
   const app = supabase.schema("app");
   const rows: PortfolioFindingRow[] = [];
   let capped = false;
-  for (const batch of batches(jobs)) {
-    const left = FINDINGS_READ_CAP - rows.length;
-    if (left <= 0) {
+  // Incident 661 (NUTRIVO-WEB-Z, 57014 on staging): first the jobs' checks (checks_job), then their findings by
+  // check_id (check_findings_check). One check_findings read embedding checks!inner and filtered on checks.job_id is
+  // a LATERAL subquery PostgREST limits, so Postgres cannot join it: it walked check_findings_pkey in id order across
+  // every workspace's findings, running the RLS helpers on each row, and passed the 8 s statement_timeout once the
+  // table grew (8.4 s at 720k findings). Each read here touches only the person's own jobs' rows.
+  jobBatches: for (const jobBatch of batches(jobs)) {
+    if (rows.length >= FINDINGS_READ_CAP) {
       capped = true;
       break;
     }
-    const read = await paged<PortfolioFindingRow>(
-      "findings",
-      (from, to) =>
-        app
-          .from("check_findings")
-          .select(
-            "id, check_id, product_id, node_id, rule_key, gap_id, state, provenance, citation, message, recommended_action, " +
-              "text_object_id, bbox_mm, measured_mm, required_mm, reason_code, created_at, language, checks!inner(job_id, language)",
-          )
-          .in("checks.job_id", batch)
-          .in("state", ["action", "not_assessed"])
-          .order("id")
-          .range(from, to) as unknown as PromiseLike<Result<PortfolioFindingRow[]>>,
-      left + 1,
+    const checks = await paged<{ id: string; job_id: string | null; language: string | null }>("checks", (from, to) =>
+      app.from("checks").select("id, job_id, language").in("job_id", jobBatch).order("id").range(from, to),
     );
-    const shown = read.filter((f) => inPlan(plan, f.node_id)); // a job checks several markets at once
-    if (read.length > left) capped = true;
-    rows.push(...shown.slice(0, left));
+    const checkOf = new Map(checks.map((c) => [c.id, { job_id: c.job_id, language: c.language }]));
+    for (const batch of batches(checks.map((c) => c.id))) {
+      const left = FINDINGS_READ_CAP - rows.length;
+      if (left <= 0) {
+        capped = true;
+        break jobBatches;
+      }
+      const read = await paged<Omit<PortfolioFindingRow, "checks">>(
+        "findings",
+        (from, to) =>
+          app
+            .from("check_findings")
+            .select(
+              "id, check_id, product_id, node_id, rule_key, gap_id, state, provenance, citation, message, recommended_action, " +
+                "text_object_id, bbox_mm, measured_mm, required_mm, reason_code, created_at, language",
+            )
+            .in("check_id", batch)
+            .in("state", ["action", "not_assessed"])
+            .order("id")
+            .range(from, to) as unknown as PromiseLike<Result<Omit<PortfolioFindingRow, "checks">[]>>,
+        left + 1,
+      );
+      const shown = read.filter((f) => inPlan(plan, f.node_id)); // a job checks several markets at once
+      if (read.length > left) capped = true;
+      rows.push(...shown.slice(0, left).map((f) => ({ ...f, checks: checkOf.get(f.check_id) ?? null })));
+    }
   }
   const gapIds = [...new Set(rows.map((f) => f.gap_id).filter((g): g is string => !!g))];
   const ref = supabase.schema("ref");
