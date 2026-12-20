@@ -35,6 +35,20 @@ specification's three rules on this exactly.
 Desktop designs at 1600 px; document pages have a minimum width of 1120 px; phone layouts for reading results;
 tablet is the desktop layout reflowed. Interface in English, German, French and Spanish (D-43).
 
+## Time: one zone, UTC (T-316; founder decision 19 Dec 2026)
+Every timestamp a check, report, run or export shows is rendered in UTC and labelled "UTC", never in the browser's or
+the server's local zone, so the same check reads the same on every screen, in every report PDF and on /verify.
+- One formatter: `formatUtc` in `apps/web/src/lib/time/utc.ts`. Styles: `datetime` "18 Dec 2026, 14:05 UTC" (the
+  default), `iso` "2026-12-18 14:05 UTC" where a design prints the mono form (share panel, brief envelope, artwork
+  "Received"), `clock` "14:05:09 UTC" (check in progress), and `date` "18 Dec 2026" / `longDate` "18 December 2026".
+- A date with no time of day is the UTC day and carries no label, as the designs draw it.
+- Month names are fixed English three-letter abbreviations ("Sep", never ICU's "Sept"), as the worker's report
+  templates write them ("29 Oct 2026, 10:44 UTC").
+- Never `toLocaleString`, `toLocaleTimeString` or an `Intl.DateTimeFormat` without `timeZone: "UTC"` for a timestamp.
+- Check in progress labels each time: "Requested 09:12:04 UTC · finished 09:12:31 UTC".
+- Out of scope: the settings audit log ("4 Sep · 09:41", already UTC) is not a check, report, run or export and keeps
+  its design's format.
+
 ## Component kit (milestone 1)
 StateBadge (four states with glyphs) · ProvenanceTag · CitationLink · GapLink · Panel · DataTable · ArtworkViewer
 with pins and measured-versus-required labels · LanguageSwitcher · RegionTree · Shell with left rail · Dialog ·

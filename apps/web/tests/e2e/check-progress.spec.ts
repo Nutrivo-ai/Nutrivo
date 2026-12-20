@@ -197,7 +197,7 @@ test.describe("S-CHK Check in progress", () => {
     await expect(region(page)).toHaveAttribute("data-progress", "queued");
     await expect(checkStatus(page)).toContainText("Label check · Queued");
     await expect(page.locator('[data-step][data-state="waiting"]')).toHaveCount(4);
-    await expect(page.locator("[data-stamp]")).toHaveText(/^Queued at \d\d:\d\d:\d\d · .+ elapsed$/);
+    await expect(page.locator("[data-stamp]")).toHaveText(/^Queued at \d\d:\d\d:\d\d UTC · .+ elapsed$/);
     await expectLikeBaseline(page, eyebrow(page), "S-CHK-002", S_CHK["S-CHK-002"].eyebrow, maxDiffPixelRatio);
     await expectLikeBaseline(page, headline(page), "S-CHK-002", S_CHK["S-CHK-002"].headline, maxDiffPixelRatio);
     await axe(page);
@@ -209,7 +209,7 @@ test.describe("S-CHK Check in progress", () => {
     await expect(step(page, "markets")).toHaveAttribute("data-state", "active");
     await expect(page.locator('[data-market="EU-AT"]')).toContainText("Checked");
     await expect(page.locator('[data-market="EU-DE"]')).toContainText("Checking");
-    await expect(page.locator("[data-stamp]")).toHaveText(/^Requested \d\d:\d\d:\d\d · .+ elapsed$/);
+    await expect(page.locator("[data-stamp]")).toHaveText(/^Requested \d\d:\d\d:\d\d UTC · .+ elapsed$/);
     // Nothing is a verdict until the job has finished.
     await expect(page.locator("[data-chips]")).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Open Fix mode" })).toHaveCount(0);
@@ -261,7 +261,7 @@ test.describe("S-CHK Check in progress", () => {
     await expect(page.locator('[data-check-terminal="done"]')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('[data-check-terminal="done"]').getByRole("heading", { level: 2 })).toHaveText("Checked in 38 seconds");
     await expect(step(page, "result")).toContainText("Checked in 38 seconds");
-    await expect(page.locator("[data-stamp]")).toHaveText(/^Requested \d\d:\d\d:\d\d · finished \d\d:\d\d:\d\d$/);
+    await expect(page.locator("[data-stamp]")).toHaveText(/^Requested \d\d:\d\d:\d\d UTC · finished \d\d:\d\d:\d\d UTC$/);
     await expect(page.locator("[data-moving-on]")).toHaveText("Opening Fix mode…");
     await axe(page);
     await expect(page).toHaveURL(new RegExp(`/w/${ws}/products/${seeded.productId}/report$`), { timeout: 10_000 });

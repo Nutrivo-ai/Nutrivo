@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ButtonLink, ErrorState, StateGlyph } from "@/components/kit";
 import { Screen } from "@/components/shell";
 import { languageName } from "@/lib/artwork/describe";
+import { formatUtc } from "@/lib/time/utc";
 import {
   checkedIn,
   crumbFor,
@@ -203,11 +204,8 @@ function useJobResults(db: ReturnType<typeof createClient>, jobId: string, finis
   return results;
 }
 
-const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const at = (iso: string) => {
-  const t = Date.parse(iso);
-  return Number.isFinite(t) ? clock.format(t) : "an unknown time";
-};
+/** T-316: the job's own times in UTC, labelled, never the browser's zone ("09:12:04 UTC"). */
+const at = (iso: string) => formatUtc(iso, "clock");
 
 /** The design's stamp line, from the job's own timestamps; elapsed while it is not finished. */
 export function stampFor(view: ProgressView, createdAt: string, updatedAt: string, now: number): string {

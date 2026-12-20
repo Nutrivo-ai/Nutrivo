@@ -1,5 +1,6 @@
 "use client";
 
+import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { signOut } from "@/lib/auth/actions";
@@ -10,6 +11,30 @@ export const ACCOUNT_LINKS = [
   { label: "Open Nutrivo", href: "/auth/continue" },
   { label: "Your account", href: "/account" },
 ] as const;
+
+type SessionReader = {
+  auth: { getSession(): Promise<{ data: { session: { user: { email?: string } } | null }; error: unknown }> };
+};
+
+/**
+ * The signed-in person's email, or null. T-316 (T-314 review note 3, docs/17): a failed read (rejected, or answered
+ * with an error) leaves the header signed out, as the server drew it, and is reported to Sentry with no personal data:
+ * only the error's name and code, never the email or the session.
+ */
+export async function readSignedInEmail(db: SessionReader): Promise<string | null> {
+  try {
+    const { data, error } = await db.auth.getSession();
+    if (error) throw error;
+    return data.session?.user.email ?? null;
+  } catch (cause) {
+    const name = cause instanceof Error ? cause.name : "unknown";
+    const code = (cause as { code?: unknown } | null)?.code;
+    Sentry.captureException(new Error(`public header: session read failed (${name}${typeof code === "string" ? ` ${code}` : ""})`), {
+      tags: { area: "auth", step: "public_account_menu" },
+    });
+    return null;
+  }
+}
 
 /**
  * T-314 (staging QA 17 Dec 2026 item 9): the public header shows a signed-in person their account menu instead of
@@ -29,10 +54,7 @@ export function AccountMenu({ signedOut, className = "" }: { signedOut: ReactNod
     if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return;
     const db = createClient();
     let live = true;
-    db.auth.getSession().then(
-      ({ data }) => live && setEmail(data.session?.user.email ?? null),
-      () => undefined, // unreadable: the header stays signed out, which is what the server drew
-    );
+    void readSignedInEmail(db).then((value) => live && setEmail(value));
     const { data } = db.auth.onAuthStateChange((_event, session) => live && setEmail(session?.user.email ?? null));
     return () => {
       live = false;

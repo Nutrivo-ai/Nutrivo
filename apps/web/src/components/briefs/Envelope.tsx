@@ -10,6 +10,7 @@
 import { CitationLink, GapLink, ProvenanceTag, SectionHeading, StateBadge, StateGlyph, STATE_BORDER, STATE_TEXT, STATE_TINT, cx } from "@/components/kit";
 import { buildEnvelope, marketLabel, unexplained, type EnvelopeState } from "@/lib/briefs/envelope";
 import type { EnvelopeRead } from "@/lib/briefs/queries";
+import { formatUtc } from "@/lib/time/utc";
 
 const CARDS: { state: EnvelopeState; label: string; note: string }[] = [
   { state: "clear", label: "Clear as briefed", note: "Every domain is encoded, and the formula is within every rule that applies." },
@@ -180,7 +181,7 @@ export function Envelope({ workspaceId, data }: { workspaceId: string; data: Non
           </p>
         ))}
         <p className="mt-[6px] mb-0 font-mono text-[10.5px] text-n600" data-pinned>
-          RULESET {data.rulesetVersion} · COMPUTED {new Date(data.createdAt).toISOString().slice(0, 16).replace("T", " ")} UTC
+          RULESET {data.rulesetVersion} · COMPUTED {formatUtc(data.createdAt, "iso")}
         </p>
       </div>
     </div>

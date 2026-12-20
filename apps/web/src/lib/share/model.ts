@@ -1,5 +1,6 @@
 // S-NV2-026 Export, send, share (I01, I02): what the screen shows, without any I/O. The reads are in queries.ts and the
 // writes (app.create_share, app.revoke_share) in actions.ts.
+import { formatUtc as formatUtcShared } from "@/lib/time/utc";
 
 export type ShareRow = {
   id: string;
@@ -40,9 +41,7 @@ export function looksLikeEmail(value: string): boolean {
 
 /** "2026-08-25 14:08 UTC", as the design prints times. */
 export function formatUtc(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return `${d.toISOString().slice(0, 10)} ${d.toISOString().slice(11, 16)} UTC`;
+  return formatUtcShared(iso, "iso", iso);
 }
 
 /** "sha256 4f1c…9ab2", as the design abbreviates the artwork hash. */
