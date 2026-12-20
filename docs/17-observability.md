@@ -33,6 +33,7 @@ Every failure is seen within minutes, every model call can be explained later, a
   |---|---|---|---|
   | `worker-heartbeat` | worker job loop | every minute; an issue after 5 missed | worker |
   | `job-reaper` | worker reaper pass | every 5 min | worker |
+  | `job-lost-sweep` | the lost-message sweep in the worker reaper pass: re-sends jobs `queued` with no pgmq message, then fails them `job_lost` (incident #667, docs/18) | every 5 min | worker |
   | `source-watch` | `nutrivo sources watch` (J01) | none yet: check-ins only until a weekly scheduler exists (a db or infra task), which adds the schedule (Monday, docs/12) so no missed run is reported for a run nothing makes | worker |
   | `stripe-reconcile` | pg_cron `stripe-reconcile` → `billing_reconcile` job (T-702) | 03:17 daily | worker |
   | `dunning` | pg_cron `dunning` (T-704) | 07:41 daily | worker |
@@ -193,6 +194,9 @@ release. Never label text, never secrets.
   - `worker-heartbeat` is sent from the job loop every minute. Its schedule is `* * * * *`, and an issue opens after 5
     missed check-ins.
   - `job-reaper` is sent around each reaper pass (`*/5 * * * *`) as in_progress, then ok or error.
+  - `job-lost-sweep` is sent around the lost-message sweep in the same pass (`*/5 * * * *`), as in_progress, then ok
+    or error. Each re-send is a warning event (fingerprint `job-lost-resent` + kind) and each give-up an error event
+    (fingerprint `job-lost-failed` + kind), tagged with `job_id`, `job_kind` and `resends`.
 - **Without keys.** Sentry is off when `SENTRY_DSN_WORKER` is unset; Langfuse tracing is off when either key is unset
   (CI and local runs).
 

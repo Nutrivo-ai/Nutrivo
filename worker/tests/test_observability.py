@@ -353,3 +353,38 @@ def test_only_the_job_loop_samples_langfuse_traces(monkeypatch, command, expecte
     monkeypatch.setattr(cli.models, "configure", lambda s: None)
     cli._start(Settings(langfuse_sample_rate=0.1), command=command)
     assert seen == [expected]
+
+
+def test_667_lost_sweep_checks_in_and_reports_every_resend_and_give_up(sentry):
+    from nutrivo_worker.jobs import sweep_lost
+
+    store = FakeStore()
+    for job_id in ("resent", "given-up"):
+        store.queue.pop(store.add(job_id).msg_id)
+    store.jobs["given-up"].resends = 3
+    settings = Settings(max_resends=3)
+    swept = {r.job_id: r.status for r in sweep_lost(store, settings)}
+    sentry_sdk.flush()
+    assert swept == {"resent": "queued", "given-up": "failed"}
+    checkins = sentry.items("check_in")
+    assert [(c["monitor_slug"], c["status"]) for c in checkins] == \
+        [("job-lost-sweep", "in_progress"), ("job-lost-sweep", "ok")]
+    assert checkins[0]["monitor_config"]["schedule"]["value"] == "*/5 * * * *"
+    events = {e["tags"]["job_id"]: e for e in sentry.items("event")}
+    assert events["resent"]["level"] == "warning" and events["resent"]["fingerprint"] == ["job-lost-resent", "notify"]
+    assert "re-sent (1 of 3)" in events["resent"]["message"]
+    assert events["given-up"]["level"] == "error" and "job_lost" in events["given-up"]["message"]
+
+
+def test_667_lost_sweep_check_in_reports_errors(sentry):
+    from nutrivo_worker.jobs import sweep_lost
+
+    class Down(FakeStore):
+        def resend_lost(self, lost_after_s, max_resends):
+            raise RuntimeError("db down")
+
+    with pytest.raises(RuntimeError):
+        sweep_lost(Down(), Settings())
+    sentry_sdk.flush()
+    assert [(c["monitor_slug"], c["status"]) for c in sentry.items("check_in")] == \
+        [("job-lost-sweep", "in_progress"), ("job-lost-sweep", "error")]
