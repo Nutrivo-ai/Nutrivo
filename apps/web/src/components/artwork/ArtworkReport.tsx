@@ -15,6 +15,7 @@ import {
   type PanelVerdict,
 } from "@/lib/artwork/describe";
 import type { ArtworkSummary, PanelCheck, PanelRow, RunSummary } from "@/lib/artwork/queries";
+import { formatUtc } from "@/lib/time/utc";
 
 const EDGE: Record<string, string> = {
   clear: "border-t-[3px] border-t-clear",
@@ -67,7 +68,7 @@ export function ArtworkReport({
     ["Pages", art.pageCount == null ? "—" : String(art.pageCount)],
     ["Page size", formatPageSize(art.pageSizeMm)],
     ["Text layers", textLayers(panels, raster)],
-    ["Received", art.createdAt.slice(0, 16).replace("T", " ")],
+    ["Received", formatUtc(art.createdAt, "iso")],
   ];
   return (
         <div className="grid gap-[22px] items-start md:max-w-[948px] md:grid-cols-[minmax(0,1fr)_minmax(230px,300px)]">

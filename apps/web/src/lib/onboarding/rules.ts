@@ -1,6 +1,7 @@
 // T-106 (A01): the decisions onboarding makes, as pure functions so they are tested without a stack. Nothing here
 // touches a session or holds a password longer than the call that checks it.
 import { checkPassword, MIN_PASSWORD } from "@/lib/auth/rules";
+import { plans } from "../../../../../config/pricing";
 
 export const ONBOARDING = "/onboarding";
 
@@ -22,6 +23,22 @@ export function canGoBackFrom(step: Step, shown: { sent: boolean; reviewing: boo
 /** The step the rail marks as current: step 02 while step 03's Back shows it. */
 export function backTarget(step: Step, shown: { sent: boolean; reviewing: boolean }): Step {
   return step === 3 && shown.reviewing ? 2 : step;
+}
+
+/** A region as the onboarding copy names it ("the EU"); an id with no name is shown as it is. */
+const REGION_NOUN: Record<string, string> = { EU: "the EU", UK: "the UK", US: "the US" };
+
+/**
+ * T-316 (T-314 review note 1): step 02 as chosen reads the workspace's own entitled regions and plan, never a fixed
+ * "the EU on Free", so a plan changed before the operator is set still reads true. "Back Rail covers the EU on Free.",
+ * "… covers the EU and the UK on Standard.", or, with no region, "… has no region in its plan yet."
+ */
+export function regionChosenLine(workspaceName: string, regions: readonly string[], plan: string): string {
+  const planName = plans.find((p) => p.key === plan)?.name ?? plan;
+  const named = [...new Set(regions)].map((r) => REGION_NOUN[r] ?? r);
+  if (named.length === 0) return `${workspaceName} has no region in its plan yet.`;
+  const list = named.length === 1 ? named[0] : `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`;
+  return `${workspaceName} covers ${list} on ${planName}.`;
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
