@@ -47,6 +47,7 @@ what a person does around them.
 | Symptom | Look at | What to do |
 |---|---|---|
 | Worker not running | monitor `worker-heartbeat` (an issue after 5 missed minutes); Render service `nutrivo-worker-prod` logs | Render restarts a crashed worker by itself and pgmq redelivers its jobs (docs/18). If it keeps crashing after a release, [rollback.md](rollback.md) |
+| Jobs stuck in `queued` (a lost pgmq message) | monitor `job-lost-sweep`; Sentry warnings `job-lost-resent` | The sweep re-sends the message up to 3 times, then fails the job with `job_lost` (the person sees "retry"). Repeated re-sends for one kind mean something removes messages: look for a second reader or a purge (#667) |
 | Jobs stuck in `running` | monitor `job-reaper` | The reaper requeues jobs past the 15-minute lease; a job with no attempts left becomes `failed`. A warning for a job reaped twice points at a handler that dies mid-job: fix forward |
 | A job `failed` for customers | Sentry issue tagged `job_kind` and `job_id` | The user sees "retry". Find the cause in Sentry; never mark a job succeeded by hand |
 | Model provider down | Sentry errors from `nutrivo_worker.models` | Nothing to switch: claims are withheld as `model_unavailable`, never passed (D-11, docs/18). Tell affected customers if it lasts |

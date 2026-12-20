@@ -4,7 +4,7 @@ touch a check. Each test runs in one transaction that is rolled back."""
 import uuid
 
 import pytest
-from pgtest import connect_or_skip, skip_no_database
+from pgtest import connect_or_skip, purge_queue, skip_no_database
 from psycopg.types.json import Jsonb
 from test_copy_deck_pg import as_owner, as_user, seed
 
@@ -39,7 +39,7 @@ def conn():
             yield c
     finally:
         for q in ("copy_deck", "copy_deck_compare"):
-            c.execute("select pgmq.purge_queue(%s)", (q,))
+            purge_queue(c, q)
         c.close()
 
 

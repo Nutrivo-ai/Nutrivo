@@ -8,7 +8,9 @@ A pgmq message carries only {"job_id"}; state lives in app.jobs. Processing one 
 3. Success: mark succeeded, then delete the message (acknowledge after commit). Failure: back off through the
    message's visibility timeout and retry, up to max_attempts; then mark failed with a safe last_error, archive the
    message and report to Sentry.
-The reaper requeues jobs that have been running past the lease (a worker died mid-job).
+The reaper requeues jobs that have been running past the lease (a worker died mid-job). In the same pass the lost-message
+sweep re-sends jobs left queued with no message in their queue, a bounded number of times, then fails them with the
+reason code job_lost (incident #667). A second message for the same job is harmless: the claim runs a job once.
 
 Handlers must be idempotent (app.jobs.idempotency_key and unique constraints make repeated effects impossible), and a
 handler running longer than the lease calls ctx.heartbeat() so the job is not taken for dead."""
@@ -79,6 +81,15 @@ class Reaped:
     attempts: int
 
 
+@dataclass(frozen=True)
+class Resent:
+    """A job the lost-message sweep found queued with no message: re-sent ('queued') or given up on ('failed')."""
+    job_id: str
+    kind: str
+    status: str
+    resends: int
+
+
 class Store(Protocol):
     """The database operations the loop needs; PgStore implements them, tests may use a fake."""
 
@@ -92,6 +103,7 @@ class Store(Protocol):
     def delete(self, kind: str, msg_id: int) -> None: ...
     def archive(self, kind: str, msg_id: int) -> None: ...
     def reap(self, stale_after_s: int, max_attempts: int) -> list[Reaped]: ...
+    def resend_lost(self, lost_after_s: int, max_resends: int) -> list[Resent]: ...
 
 
 @dataclass
@@ -234,6 +246,31 @@ def reap(store: Store, settings: Settings) -> list[Reaped]:
     return reaped
 
 
+def sweep_lost(store: Store, settings: Settings) -> list[Resent]:
+    """Re-send jobs queued for over lost_after_s with no message in their queue; after max_resends, fail them with the
+    reason code job_lost (incident #667, docs/18). Every re-send and every give-up is a Sentry event."""
+    with obs.lost_sweep_checkin():
+        swept = store.resend_lost(settings.lost_after_s, settings.max_resends)
+    for r in swept:
+        with log_context(job_id=r.job_id, job_kind=r.kind), sentry_sdk.isolation_scope() as scope:
+            scope.set_tag("job_id", r.job_id)
+            scope.set_tag("job_kind", r.kind)
+            scope.set_tag("resends", str(r.resends))
+            if r.status == "failed":
+                scope.fingerprint = ["job-lost-failed", r.kind]
+                log.error("lost job failed", extra=kv(resends=r.resends, error="job_lost"))
+                sentry_sdk.capture_message(
+                    f"job {r.job_id} ({r.kind}) lost its queue message after {r.resends} re-sends: failed (job_lost)",
+                    level="error")
+            else:
+                scope.fingerprint = ["job-lost-resent", r.kind]
+                log.warning("lost job re-sent", extra=kv(resends=r.resends))
+                sentry_sdk.capture_message(
+                    f"job {r.job_id} ({r.kind}) was queued with no queue message: re-sent "
+                    f"({r.resends} of {settings.max_resends})", level="warning")
+    return swept
+
+
 def _close(store: Store | None) -> None:
     conn = getattr(store, "conn", None)
     if conn is not None:
@@ -287,6 +324,7 @@ class Worker:
                         last_beat = now
                     if now - last_reap >= self.settings.reap_every_s:
                         reap(store, self.settings)
+                        sweep_lost(store, self.settings)
                         last_reap = now
                     got = 0
                     for kind, limit in self._limits.items():
