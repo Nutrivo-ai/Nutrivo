@@ -45,6 +45,9 @@ the server's local zone, so the same check reads the same on every screen, in ev
 - Month names are fixed English three-letter abbreviations ("Sep", never ICU's "Sept"), as the worker's report
   templates write them ("29 Oct 2026, 10:44 UTC").
 - Never `toLocaleString`, `toLocaleTimeString` or an `Intl.DateTimeFormat` without `timeZone: "UTC"` for a timestamp.
+- Check in progress labels each time: "Requested 09:12:04 UTC · finished 09:12:31 UTC".
+- Out of scope: the settings audit log ("4 Sep · 09:41", already UTC) is not a check, report, run or export and keeps
+  its design's format.
 
 ## Component kit (milestone 1)
 StateBadge (four states with glyphs) · ProvenanceTag · CitationLink · GapLink · Panel · DataTable · ArtworkViewer
