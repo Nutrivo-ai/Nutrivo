@@ -30,3 +30,24 @@ def connect_or_skip(connect, dsn: str = DSN):
         return connect(dsn)
     except psycopg.OperationalError:
         skip_no_database()
+
+
+# nutrivo_worker.db.WORK_APPLICATION_NAME, the name every `nutrivo work` connection carries (not imported: this module
+# loads before the worker package in some test runs).
+WORK_APPLICATION_NAME = "nutrivo-worker:work"
+
+
+def purge_queue(conn, kind: str) -> None:
+    """Empty a pgmq queue for a test, unless a running worker (`nutrivo work`, e.g. from `make load` or `make e2e`)
+    is connected to this database: then fail, naming it, instead of deleting that worker's messages.
+
+    Incident #667: a purge removes messages without a claim and without an archive row, so a job of that run stayed
+    queued with attempts 0 and no message, and nothing ever ran it. Never call pgmq.purge_queue directly in a test."""
+    row = conn.execute("select count(*) as n from pg_stat_activity where datname = current_database() "
+                       "and application_name = %s", (WORK_APPLICATION_NAME,)).fetchone()
+    running = row["n"] if isinstance(row, dict) else row[0]
+    if running:
+        pytest.fail(f"a running worker ({running} `nutrivo work` connection(s), e.g. from make load or make e2e) is "
+                    f"using this database: purging the {kind!r} queue would delete its messages and strand its jobs "
+                    "(#667). Let that run finish, then make db-reset before make verify-fast.", pytrace=False)
+    conn.execute("select pgmq.purge_queue(%s)", (kind,))

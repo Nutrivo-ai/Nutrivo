@@ -6,11 +6,11 @@ import uuid
 
 import psycopg
 import pytest
-from pgtest import DSN, connect_or_skip, skip_no_database
+from pgtest import DSN, connect_or_skip, purge_queue, skip_no_database
 
 from nutrivo_worker.config import Settings
-from nutrivo_worker.db import PgStore, connect
-from nutrivo_worker.jobs import Registry, Worker, process_message, reap
+from nutrivo_worker.db import WORK_APPLICATION_NAME, PgStore, connect
+from nutrivo_worker.jobs import Registry, Worker, process_message, reap, sweep_lost
 
 KIND = "diff_fanout"
 S = Settings(max_attempts=5, stale_after_s=900, poll_interval_s=0.05, heartbeat_every_s=3600, reap_every_s=3600)
@@ -21,10 +21,10 @@ def store():
     conn = connect_or_skip(connect)
     if conn.execute("select to_regnamespace('pgmq') is not null as ok").fetchone()["ok"] is False:
         skip_no_database("pgmq is not installed in this database")
-    conn.execute("select pgmq.purge_queue(%s)", (KIND,))
+    purge_queue(conn, KIND)
     yield PgStore(conn)
     conn.execute("delete from app.jobs where idempotency_key like 'test:t008:%'")
-    conn.execute("select pgmq.purge_queue(%s)", (KIND,))
+    purge_queue(conn, KIND)
     conn.close()
 
 
@@ -112,7 +112,7 @@ def test_a_running_job_is_busy_until_stale_then_reclaimed(store):
 
 def test_reaper_requeues_stale_jobs_with_a_fresh_message(store):
     stale, exhausted = enqueue(store), enqueue(store)
-    store.conn.execute("select pgmq.purge_queue(%s)", (KIND,))
+    purge_queue(store.conn, KIND)
     store.conn.execute("update app.jobs set status = 'running', attempts = 1, updated_at = now() - interval '20 min'"
                        " where id = %s", (stale,))
     store.conn.execute("update app.jobs set status = 'running', attempts = 5, updated_at = now() - interval '20 min'"
@@ -139,3 +139,58 @@ def test_the_worker_loop_runs_queued_jobs_end_to_end(store):
     reg.register(KIND, concurrency=2)(lambda j, ctx: None)
     Worker(S, reg, lambda: PgStore.from_dsn(DSN)).run(max_idle_loops=5)
     assert [job(store, i)["status"] for i in ids] == ["succeeded"] * 4 and queued(store) == []
+
+
+# ─── Incident #667: a job queued with no message ────────────────────────────────────────────────────────────────
+def test_667_a_purged_message_strands_the_job_and_the_sweep_runs_it_once(store):
+    """The incident's signature, then its recovery: re-sent once by the sweep, run once by the worker."""
+    runs = []
+    reg = Registry()
+    reg.register(KIND)(lambda j, ctx: runs.append(j.id))
+    # app.audit_events is insert-only: the sweep's audit rows (and anything it touches elsewhere) are rolled back.
+    with store.conn.transaction(force_rollback=True):
+        job_id = enqueue(store)
+        store.conn.execute("select pgmq.purge_queue(%s)", (KIND,))       # the second remover, inside the rollback
+        assert job(store, job_id)["status"] == "queued" and job(store, job_id)["attempts"] == 0
+        assert queued(store) == [] and {"job_id": job_id} not in queued(store, "a")
+        assert [r for r in sweep_lost(store, S) if r.job_id == job_id] == [], "not before lost_after_s"
+        store.conn.execute("update app.jobs set updated_at = now() - interval '10 minutes' where id = %s", (job_id,))
+        [resent] = [r for r in sweep_lost(store, S) if r.job_id == job_id]
+        assert (resent.status, resent.resends) == ("queued", 1) and queued(store) == [{"job_id": job_id}]
+        assert process_message(store, reg, read_one(store), S) == "succeeded"
+        assert runs == [job_id] and queued(store) == []
+        assert store.conn.execute("select resends from app.jobs where id = %s", (job_id,)).fetchone()["resends"] == 1
+
+
+def test_667_a_double_send_runs_the_job_once_through_the_real_loop(store):
+    """A re-send racing a message that did exist (or two sweeps) is harmless: the claim dedupes by job id."""
+    ids = [enqueue(store) for _ in range(3)]
+    for job_id in ids:
+        store.conn.execute("select pgmq.send(%s, jsonb_build_object('job_id', %s::text))", (KIND, job_id))
+    runs = []
+    reg = Registry()
+    reg.register(KIND, concurrency=2)(lambda j, ctx: runs.append(j.id))
+    Worker(S, reg, lambda: PgStore.from_dsn(DSN)).run(max_idle_loops=5)
+    assert sorted(runs) == sorted(ids), "each job ran exactly once"
+    assert all(job(store, i)["status"] == "succeeded" and job(store, i)["attempts"] == 1 for i in ids)
+    assert queued(store) == [] and not [m for m in queued(store, "a") if m["job_id"] in ids]
+
+
+def test_667_a_test_never_purges_a_queue_while_a_worker_is_running(store):
+    """The root cause's fix: a test's purge refuses while `nutrivo work` is connected, instead of stealing."""
+    job_id = enqueue(store)
+    worker_conn = connect(DSN, WORK_APPLICATION_NAME)
+    try:
+        with pytest.raises(pytest.fail.Exception, match="running worker"):
+            purge_queue(store.conn, KIND)
+        assert queued(store) == [{"job_id": job_id}], "the message is still there"
+    finally:
+        worker_conn.close()
+    purge_queue(store.conn, KIND)
+    assert queued(store) == []
+
+
+def test_667_the_work_command_connects_under_the_name_tests_look_for():
+    import pgtest
+
+    assert WORK_APPLICATION_NAME == pgtest.WORK_APPLICATION_NAME

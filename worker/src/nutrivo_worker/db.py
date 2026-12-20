@@ -10,11 +10,16 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from .jobs import Claim, Job, Message, Reaped
+from .jobs import Claim, Job, Message, Reaped, Resent
+
+# The job loop's own connections (`nutrivo work`) carry their own name, so a test that would purge a queue can see a
+# running worker on the same database and refuse instead of stealing its messages (incident #667, tests/pgtest.py).
+APPLICATION_NAME = "nutrivo-worker"
+WORK_APPLICATION_NAME = "nutrivo-worker:work"
 
 
-def connect(dsn: str) -> psycopg.Connection:
-    return psycopg.connect(dsn, autocommit=True, row_factory=dict_row, application_name="nutrivo-worker",
+def connect(dsn: str, application_name: str = APPLICATION_NAME) -> psycopg.Connection:
+    return psycopg.connect(dsn, autocommit=True, row_factory=dict_row, application_name=application_name,
                            connect_timeout=10)
 
 
@@ -23,8 +28,8 @@ class PgStore:
         self.conn = conn
 
     @classmethod
-    def from_dsn(cls, dsn: str) -> PgStore:
-        return cls(connect(dsn))
+    def from_dsn(cls, dsn: str, application_name: str = APPLICATION_NAME) -> PgStore:
+        return cls(connect(dsn, application_name))
 
     def read(self, kind: str, vt_s: int, qty: int) -> list[Message]:
         rows = self.conn.execute("select msg_id, message from pgmq.read(%s, %s, %s)", (kind, vt_s, qty)).fetchall()
@@ -94,6 +99,13 @@ class PgStore:
                     self.conn.execute("select pgmq.send(%s, %s::jsonb)",
                                       (r["kind"], json.dumps({"job_id": str(r["id"])})))
         return [Reaped(str(r["id"]), r["kind"], r["status"], r["attempts"]) for r in rows]
+
+    def resend_lost(self, lost_after_s: int, max_resends: int) -> list[Resent]:
+        """Incident #667: jobs queued past lost_after_s with no message are re-sent, or failed as job_lost, in one
+        transaction (private.resend_lost_jobs)."""
+        rows = self.conn.execute("select job_id, kind, status, resends from private.resend_lost_jobs(%s, %s)",
+                                 (lost_after_s, max_resends)).fetchall()
+        return [Resent(str(r["job_id"]), r["kind"], r["status"], r["resends"]) for r in rows]
 
     def insert_model_call(self, row: dict[str, Any]) -> str:
         """Returns the row's id, for a finding's model_call_id (engine.claims)."""
