@@ -76,7 +76,7 @@ function Evidence({ t }: { t: TermCandidate }) {
                 ? `Yes: ${e.condition}`
                 : condition === "not_printed"
                   ? "No"
-                  : "Not recorded: located without a model; check the excerpt",
+                  : "Not recorded (located without a model); check it in the passage above",
           },
         ]
       : []),
@@ -88,7 +88,7 @@ function Evidence({ t }: { t: TermCandidate }) {
       <p className="m-0 font-mono text-[9.5px] tracking-[0.12em] uppercase text-n600">
         Excerpt · {e.unitLabel} · {languageName(t.language)} text
       </p>
-      <blockquote lang={t.language} data-excerpt className="mt-[6px] mx-0 mb-0 border-l border-ink bg-panel py-[10px] px-[12px] text-[13px] leading-[1.55] text-ink max-w-[70ch]">
+      <blockquote lang={t.language} data-excerpt className="mt-[6px] mx-0 mb-0 border-l border-ink bg-panel py-[10px] px-[12px] text-[13px] leading-[1.55] text-ink max-w-[70ch] whitespace-pre-line">
         {highlight(e.passage, t.term).map((p, i) =>
           p.mark ? (
             <mark key={i} className="bg-accent-100 text-ink font-semibold">
