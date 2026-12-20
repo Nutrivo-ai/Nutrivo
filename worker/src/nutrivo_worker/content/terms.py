@@ -22,7 +22,11 @@ For each term group in content/candidates/eu-core-terms.yaml × stored source (o
    reported with the result for the reviewer.
 6. The units are read as rendered (`articles.split_units(rendered=True)`): the EUR-Lex consolidation markers are not
    words of the act and would split a term over three lines.
-7. Nothing here accepts or rejects a term: that is `app.decide_term`, a person's click in /admin/terms (K03).
+7. A stored entry keeps its evidence in the same transaction (`ref.term_evidence`, T-317): the passage that located
+   the term, as printed, the unit it is in, and the printed link words, so the reviewer reads the term in its text.
+   Candidates written before T-317 get theirs from `terms_evidence.backfill`, without a model.
+8. Nothing here accepts or rejects a term: that is `app.decide_term`, a person's click in /admin/terms (K03), which
+   accepts only a term with located evidence (P0058).
 
 Idempotent per (term key, language, source): an entry from the same source in any status is `unchanged`, and a
 group whose entries all exist calls no model. A rejected entry is never proposed again from the same text."""
@@ -166,6 +170,8 @@ class KeyRead:
     condition: str = ""
     language_named: str = ""
     linked: bool = False  # every link word asked for is printed in the passage that locates the term
+    passage: str = ""     # the passage that locates the term, as printed (whitespace collapsed)
+    unit: int = -1        # the index of the unit it is in
 
 
 def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] = (False, False, False)) -> KeyRead:
@@ -180,24 +186,43 @@ def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] 
     printed = bool(found and answer.article_ref.strip()
                    and any(articles.printed_as_words(line, term) for u in units for line in u.split("\n")))
     located = linked = False
+    passage, unit = "", -1
     words = [articles.normalise(answer.replaced_term), articles.normalise(answer.condition),
              articles.normalise(answer.language_named)]
     if printed:
-        for u in units:
-            passage = articles.locate(u, answer.excerpt)
-            if passage and articles.printed_as_words(passage, term):
-                located = True
+        for i, u in enumerate(units):
+            found_at = articles.locate(u, answer.excerpt)
+            if found_at and articles.printed_as_words(found_at, term):
+                located, passage, unit = True, found_at, i
                 # `needs` says which link words the term must carry: (replaced term, condition, language named).
                 linked = all(not need or (w and articles.printed_as_words(passage, w)) for need, w in zip(needs, words))
                 break
-    return KeyRead(found, term, answer.article_ref.strip(), printed, located, *words, linked)
+    return KeyRead(found, term, answer.article_ref.strip(), printed, located, words[0], words[1], words[2], linked,
+                   passage, unit)
 
 
 # ── persistence ─────────────────────────────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class Evidence:
+    """A `ref.term_evidence` row (T-317): where in its own stored source the term is printed. Review-only: no verdict
+    path reads it. The link fields say what the term's group asks for (the targets file's); the printed words are
+    the ones read from the passage, None where they were not read (a backfill has no model)."""
+    unit_label: str
+    passage: str
+    located_by: Literal["extraction", "backfill"]
+    replaces: str | None = None
+    condition_required: bool = False
+    language_required: bool = False
+    replaced_term: str | None = None
+    condition: str | None = None
+    language_named: str | None = None
+
+
 class TermStore(Protocol):
     def locked(self, source_id: str, group: str) -> contextlib.AbstractContextManager[None]: ...
     def existing(self, source_id: str, language: str, term_keys: list[str]) -> dict[str, tuple[str, str]]: ...
-    def insert(self, term_key: str, language: str, term: str, kind: str, article_ref: str, source_id: str) -> str: ...
+    def insert(self, term_key: str, language: str, term: str, kind: str, article_ref: str, source_id: str,
+               evidence: Evidence) -> str: ...
     def insert_model_call(self, row: dict[str, Any]) -> None: ...
 
 
@@ -218,6 +243,7 @@ class Result:
     condition: str | None = None
     language_named: str | None = None
     missing_units: list[str] | None = None   # with units_not_in_source: the named units the stored text lacks
+    unit: str | None = None            # the unit whose passage located the term (its evidence, T-317)
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -328,16 +354,23 @@ def extract_group(group: TermGroup, row: SourceRow, reader: SourceReader, store:
                 results.append(Result(**base, status="withheld", term_key=spec.key,  # type: ignore[arg-type]
                                       reason=reason, **shown))
                 continue
-            assert a is not None
+            assert a is not None and b is not None
+            # The evidence is the first key's located passage, else the second's (a linked term needs both located).
+            at = a if a.located else b
+            labels = list(units)
+            evidence = Evidence(labels[at.unit], at.passage, "extraction", spec.replaces, needs[1], needs[2],
+                                at.replaced_term if needs[0] else None, at.condition if needs[1] else None,
+                                at.language_named if needs[2] else None)
             link = {"replaces": spec.replaces, "replaced_term": a.replaced_term if needs[0] else None,
                     "condition": a.condition if needs[1] else None,
                     "language_named": a.language_named if needs[2] else None}
             if store is None:
-                results.append(Result(**base, status="extracted", term_key=spec.key, **link))  # type: ignore[arg-type]
+                results.append(Result(**base, status="extracted", term_key=spec.key,  # type: ignore[arg-type]
+                                      unit=evidence.unit_label, **link))
                 continue
-            entry = store.insert(spec.key, row.language or "", a.term, group.kind, a.article_ref, row.id)
+            entry = store.insert(spec.key, row.language or "", a.term, group.kind, a.article_ref, row.id, evidence)
             results.append(Result(**base, status="stored", term_key=spec.key,  # type: ignore[arg-type]
-                                  term_entry_id=entry, **link))
+                                  term_entry_id=entry, unit=evidence.unit_label, **link))
         return results
 
 
