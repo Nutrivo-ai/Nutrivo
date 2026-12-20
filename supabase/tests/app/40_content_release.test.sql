@@ -63,6 +63,10 @@ insert into ref.term_entries (id, term_key, language, term, kind, article_ref, s
    '60000000-0000-4000-8204-0000000000a2'),
   ('80000000-0000-4000-8204-0000000000a3','test_t204_other','sv','annan term','heading','Synthetic Act Art. 2',
    '60000000-0000-4000-8204-0000000000a1');
+-- T-317: a term is accepted only with evidence locating it in its own stored source (P0058).
+insert into ref.term_evidence (term_entry_id, source_id, unit_label, passage, located_by) values
+  ('80000000-0000-4000-8204-0000000000a1','60000000-0000-4000-8204-0000000000a1','Art. 1',
+   'Synthetic passage: syntetisk term.','backfill');
 
 -- ─── Grants ─────────────────────────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('anon', 'app.release_ruleset(text,text)', 'execute')
