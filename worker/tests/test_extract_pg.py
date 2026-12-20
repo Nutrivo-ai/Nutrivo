@@ -12,7 +12,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from pgtest import connect_or_skip, skip_no_database, skip_no_service
+from pgtest import connect_or_skip, purge_queue, skip_no_database, skip_no_service
 from pydantic import SecretStr
 
 from nutrivo_worker.config import Settings
@@ -36,14 +36,14 @@ def conn():
     c = connect_or_skip(connect)
     if c.execute("select to_regnamespace('pgmq') is not null as ok").fetchone()["ok"] is False:
         skip_no_database("pgmq is not installed in this database")
-    c.execute("select pgmq.purge_queue('extract')")
+    purge_queue(c, 'extract')
     try:
         # Everything a test writes is rolled back: register_artwork leaves insert-only rows (audit events, allowance
         # consumptions) that could never be cleaned up, and the database gates assume an empty tenant dataset.
         with c.transaction(force_rollback=True):
             yield c
     finally:
-        c.execute("select pgmq.purge_queue('extract')")
+        purge_queue(c, 'extract')
         c.close()
 
 

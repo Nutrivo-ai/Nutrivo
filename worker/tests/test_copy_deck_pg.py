@@ -12,7 +12,7 @@ import uuid
 import pytest
 from copydeck_synth import DECK, docx_bytes
 from fakes import FakeProvider
-from pgtest import connect_or_skip, skip_no_database
+from pgtest import connect_or_skip, purge_queue, skip_no_database
 from psycopg.types.json import Jsonb
 
 from nutrivo_worker import models
@@ -35,7 +35,7 @@ def conn():
         with c.transaction(force_rollback=True):
             yield c
     finally:
-        c.execute("select pgmq.purge_queue('copy_deck')")
+        purge_queue(c, 'copy_deck')
         c.close()
 
 

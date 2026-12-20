@@ -46,6 +46,10 @@ class Settings(BaseModel):
     concurrency: int = Field(1, ge=1)
     heartbeat_every_s: int = 60
     reap_every_s: int = 300
+    # Incident #667 (docs/18): a job queued for over lost_after_s with no message in its queue is re-sent by the
+    # reaper pass, at most max_resends times; lost once more, it fails with the reason code job_lost.
+    lost_after_s: int = Field(5 * 60, ge=60)
+    max_resends: int = Field(3, ge=1)
 
     # Supabase Storage for the content tooling (the 'sources' bucket); service role, worker only.
     supabase_url: str | None = None
