@@ -3,10 +3,12 @@
 # repository root (dockerContext .), the same set-up as the GitHub job: the web's packages with the Chromium of the
 # exact Playwright the lockfile pins, the worker's environment for the synthetic artworks, ghostscript and poppler.
 #
-# The official Playwright image at the version apps/web/pnpm-lock.yaml resolves (@playwright/test 1.65.2), pinned by
-# its index digest (mcr.microsoft.com/v2/playwright/manifests/v1.65.2-noble, 7 Dec 2026): its browsers are the ones
-# that Playwright expects, in /ms-playwright. Bump the tag and the digest together with @playwright/test.
-FROM mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+# The official Playwright image at the version apps/web/pnpm-lock.yaml resolves (@playwright/test 1.66.0), pinned by
+# its index digest (mcr.microsoft.com/v2/playwright/manifests/v1.66.0-noble, 20 Dec 2026): its browsers are the ones
+# that Playwright expects, in /ms-playwright. Bump the tag and the digest together with @playwright/test:
+# scripts/load/test_dockerfile.py fails while they differ (incident #662: a Dependabot bump to 1.66.0 left this at
+# 1.65.2, and every staging load from Render failed with "Executable doesn't exist").
+FROM mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never \
     UV_PYTHON=/usr/bin/python3.12 UV_CACHE_DIR=/home/pwuser/.cache/uv
 # python3 is Ubuntu noble's 3.12 (worker/pyproject.toml: >=3.12); pdfunite (poppler) joins the ten-page artwork;
