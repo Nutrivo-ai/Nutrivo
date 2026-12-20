@@ -6,6 +6,7 @@ import {
   STEPS,
   backTarget,
   canGoBackFrom,
+  regionChosenLine,
   checkAccount, countryLabel, countryOf,
   isAuthBusy,
   readOperator,
@@ -155,5 +156,21 @@ describe("Back on the onboarding step shown (T-314)", () => {
     expect(backTarget(3, { sent: false, reviewing: true })).toBe(2);
     expect(backTarget(3, { sent: false, reviewing: false })).toBe(3);
     expect(STEPS[2]).toBe("Your first recipe"); // step 03's heading and its rail label, as the design
+  });
+});
+
+describe("regionChosenLine", () => {
+  it("[T-316] step 02 as chosen names the workspace's entitled regions and plan, not a fixed EU on Free", () => {
+    expect(regionChosenLine("Back Rail", ["EU"], "free")).toBe("Back Rail covers the EU on Free.");
+    expect(regionChosenLine("Back Rail", ["UK"], "starter")).toBe("Back Rail covers the UK on Starter.");
+    expect(regionChosenLine("Back Rail", ["EU", "UK"], "standard")).toBe("Back Rail covers the EU and the UK on Standard.");
+    expect(regionChosenLine("Back Rail", ["EU", "UK", "US"], "advanced")).toBe(
+      "Back Rail covers the EU, the UK and the US on Advanced.",
+    );
+  });
+
+  it("[T-316] no region reads as none, and an unknown region or plan is shown as it is", () => {
+    expect(regionChosenLine("Back Rail", [], "free")).toBe("Back Rail has no region in its plan yet.");
+    expect(regionChosenLine("Back Rail", ["APAC"], "pilot")).toBe("Back Rail covers APAC on pilot.");
   });
 });

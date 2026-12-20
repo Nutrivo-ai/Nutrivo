@@ -7,7 +7,7 @@ type Client = SupabaseClient<Database>;
 
 export type Picked =
   | { step: 2 }
-  | { step: 3; workspaceId: string; workspaceName: string }
+  | { step: 3; workspaceId: string; workspaceName: string; regions: string[]; plan: string }
   | { step: "done" };
 
 /**
@@ -27,11 +27,13 @@ export async function pickStep(supabase: Client, userId: string): Promise<Picked
   const { data, error: read } = await supabase
     .schema("app")
     .from("memberships")
-    .select("workspace_id, role, workspaces!inner(name, default_operator, created_by)")
+    .select("workspace_id, role, workspaces!inner(name, default_operator, created_by, entitled_regions, plan)")
     .eq("person_id", person.id)
     .is("ended_at", null);
   if (read) throw new ShellReadError("memberships", read);
   if (!data || data.length === 0) return { step: 2 };
   const own = data.find((m) => m.role === "admin" && m.workspaces.created_by === person.id && m.workspaces.default_operator === null);
-  return own ? { step: 3, workspaceId: own.workspace_id, workspaceName: own.workspaces.name } : { step: "done" };
+  if (!own) return { step: "done" };
+  const ws = own.workspaces;
+  return { step: 3, workspaceId: own.workspace_id, workspaceName: ws.name, regions: ws.entitled_regions ?? [], plan: ws.plan };
 }

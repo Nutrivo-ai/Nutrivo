@@ -28,10 +28,14 @@ log = get_logger(__name__)
 
 HEARTBEAT_MONITOR = "worker-heartbeat"
 REAPER_MONITOR = "job-reaper"
+# Incident #667: the lost-message sweep runs in the reaper pass, with its own monitor (docs/17, config/monitors.yaml).
+LOST_SWEEP_MONITOR = "job-lost-sweep"
 HEARTBEAT_CONFIG = {"schedule": {"type": "crontab", "value": "* * * * *"}, "checkin_margin": 1, "max_runtime": 1,
                     "failure_issue_threshold": 5, "timezone": "UTC"}   # docs/18: a person is told after 5 minutes
 REAPER_CONFIG = {"schedule": {"type": "crontab", "value": "*/5 * * * *"}, "checkin_margin": 5, "max_runtime": 5,
                  "timezone": "UTC"}
+LOST_SWEEP_CONFIG = {"schedule": {"type": "crontab", "value": "*/5 * * * *"}, "checkin_margin": 5, "max_runtime": 5,
+                     "timezone": "UTC"}
 # J01's watch has no scheduler yet (a db or infra task): its check-ins carry no monitor_config, so Sentry never
 # expects a weekly run that nothing makes. The task that adds the schedule adds the config with it (docs/17).
 SOURCE_WATCH_MONITOR = "source-watch"
@@ -214,6 +218,10 @@ def cron_checkin(slug: str, config: dict[str, Any] | None = None) -> Iterator[No
 
 def reaper_checkin() -> contextlib.AbstractContextManager[None]:
     return cron_checkin(REAPER_MONITOR, REAPER_CONFIG)
+
+
+def lost_sweep_checkin() -> contextlib.AbstractContextManager[None]:
+    return cron_checkin(LOST_SWEEP_MONITOR, LOST_SWEEP_CONFIG)
 
 
 # ── Langfuse ────────────────────────────────────────────────────────────────────────────────────────

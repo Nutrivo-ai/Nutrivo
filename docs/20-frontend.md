@@ -696,8 +696,7 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
   keeps Check in progress, as the rest of the screen does.
 - **Panel captions** count pages from 1. `app.artwork_panels.page` holds pdfium's 0-based page index, as the worker
   writes it, so the caption adds one. The e2e seeds now write 0 for a first page, as the worker does.
-- **Time zone of a check: waits for a founder (#637).** The check screen prints browser-local times with no zone, and
-  Fix mode prints UTC. Neither docs/10 nor design/ names a zone, so the question is on the issue.
+- **Time zone of a check: UTC, built in T-316.** See below and docs/10 "Time".
 - **Onboarding.** Step 03's heading is the design's "Your first recipe", the name the rail gives it (its recipe fields
   come with C01). Back works where there is somewhere to go back to:
   - On the check-email screen it returns to the account form, to correct the address.
@@ -723,6 +722,19 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
 - **Coverage gap rows** (S-NV2-013 table) lead with the plain sentence, as the design's gaps column reads. The gap ID
   follows it, still linking to the gap on the node page. The node page's "Named gaps on this node" keeps the ID first,
   as the Nutrivo 2.0 file draws it.
+
+### Built in T-316: one time zone, and the T-314 review notes
+- **UTC everywhere** (founder decision 19 Dec 2026; docs/10 "Time"). Check in progress was the one screen in the
+  browser's zone. It now reads "Requested 09:12:04 UTC · finished 09:12:31 UTC". Fix mode's pin line, Exports and full
+  export, the share panel, the brief envelope, the artwork "Received" row, the mobile verdict, a product's markets and
+  the admin coverage console's "Latest fixture run" all go through `formatUtc`. Report PDFs already print UTC from the worker's frozen templates and are unchanged.
+- **Onboarding step 02 as chosen** reads the workspace's `entitled_regions` and `plan` (`regionChosenLine`): "Back Rail
+  covers the EU on Free.", or "… covers the EU and the UK on Standard." after a plan change. With no region it says so.
+- **Back from check-email clears the form.** The account form remounts empty, so the person types the corrected address
+  (and the password) again. The first address already has an unconfirmed auth user. That is harmless: it is never
+  confirmed, and the new submit starts over.
+- **Public AccountMenu** reports a failed session read (rejected, or answered with an error) to Sentry. The report has
+  the error's name and code only, never the email. The header stays signed out, as the server drew it.
 
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes

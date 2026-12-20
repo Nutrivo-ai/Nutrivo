@@ -2,6 +2,7 @@
 // state S-WSS-004 shows. The job holds the archive's storage path only; a signed link is made on demand (actions.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
+import { formatUtc } from "@/lib/time/utc";
 
 /** docs/04 and docs/09: an export is downloadable for seven days. */
 export const EXPORT_TTL_S = 7 * 24 * 60 * 60;
@@ -83,16 +84,9 @@ export async function readLatestExport(
   return data;
 }
 
-/** "31 Oct 2026, 14:02" in UTC, so the server and the browser render the same text. */
+/** "31 Oct 2026, 14:02 UTC" (T-316), so the server and the browser render the same text. */
 export function formatWhen(iso: string): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "UTC",
-  }).format(new Date(iso)) + " UTC";
+  return formatUtc(iso);
 }
 
 export function formatBytes(bytes: number): string {

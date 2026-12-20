@@ -1,7 +1,7 @@
 """Command line entry point. Subcommands are added as their milestone lands (docs/11-milestones.md).
 
   nutrivo work     the job loop: every registered handler, the Sentry heartbeat, the reaper every 5 minutes
-  nutrivo reap     one reaper pass
+  nutrivo reap     one reaper pass: stale running jobs requeued, lost queued jobs re-sent (#667)
   nutrivo sources fetch   official texts from content/sources.yaml into the 'sources' bucket and ref.sources
   nutrivo sources import  the Feed Additives Register → ref.feed_additives; the Catalogue → ref.feed_materials
   nutrivo sources watch   new documents linked to those acts, triaged by the model into a report for a person (J01)
@@ -60,11 +60,11 @@ def _start(settings: Settings, log_stream: object = None, command: str | None = 
 
 def cmd_work(settings: Settings) -> int:
     from . import handlers  # noqa: F401  registers the handlers that exist at this milestone
-    from .db import PgStore
+    from .db import WORK_APPLICATION_NAME, PgStore
     from .jobs import Worker, registry
 
     dsn = settings.require_database()
-    worker = Worker(settings, registry, lambda: PgStore.from_dsn(dsn))
+    worker = Worker(settings, registry, lambda: PgStore.from_dsn(dsn, WORK_APPLICATION_NAME))
     worker.install_signal_handlers()
     try:
         worker.run()
@@ -75,13 +75,15 @@ def cmd_work(settings: Settings) -> int:
 
 def cmd_reap(settings: Settings) -> int:
     from .db import PgStore
-    from .jobs import reap
+    from .jobs import reap, sweep_lost
 
     try:
-        reaped = reap(PgStore.from_dsn(settings.require_database()), settings)
+        store = PgStore.from_dsn(settings.require_database())
+        reaped = reap(store, settings)
+        resent = sweep_lost(store, settings)
     finally:
         observability.flush()
-    print(json.dumps({"reaped": [r.__dict__ for r in reaped]}))
+    print(json.dumps({"reaped": [r.__dict__ for r in reaped], "resent": [r.__dict__ for r in resent]}))
     return 0
 
 

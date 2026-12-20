@@ -4,7 +4,7 @@ from fakes import FakeStore
 
 from nutrivo_worker.config import Settings
 from nutrivo_worker.errors import PermanentJobError
-from nutrivo_worker.jobs import KINDS, Registry, Worker, backoff_s, process_message, reap
+from nutrivo_worker.jobs import KINDS, Registry, Worker, backoff_s, process_message, reap, sweep_lost
 
 S = Settings(max_attempts=5, stale_after_s=900, backoff_base_s=10, backoff_cap_s=900)
 
@@ -130,3 +130,68 @@ def test_worker_loop_drains_the_queue_with_bounded_concurrency():
     Worker(Settings(poll_interval_s=0.01, heartbeat_every_s=3600, reap_every_s=3600), reg, lambda: store) \
         .run(max_idle_loops=3)
     assert sorted(done) == [f"j{i}" for i in range(5)] and not store.queue
+
+
+# ─── Incident #667: a job queued with no message ────────────────────────────────────────────────────────────────
+def lost(store, job_id="lost", **kw):
+    """A queued job whose message is gone (purged), as #667 found it: attempts 0, nothing in the queue."""
+    msg = store.add(job_id, **kw)
+    store.queue.pop(msg.msg_id)
+    return store.jobs[job_id]
+
+
+def test_667_the_sweep_resends_a_lost_job_and_leaves_one_with_a_message_alone():
+    store = FakeStore()
+    lost(store)
+    store.add("fine")
+    swept = sweep_lost(store, S)
+    assert [(r.job_id, r.status, r.resends) for r in swept] == [("lost", "queued", 1)]
+    assert sorted(m.body["job_id"] for m in store.queue.values()) == ["fine", "lost"]
+    assert sweep_lost(store, S) == [], "a second pass finds the message and sends nothing more"
+
+
+def test_667_after_max_resends_a_lost_job_fails_with_job_lost():
+    store = FakeStore()
+    job = lost(store)
+    for n in range(1, S.max_resends + 1):
+        assert [(r.status, r.resends) for r in sweep_lost(store, S)] == [("queued", n)]
+        store.queue.clear()                                  # lost again
+    assert [(r.status, r.resends) for r in sweep_lost(store, S)] == [("failed", S.max_resends)]
+    assert job.status == "failed" and job.last_error.startswith("job_lost:") and not store.queue
+    assert sweep_lost(store, S) == [], "a failed job is never swept again"
+
+
+def test_667_a_second_message_for_the_same_job_runs_it_once():
+    """Why a re-send is safe even if a message did exist: the claim runs a job once, a duplicate is deleted."""
+    store, runs = FakeStore(), []
+    reg = registry_with(lambda job, ctx: runs.append(job.id))
+    first = store.add("j")
+    second = store.send("notify", {"job_id": "j"})
+    assert process_message(store, reg, first, S) == "succeeded"
+    assert process_message(store, reg, second, S) == "duplicate"
+    assert runs == ["j"] and not store.queue and store.deleted == [first.msg_id, second.msg_id]
+
+
+def test_667_a_second_message_while_the_job_runs_is_hidden_not_run():
+    store = FakeStore()
+    first = store.add("j")
+    second = store.send("notify", {"job_id": "j"})
+    seen = []
+
+    def handler(job, ctx):
+        seen.append(process_message(store, reg, second, S))   # the duplicate arrives mid-run
+
+    reg = registry_with(handler)
+    assert process_message(store, reg, first, S) == "succeeded"
+    assert seen == ["busy"] and store.vt[second.msg_id] == S.stale_after_s
+
+
+def test_667_the_worker_loop_sweeps_and_then_runs_a_lost_job_once():
+    store, done = FakeStore(), []
+    reg = Registry()
+    reg.register("notify")(lambda job, ctx: done.append(job.id))
+    lost(store)
+    # reap_every_s=0: the reaper pass (and the sweep in it) runs every loop, whatever the host's monotonic clock reads.
+    Worker(Settings(poll_interval_s=0.01, heartbeat_every_s=3600, reap_every_s=0), reg, lambda: store) \
+        .run(max_idle_loops=3)
+    assert done == ["lost"] and store.jobs["lost"].status == "succeeded" and not store.queue
