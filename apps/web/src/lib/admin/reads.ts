@@ -63,7 +63,56 @@ export type TermCandidate = {
   source: SourceFacts | null;
   /** The English entry of the same term key, shown for reference only: it never produces this string (BE-11). */
   englishReference: string | null;
+  /** T-317: where its own stored source prints the term (ref.term_evidence); null when it was never located. */
+  evidence: TermEvidence | null;
 };
+
+/** T-317: the passage of the entry's own stored source that located its term, as printed, with the link words the
+ * extraction read (T-232). Review-only: no verdict path reads it. app.decide_term accepts a term only with it (P0058). */
+export type TermEvidence = {
+  unitLabel: string;
+  passage: string;
+  locatedBy: "extraction" | "backfill";
+  /** The term key this term may replace, from the targets file; null for a term with no link. */
+  replaces: string | null;
+  conditionRequired: boolean;
+  languageRequired: boolean;
+  /** The printed words, as read; null when not read (a backfill calls no model). */
+  replacedTerm: string | null;
+  condition: string | null;
+  languageNamed: string | null;
+};
+
+const EVIDENCE =
+  "unit_label, passage, located_by, replaces, condition_required, language_required, replaced_term, condition, language_named";
+
+type EvidenceRow = {
+  unit_label: string;
+  passage: string;
+  located_by: string;
+  replaces: string | null;
+  condition_required: boolean;
+  language_required: boolean;
+  replaced_term: string | null;
+  condition: string | null;
+  language_named: string | null;
+};
+
+function evidence(row: EvidenceRow | EvidenceRow[] | null): TermEvidence | null {
+  const e = Array.isArray(row) ? row[0] : row;
+  if (!e) return null;
+  return {
+    unitLabel: e.unit_label,
+    passage: e.passage,
+    locatedBy: e.located_by === "extraction" ? "extraction" : "backfill",
+    replaces: e.replaces,
+    conditionRequired: e.condition_required,
+    languageRequired: e.language_required,
+    replacedTerm: e.replaced_term,
+    condition: e.condition,
+    languageNamed: e.language_named,
+  };
+}
 
 export async function readTermQueue(db: Db): Promise<TermCandidate[]> {
   const rows = must(
@@ -71,7 +120,9 @@ export async function readTermQueue(db: Db): Promise<TermCandidate[]> {
     await db
       .schema("ref")
       .from("term_entries")
-      .select(`id, term_key, language, term, kind, article_ref, ruleset_version, created_at, source:sources(${SOURCE})`)
+      .select(
+        `id, term_key, language, term, kind, article_ref, ruleset_version, created_at, source:sources(${SOURCE}), evidence:term_evidence(${EVIDENCE})`,
+      )
       .eq("status", "candidate")
       .order("created_at")
       .order("id")
@@ -104,6 +155,7 @@ export async function readTermQueue(db: Db): Promise<TermCandidate[]> {
     createdAt: r.created_at,
     source: source(r.source as SourceRow | SourceRow[] | null),
     englishReference: r.language === "en" ? null : (reference.get(r.term_key) ?? null),
+    evidence: evidence(r.evidence as EvidenceRow | EvidenceRow[] | null),
   }));
 }
 

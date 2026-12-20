@@ -118,6 +118,18 @@ async function term(termKey: string, language: string, text: string, sourceId: s
 }
 
 /**
+ * T-317: the evidence a term's extraction stores with it (ref.term_evidence): a synthetic passage of its own source
+ * printing the term. app.decide_term accepts a term only with it (P0058).
+ */
+async function evidence(termEntryId: string, sourceId: string, passage: string) {
+  const { error } = await admin()
+    .schema("ref")
+    .from("term_evidence")
+    .insert({ term_entry_id: termEntryId, source_id: sourceId, unit_label: "Art. 1", passage, located_by: "extraction" });
+  if (error) throw error;
+}
+
+/**
  * T-219: a synthetic detector candidate as K01/K02 store one (T-218): both extractions agree on kind and params, from
  * a stored source. Units and prefixes here are TEST strings, never taken from an act.
  */
@@ -189,6 +201,12 @@ test.describe("@local-only /admin content console", () => {
     held = await term(`TEST_T205_${RUN}_D`, "pl", `TEST wstrzymany ${run}`, plSource);
     // K03.must.1: a Polish string whose source is the English text, i.e. derived or translated.
     derived = await term(`TEST_T205_${RUN}_C`, "pl", `TEST przetłumaczony ${run}`, enSource);
+    // T-317: the terms these tests accept are located in their own source; plReject is rejected without evidence.
+    await Promise.all([
+      evidence(plTerm, plSource, `TEST rodzaj paszy: ${PL_TEXT}; ${run}`),
+      evidence(gated, plSource, `TEST rodzaj paszy: TEST dwuetapowy ${run}`),
+      evidence(held, plSource, `TEST punkt 1: TEST wstrzymany ${run} albo TEST inny`),
+    ]);
     const value = { verified: true, extraction: { found: true, article_ref: "TEST Art. 1(1)", excerpt: `TEST synthetic excerpt ${run}`, params: { value: 1 } } };
     const inserted = await admin()
       .schema("ref")
@@ -313,7 +331,7 @@ test.describe("@local-only /admin content console", () => {
 
     // Hold for review writes nothing and moves on (#35 question 3).
     await page.goto(`/admin/terms?entry=${derived}`);
-    await page.getByRole("button", { name: "HOLD FOR REVIEW" }).click();
+    await page.getByRole("link", { name: "HOLD FOR REVIEW" }).click();
     await expect(page.getByRole("status").filter({ hasText: "Held for review" })).toBeVisible();
     expect(await termRow(derived)).toBe("candidate");
     expect(errors).toEqual([]);
@@ -357,10 +375,73 @@ test.describe("@local-only /admin content console", () => {
     await axe(page);
 
     // Choosing the other entry shows its own designation and names the first.
-    await page.locator(`button[data-term-id="${complementary}"]`).click();
+    await page.locator(`a[data-term-id="${complementary}"]`).click();
     const other = page.locator(`[data-term-detail="${complementary}"]`);
     await expect(other.locator("[data-designates]")).toContainText(`Test t233 ${run} complementary thing`);
     await expect(other.locator("[data-same-wording]")).toContainText(`test_t233_${run}_complete_thing`);
+    expect(errors).toEqual([]);
+  });
+
+  test("[K03.main] [T-317] the queue is navigated by links that write nothing, Hold included, and each card shows its evidence", async ({ page, context, baseURL }) => {
+    // Two more synthetic Polish entries: one located in its own source, one never located.
+    const located = await term(`TEST_T317_${RUN}_L`, "pl", `TEST zlokalizowany ${run}`, plSource);
+    await evidence(located, plSource, `TEST punkt 2: TEST zlokalizowany ${run}.`);
+    const unlocated = await term(`TEST_T317_${RUN}_U`, "pl", `TEST niezlokalizowany ${run}`, plSource);
+    const ids = [held, located, unlocated];
+    const decisions = async () =>
+      (await admin().schema("ref").from("term_decisions").select("id").in("term_entry_id", ids)).data?.length ?? -1;
+    const audits = async () => (await admin().schema("app").from("audit_events").select("id").in("object_id", ids)).data?.length ?? -1;
+    const before = [await decisions(), await audits()];
+    expect(before).toEqual([0, 0]);
+
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    // A decision request is a server action: a POST carrying the next-action header. Navigation sends none.
+    const writes: string[] = [];
+    page.on("request", (r) => {
+      if (r.method() !== "GET" && r.url().startsWith(baseURL!)) writes.push(`${r.method()} ${r.url()} ${r.headers()["next-action"] ?? ""}`);
+    });
+
+    await page.goto(`/admin/terms?entry=${held}`);
+    const card = page.locator(`[data-term-detail="${held}"]`);
+    // The excerpt is in the term's language, with the printed term marked, and says the match is exact.
+    const excerpt = card.locator("blockquote[data-excerpt]");
+    await expect(excerpt).toHaveAttribute("lang", "pl");
+    await expect(excerpt).toHaveText(`TEST punkt 1: TEST wstrzymany ${run} albo TEST inny`);
+    await expect(excerpt.locator("mark")).toHaveText(`TEST wstrzymany ${run}`);
+    await expect(card.locator('[data-fact="Exact match in excerpt"]')).toHaveText("Yes");
+    await expect(card.getByRole("button", { name: "ACCEPT" })).toBeEnabled();
+    await axe(page);
+
+    // List entries are plain links to ?entry=<id>; choosing one writes nothing.
+    const link = page.locator(`a[data-term-id="${unlocated}"]`);
+    await expect(link).toHaveAttribute("href", `/admin/terms?entry=${unlocated}`);
+    await link.click();
+    await expect(page).toHaveURL(new RegExp(`entry=${unlocated}$`));
+    const bare = page.locator(`[data-term-detail="${unlocated}"]`);
+    // Never located: no excerpt, the reason, and Accept disabled; it can still be rejected.
+    await expect(bare.locator('[data-evidence="missing"]')).toContainText("cannot be accepted (P0058)");
+    await expect(bare.getByRole("button", { name: "ACCEPT" })).toBeDisabled();
+    await expect(bare.getByRole("button", { name: "REJECT" })).toBeEnabled();
+
+    // Hold moves on by a link, twice, and the browser's back goes to the entry before.
+    const hold = page.getByRole("link", { name: "HOLD FOR REVIEW" });
+    await hold.click();
+    await expect(page.getByRole("status").filter({ hasText: "Held for review: TEST niezlokalizowany" })).toBeVisible();
+    await expect(page).not.toHaveURL(new RegExp(`entry=${unlocated}$`));
+    await hold.click();
+    await page.goBack();
+    await page.locator(`a[data-term-id="${located}"]`).click();
+    await expect(page.locator(`[data-term-detail="${located}"] mark`)).toHaveText(`TEST zlokalizowany ${run}`);
+    await settled(page);
+
+    expect(writes).toEqual([]);
+    expect([await decisions(), await audits()]).toEqual(before);
+    for (const id of ids) expect(await termRow(id)).toBe("candidate");
+    // The database refuses the unlocated term's acceptance too, under the staff person's own session.
+    const refused = await staff.db.schema("app").rpc("decide_term", { p_term_entry: unlocated, p_decision: "accept" });
+    expect(refused.error?.code).toBe("P0058");
+    expect(await termRow(unlocated)).toBe("candidate");
     expect(errors).toEqual([]);
   });
 
