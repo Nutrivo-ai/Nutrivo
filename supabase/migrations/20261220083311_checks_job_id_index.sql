@@ -1,0 +1,11 @@
+-- Incident #661 (nightly F04.main on staging, triage comment 20 Dec 2026): app.checks.job_id has no index of its own.
+-- The composite foreign key checks_job_id_ws_fkey (20261208124609) is (workspace_id, job_id) and has none either, and
+-- checks_latest leads with product_id, so every lookup by job alone scans the whole table, across every workspace:
+-- - the worker's idempotency guards, once per check job and per recheck (engine/store.py, handlers/recheck.py:
+--   `select 1 from app.checks where job_id = $1 limit 1`), and the report's sibling checks (reporting/store.py);
+-- - Today's and the board's reads of a job's checks.
+-- This is reliability work the triage recommends; it is not claimed to be the cause of F04.main, which waits on the
+-- Sentry event for request dfa43aea-503c-4a8a-802f-da5b52a8b922. Additive only (docs/18 expand): no RLS, grant, policy
+-- or function changes, so the previous worker and web release work unchanged. Plain (not concurrent) like
+-- 20261123162450, since migrations run in a transaction.
+create index if not exists checks_job on app.checks (job_id);
