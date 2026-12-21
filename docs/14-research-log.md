@@ -244,7 +244,7 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
    per-nation layers for those domains. Founders. Answered by D-48: one UK-GB node.
 4. UK-GB: the GB register of authorised feed additives (FSA, outside legislation.gov.uk) replaces the EU register,
    which does not apply in GB. Researched on 21 Dec 2026 (below, D-48).
-5. NO: store Lovdata's (unofficial) consolidations under NLOD 2.0, or also the Norsk Lovtidend announcements; the
+5. NO: store Lovdata's (unofficial) consolidations under NLOD 2.0, or also the Norsk Lovtidend announcements; the **Answered 21 Dec 2026 (#533):** both. Lovdata's consolidations are what K01/K02 read (T-1129); the official Norsk Lovtidend avd. I announcements, published under NLOD 2.0 on data.norge.no, are stored as well so a NO rule can cite the official text (T-1153). api.lovdata.no/robots.txt disallows all paths (checked 21 Dec 2026), so the Lovdata channel stays paused until Lovdata (marked@lovdata.no) confirms automated download of the publicData files in writing.
    free data has no past versions, so pinning means a nightly snapshot with sha256 and date.
 6. NO: whether the Norwegian 767/2009 text inside FOR-2011-04-02-360 includes the 2017/2279 annex changes.
 7. CH: whether excerpts next to findings in a paid product meet PublV Art. 49 ("veredelte Form", separation, the
