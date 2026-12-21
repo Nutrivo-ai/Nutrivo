@@ -182,11 +182,11 @@ def test_K02_main_T232_every_market_language_yields_the_point_5_alternatives_as_
             {t.key: t.replaces for t in ALTERNATIVES.terms}[r.term_key], replaced, POINT_5[r.language][1])
     # The QA label's German 'Fettgehalt' is now a candidate for crude fat in German pet food.
     assert store.rows[("src-de", "de", "fat_content_pet_food")]["term"] == "Fettgehalt"
-    # The models saw the link pointers, the two prompts are v2 and the units are rendered.
+    # The models saw the link pointers, the two prompts are v3 and the units are rendered.
     user = provider.calls[0]["user"]
     assert '"replaces":"crude_protein"' in user and '"condition"' in user and "►" not in user
-    assert {c["prompt_version"] for c in store.model_calls} == {"term_extraction_primary.v2",
-                                                                "term_extraction_secondary.v2"}
+    assert {c["prompt_version"] for c in store.model_calls} == {"term_extraction_primary.v3",
+                                                                "term_extraction_secondary.v3"}
 
 
 def test_K02_main_T232_point_3b_yields_pet_food_only_where_the_text_gives_its_own_language_an_expression(tmp_path):
