@@ -237,13 +237,13 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
 
 **Open questions** (for the content task and, where marked, the founders or counsel)
 1. UK-NI: whether 68/2013, 2017/2279 and 2020/354 apply in NI as amending or implementing acts (Windsor Framework
-   Art. 13(3)), and which version of Annex 2 to cite (the 2023 Joint Committee decisions). Counsel.
+   Art. 13(3)), and which version of Annex 2 to cite (the 2023 Joint Committee decisions). Counsel: the gate T-1147 (D-48).
 2. legislation.gov.uk's extent metadata (`E+W+S+N.I.` on the `eur` items, and on SI 2006/659 despite its reg 1(3))
    must not decide applicability.
 3. UK-GB: England, Wales and Scotland have their own enforcement and registration regulations: one UK-GB node, or
-   per-nation layers for those domains. Founders.
+   per-nation layers for those domains. Founders. Answered by D-48: one UK-GB node.
 4. UK-GB: the GB register of authorised feed additives (FSA, outside legislation.gov.uk) replaces the EU register,
-   which does not apply in GB; not yet researched.
+   which does not apply in GB. Researched on 21 Dec 2026 (below, D-48).
 5. NO: store Lovdata's (unofficial) consolidations under NLOD 2.0, or also the Norsk Lovtidend announcements; the
    free data has no past versions, so pinning means a nightly snapshot with sha256 and date.
 6. NO: whether the Norwegian 767/2009 text inside FOR-2011-04-02-360 includes the 2017/2279 annex changes.
@@ -256,6 +256,24 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
    EUR-Lex text to store for CH. Counsel.
 10. The fetcher's User-Agent for legislation.gov.uk (the policy recommends contact details): a generic product contact
     such as a role mailbox, never a person's details. Founders.
+
+## Verified on 21 Dec 2026: GB Register of Feed Additives (T-1134, D-48)
+The FSA and FSS publish it in the "Register of regulated Food and Feed Products for Great Britain"
+(https://data.food.gov.uk/regulated-products; feed section last updated 11 Dec 2026). The page says these "are now the
+official public registers", updated when a ministerial decision takes effect, with no fixed cadence. The REST API needs no
+key (`/regulated-products/id/feed-additives/authorisation`), serves JSON, CSV, TTL and XLS, pages with `_limit` and
+`_offset`, is versioned ("2.1.0") and is licensed OGL v3. 1,633 authorisation entries were fetched; statuses include
+Authorised (876) and Revoked (161). Each entry has a GB id (`feedadd-NNNN`) next to the EU identification number (e.g.
+`4b1820`), and `jurisdictionDetail` gives dates and source legislation per nation, which differ in 59 entries (e.g. Patent
+Blue V for non-food producing animals: transitional measures to 11 June 2027 in England and Wales only, `feedadd-253`,
+`feedadd-1646`). The entries checked carry no maximum contents; those sit in the linked authorising acts on
+legislation.gov.uk. No rate limit is documented. Per the FSA Business Committee (Sep 2026, para 3.18,
+https://www.gov.uk/government/publications/food-standards-agency-business-committee-meeting-september-2026/animal-feed-report-fsa-business-committee),
+the FSA assumes GB "will revert to using the EU Register" under the UK–EU SPS Agreement, which applies from 1 Mar 2028
+(https://www.gov.uk/government/publications/ukeu-summit-2026-key-documents/uk-eu-summit-2026-explainer-sps-html).
+The pet-food category lists sit in each nation's instrument (England SI 2015/255 Sch 3, Wales WSI 2016/386 Sch 1A,
+Scotland SSI 2010/373 Sch 3); the first six names match and some definitions are worded differently (K02 compares the
+full texts). Question 10 above (the User-Agent) is answered by D-48.
 
 ## Still to verify
 1. Counsel's confirmation that label checking is not a high-risk use (Annex III and Annex I).
