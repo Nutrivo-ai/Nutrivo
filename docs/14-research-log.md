@@ -257,6 +257,24 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
 10. The fetcher's User-Agent for legislation.gov.uk (the policy recommends contact details): a generic product contact
     such as a role mailbox, never a person's details. Founders.
 
+## Verified on 21 Dec 2026: GB Register of Feed Additives (T-1134, D-48)
+The FSA and FSS publish it in the "Register of regulated Food and Feed Products for Great Britain"
+(https://data.food.gov.uk/regulated-products; feed section last updated 11 Dec 2026). The page says these "are now the
+official public registers", updated when a ministerial decision takes effect, with no fixed cadence. The REST API needs no
+key (`/regulated-products/id/feed-additives/authorisation`), serves JSON, CSV, TTL and XLS, pages with `_limit` and
+`_offset`, is versioned ("2.1.0") and is licensed OGL v3. 1,633 authorisation entries were fetched; statuses include
+Authorised (876) and Revoked (161). Each entry has a GB id (`feedadd-NNNN`) next to the EU identification number (e.g.
+`4b1820`), and `jurisdictionDetail` gives dates and source legislation per nation, which differ in 59 entries (e.g. Patent
+Blue V for non-food producing animals: transitional measures to 11 June 2027 in England and Wales only, `feedadd-253`,
+`feedadd-1646`). The entries checked carry no maximum contents; those sit in the linked authorising acts on
+legislation.gov.uk. No rate limit is documented. Per the FSA Business Committee (Sep 2026, para 3.18,
+https://www.gov.uk/government/publications/food-standards-agency-business-committee-meeting-september-2026/animal-feed-report-fsa-business-committee),
+the FSA assumes GB "will revert to using the EU Register" under the UK–EU SPS Agreement, which applies from 1 Mar 2028
+(https://www.gov.uk/government/publications/ukeu-summit-2026-key-documents/uk-eu-summit-2026-explainer-sps-html).
+The pet-food category lists sit in each nation's instrument (England SI 2015/255 Sch 3, Wales WSI 2016/386 Sch 1A,
+Scotland SSI 2010/373 Sch 3); the first six names match and some definitions are worded differently (K02 compares the
+full texts). Question 10 above (the User-Agent) is answered by D-48.
+
 ## Still to verify
 1. Counsel's confirmation that label checking is not a high-risk use (Annex III and Annex I).
 2. Bedrock per-token prices for the EU profiles; whether the retention setting `none` applies in every Region the EU

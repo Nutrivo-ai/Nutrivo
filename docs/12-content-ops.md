@@ -62,6 +62,9 @@ composition and additives (the additive register); prescribed wording and genera
 figure height; registration and establishment obligations for the four launch nodes (researched, dated, sourced).
 D-43 (7 Dec 2026) adds NO and CH to the EU region and the UK as its own region with the nodes UK-GB and UK-NI (NO, then UK, then CH), from their official sources (legislation.gov.uk, Lovdata,
 Fedlex) by the same method, with term layers in nb, fr and it. Each node is released once its rules are accepted.
+D-48 (21 Dec 2026): UK-GB is one node whose rules cite the England, Wales and Scotland instruments, withheld with a gap
+where they differ; the legislation.gov.uk fetcher identifies as `Nutrivo-source-fetcher/1 (+https://nutrivo.ai;
+mailto:sources@nutrivo.ai)`; UK-NI waits for counsel (T-1147); the GB additive source is the FSA register (docs/14).
 
 ## Fetching the official texts (T-201)
 `nutrivo sources fetch` (worker) reads `content/sources.yaml`, finds each act's latest consolidated version dated on or
