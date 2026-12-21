@@ -65,6 +65,8 @@ Fedlex) by the same method, with term layers in nb, fr and it. Each node is rele
 D-48 (21 Dec 2026): UK-GB is one node whose rules cite the England, Wales and Scotland instruments, withheld with a gap
 where they differ; the legislation.gov.uk fetcher identifies as `Nutrivo-source-fetcher/1 (+https://nutrivo.ai;
 mailto:sources@nutrivo.ai)`; UK-NI waits for counsel (T-1147); the GB additive source is the FSA register (docs/14).
+D-49 (21 Dec 2026): Norway and Switzerland are legal regions `NO` and `CH` with markets `NO-NO` (nb) and `CH-CH` (de, fr, it);
+EU rules are never evaluated for their panels, and each reads its own additive and feed-material registers (T-1149, T-1150).
 
 ## Fetching the official texts (T-201)
 `nutrivo sources fetch` (worker) reads `content/sources.yaml`, finds each act's latest consolidated version dated on or
