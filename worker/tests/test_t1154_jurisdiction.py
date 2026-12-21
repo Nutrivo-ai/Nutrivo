@@ -193,7 +193,7 @@ def test_t1154_pg_a_candidate_without_a_node_is_refused(pg):
         PgDetectorStore(pg).insert("test_t1154_pg", "presence_of_code", {"prefixes": ["SYN"]}, None, "src",
                                    "Art. 1", "excerpt", {}, {}, "")
     with pg.transaction():
-        with pytest.raises(psycopg.errors.CheckViolation):
+        with pytest.raises(psycopg.errors.NotNullViolation):
             pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref)
                           values ('test_t1154_pg', 'de', 'Testcharge', 'heading', 'synthetic')""")
         raise psycopg.Rollback()

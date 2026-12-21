@@ -2408,14 +2408,14 @@ isOneToOne: false
                   ]
                 },"term_entries": {
                   Row: {
-                    "article_ref": string,"created_at": string,"id": string,"jurisdiction": string | null,"kind": string,"language": string,"ruleset_version": string | null,"source_id": string | null,"status": string,"term": string,"term_key": string
+                    "article_ref": string,"created_at": string,"id": string,"jurisdiction": string,"kind": string,"language": string,"ruleset_version": string | null,"source_id": string | null,"status": string,"term": string,"term_key": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "article_ref": string,"created_at"?: string,"id"?: string,"jurisdiction"?: string | null,"kind": string,"language": string,"ruleset_version"?: string | null,"source_id"?: string | null,"status"?: string,"term": string,"term_key": string
+                    "article_ref": string,"created_at"?: string,"id"?: string,"jurisdiction": string,"kind": string,"language": string,"ruleset_version"?: string | null,"source_id"?: string | null,"status"?: string,"term": string,"term_key": string
                   }
                   Update: {
-                    "article_ref"?: string,"created_at"?: string,"id"?: string,"jurisdiction"?: string | null,"kind"?: string,"language"?: string,"ruleset_version"?: string | null,"source_id"?: string | null,"status"?: string,"term"?: string,"term_key"?: string
+                    "article_ref"?: string,"created_at"?: string,"id"?: string,"jurisdiction"?: string,"kind"?: string,"language"?: string,"ruleset_version"?: string | null,"source_id"?: string | null,"status"?: string,"term"?: string,"term_key"?: string
                   }
                   Relationships: [
                     {

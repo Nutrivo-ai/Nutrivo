@@ -205,7 +205,7 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
     rules: ok("rules", ruleRows) ?? [],
     ruleVersions: versions,
     members: ok("ruleset members", memberRows) ?? [],
-    terms: (ok("terms", termRows) ?? []).map((t) => ({ ...t, jurisdiction: t.jurisdiction ?? "" })),
+    terms: ok("terms", termRows) ?? [],
     currentRuleset,
     activeJob,
     viewedJob,

@@ -150,7 +150,7 @@ export async function readTermQueue(db: Db): Promise<TermCandidate[]> {
     id: r.id,
     termKey: r.term_key,
     language: r.language,
-    jurisdiction: r.jurisdiction ?? "",
+    jurisdiction: r.jurisdiction,
     term: r.term,
     kind: r.kind,
     articleRef: r.article_ref,
@@ -259,7 +259,7 @@ export async function readLinkableTerms(db: Db): Promise<LinkableTerm[]> {
   const byKey = new Map<string, LinkableTerm>();
   for (const r of rows) {
     const t = byKey.get(r.term_key) ?? { termKey: r.term_key, kind: r.kind, entries: [] };
-    t.entries.push({ language: r.language, jurisdiction: r.jurisdiction ?? "", term: r.term });
+    t.entries.push({ language: r.language, jurisdiction: r.jurisdiction, term: r.term });
     byKey.set(r.term_key, t);
   }
   return [...byKey.values()];

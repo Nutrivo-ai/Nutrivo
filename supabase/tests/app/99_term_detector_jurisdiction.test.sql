@@ -7,7 +7,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(43);
+select plan(48);
 set local client_min_messages = warning;
 
 -- ─── Test nodes, people, a stored EUR-Lex text ──────────────────────────────────────────────────
@@ -46,6 +46,11 @@ select col_hasnt_default('ref', 'particular_detectors', 'jurisdiction',
 select col_hasnt_default('ref', 'particular_detector_decisions', 'jurisdiction',
                          '[T-1154] the decision''s node has no default either');
 select col_hasnt_default('ref', 'term_entries', 'jurisdiction', '[T-1154] a term entry''s node has no default');
+select col_not_null('ref', 'term_entries', 'jurisdiction', '[T-1154] contract: a term entry''s node is not null');
+select is((select count(*)::int from pg_constraint where conname = 'term_entries_jurisdiction_required'), 0,
+          '[T-1154] contract: the transitional null check is dropped');
+select col_is_unique('ref', 'term_entries', array['term_key','language','ruleset_version','jurisdiction'],
+                     '[T-1154] contract: one pinned entry per key, language, ruleset and node');
 select is((select count(*)::int from ref.term_entries where jurisdiction is null), 0,
           '[T-1154] every term entry carries a node (existing entries were backfilled EU)');
 select hasnt_function('app', 'decide_term', array['uuid','text','text'],
@@ -73,7 +78,7 @@ select is(private.jurisdiction_tree('XX-XX'), array[]::text[], '[T-1154] an unkn
 select throws_ok($$insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id)
                    values ('test_t1154_term', 'de', 'synthetischer Begriff', 'heading', 'Synthetic Act Art. 1',
                            '60000000-0000-4000-8154-0000000000a1')$$,
-                 '23514', null, '[T-1154] a term candidate without a node is refused');
+                 '23502', null, '[T-1154] a term candidate without a node is refused (not null, contract step)');
 select throws_ok($$insert into ref.particular_detectors (detector_key, kind, params, language, source_id, article_ref,
                                                         excerpt, extraction_a, extraction_b)
                    values ('test_t1154_det', 'presence_of_code', '{"prefixes":["SYN"]}', 'de',
@@ -201,6 +206,21 @@ select throws_ok($$select private.check_term_links('mandatory_particular',
 select lives_ok($$select private.check_term_links('mandatory_particular',
                    '{"detect":{"term_keys":["test_t1154_ch_only"]}}', 'CH-CH')$$,
                 '[T-1154] a CH-CH rule links a key accepted for CH-CH');
+
+-- ─── Contract: pinned entries per node ──────────────────────────────────────────────────────────
+insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id, ruleset_version, jurisdiction)
+values ('test_t1154_pinned', 'de', 'synthetischer Begriff', 'heading', 'Synthetic Act Art. 1',
+        '60000000-0000-4000-8154-0000000000a1', (select min(id) from ref.ruleset_versions), 'EU');
+select lives_ok($$insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id, ruleset_version,
+                                                jurisdiction)
+                  values ('test_t1154_pinned', 'de', 'synthetischer Begriff', 'heading', 'Synthetic Act Art. 1',
+                          '60000000-0000-4000-8154-0000000000a1', (select min(id) from ref.ruleset_versions), 'CH-CH')$$,
+                '[T-1154] an entry pinned for EU and one pinned to the same ruleset for CH-CH coexist');
+select throws_ok($$insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id, ruleset_version,
+                                                 jurisdiction)
+                   values ('test_t1154_pinned', 'de', 'anderer Begriff', 'heading', 'Synthetic Act Art. 1',
+                           '60000000-0000-4000-8154-0000000000a1', (select min(id) from ref.ruleset_versions), 'EU')$$,
+                 '23505', null, '[T-1154] a second pinned entry for the same key, language, ruleset and node is refused');
 
 select * from finish();
 rollback;
