@@ -431,6 +431,19 @@ deployed with the migrations, and its Infisical project holds `DATABASE_URL`, `S
 `SUPABASE_SERVICE_ROLE_KEY` and the `BEDROCK_MODEL_*` values of docs/07 (`make doctor` from the `doctor` workflow).
 On the local stack on 14 Nov 2026 the whole sequence took about 11 minutes.
 
+## National official texts (K06, D-50, T-1128)
+A stored national text (legislation.gov.uk, Lovdata, Fedlex) is a `ref.sources` row of kind `national_gazette` and
+backs an accepted rule, term or detector exactly as a stored `eurlex` text does. The database takes it as official
+only with sha256 and storage_path set, its `publisher`, its `notice` (the attribution or notice its licence requires,
+kept verbatim) and one of the licences `ogl` (OGL v3), `nlod_2_0` (NLOD 2.0) or `publv` (PublV SR 170.512.1); a
+`national_gazette` row without them is refused on insert (K06.must.4). Register, authority_page, guidance and other
+rows are secondary and never back anything; neither does a row whose fetch stored no file (K06.fail.1).
+- A term is accepted only from the stored text in its own language: a Fedlex `de` term from the `de` version, never
+  from `fr`, `it` or the EU text (K06.must.2).
+- A national candidate never adds a version to, or founds, a rule held on the EU core node; a mapping to
+  an EU act is confirmed in K02 and accepted from the stored EUR-Lex text (K06.must.3).
+- The fetchers (T-1129, T-1135, T-1143) write these rows; until one lands, no `national_gazette` row exists.
+
 ## Accepting and releasing (K03–K05, J02, T-204)
 Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's person record and is audited.
 - **Accept a candidate** with `app.accept_candidate`, choosing the key checked against the text. The version takes
@@ -441,8 +454,9 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
 - **Re-link** an accepted rule with `app.relink_rule`: a new editorial version with the new links. A rule accepted
   without links is withheld until then. The new version needs its own confirmed passed, failed and withheld
   fixtures (the next `nutrivo fixtures draft` proposes them), and it reaches checks only through the next release.
-- **Terms** are accepted or rejected with `app.decide_term`, only from the stored official text in the term's own
-  language and only with located evidence (P0058, T-317). The candidates come from `nutrivo content terms` (above).
+- **Terms** are accepted or rejected with `app.decide_term`, only from the stored official text (eurlex or
+  national_gazette, K06) in the term's own language and only with located evidence (P0058, T-317). The candidates
+  come from `nutrivo content terms` (above).
 - **Detectors** (D-46, T-218) are accepted or rejected once with `app.decide_detector` (staff at aal2), only from a
   stored official text in the detector's own language (or any stored official text for a language-neutral one).
   A detector row exists only when both extraction keys agreed on its kind and params; the database refuses anything
