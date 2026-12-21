@@ -1,6 +1,6 @@
 # 26 · Norway, Switzerland and Great Britain in the data model (proposal)
 
-**Status: partly decided (D-49, 21 Dec 2026).** Option A's legal regions `NO` and `CH` (markets `NO-NO`, `CH-CH`) and registers scoped by jurisdiction are decided; the priced grouping (`ref.sales_regions`) is not, and waits for the final regions and tiers (T-1151). UK-GB is decided by D-48. Not yet implemented. The original proposal follows. It answers the OPEN item in D-43
+**Status: partly decided (D-49, 21 Dec 2026).** Option A's legal regions `NO` and `CH` (markets `NO-NO`, `CH-CH`) and registers scoped by jurisdiction are decided; the priced grouping (`ref.sales_regions`) is not, and waits for the final regions and tiers (T-1151). UK-GB is decided by D-48. Of section 6: Q1 and Q2 are answered (own instruments; ids `NO-NO`, `CH-CH`), Q3 and Q4 wait for T-1151, Q5 is D-48, and Q6 is a founder's change in T-1130. Not yet implemented. The original proposal follows. It answers the OPEN item in D-43
 (docs/02-decisions.md, 7 Dec 2026): how Norway and Switzerland sit in the data model, their node ids and the priced
 region's display name. It also takes the related open question 3 in docs/14 (UK-GB: one node or England, Wales and
 Scotland layers). Co-founder abnutrivo asked for a proposal to review together; the founders decide, and the decision

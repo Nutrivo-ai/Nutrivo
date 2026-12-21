@@ -250,7 +250,7 @@ SSO (A09) · Partner tier (N01, N03) · US and APAC regions · GBP and USD catal
 of M12 (D-44).
 
 ## Added to 1.0 on 7 Dec 2026 (D-43)
-Interface in German, French and Spanish; the nodes NO and CH priced with the EU region and the UK region (UK-GB and UK-NI), with the label
+Interface in German, French and Spanish; the nodes NO and CH priced with the EU region (D-49: NO and CH are legal regions; how they are sold is T-1151) and the UK region (UK-GB and UK-NI), with the label
 languages nb, fr and it. Shipped in order (translations and NO, then UK, then CH), alongside M11; none is a launch gate. The tasks and
 their workflow specs are added to plan/tasks.yaml and docs/workflows/ before they are built:
 - i18n: strings extracted from the app, emails, report PDF chrome and public site; a language setting per person.
