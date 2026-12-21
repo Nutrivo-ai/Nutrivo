@@ -443,7 +443,7 @@ rows are secondary and never back anything; neither does a row whose fetch store
   from `fr`, `it` or the EU text (K06.must.2).
 - A national candidate never adds a version to, or founds, a rule held on the EU core node; a mapping to
   an EU act is confirmed in K02 and accepted from the stored EUR-Lex text (K06.must.3).
-- The fetchers (T-1129, T-1135, T-1143) write these rows. Lovdata's is built (below); the others are not yet.
+- The fetchers (T-1129, T-1135, T-1143, and T-1153 for the Norsk Lovtidend announcements, which are stored only and back nothing yet) write these rows. Lovdata's is built (below); the others are not yet.
 
 ### Lovdata (NO, T-1129)
 `nutrivo sources fetch` also reads the `national` entries of `content/sources.yaml` with `channel: lovdata`: the five

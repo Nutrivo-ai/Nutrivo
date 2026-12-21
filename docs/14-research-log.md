@@ -246,6 +246,7 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
    which does not apply in GB. Researched on 21 Dec 2026 (below, D-48).
 5. NO: store Lovdata's (unofficial) consolidations under NLOD 2.0, or also the Norsk Lovtidend announcements; the
    free data has no past versions, so pinning means a nightly snapshot with sha256 and date.
+   **Answered 21 Dec 2026 (#533):** both. Lovdata's consolidations are what K01/K02 read (T-1129); the official Norsk Lovtidend avd. I announcements, published under NLOD 2.0 on data.norge.no, are stored as well (T-1153); how a NO finding cites them beside the consolidation is decided later on #533. api.lovdata.no/robots.txt disallows all paths (checked 21 Dec 2026), so the Lovdata channel stays paused until Lovdata (marked@lovdata.no) confirms automated download of the publicData files in writing.
 6. NO: whether the Norwegian 767/2009 text inside FOR-2011-04-02-360 includes the 2017/2279 annex changes.
 7. CH: whether excerpts next to findings in a paid product meet PublV Art. 49 ("veredelte Form", separation, the
    notice). Counsel.
