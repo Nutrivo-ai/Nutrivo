@@ -23,15 +23,15 @@ insert into ref.sources (id, kind, celex, title, url, language, licence, sha256,
    'eu_reuse','aa','eurlex/TEST-T317/sv/aa.xhtml'),
   ('60000000-0000-4000-8317-0000000000a2','eurlex','TEST-T317','Synthetic act (Swedish, other)','https://example.test/sv2',
    'sv','eu_reuse','bb','eurlex/TEST-T317/sv/bb.xhtml');
-insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id) values
+insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id, jurisdiction) values
   ('80000000-0000-4000-8317-0000000000a1','test_t317_plain','sv','syntetisk term','heading','Synthetic Act Art. 1',
-   '60000000-0000-4000-8317-0000000000a1'),
+   '60000000-0000-4000-8317-0000000000a1','EU'),
   ('80000000-0000-4000-8317-0000000000a2','test_t317_linked','sv','syntetiskt protein','analytical_constituent',
-   'Synthetic Act Annex II', '60000000-0000-4000-8317-0000000000a1'),
+   'Synthetic Act Annex II', '60000000-0000-4000-8317-0000000000a1','EU'),
   ('80000000-0000-4000-8317-0000000000a3','test_t317_unlocated','sv','olokaliserad term','heading','Synthetic Act Art. 2',
-   '60000000-0000-4000-8317-0000000000a1'),
+   '60000000-0000-4000-8317-0000000000a1','EU'),
   ('80000000-0000-4000-8317-0000000000a4','test_t317_rejected','sv','avvisad term','heading','Synthetic Act Art. 3',
-   '60000000-0000-4000-8317-0000000000a1');
+   '60000000-0000-4000-8317-0000000000a1','EU');
 
 create function pg_temp.ev(p_entry uuid, p_passage text, p_by text default 'backfill',
                            p_source uuid default '60000000-0000-4000-8317-0000000000a1',
@@ -108,7 +108,7 @@ select throws_ok($$insert into ref.term_evidence (term_entry_id, source_id, unit
                    values ('80000000-0000-4000-8317-0000000000a3','60000000-0000-4000-8317-0000000000a1','Art. 2',
                            'olokaliserad term','backfill')$$,
                  '42501', null, '[T-317] a member cannot write evidence');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a3', 'reject')$$, '42501', null,
+select throws_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a3', 'reject', 'EU')$$, '42501', null,
                  '[T-317] a member who is not staff cannot decide a term');
 
 -- ─── Staff: read it, and accept only with located evidence (P0058) ──────────────────────────────
@@ -117,15 +117,15 @@ select set_config('request.jwt.claims',
 set local role authenticated;
 select is((select count(*)::int from ref.term_evidence where source_id = '60000000-0000-4000-8317-0000000000a1'), 2,
           '[T-317] staff read the evidence to review terms');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a3', 'accept')$$,
+select throws_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a3', 'accept', 'EU')$$,
                  'P0058', null, '[K03.main] [T-317] a term without located evidence is never accepted');
 select is((select status from ref.term_entries where id = '80000000-0000-4000-8317-0000000000a3'), 'candidate',
           '[T-317] the refused term stays a candidate');
-select lives_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a3', 'reject', 'not located')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a3', 'reject', 'EU', 'not located')$$,
                 '[K03.main] [T-317] a term without located evidence can still be rejected');
-select lives_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a1', 'accept', 'checked against the passage')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a1', 'accept', 'EU', 'checked against the passage')$$,
                 '[K03.main] [T-317] a term with located evidence in its own stored text is accepted');
-select lives_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a2', 'accept')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8317-0000000000a2', 'accept', 'EU')$$,
                 '[T-317] a linked term with its located evidence is accepted');
 reset role;
 select is((select string_agg(t.term_key || ':' || t.status || '/' || d.decision, ',' order by t.term_key)

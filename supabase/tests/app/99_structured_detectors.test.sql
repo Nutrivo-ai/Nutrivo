@@ -28,9 +28,9 @@ create function pg_temp.detector(p_id uuid, p_key text, p_kind text, p_params js
                                  p_source uuid default '60000000-0000-4000-8218-0000000000a1',
                                  p_b jsonb default null) returns void language sql as $$
   insert into ref.particular_detectors (id, detector_key, kind, params, language, source_id, article_ref, excerpt,
-                                        extraction_a, extraction_b)
+                                        extraction_a, extraction_b, jurisdiction)
   values (p_id, p_key, p_kind, p_params, p_lang, p_source, 'Synthetic Act Art. 9', 'Synthetic excerpt.',
-          pg_temp.x(p_kind, p_params), coalesce(p_b, pg_temp.x(p_kind, p_params)))
+          pg_temp.x(p_kind, p_params), coalesce(p_b, pg_temp.x(p_kind, p_params)), 'EU')
 $$;
 create function pg_temp.val(p_params jsonb) returns jsonb language sql as $$
   select jsonb_build_object('extraction', jsonb_build_object('found', true, 'params', p_params,
@@ -47,8 +47,8 @@ values
    pg_temp.val('{"wordings":["synthetic"],"alternatives":[]}'), true, 'pending');
 
 -- ─── Grants and insert-only ─────────────────────────────────────────────────────────────────────
-select ok(not has_function_privilege('anon', 'app.decide_detector(uuid,text,text)', 'execute')
-          and has_function_privilege('authenticated', 'app.decide_detector(uuid,text,text)', 'execute'),
+select ok(not has_function_privilege('anon', 'app.decide_detector(uuid,text,text,text)', 'execute')
+          and has_function_privilege('authenticated', 'app.decide_detector(uuid,text,text,text)', 'execute'),
           '[T-218] decide_detector runs for authenticated users (staff and aal2 checked inside), never anon');
 select ok(not has_function_privilege('authenticated', 'private.coverage_detectors_missing(text,text,text)', 'execute')
           and not has_function_privilege('authenticated', 'private.valid_detector_params(text,jsonb)', 'execute')
@@ -109,13 +109,13 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8218-0000000
 set local role authenticated;
 select is((select count(*)::int from ref.particular_detectors where detector_key like 'test_t218_%'), 0,
           '[T-218] a member never reads a candidate detector');
-select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'accept')$$,
+select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'accept', 'EU')$$,
                  '42501', null, '[T-218] a person who is not staff cannot decide a detector');
 reset role;
 select set_config('request.jwt.claims',
   '{"sub":"00000000-0000-4000-8218-0000000000a1","role":"authenticated","aal":"aal1","app_metadata":{"nutrivo_staff":true}}', true);
 set local role authenticated;
-select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'accept')$$,
+select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'accept', 'EU')$$,
                  '42501', null, '[T-218] staff at aal1 cannot decide a detector: staff work at aal2');
 reset role;
 
@@ -125,20 +125,20 @@ select set_config('request.jwt.claims',
 set local role authenticated;
 select is((select count(*)::int from ref.particular_detectors where detector_key like 'test_t218_%'), 4,
           '[T-218] staff read the candidates to review them');
-select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'amend')$$,
+select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'amend', 'EU')$$,
                  '22023', null, '[T-218] a decision is accept or reject');
 select throws_ok($$select app.accept_candidate('70000000-0000-4000-8218-0000000000a1', 'first', 'QTY',
                     'mandatory_particular', 'mandatory_particulars', 'EU', '{"all": []}', 'new_obligation', null, null,
                     '{"detect":{"detector_keys":["test_t218_qty"]}}')$$,
-                 '22023', 'D-46: detector test_t218_qty has no accepted entry',
+                 '22023', 'D-46: detector test_t218_qty has no accepted entry for the EU tree',
                  '[T-218] a rule cannot link a detector no person has accepted');
-select lives_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'accept', 'synthetic')$$,
+select lives_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'accept', 'EU', 'synthetic')$$,
                 '[T-218] staff at aal2 accept a detector');
-select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'reject')$$,
+select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a1', 'reject', 'EU')$$,
                  '22023', 'detector is already accepted', '[T-218] a detector is decided once');
-select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a4', 'accept')$$,
+select throws_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a4', 'accept', 'EU')$$,
                  '22023', null, '[T-218] one accepted detector per key and language');
-select lives_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a4', 'reject')$$,
+select lives_ok($$select app.decide_detector('90000000-0000-4000-8218-0000000000a4', 'reject', 'EU')$$,
                 '[T-218] the other candidate is rejected');
 reset role;
 select results_eq($$select decision, decided_by from ref.particular_detector_decisions
@@ -175,9 +175,9 @@ select lives_ok($$select app.accept_candidate('70000000-0000-4000-8218-000000000
                     '{"detect":{"detector_keys":["test_t218_qty"]}}')$$,
                 '[T-218] a person accepts a rule linking an accepted detector');
 reset role;
-select throws_ok($$select private.check_term_links('threshold', '{"detect":{"detector_keys":["test_t218_qty"]}}')$$,
+select throws_ok($$select private.check_term_links('threshold', '{"detect":{"detector_keys":["test_t218_qty"]}}', 'EU')$$,
                  '22023', null, '[T-218] a threshold still links detect.term_keys; detectors are for mandatory_particular only');
-select throws_ok($$select private.check_term_links('character_height', '{"scope":"any_panel"}')$$,
+select throws_ok($$select private.check_term_links('character_height', '{"scope":"any_panel"}', 'EU')$$,
                  '22023', null, '[D-31] character_height without detect.term_keys is still refused');
 select is((select params from ref.rule_versions where rule_key = 'TEST.T218.QTY' and version = 1),
           '{"particular":"synthetic quantity","conditions":[],"detect":{"detector_keys":["test_t218_qty"]}}'::jsonb,
@@ -222,8 +222,8 @@ reset role;
 -- detector (Swedish) for the linked key makes an earlier fixture run stale.
 select pg_temp.detector('90000000-0000-4000-8218-0000000000a5', 'test_t218_qty', 'quantity_with_unit',
                         '{"units":["sq"]}', 'sv');
-insert into ref.particular_detector_decisions (detector_id, decision, decided_by)
-values ('90000000-0000-4000-8218-0000000000a5', 'accept', '10000000-0000-4000-8218-0000000000a1');
+insert into ref.particular_detector_decisions (detector_id, decision, decided_by, jurisdiction)
+values ('90000000-0000-4000-8218-0000000000a5', 'accept', '10000000-0000-4000-8218-0000000000a1', 'EU');
 select isnt(private.ruleset_draft_digest('2026.93-t218'), (select before from digests),
             '[T-218] a linked detector is in the digest, so a fixture run before it changed goes stale');
 -- The release snapshot: every accepted detector, never a candidate or a rejected one.

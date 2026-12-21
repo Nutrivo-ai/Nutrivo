@@ -131,19 +131,21 @@ returns jsonb language sql as $$
 $$;
 
 -- ─── Terms (with located evidence unless said) and detectors ────────────────────────────────────
-create function pg_temp.term(p_id text, p_key text, p_lang text, p_term text, p_source text, p_evidence boolean default true)
+create function pg_temp.term(p_id text, p_key text, p_lang text, p_term text, p_source text, p_evidence boolean default true,
+                              p_node text default 'EU')
 returns void language plpgsql as $$
 begin
-  insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id)
+  insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id, jurisdiction)
   values (('80000000-0000-4000-8128-' || p_id)::uuid, p_key, p_lang, p_term, 'heading', 'Synthetic Act s. 2',
-          ('60000000-0000-4000-8128-' || p_source)::uuid);
+          ('60000000-0000-4000-8128-' || p_source)::uuid, p_node);
   if p_evidence then
     insert into ref.term_evidence (term_entry_id, source_id, unit_label, passage, located_by)
     values (('80000000-0000-4000-8128-' || p_id)::uuid, ('60000000-0000-4000-8128-' || p_source)::uuid, 's. 2',
             'A synthetic passage printing ' || p_term || '.', 'extraction');
   end if;
 end $$;
-select pg_temp.term('0000000000b1', 'test_t1128_term', 'en', 'synthetic heading', '0000000000b1');
+-- T-1154: the term is keyed to the node it is accepted for (UK-GB here), its source recorded separately.
+select pg_temp.term('0000000000b1', 'test_t1128_term', 'en', 'synthetic heading', '0000000000b1', true, 'UK-GB');
 select pg_temp.term('0000000000b2', 'test_t1128_term', 'nb', 'syntetisk overskrift', '0000000000b2');
 select pg_temp.term('0000000000b3', 'test_t1128_term', 'de', 'synthetische Überschrift', '0000000000b3');
 select pg_temp.term('0000000000a1', 'test_t1128_term', 'sv', 'syntetisk rubrik', '0000000000a1');
@@ -156,18 +158,19 @@ select pg_temp.term('0000000000c1', 'test_t1128_guidance', 'en', 'guidance headi
 select pg_temp.term('0000000000c2', 'test_t1128_authority', 'en', 'authority heading', '0000000000c2');
 select pg_temp.term('0000000000e1', 'test_t1128_no_evidence', 'en', 'unlocated heading', '0000000000b1', false);
 
-create function pg_temp.det(p_source text, p_lang text, p_key text default 'test_t1128_det') returns void
+create function pg_temp.det(p_source text, p_lang text, p_key text default 'test_t1128_det', p_node text default 'EU')
+returns void
 language sql as $$
   insert into ref.particular_detectors (detector_key, kind, params, language, source_id, article_ref, excerpt,
-                                        extraction_a, extraction_b)
+                                        extraction_a, extraction_b, jurisdiction)
   values (p_key, 'presence_of_code', '{"prefixes":["SYN"]}', p_lang, ('60000000-0000-4000-8128-' || p_source)::uuid,
           'Synthetic Act s. 3', 'Synthetic excerpt.',
           '{"kind":"presence_of_code","params":{"prefixes":["SYN"]}}',
-          '{"kind":"presence_of_code","params":{"prefixes":["SYN"]}}')
+          '{"kind":"presence_of_code","params":{"prefixes":["SYN"]}}', p_node)
 $$;
 
 -- ─── D-46 detectors: written from a stored official text only ───────────────────────────────────
-select lives_ok($$select pg_temp.det('0000000000b1', 'en')$$,
+select lives_ok($$select pg_temp.det('0000000000b1', 'en', 'test_t1128_det', 'UK-GB')$$,
                 '[K06.must.1] [T-1128] a detector candidate is written from a stored national text (OGL v3)');
 select lives_ok($$select pg_temp.det('0000000000b3', 'de', 'test_t1128_det_ch')$$,
                 '[T-1128] a detector candidate is written from a stored national text (PublV)');
@@ -192,43 +195,43 @@ select set_config('request.jwt.claims',
 set local role authenticated;
 
 -- decide_term (term evidence path)
-select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b1', 'accept')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b1', 'accept', 'UK-GB')$$,
                 '[K06.main] [K06.must.1] an en term with located evidence is accepted from the stored national en text');
-select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b2', 'accept')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b2', 'accept', 'EU')$$,
                 '[K06.must.2] an nb term is accepted from the stored national nb text, in its own language (NLOD 2.0)');
-select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b3', 'accept')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b3', 'accept', 'EU')$$,
                 '[K06.must.2] a de term is accepted from the stored national de text, in its own language (PublV)');
-select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000a1', 'accept')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000a1', 'accept', 'EU')$$,
                 '[T-1128] an sv term is still accepted from the stored eurlex sv text');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000d1', 'accept')$$, '22023',
+select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000d1', 'accept', 'EU')$$, '22023',
                  'BE-11: a sv term is accepted only from the stored official sv text',
                  '[K06.fail.2] a term in a language its national source is not in is refused');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000d2', 'accept')$$, '22023',
+select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000d2', 'accept', 'EU')$$, '22023',
                  'BE-11: a nb term is accepted only from the stored official nb text',
                  '[K06.must.2] [K06.fail.2] an nb term is never accepted from the EU text in another language');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000d3', 'accept')$$, '22023',
+select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000d3', 'accept', 'EU')$$, '22023',
                  'BE-11: a nb term is accepted only from the stored official nb text',
                  '[K06.must.2] an nb term is never accepted from another national language version');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b4', 'accept')$$, '22023',
+select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b4', 'accept', 'EU')$$, '22023',
                  'BE-11: a en term is accepted only from the stored official en text',
                  '[K06.fail.1] [K06.fail.3] (database part) a term from a national text whose fetch stored nothing is refused');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b5', 'accept')$$, '22023',
+select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000b5', 'accept', 'EU')$$, '22023',
                  'BE-11: a en term is accepted only from the stored official en text',
                  '[K06.fail.1] a term from a national text with no stored file is refused');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000c1', 'accept')$$, '22023',
+select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000c1', 'accept', 'EU')$$, '22023',
                  'BE-11: a en term is accepted only from the stored official en text',
                  '[K06.fail.1] a term from a secondary source (guidance) is refused');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000c2', 'accept')$$, '22023',
+select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000c2', 'accept', 'EU')$$, '22023',
                  'BE-11: a en term is accepted only from the stored official en text',
                  '[K06.fail.1] a term from a secondary source (authority page) is refused');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000e1', 'accept')$$, 'P0058', null,
+select throws_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000e1', 'accept', 'EU')$$, 'P0058', null,
                  '[T-1128] a national term without located evidence is refused (P0058), as an eurlex one is');
-select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000c1', 'reject')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8128-0000000000c1', 'reject', 'EU')$$,
                 '[T-1128] a term from a secondary source can still be rejected');
 
 -- decide_detector
 select lives_ok($$select app.decide_detector((select id from ref.particular_detectors where detector_key = 'test_t1128_det'),
-                                             'accept')$$,
+                                             'accept', 'UK-GB')$$,
                 '[K06.must.1] [T-1128] a detector from a stored national text is accepted');
 
 -- accept_candidate: per kind

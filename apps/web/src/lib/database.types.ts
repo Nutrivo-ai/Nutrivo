@@ -1589,13 +1589,13 @@ isOneToOne: false
 { Args: { "p_name": string }; Returns: string
                            },
 "decide_detector":
-{ Args: { "p_decision": string,"p_detector": string,"p_note"?: string }; Returns: string
+{ Args: { "p_decision": string,"p_detector": string,"p_node": string,"p_note"?: string }; Returns: string
                            },
 "decide_rule_fixture":
 { Args: { "p_decision": string,"p_fixture": string,"p_note"?: string }; Returns: Json
                            },
 "decide_term":
-{ Args: { "p_decision": string,"p_note"?: string,"p_term_entry": string }; Returns: string
+{ Args: { "p_decision": string,"p_node": string,"p_note"?: string,"p_term_entry": string }; Returns: string
                            },
 "dunning_due":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2000,14 +2000,14 @@ isOneToOne: false
                   ]
                 },"particular_detector_decisions": {
                   Row: {
-                    "created_at": string,"decided_by": string,"decision": string,"detector_id": string,"id": string,"note": string | null
+                    "created_at": string,"decided_by": string,"decision": string,"detector_id": string,"id": string,"jurisdiction": string,"note": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"decided_by": string,"decision": string,"detector_id": string,"id"?: string,"note"?: string | null
+                    "created_at"?: string,"decided_by": string,"decision": string,"detector_id": string,"id"?: string,"jurisdiction": string,"note"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"decided_by"?: string,"decision"?: string,"detector_id"?: string,"id"?: string,"note"?: string | null
+                    "created_at"?: string,"decided_by"?: string,"decision"?: string,"detector_id"?: string,"id"?: string,"jurisdiction"?: string,"note"?: string | null
                   }
                   Relationships: [
                     {
@@ -2016,21 +2016,33 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "particular_detectors"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "particular_detector_decisions_jurisdiction_fkey"
+      columns: ["jurisdiction"]
+isOneToOne: false
+      referencedRelation: "jurisdictions"
+      referencedColumns: ["id"]
     }
                   ]
                 },"particular_detectors": {
                   Row: {
-                    "article_ref": string,"created_at": string,"detector_key": string,"excerpt": string,"extraction_a": NonNullable<Json>,"extraction_b": NonNullable<Json>,"id": string,"kind": string,"language": string | null,"params": NonNullable<Json>,"source_id": string
+                    "article_ref": string,"created_at": string,"detector_key": string,"excerpt": string,"extraction_a": NonNullable<Json>,"extraction_b": NonNullable<Json>,"id": string,"jurisdiction": string,"kind": string,"language": string | null,"params": NonNullable<Json>,"source_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "article_ref": string,"created_at"?: string,"detector_key": string,"excerpt": string,"extraction_a": NonNullable<Json>,"extraction_b": NonNullable<Json>,"id"?: string,"kind": string,"language"?: string | null,"params": NonNullable<Json>,"source_id": string
+                    "article_ref": string,"created_at"?: string,"detector_key": string,"excerpt": string,"extraction_a": NonNullable<Json>,"extraction_b": NonNullable<Json>,"id"?: string,"jurisdiction": string,"kind": string,"language"?: string | null,"params": NonNullable<Json>,"source_id": string
                   }
                   Update: {
-                    "article_ref"?: string,"created_at"?: string,"detector_key"?: string,"excerpt"?: string,"extraction_a"?: NonNullable<Json>,"extraction_b"?: NonNullable<Json>,"id"?: string,"kind"?: string,"language"?: string | null,"params"?: NonNullable<Json>,"source_id"?: string
+                    "article_ref"?: string,"created_at"?: string,"detector_key"?: string,"excerpt"?: string,"extraction_a"?: NonNullable<Json>,"extraction_b"?: NonNullable<Json>,"id"?: string,"jurisdiction"?: string,"kind"?: string,"language"?: string | null,"params"?: NonNullable<Json>,"source_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "particular_detectors_jurisdiction_fkey"
+      columns: ["jurisdiction"]
+isOneToOne: false
+      referencedRelation: "jurisdictions"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "particular_detectors_source_id_fkey"
       columns: ["source_id"]
 isOneToOne: false
@@ -2396,17 +2408,23 @@ isOneToOne: false
                   ]
                 },"term_entries": {
                   Row: {
-                    "article_ref": string,"created_at": string,"id": string,"kind": string,"language": string,"ruleset_version": string | null,"source_id": string | null,"status": string,"term": string,"term_key": string
+                    "article_ref": string,"created_at": string,"id": string,"jurisdiction": string | null,"kind": string,"language": string,"ruleset_version": string | null,"source_id": string | null,"status": string,"term": string,"term_key": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "article_ref": string,"created_at"?: string,"id"?: string,"kind": string,"language": string,"ruleset_version"?: string | null,"source_id"?: string | null,"status"?: string,"term": string,"term_key": string
+                    "article_ref": string,"created_at"?: string,"id"?: string,"jurisdiction"?: string | null,"kind": string,"language": string,"ruleset_version"?: string | null,"source_id"?: string | null,"status"?: string,"term": string,"term_key": string
                   }
                   Update: {
-                    "article_ref"?: string,"created_at"?: string,"id"?: string,"kind"?: string,"language"?: string,"ruleset_version"?: string | null,"source_id"?: string | null,"status"?: string,"term"?: string,"term_key"?: string
+                    "article_ref"?: string,"created_at"?: string,"id"?: string,"jurisdiction"?: string | null,"kind"?: string,"language"?: string,"ruleset_version"?: string | null,"source_id"?: string | null,"status"?: string,"term"?: string,"term_key"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "term_entries_jurisdiction_fkey"
+      columns: ["jurisdiction"]
+isOneToOne: false
+      referencedRelation: "jurisdictions"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "term_entries_ruleset_version_fkey"
       columns: ["ruleset_version"]
 isOneToOne: false

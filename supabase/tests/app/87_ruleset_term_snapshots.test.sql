@@ -6,9 +6,9 @@ set local search_path = extensions, public;
 select plan(9);
 set local client_min_messages = warning;
 
-insert into ref.term_entries (id, term_key, language, term, kind, article_ref, status) values
-  ('90000000-0000-4000-8870-000000000001','test_t870_a','sv','Testord','heading','synthetic','accepted'),
-  ('90000000-0000-4000-8870-000000000002','test_t870_b','sv','Kandidat','heading','synthetic','candidate');
+insert into ref.term_entries (id, term_key, language, term, kind, article_ref, status, jurisdiction) values
+  ('90000000-0000-4000-8870-000000000001','test_t870_a','sv','Testord','heading','synthetic','accepted','EU'),
+  ('90000000-0000-4000-8870-000000000002','test_t870_b','sv','Kandidat','heading','synthetic','candidate','EU');
 insert into ref.ruleset_versions (id, notes) values ('TEST-T870-REL', 'synthetic release');
 select is((select entries from ref.ruleset_term_snapshots where ruleset_version = 'TEST-T870-REL'),
           (select count(*)::int from ref.term_entries where status = 'accepted' and ruleset_version is null),

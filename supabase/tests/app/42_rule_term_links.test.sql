@@ -33,13 +33,13 @@ values
   ('70000000-0000-4000-8209-0000000000a3','60000000-0000-4000-8209-0000000000a1','Art. 9','TEST.T209.PW',
    pg_temp.val('{"wordings":["synthetic designation"],"alternatives":[]}'),
    pg_temp.val('{"wordings":["synthetic designation"],"alternatives":[]}'), true, 'pending');
-insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id, status) values
+insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id, status, jurisdiction) values
   ('80000000-0000-4000-8209-0000000000a1','test_t209_batch','sv','syntetiskt parti','heading','Synthetic Act Art. 9',
-   '60000000-0000-4000-8209-0000000000a1','accepted'),
+   '60000000-0000-4000-8209-0000000000a1','accepted','EU'),
   ('80000000-0000-4000-8209-0000000000a2','test_t209_desig','sv','syntetisk benämning','prescribed_designation',
-   'Synthetic Act Art. 9','60000000-0000-4000-8209-0000000000a1','accepted'),
+   'Synthetic Act Art. 9','60000000-0000-4000-8209-0000000000a1','accepted','EU'),
   ('80000000-0000-4000-8209-0000000000a3','test_t209_pending','sv','väntande','heading','Synthetic Act Art. 9',
-   '60000000-0000-4000-8209-0000000000a1','candidate');
+   '60000000-0000-4000-8209-0000000000a1','candidate','EU');
 
 -- ─── Grants ─────────────────────────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('anon', 'app.relink_rule(text,jsonb,text)', 'execute')
@@ -47,7 +47,7 @@ select ok(not has_function_privilege('anon', 'app.relink_rule(text,jsonb,text)',
           and not has_function_privilege('anon',
                 'app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb,jsonb)', 'execute'),
           '[T-209] relink_rule and accept_candidate run for authenticated users (staff checked inside), never anon');
-select ok(not has_function_privilege('authenticated', 'private.check_term_links(text,jsonb)', 'execute')
+select ok(not has_function_privilege('authenticated', 'private.check_term_links(text,jsonb,text)', 'execute')
           and not has_function_privilege('authenticated', 'private.coverage_terms_missing(text,text,text)', 'execute')
           and not has_function_privilege('anon', 'private.linked_term_keys(jsonb)', 'execute'),
           '[T-209] the link helpers are never granted to clients');
@@ -82,7 +82,7 @@ select throws_ok($$select app.accept_candidate('70000000-0000-4000-8209-00000000
 select throws_ok($$select app.accept_candidate('70000000-0000-4000-8209-0000000000a1', 'first', 'MP', 'mandatory_particular',
                     'mandatory_particulars', 'EU', '{"all": []}', 'new_obligation', null, null,
                     '{"detect":{"term_keys":["test_t209_pending"]}}')$$,
-                 '22023', 'term test_t209_pending has no accepted entry in the register (K03)',
+                 '22023', 'term test_t209_pending has no accepted entry in the register for the EU tree (K03)',
                  '[D-31] a key with only a candidate entry is refused: links name accepted terms');
 select throws_ok($$select app.accept_candidate('70000000-0000-4000-8209-0000000000a1', 'first', 'MP', 'mandatory_particular',
                     'mandatory_particulars', 'EU', '{"all": []}', 'new_obligation', null, null,
@@ -155,9 +155,9 @@ select throws_ok($$select app.set_draft_coverage('2026.92-t209', 'EU-FI', 'manda
 select lives_ok($$select app.set_draft_coverage('2026.92-t209', 'EU-SE', 'mandatory_particulars', 'complete')$$,
                 '[D-31] EU-SE (sv) can be complete: the linked term has its Swedish entry');
 reset role;
-insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id, status) values
+insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id, status, jurisdiction) values
   ('test_t209_batch', 'fi', 'synteettinen erä', 'heading', 'Synthetic Act Art. 9',
-   '60000000-0000-4000-8209-0000000000a1', 'accepted');
+   '60000000-0000-4000-8209-0000000000a1', 'accepted','EU');
 select isnt(private.ruleset_draft_digest('2026.92-t209'), (select before from digests),
             '[D-31] an accepted entry of a linked term changes the digest, so an earlier fixture run goes stale');
 set local role authenticated;
