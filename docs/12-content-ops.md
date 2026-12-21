@@ -442,7 +442,8 @@ rows are secondary and never back anything; neither does a row whose fetch store
   from `fr`, `it` or the EU text (K06.must.2).
 - A national candidate never adds a version to, or founds, a rule held on the EU core node; a mapping to
   an EU act is confirmed in K02 and accepted from the stored EUR-Lex text (K06.must.3).
-- The fetchers (T-1129, T-1135, T-1143) write these rows. legislation.gov.uk's (T-1135) is below.
+- The fetchers (T-1129, T-1135, T-1143, and T-1153 for the Norsk Lovtidend announcements, which are stored only and
+  back nothing yet) write these rows. legislation.gov.uk's (T-1135) is below.
 
 ### legislation.gov.uk (UK-GB, UK-NI; T-1135, D-48)
 `nutrivo sources fetch` also fetches the `legislation_gov_uk` entry under `national:` in `content/sources.yaml`. That
