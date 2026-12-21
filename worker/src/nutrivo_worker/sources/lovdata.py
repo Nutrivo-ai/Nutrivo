@@ -149,7 +149,8 @@ def _listing(client: PoliteClient, dataset: str) -> str | None:
 def download(client: PoliteClient, channel: Channel, wanted: Iterable[str]) -> Archive:
     """The set and the wanted members' bytes. A member that is missing or too large maps to its error."""
     last_modified = _listing(client, channel.dataset)
-    resp = client.get(channel.url, {"Accept": "application/x-bzip2"})
+    # The cap is enforced while reading (and a larger Content-Length refused before), not after the body is in memory.
+    resp = client.get(channel.url, {"Accept": "application/x-bzip2"}, max_bytes=MAX_ARCHIVE_BYTES)
     if resp.status != 200:
         raise LovdataError(f"{channel.dataset} answered HTTP {resp.status}", "not_available")
     if len(resp.body) > MAX_ARCHIVE_BYTES:
@@ -189,7 +190,8 @@ _LANG = re.compile(r'<html\b[^>]*\blang="([A-Za-z-]+)"')
 
 def header(body: bytes) -> dict[str, str]:
     """The identifier, title, last change in force and html lang from the member's header, as printed."""
-    head = body[:262144].decode("utf-8", errors="strict").split("</header>", 1)[0]
+    # Cut in bytes, then decode: a fixed byte offset can fall inside a multibyte character of a valid text.
+    head = body.split(b"</header>", 1)[0].decode("utf-8", errors="strict")
     out = {k: _plain(v) for k, v in _HEADER_FIELD.findall(head)}
     if m := _LANG.search(head):
         out["lang"] = m.group(1).lower()

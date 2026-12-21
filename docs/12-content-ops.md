@@ -462,16 +462,20 @@ retries as EUR-Lex.
 - **Checked.** A member is stored only if its header's identifier and title match the sources file and it is marked
   `lang="no"` (Lovdata's mark for Bokmål); otherwise it fails as `identifier_mismatch`, `title_mismatch` or
   `language_mismatch`. A title Lovdata changes therefore stops the fetch of that text until a person updates the file.
-- **Bounded.** The archive is read as a stream and never unpacked to disk: at most 100 MB downloaded, 32 MB a member and
-  1 GB scanned (`too_large`); a truncated or corrupt set fails as `unreadable_archive`. Any failure of the list or
+- **Bounded.** At most 100 MB is downloaded: a larger declared Content-Length is refused before the body is read, and
+  the body is read only to 100 MB plus one byte (`too_large`, never retried). The archive is read as a stream and never
+  unpacked to disk: at most 32 MB a member and 1 GB scanned (`too_large`); a truncated or corrupt set fails as
+  `unreadable_archive`. The header checks cut each member at `</header>` in bytes before decoding it. Any failure of the list or
   the set fails every text of the channel, stores nothing, goes to Sentry and exits 1 (K06.fail.3).
 - **Paused.** A channel with `paused` in the sources file requests nothing; each text reports `paused`, exit 0. The
-  Lovdata channel is paused until a founder confirms on #533 that the nightly download is acceptable although
-  `api.lovdata.no/robots.txt` disallows every agent (docs/14). Removing the line starts the fetch in the next
-  content-staging run.
+  Lovdata channel stays paused until Lovdata confirms in writing that low-volume automated download of the publicData
+  files is acceptable, although `api.lovdata.no/robots.txt` disallows every agent (founders on #533, 21 Dec 2026; a
+  founder asks marked@lovdata.no). The written yes is recorded on #533 and in docs/14 before the line is removed;
+  removing it starts the fetch in the next content-staging run.
 - `--national ID` narrows the run to national texts (`--celex` to EUR-Lex acts; with neither, both run). Tests replay
-  `worker/tests/recordings/lovdata` (its README says how the set was cut down). Whether Norsk Lovtidend is stored as
-  well is docs/14 question 5, asked on #533.
+  `worker/tests/recordings/lovdata` (its README says how the set was cut down). Norsk Lovtidend avd. I (the official
+  text, docs/14 question 5) is stored by a separate fetcher, T-1153 (founders on #533, 21 Dec 2026). The NLOD 2.0 §5
+  notice was accepted there.
 
 ## Accepting and releasing (K03–K05, J02, T-204)
 Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's person record and is audited.

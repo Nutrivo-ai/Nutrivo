@@ -15,7 +15,14 @@ import yaml
 from nutrivo_worker import cli
 from nutrivo_worker.sources import fetch as fetch_mod
 from nutrivo_worker.sources import lovdata
-from nutrivo_worker.sources.http import PoliteClient, ReplayTransport, Response, TransportError
+from nutrivo_worker.sources.http import (
+    BodyTooLarge,
+    PoliteClient,
+    ReplayTransport,
+    Response,
+    TransportError,
+    UrllibTransport,
+)
 from nutrivo_worker.sources.store import national_path
 
 REC = Path(__file__).parent / "recordings" / "lovdata"
@@ -69,10 +76,11 @@ class FakeStore:
 
 class Scripted:
     def __init__(self, *answers):
-        self.answers, self.calls = list(answers), []
+        self.answers, self.calls, self.caps = list(answers), [], []
 
-    def send(self, method, url, headers, body=None):
+    def send(self, method, url, headers, body=None, *, max_bytes=None):
         self.calls.append(url)
+        self.caps.append(max_bytes)
         a = self.answers.pop(0)
         if isinstance(a, Exception):
             raise a
@@ -308,3 +316,99 @@ def test_cli_a_paused_channel_exits_zero_and_requests_nothing(capsys):
 def test_cli_unknown_national_id_is_refused(capsys):
     assert cli.main(["sources", "fetch", "--dry-run", "--national", "FOR-1999-01-01-1", "--replay", str(REC)]) == 2
     assert "--national" in capsys.readouterr().err
+
+
+def _member(name):
+    _, archive = recorded(ARCHIVE_URL)
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:bz2") as tf:
+        return tf.extractfile(name).read()
+
+
+def test_K06_main_a_text_whose_byte_262144_falls_mid_character_is_read_and_stored():
+    """Review of #694: the header is cut in bytes at </header>, then decoded; a fixed byte offset inside a
+    multibyte character of a valid text never makes it unreadable."""
+    member = "sf/sf-20210616-2130.xml"
+    body = _member(member)
+    head, rest = body.split(b"</header>", 1)
+    prefix = head + b"</header><!--"
+    filler = b"a" * (262143 - len(prefix)) + "ø".encode() * 8 + b"-->"
+    padded = prefix + filler + rest
+    assert padded[262143:262145] == "ø".encode()                 # byte 262 144 is the second byte of ø
+    with pytest.raises(UnicodeDecodeError):
+        padded[:262144].decode("utf-8", errors="strict")         # what a cut at a fixed offset would meet
+    store = FakeStore()
+    results = lovdata.run([channel(texts=(lovdata.Text("FOR-2021-06-16-2130",
+                                                       "Forskrift om krav til nettoinnhold i ferdigpakninger", "nb"),))],
+                          client(_replay_with_archive(_with_member(member, padded))), store, now=lambda: NOW)
+    assert [(r.status, r.sha256) for r in results] == [("stored", hashlib.sha256(padded).hexdigest())]
+
+
+def test_K06_fail_3_a_header_that_is_not_utf8_is_unreadable_and_not_stored(monkeypatch):
+    monkeypatch.setattr(fetch_mod.sentry_sdk, "capture_exception", lambda e: None)
+    member = "sf/sf-20210616-2130.xml"
+    body = _member(member).replace(b"Forskrift om krav", b"Forskrift om \xff\xfe krav", 1)
+    store = FakeStore()
+    results = lovdata.run([channel(texts=(lovdata.Text("FOR-2021-06-16-2130",
+                                                       "Forskrift om krav til nettoinnhold i ferdigpakninger", "nb"),))],
+                          client(_replay_with_archive(_with_member(member, body))), store)
+    assert [(r.status, r.reason) for r in results] == [("failed", "unreadable")] and store.rows == {}
+
+
+def test_the_archive_is_requested_with_the_100_mb_cap_and_the_list_without():
+    t = _replay_with_archive(recorded(ARCHIVE_URL)[1])
+    lovdata.run([channel()], client(t), None)
+    assert t.caps == [None, lovdata.MAX_ARCHIVE_BYTES] and lovdata.MAX_ARCHIVE_BYTES == 100 * 1024 * 1024
+
+
+class _FakeAnswer:
+    """What urllib's opener returns, recording how much the transport asked to read."""
+
+    def __init__(self, body, headers):
+        self.status, self.headers, self._body, self.reads = 200, headers, body, []
+
+    def read(self, n=-1):
+        self.reads.append(n)
+        return self._body if n < 0 else self._body[:n]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _transport_answering(answer):
+    t = UrllibTransport()
+    t._opener.open = lambda req, timeout: answer          # no network: the opener is replaced
+    return t
+
+
+def test_K06_fail_3_a_declared_content_length_over_the_cap_is_refused_before_reading():
+    answer = _FakeAnswer(b"x" * 10, {"Content-Length": str(101 * 1024 * 1024)})
+    with pytest.raises(BodyTooLarge) as e:
+        _transport_answering(answer).send("GET", ARCHIVE_URL, {}, max_bytes=lovdata.MAX_ARCHIVE_BYTES)
+    assert e.value.reason == "too_large" and answer.reads == []
+
+
+def test_K06_fail_3_a_body_over_the_cap_is_read_only_to_cap_plus_one_and_refused():
+    answer = _FakeAnswer(b"x" * 2000, {})                   # no Content-Length: the read itself is capped
+    with pytest.raises(BodyTooLarge):
+        _transport_answering(answer).send("GET", ARCHIVE_URL, {}, max_bytes=1000)
+    assert answer.reads == [1001]
+    ok_answer = _FakeAnswer(b"x" * 1000, {"Content-Length": "1000"})
+    assert _transport_answering(ok_answer).send("GET", ARCHIVE_URL, {}, max_bytes=1000).body == b"x" * 1000
+    assert ok_answer.reads == [1001]
+
+
+def test_K06_fail_3_an_oversized_set_is_not_retried_and_nothing_is_stored(monkeypatch):
+    captured = []
+    monkeypatch.setattr(fetch_mod.sentry_sdk, "capture_exception", captured.append)
+    _, list_body = recorded(lovdata.LIST_URL)
+    answers = [_FakeAnswer(list_body, {"Content-Type": "application/json"}),
+               _FakeAnswer(b"", {"Content-Length": str(lovdata.MAX_ARCHIVE_BYTES + 1)})]
+    t = UrllibTransport()
+    t._opener.open = lambda req, timeout: answers.pop(0)
+    store = FakeStore()
+    results = lovdata.run([channel()], client(t), store)
+    assert answers == [] and {(r.status, r.reason) for r in results} == {("failed", "too_large")}
+    assert store.rows == {} and len(captured) == 5
