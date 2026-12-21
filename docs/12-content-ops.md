@@ -332,13 +332,18 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   that limits its terms and `own_language: true` when its unit lists expressions for several languages (Annex II
   point 3(b) prints every listed language's pet-food expression in every version). Both keys then also return,
   verbatim, the replaced term, the printed condition and the words naming the language; each must be printed as
-  whole words in the passage that locates the term, and the two keys must read the same, or the term is withheld
-  (`link_not_printed`, `keys_disagree_on_link`). The link is the targets file's; the printed words are its evidence
+  whole words on the whole printed line(s) of the unit that the excerpt locating the term runs over (T-318: the
+  prompts ask for the shortest excerpt, which often stops before the condition or the replaced term at the other end
+  of the act's one-line point 5 or 3(b); a word printed only on another line or unit still does not count), the
+  language words right beside the term (only whitespace, quotation marks or a colon between, so on a line naming
+  many languages the term ties only to its own language's words), and the two keys must read the same, or the term
+  is withheld (`link_not_printed`, `keys_disagree_on_link`). The link is the targets file's; the printed words are its evidence
   and are reported with each `stored` result for the reviewer. `ref.term_entries` has no column for them, so the
   register row holds the term only, and a person links the key to a rule (D-31, `detect.term_keys`,
   `alternative_term_keys`) with the rule's applicability. Which expression is the text's own language's in an
   `own_language` group rests on the two keys and the reviewer: the code checks that the language words are printed
-  beside the term, not which language they name.
+  beside the term, not which language they name. da, de and sv print no own-language expression in point 3(b), so
+  their `pet_food` stays `not_found`: a coverage gap a founder opens through K04/K05, never the worker.
 - **Two keys.** `term_extraction_primary.v2` (extraction class) and `term_extraction_secondary.v2` (judgement class,
   its own prompt, never the first answer) each return, per term key, the printed term, its article reference and an
   excerpt. A candidate entry is written only when both found it, each key's term is printed as whole words (up to
@@ -346,7 +351,8 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   locator matched within one unit up to the style of quotation marks and dashes (`articles.locate`): models return `'` for `‘ ’` or
   `„ “` unreliably, and the Swedish primary key truncated excerpts at `”`. The term itself is never matched loosely,
   and only the printed term is stored. A trailing ellipsis (‘best before …’, the act's placeholder for the date) is
-  dropped. Otherwise the term is withheld (`not_found`, `keys_disagree` with both strings shown,
+  dropped. Otherwise the term is withheld (`not_found`, `first_missing` or `second_missing` when that key returned
+  no term for it (T-318), `keys_disagree` with both strings shown,
   `excerpt_not_in_source`, `second_not_verbatim`, `units_not_in_source`, and for a linked term `link_not_printed`,
   `keys_disagree_on_link`). v2 (T-232) adds the link fields; v1 read the same terms without them.
 - **What a row holds.** `term_key`, `language`, `term`, `kind`, `article_ref` (the first key's), `source_id`; status
@@ -354,9 +360,15 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   source (`content:terms:<group>:<source_id>`).
 - **Its evidence (T-317).** In the same transaction, `ref.term_evidence` keeps the passage that located the term: the
   first key's located passage, else the second's, as printed (the act's quotation marks and dashes, whitespace
-  collapsed), its unit, the targets file's link and, for a linked term, the printed replaced term, condition and
+  collapsed; for a linked term the excerpt's whole printed line(s), one per line, T-318), its unit, the targets file's link and, for a linked term, the printed replaced term, condition and
   language words both keys read. Staff only, insert-only, review-only: no verdict path reads it. The database refuses
   evidence that is not from the entry's own source or does not print the term and each link word.
+- **Re-reading withheld terms (T-318).** A term withheld under an earlier check is read again by the next
+  content-staging run with steps `terms` (same stored source: withheld keys are re-read, stored keys stay
+  `unchanged`), then `terms-evidence` for any candidate still without evidence. If the four German point 5 terms
+  are still withheld after that, a founder reads their `app.model_calls` outputs on staging (or a CI job does);
+  only then does a v3 of both term prompts say that for a linked term the excerpt runs to every link word within
+  one paragraph.
 - **Backfill (T-317).** `scripts/env/run.sh dev -- uv run nutrivo content terms-evidence [--dry-run]` locates every
   candidate with no evidence (written before T-317) again, with no model: in its own stored source, which must pass
   the same source and sha256 checks, in the units of its term group, read as rendered, the term printed as whole words
