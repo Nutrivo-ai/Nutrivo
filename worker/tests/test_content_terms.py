@@ -114,7 +114,9 @@ def test_terms_main_two_keys_reading_the_same_printed_term_write_a_candidate_ent
     ([ans("complete_feed", "as appropriate; —", excerpt=LINE + " —")],
      [ans("complete_feed", "as appropriate; —", excerpt=LINE + " —")], "excerpt_not_in_source"),
     (BOTH, [ans("complete_feed", "feed material")], "keys_disagree"),
-    (BOTH, [ans("complete_feed", "", found=False)], "keys_disagree"),
+    # T-318: a key that returns no term is named, not a bare disagreement.
+    (BOTH, [ans("complete_feed", "", found=False)], "second_missing"),
+    ([ans("complete_feed", "", found=False)], BOTH, "first_missing"),
     ([ans("complete_feed", "", found=False)], [ans("complete_feed", "", found=False)], "not_found"),
     ([], [], "not_found"),                                               # a key that is never answered
 ])
