@@ -8,6 +8,7 @@ const PRODUCT = "44444444-4444-4444-8444-444444444444";
 const JOB = "22222222-2222-4222-8222-222222222222";
 const OLD_JOB = "33333333-3333-4333-8333-333333333333";
 const RULESET = "2026.11-a";
+const EU_DE = ["EU-DE", "EU"];
 
 function check(id: string, node: string, panel: string, language: string, extra: Partial<CheckRow> = {}): CheckRow {
   return {
@@ -59,8 +60,8 @@ function rows(extra: Partial<FixRows> = {}): FixRows {
     workspaceId: WS,
     productId: PRODUCT,
     markets: [
-      { node_id: "EU-DE", name: "Germany", languages: ["de"], last_check_job_id: JOB },
-      { node_id: "EU-SE", name: "Sweden", languages: ["sv"], last_check_job_id: JOB },
+      { node_id: "EU-DE", name: "Germany", languages: ["de"], region: "EU", last_check_job_id: JOB },
+      { node_id: "EU-SE", name: "Sweden", languages: ["sv"], region: "EU", last_check_job_id: JOB },
     ],
     checks: [
       check("c-de-de", "EU-DE", "p-de", "de", { label_state: "action" }),
@@ -119,9 +120,9 @@ function rows(extra: Partial<FixRows> = {}): FixRows {
       { ruleset_version: RULESET, rule_key: ADDITIVE_ID, version: 1 },
     ],
     terms: [
-      { term_key: "complete_feed", language: "de", term: "Alleinfuttermittel", ruleset_version: null },
-      { term_key: "complete_feed", language: "sv", term: "Helfoder", ruleset_version: null },
-      { term_key: "nutritional_additives", language: "de", term: "Ernährungsphysiologische Zusatzstoffe", ruleset_version: null },
+      { term_key: "complete_feed", language: "de", term: "Alleinfuttermittel", ruleset_version: null, jurisdiction: "EU" },
+      { term_key: "complete_feed", language: "sv", term: "Helfoder", ruleset_version: null, jurisdiction: "EU" },
+      { term_key: "nutritional_additives", language: "de", term: "Ernährungsphysiologische Zusatzstoffe", ruleset_version: null, jurisdiction: "EU" },
     ],
     currentRuleset: RULESET,
     activeJob: null,
@@ -329,25 +330,38 @@ describe("Copy required term (D-31, D-33)", () => {
 
   it("is never the wording of another language: a panel with no entry in its language has none", () => {
     const r = rows();
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "da", RULESET, ctx(r))).toBeNull();
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "sv", RULESET, ctx(r))?.text).toBe("Helfoder");
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, null, RULESET, ctx(r))).toBeNull();
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "und", RULESET, ctx(r))).toBeNull();
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "da", RULESET, EU_DE, ctx(r))).toBeNull();
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "sv", RULESET, EU_DE, ctx(r))?.text).toBe("Helfoder");
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, null, RULESET, EU_DE, ctx(r))).toBeNull();
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "und", RULESET, EU_DE, ctx(r))).toBeNull();
   });
 
   it("only accepted entries, pinned to the check's ruleset before unpinned ones, and none when two wordings would fit", () => {
     const base = rows();
-    const pinned = { ...base, terms: [...base.terms, { term_key: "complete_feed", language: "de", term: "Alleinfutter", ruleset_version: RULESET }] };
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "de", RULESET, ctx(pinned))?.text).toBe("Alleinfutter");
+    const pinned = { ...base, terms: [...base.terms, { term_key: "complete_feed", language: "de", term: "Alleinfutter", ruleset_version: RULESET, jurisdiction: "EU" }] };
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "de", RULESET, EU_DE, ctx(pinned))?.text).toBe("Alleinfutter");
     const candidate = { ...base, terms: base.terms.map((t) => ({ ...t, status: "candidate" })) };
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "de", RULESET, ctx(candidate))).toBeNull();
-    const two = { ...base, terms: [...base.terms, { term_key: "complete_feed", language: "de", term: "Vollfutter", ruleset_version: null }] };
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "de", RULESET, ctx(two))).toBeNull();
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "de", RULESET, EU_DE, ctx(candidate))).toBeNull();
+    const two = { ...base, terms: [...base.terms, { term_key: "complete_feed", language: "de", term: "Vollfutter", ruleset_version: null, jurisdiction: "EU" }] };
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "de", RULESET, EU_DE, ctx(two))).toBeNull();
     // The rule version comes from the ruleset's members when the finding does not carry it.
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: null }, "de", RULESET, ctx(base))?.text).toBe("Alleinfuttermittel");
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: null }, "de", RULESET, EU_DE, ctx(base))?.text).toBe("Alleinfuttermittel");
     // A rule without links names no wording.
     const unlinked = { ...base, ruleVersions: [{ rule_key: TYPE_OF_FEED, version: 1, params: { particular: "type of feed" } }] };
-    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "de", RULESET, ctx(unlinked))).toBeNull();
+    expect(requiredTerm({ rule_key: TYPE_OF_FEED, rule_version: 1 }, "de", RULESET, EU_DE, ctx(unlinked))).toBeNull();
+  });
+
+  it("[T-1154] reads the market node and its region only: an EU entry never serves CH-CH, and there is no fallback", () => {
+    const r = rows();
+    const f = { rule_key: TYPE_OF_FEED, rule_version: 1 };
+    expect(requiredTerm(f, "de", RULESET, ["CH-CH", "CH"], ctx(r))).toBeNull();
+    const ch = { ...r, terms: [...r.terms, { term_key: "complete_feed", language: "de", term: "Alleinfutter CH", ruleset_version: null, jurisdiction: "CH-CH" }] };
+    expect(requiredTerm(f, "de", RULESET, ["CH-CH", "CH"], ctx(ch))?.text).toBe("Alleinfutter CH");
+    // The CH-CH entry stays in its own tree: Germany still reads only the EU wording.
+    expect(requiredTerm(f, "de", RULESET, EU_DE, ctx(ch))?.text).toBe("Alleinfuttermittel");
+    // A market whose region is not the entry's reads nothing, end to end.
+    const elsewhere = rows({ markets: rows().markets.map((m) => ({ ...m, region: "CH" })) });
+    expect(market(buildFix(elsewhere), "EU-DE").groups[0].items[0].term).toBeNull();
   });
 
   it("a Not assessed item never offers a wording", () => {

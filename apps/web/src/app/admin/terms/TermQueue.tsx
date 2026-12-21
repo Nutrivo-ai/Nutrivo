@@ -131,9 +131,12 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
     if (!selected) return;
     const after = terms.length > 1 ? next() : null;
     start(async () => {
-      const result = await decideTerm(selected.id, decision, null);
+      const result = await decideTerm(selected.id, selected.jurisdiction, decision, null);
       if (result.ok) {
-        setOutcome({ tone: "done", text: `${decision === "accept" ? "Accepted" : "Rejected"}: ${selected.term} (${selected.language.toUpperCase()}). The decision is recorded with your name.` });
+        setOutcome({
+          tone: "done",
+          text: `${decision === "accept" ? "Accepted" : "Rejected"}: ${selected.term} (${selected.language.toUpperCase()}) for ${selected.jurisdiction}. The decision is recorded with your name.`,
+        });
         router.push(after && after !== selected.id ? entryHref(after) : "/admin/terms");
         router.refresh();
       } else {
@@ -179,7 +182,9 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
                     >
                       <span className="flex items-baseline gap-[8px]">
                         <span className={cx("flex-1 text-[13px] leading-[1.55]", on ? "font-semibold" : "font-normal")}>{t.term}</span>
-                        <span className={cx("font-mono text-[9.5px]", on ? "text-n700" : "text-n600")}>{t.language.toUpperCase()}</span>
+                        <span data-node={t.jurisdiction} className={cx("font-mono text-[9.5px]", on ? "text-n700" : "text-n600")}>
+                          {t.language.toUpperCase()} · {t.jurisdiction}
+                        </span>
                       </span>
                       <span data-designates={t.termKey} className={cx("block mt-[2px] text-[12px] leading-[1.4]", on ? "text-n800" : "text-n700")}>{designation(t.termKey)}</span>
                       <span className={cx("block mt-[3px] font-mono text-[9.5px] tracking-[0.06em] uppercase", on ? "text-n700" : "text-n600")}>{label(t.kind)}</span>
@@ -249,6 +254,8 @@ export function TermQueue({ terms, rules, initial }: { terms: TermCandidate[]; r
                   <dl className="mt-[18px] mb-0 grid grid-cols-1 sm:grid-cols-2 gap-x-[22px]">
                     {[
                       { k: "Entry class", v: label(selected.kind).replace(/^./, (c) => c.toUpperCase()) },
+                      // T-1154: the node this entry is decided for; panels of other trees never read it.
+                      { k: "Accepted for", v: `${selected.jurisdiction}, and only panels of its own tree` },
                       { k: "Source", v: `${selected.source?.title ?? "No source recorded"}, ${selected.articleRef}` },
                       {
                         k: "Instrument language",

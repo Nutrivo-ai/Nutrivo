@@ -138,6 +138,14 @@ while the questions on #45 are open; each is the conservative option.
 - **Matching** compares NFC text with whitespace collapsed.
 - **Terms** are the accepted `ref.term_entries` in the panel's language that are pinned to the ruleset; when none
   are pinned to it, the ones pinned to no ruleset.
+- **Own tree only (T-1154).** An entry or detector is keyed to the node a person accepted it for. A panel reads
+  entries and detectors of its node and that node's region only (BE-07 trees are two levels), never another tree's,
+  and there is no fallback: an EU entry never serves CH-CH, so a CH-CH rule without its own accepted entry is
+  withheld. The same scoping holds in check evaluation, envelopes, re-check planning, fixture drafting, the
+  release-gate fixture run (a fixture without a node reads nothing) and Fix mode's copyable wording. In the
+  database, P0048, P0054, the rule-term link check and the draft digest read the same tree. A detector key keeps one
+  kind across trees (an insert of another kind is refused), so a national detector of a different kind needs its
+  own key.
 - **Missing params.** The K02 extraction stores only `particular` and `conditions`, or `wordings` and
   `alternatives`. A rule without the params above, or with no term in the panel's language, is withheld with
   `data_missing`. It is never matched on other wording.

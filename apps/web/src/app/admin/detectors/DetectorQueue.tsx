@@ -68,13 +68,13 @@ export function DetectorQueue({ candidates, accepted, initial }: { candidates: D
   const blocked = selected ? detectorBlocked(selected) : null;
 
   const next = () => candidates[(index + 1) % candidates.length]?.id ?? null;
-  const name = (d: DetectorCandidate) => `${d.detectorKey} (${d.language ? d.language.toUpperCase() : "any language"})`;
+  const name = (d: DetectorCandidate) => `${d.detectorKey} (${d.language ? d.language.toUpperCase() : "any language"}, ${d.jurisdiction})`;
 
   function decide(decision: "accept" | "reject") {
     if (!selected) return;
     const after = candidates.length > 1 ? next() : null;
     start(async () => {
-      const result = await decideDetector(selected.id, decision, null);
+      const result = await decideDetector(selected.id, selected.jurisdiction, decision, null);
       if (result.ok) {
         setOutcome({
           tone: "done",
@@ -132,7 +132,9 @@ export function DetectorQueue({ candidates, accepted, initial }: { candidates: D
                     >
                       <span className="flex items-baseline gap-[8px]">
                         <span className={cx("flex-1 font-mono text-[12.5px] leading-[1.55] break-all", on ? "font-semibold" : "font-normal")}>{d.detectorKey}</span>
-                        <span className={cx("font-mono text-[9.5px]", on ? "text-n700" : "text-n600")}>{d.language ? d.language.toUpperCase() : "ANY"}</span>
+                        <span data-node={d.jurisdiction} className={cx("font-mono text-[9.5px]", on ? "text-n700" : "text-n600")}>
+                          {d.language ? d.language.toUpperCase() : "ANY"} · {d.jurisdiction}
+                        </span>
                       </span>
                       <span className={cx("block mt-[3px] font-mono text-[9.5px] tracking-[0.06em] uppercase", on ? "text-n700" : "text-n600")}>{label(d.kind)}</span>
                     </Item>
@@ -167,6 +169,8 @@ export function DetectorQueue({ candidates, accepted, initial }: { candidates: D
                     {[
                       { k: "Params", v: json(selected.params), mono: true },
                       { k: "Language", v: languageOf(selected.language) },
+                      // T-1154: the node this detector is decided for; panels of other trees never read it.
+                      { k: "Accepted for", v: `${selected.jurisdiction}, and only panels of its own tree` },
                       { k: "Source", v: `${selected.source?.title ?? "No source recorded"}, ${selected.articleRef}` },
                       {
                         k: "Source text",

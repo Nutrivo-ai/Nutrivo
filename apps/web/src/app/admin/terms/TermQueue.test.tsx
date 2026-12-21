@@ -14,7 +14,7 @@ const source = (language: string) => ({
   title: "TEST synthetic act", celex: "TEST-T233", language, kind: "eurlex", retrievedAt: "2026-12-01T00:00:00Z", storedOfficial: true,
 });
 const term = (over: Partial<TermCandidate>): TermCandidate => ({
-  id: "t1", termKey: "complete_milk_replacer_feed", language: "fi", term: "TEST juottorehu", kind: "prescribed_designation",
+  id: "t1", termKey: "complete_milk_replacer_feed", language: "fi", jurisdiction: "EU", term: "TEST juottorehu", kind: "prescribed_designation",
   articleRef: "TEST Art. 15(a)", rulesetVersion: null, createdAt: "2026-12-15T00:00:00Z", source: source("fi"),
   englishReference: "TEST complete milk replacer",
   evidence: {
@@ -134,5 +134,14 @@ describe("[T-317] evidence helpers", () => {
     expect(html).toContain('data-evidence="backfill"');
     expect((html.match(/<mark[^>]*>TEST valkuainen<\/mark>/g) ?? []).length).toBe(2);
     expect(text(html)).toContain("Condition printedNot recorded (located without a model); check it in the passage above");
+  });
+});
+
+describe("[T-1154] /admin/terms shows the node an entry is decided for", () => {
+  it("[T-1154] the card and the list name the node, separately from the source", () => {
+    const html = renderToStaticMarkup(<TermQueue terms={[term({ jurisdiction: "CH-CH", source: source("fi") })]} rules={[]} initial="t1" />);
+    expect(html).toContain('data-node="CH-CH"');
+    expect(text(html)).toContain("Accepted forCH-CH, and only panels of its own tree");
+    expect(text(html)).toContain("TEST synthetic act");
   });
 });

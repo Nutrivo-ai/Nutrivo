@@ -55,6 +55,8 @@ export type TermCandidate = {
   id: string;
   termKey: string;
   language: string;
+  /** T-1154: the jurisdiction node the entry is extracted and decided for; its source is recorded separately. */
+  jurisdiction: string;
   term: string;
   kind: string;
   articleRef: string;
@@ -121,7 +123,7 @@ export async function readTermQueue(db: Db): Promise<TermCandidate[]> {
       .schema("ref")
       .from("term_entries")
       .select(
-        `id, term_key, language, term, kind, article_ref, ruleset_version, created_at, source:sources(${SOURCE}), evidence:term_evidence(${EVIDENCE})`,
+        `id, term_key, language, jurisdiction, term, kind, article_ref, ruleset_version, created_at, source:sources(${SOURCE}), evidence:term_evidence(${EVIDENCE})`,
       )
       .eq("status", "candidate")
       .order("created_at")
@@ -148,6 +150,7 @@ export async function readTermQueue(db: Db): Promise<TermCandidate[]> {
     id: r.id,
     termKey: r.term_key,
     language: r.language,
+    jurisdiction: r.jurisdiction ?? "",
     term: r.term,
     kind: r.kind,
     articleRef: r.article_ref,
@@ -237,7 +240,7 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
 
 // ─── D-31 · term links (T-211) ────────────────────────────────────────────────────────────────────
 /** An accepted register term a rule can link to, with the languages it has an accepted entry in. */
-export type LinkableTerm = { termKey: string; kind: string; entries: { language: string; term: string }[] };
+export type LinkableTerm = { termKey: string; kind: string; entries: { language: string; jurisdiction: string; term: string }[] };
 
 /** The accepted register pinned to no ruleset: what app.accept_candidate and app.relink_rule accept as links. */
 export async function readLinkableTerms(db: Db): Promise<LinkableTerm[]> {
@@ -246,7 +249,7 @@ export async function readLinkableTerms(db: Db): Promise<LinkableTerm[]> {
     await db
       .schema("ref")
       .from("term_entries")
-      .select("term_key, kind, language, term")
+      .select("term_key, kind, language, jurisdiction, term")
       .eq("status", "accepted")
       .is("ruleset_version", null)
       .order("term_key")
@@ -256,7 +259,7 @@ export async function readLinkableTerms(db: Db): Promise<LinkableTerm[]> {
   const byKey = new Map<string, LinkableTerm>();
   for (const r of rows) {
     const t = byKey.get(r.term_key) ?? { termKey: r.term_key, kind: r.kind, entries: [] };
-    t.entries.push({ language: r.language, term: r.term });
+    t.entries.push({ language: r.language, jurisdiction: r.jurisdiction ?? "", term: r.term });
     byKey.set(r.term_key, t);
   }
   return [...byKey.values()];
@@ -280,13 +283,15 @@ export type DetectorCandidate = {
   params: Json;
   /** Null: language-neutral. */
   language: string | null;
+  /** T-1154: the jurisdiction node the detector is extracted and decided for (authoritative); its source is separate. */
+  jurisdiction: string;
   articleRef: string;
   excerpt: string;
   createdAt: string;
   source: SourceFacts | null;
   first: DetectorRead | null;
   second: DetectorRead | null;
-  /** Another detector of the same key and language is accepted already, so app.decide_detector refuses this one. */
+  /** Another detector of the same key, language and node is accepted already, so app.decide_detector refuses this one. */
   acceptedAlready: boolean;
 };
 
@@ -313,6 +318,7 @@ type DetectorRow = {
   kind: string;
   params: Json;
   language: string | null;
+  jurisdiction: string;
   article_ref: string;
   excerpt: string;
   extraction_a: Json;
@@ -335,14 +341,14 @@ export async function readDetectors(db: Db): Promise<{ candidates: DetectorCandi
       .schema("ref")
       .from("particular_detectors")
       .select(
-        `id, detector_key, kind, params, language, article_ref, excerpt, extraction_a, extraction_b, created_at, source:sources(${SOURCE}), decision:particular_detector_decisions(decision)`,
+        `id, detector_key, kind, params, language, jurisdiction, article_ref, excerpt, extraction_a, extraction_b, created_at, source:sources(${SOURCE}), decision:particular_detector_decisions(decision)`,
       )
       .order("created_at")
       .order("id")
       .limit(2000),
   ) as unknown as DetectorRow[];
   const acceptedRows = rows.filter((r) => decisionOf(r) === "accept");
-  const taken = new Set(acceptedRows.map((r) => `${r.detector_key}|${r.language ?? ""}`));
+  const taken = new Set(acceptedRows.map((r) => `${r.detector_key}|${r.language ?? ""}|${r.jurisdiction}`));
   const byKey = new Map<string, LinkableDetector>();
   for (const r of acceptedRows) {
     const d = byKey.get(r.detector_key) ?? { detectorKey: r.detector_key, kind: r.kind, languages: [] };
@@ -358,13 +364,14 @@ export async function readDetectors(db: Db): Promise<{ candidates: DetectorCandi
         kind: r.kind,
         params: r.params,
         language: r.language,
+        jurisdiction: r.jurisdiction,
         articleRef: r.article_ref,
         excerpt: r.excerpt,
         createdAt: r.created_at,
         source: source(r.source),
         first: detectorRead(r.extraction_a),
         second: detectorRead(r.extraction_b),
-        acceptedAlready: taken.has(`${r.detector_key}|${r.language ?? ""}`),
+        acceptedAlready: taken.has(`${r.detector_key}|${r.language ?? ""}|${r.jurisdiction}`),
       })),
     accepted: [...byKey.values()].sort((a, b) => a.detectorKey.localeCompare(b.detectorKey)),
   };

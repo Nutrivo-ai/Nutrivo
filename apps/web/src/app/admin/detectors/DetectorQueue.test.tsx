@@ -14,7 +14,7 @@ const source = (language: string, storedOfficial = true) => ({
 });
 const read = { kind: "quantity_with_unit", params: { units: ["TESTg"] }, articleRef: "TEST Art. 1", excerpt: "TEST excerpt", verified: true, promptVersion: "detector_extraction.v1" };
 const candidate = (over: Partial<DetectorCandidate> = {}): DetectorCandidate => ({
-  id: "d1", detectorKey: "test_net_quantity", kind: "quantity_with_unit", params: { units: ["TESTg"] }, language: "sv",
+  id: "d1", detectorKey: "test_net_quantity", kind: "quantity_with_unit", params: { units: ["TESTg"] }, language: "sv", jurisdiction: "EU",
   articleRef: "TEST Art. 1(1)", excerpt: "TEST verbatim excerpt", createdAt: "2026-12-15T00:00:00Z", source: source("sv"),
   first: read, second: { ...read, promptVersion: "detector_extraction_secondary.v1" }, acceptedAlready: false, ...over,
 });
@@ -54,5 +54,13 @@ describe("[T-219] /admin/detectors states", () => {
     const html = render([], [{ detectorKey: "test_lot", kind: "presence_of_code", languages: ["sv", null] }]);
     expect(html).toContain('data-accepted-detector="test_lot"');
     expect(html).toContain("SV, ANY");
+  });
+});
+
+describe("[T-1154] /admin/detectors shows the node a detector is decided for", () => {
+  it("[T-1154] the card and the list name the node", () => {
+    const html = render([candidate({ jurisdiction: "CH-CH" })]);
+    expect(html).toContain('data-node="CH-CH"');
+    expect(html.replace(/<[^>]+>/g, "")).toContain("Accepted forCH-CH, and only panels of its own tree");
   });
 });
