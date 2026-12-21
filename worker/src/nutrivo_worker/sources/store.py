@@ -21,6 +21,7 @@ from .eurlex import Document
 from .http import Transport, TransportError, UrllibTransport
 
 if TYPE_CHECKING:
+    from .lovdata import Document as NationalDocument
     from .register import Pull
 
 BUCKET = "sources"
@@ -44,6 +45,8 @@ class StorageNotFound(StorageError):
 class Meta:
     title: str
     licence: str = "eu_reuse"
+    publisher: str | None = None    # national_gazette only (K06.must.4)
+    notice: str | None = None
 
 
 Stored = tuple[Literal["stored", "unchanged"], str]
@@ -60,6 +63,11 @@ class PullStore(Protocol):
 def storage_path(doc: Document) -> str:
     """The object's path inside the 'sources' bucket, as ref.sources.storage_path holds it."""
     return f"eurlex/{doc.celex}/{doc.language}/{doc.sha256}.xhtml"
+
+
+def national_path(doc: NationalDocument) -> str:
+    """A national text's path inside the 'sources' bucket: `national/lovdata/{id}/{language}/{sha256}.html`."""
+    return f"national/lovdata/{doc.id}/{doc.language}/{doc.sha256}.html"
 
 
 def pull_path(pull: Pull) -> str:
@@ -170,5 +178,30 @@ class PgSourceStore:
                 """insert into ref.sources (kind, title, url, language, licence, retrieved_at, sha256, storage_path)
                    values ('register', %s, %s, %s, %s, %s, %s, %s) returning id""",
                 (meta.title, pull.url, pull.language, meta.licence, retrieved_at, pull.sha256, path)
+            ).fetchone()
+            return "stored", str(row["id"])
+
+    def save_national(self, doc: NationalDocument, meta: Meta, retrieved_at: datetime) -> Stored:
+        """K06: one national_gazette row per distinct body of a text (by url, language and sha256), with the
+        publisher, notice and licence its attribution needs (K06.must.4). celex stays null: the text's id is in the
+        url's fragment and the title."""
+        if not (meta.publisher and meta.notice):
+            raise StorageError("a national text is stored only with its publisher and notice (K06.must.4)")
+        path = national_path(doc)
+        with self.conn.transaction(), self.conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("select pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                        (f"ref.sources:national_gazette:{doc.url}:{doc.language}:{doc.sha256}",))
+            row = cur.execute("""select id from ref.sources where kind = 'national_gazette' and url = %s
+                                  and language = %s and sha256 = %s order by created_at limit 1""",
+                              (doc.url, doc.language, doc.sha256)).fetchone()
+            if row:
+                return "unchanged", str(row["id"])
+            self.storage.put(BUCKET, path, doc.body, doc.content_type)
+            row = cur.execute(
+                """insert into ref.sources (kind, title, url, language, licence, retrieved_at, sha256, storage_path,
+                                            publisher, notice)
+                   values ('national_gazette', %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+                (meta.title, doc.url, doc.language, meta.licence, retrieved_at, doc.sha256, path, meta.publisher,
+                 meta.notice)
             ).fetchone()
             return "stored", str(row["id"])

@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "url": "https://api.lovdata.no/v1/publicData/list",
+  "request_headers": {
+    "accept": "application/json"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body_sha256": "86f526c83b6a0d5d64ffbe15e3d925650e6d0d97e3cec41e8d02778ead32e2b4"
+}

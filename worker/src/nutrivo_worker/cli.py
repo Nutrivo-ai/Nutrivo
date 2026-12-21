@@ -2,7 +2,7 @@
 
   nutrivo work     the job loop: every registered handler, the Sentry heartbeat, the reaper every 5 minutes
   nutrivo reap     one reaper pass: stale running jobs requeued, lost queued jobs re-sent (#667)
-  nutrivo sources fetch   official texts from content/sources.yaml into the 'sources' bucket and ref.sources
+  nutrivo sources fetch   official texts (EUR-Lex, Lovdata) from content/sources.yaml into the 'sources' bucket and ref.sources
   nutrivo sources import  the Feed Additives Register → ref.feed_additives; the Catalogue → ref.feed_materials
   nutrivo sources watch   new documents linked to those acts, triaged by the model into a report for a person (J01)
   nutrivo horizon record  a person records a horizon item from a watch report, with the stage and dates they give
@@ -113,17 +113,24 @@ def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
-    """Exit 0 when every document is stored, unchanged or (dry run) fetched; 1 when any failed."""
+    """Exit 0 when every document is stored, unchanged, paused or (dry run) fetched; 1 when any failed."""
     from .logs import log_context
-    from .sources import fetch
+    from .sources import fetch, lovdata
     from .sources.http import PoliteClient, RecordingTransport, ReplayTransport, Transport, UrllibTransport
 
     acts, languages, licence = fetch.load_sources(Path(args.sources))
-    if args.celex:
-        acts = [a for a in acts if a.celex in set(args.celex)]
-        if len(acts) != len(set(args.celex)):
+    channels = lovdata.load_channels(Path(args.sources))
+    national_ids = {t.id for c in channels for t in c.texts}
+    # --celex narrows to EUR-Lex acts and --national to national texts; with neither, everything is fetched.
+    if args.celex or args.national:
+        acts = [a for a in acts if a.celex in set(args.celex or [])]
+        if len(acts) != len(set(args.celex or [])):
             print("nutrivo: --celex names an act that is not in the sources file", file=sys.stderr)
             return 2
+        if not set(args.national or []) <= national_ids:
+            print("nutrivo: --national names a text that is not in the sources file", file=sys.stderr)
+            return 2
+    only = set(args.national or []) if (args.celex or args.national) else None
     if args.lang:
         languages = [lang for lang in languages if lang in set(args.lang)]
     transport: Transport = ReplayTransport(Path(args.replay)) if args.replay else UrllibTransport()
@@ -141,6 +148,7 @@ def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
     with log_context(request_id=str(uuid.uuid4())), \
             observability.transaction("content", "sources:fetch"):
         results = fetch.run(acts, languages, client, store, licence=licence)
+        results += lovdata.run(channels, client, store, only=only, languages=set(args.lang) if args.lang else None)
     for r in results:
         print(json.dumps(r.as_dict(), ensure_ascii=False))
     counts: dict[str, int] = {}
@@ -683,6 +691,8 @@ def main(argv: list[str] | None = None) -> int:
     f = sources_sub.add_parser("fetch", help="fetch the latest consolidated texts and store them with sha256")
     f.add_argument("--sources", default=str(WORKER_ROOT.parent / "content" / "sources.yaml"))
     f.add_argument("--celex", action="append", help="only this act (repeatable)")
+    f.add_argument("--national", action="append", metavar="ID",
+                   help="only this national text, e.g. FOR-2011-04-02-360 (repeatable)")
     f.add_argument("--lang", action="append", help="only this language (repeatable)")
     f.add_argument("--dry-run", action="store_true", help="fetch and hash only; write nothing")
     f.add_argument("--min-interval", type=float, default=2.0, help="seconds between requests (default 2)")

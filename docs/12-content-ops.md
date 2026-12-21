@@ -85,7 +85,8 @@ EUR-Lex site answers automated clients with a bot challenge (docs/14). It sends 
 - **Visible.** One JSON line per document: `stored`, `unchanged`, `fetched` (dry run) or `failed` with a reason
   (`source_blocked`, `retries_exhausted`, `not_available`, `language_mismatch`, `storage_error`, ...), then a
   summary. Any failure exits 1 and goes to Sentry with ids and the reason only.
-- **Running it.** `scripts/env/run.sh dev -- uv run nutrivo sources fetch` needs `DATABASE_URL`, `SUPABASE_URL` and
+- **Running it.** `scripts/env/run.sh dev -- uv run nutrivo sources fetch` (which also fetches the national texts,
+  below) needs `DATABASE_URL`, `SUPABASE_URL` and
   `SUPABASE_SERVICE_ROLE_KEY`. `--dry-run` fetches and hashes only. `--celex` and `--lang` narrow the run.
   `--record DIR` and `--replay DIR` write and serve recorded exchanges (tests use `worker/tests/recordings/eurlex`).
   Nothing in it writes rule content or sets any status.
@@ -442,7 +443,35 @@ rows are secondary and never back anything; neither does a row whose fetch store
   from `fr`, `it` or the EU text (K06.must.2).
 - A national candidate never adds a version to, or founds, a rule held on the EU core node; a mapping to
   an EU act is confirmed in K02 and accepted from the stored EUR-Lex text (K06.must.3).
-- The fetchers (T-1129, T-1135, T-1143) write these rows; until one lands, no `national_gazette` row exists.
+- The fetchers (T-1129, T-1135, T-1143) write these rows. Lovdata's is built (below); the others are not yet.
+
+### Lovdata (NO, T-1129)
+`nutrivo sources fetch` also reads the `national` entries of `content/sources.yaml` with `channel: lovdata`: the five
+forskrifter docs/14 lists, in nb. They come only from Lovdata's free public data (`api.lovdata.no/v1/publicData`),
+never from the lovdata.no site: two requests a run, the `list` (the set must be listed; its `lastModified` is reported)
+and the nightly set `gjeldende-sentrale-forskrifter.tar.bz2`, through the same rate-limited client with bounded
+retries as EUR-Lex.
+- **Stored exactly as served.** Each forskrift is the set's member `sf/sf-YYYYMMDD-NNNN.xml` (FOR-2011-04-02-360 is
+  `sf/sf-20110402-0360.xml`), stored byte for byte at `national/lovdata/{id}/nb/{sha256}.html` with one `ref.sources`
+  row: kind `national_gazette`, url the set's URL with the member as fragment, language `nb`, licence `nlod_2_0`,
+  publisher `Stiftelsen Lovdata`, the notice from the sources file verbatim (NLOD 2.0 §5's default attribution, since
+  Lovdata specifies no wording), `retrieved_at`, sha256 and storage_path. `celex` stays null; the title carries the id
+  and the last change in force the member's header prints. The archive itself is never stored.
+- **A dated snapshot.** The free data has no past versions. The same url, language and sha256 again is `unchanged`;
+  a text that changed is a new row next to the old one, so the row's sha256 and `retrieved_at` are what a ruleset pins.
+- **Checked.** A member is stored only if its header's identifier and title match the sources file and it is marked
+  `lang="no"` (Lovdata's mark for Bokmål); otherwise it fails as `identifier_mismatch`, `title_mismatch` or
+  `language_mismatch`. A title Lovdata changes therefore stops the fetch of that text until a person updates the file.
+- **Bounded.** The archive is read as a stream and never unpacked to disk: at most 100 MB downloaded, 32 MB a member and
+  1 GB scanned (`too_large`); a truncated or corrupt set fails as `unreadable_archive`. Any failure of the list or
+  the set fails every text of the channel, stores nothing, goes to Sentry and exits 1 (K06.fail.3).
+- **Paused.** A channel with `paused` in the sources file requests nothing; each text reports `paused`, exit 0. The
+  Lovdata channel is paused until a founder confirms on #533 that the nightly download is acceptable although
+  `api.lovdata.no/robots.txt` disallows every agent (docs/14). Removing the line starts the fetch in the next
+  content-staging run.
+- `--national ID` narrows the run to national texts (`--celex` to EUR-Lex acts; with neither, both run). Tests replay
+  `worker/tests/recordings/lovdata` (its README says how the set was cut down). Whether Norsk Lovtidend is stored as
+  well is docs/14 question 5, asked on #533.
 
 ## Accepting and releasing (K03–K05, J02, T-204)
 Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's person record and is audited.
