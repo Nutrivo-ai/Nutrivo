@@ -455,7 +455,8 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
   without links is withheld until then. The new version needs its own confirmed passed, failed and withheld
   fixtures (the next `nutrivo fixtures draft` proposes them), and it reaches checks only through the next release.
 - **Terms** are accepted or rejected with `app.decide_term`, only from the stored official text (eurlex or
-  national_gazette, K06) in the term's own language and only with located evidence (P0058, T-317). The candidates come from `nutrivo content terms` (above).
+  national_gazette, K06) in the term's own language and only with located evidence (P0058, T-317). The candidates
+  come from `nutrivo content terms` (above).
 - **Detectors** (D-46, T-218) are accepted or rejected once with `app.decide_detector` (staff at aal2), only from a
   stored official text in the detector's own language (or any stored official text for a language-neutral one).
   A detector row exists only when both extraction keys agreed on its kind and params; the database refuses anything

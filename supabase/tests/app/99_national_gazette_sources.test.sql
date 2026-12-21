@@ -103,7 +103,7 @@ language sql as $$
           pg_temp.val(p_params, p_supersedes), pg_temp.val(p_params), true, 'needs_review', p_at)
 $$;
 select pg_temp.cand('0000000000a1', '0000000000a1', 'TEST.T1128.EU_HELD');
-select pg_temp.cand('0000000000b1', '0000000000b1', 'TEST.T1128.UK_MAIN');
+select pg_temp.cand('0000000000b1', '0000000000b1', 'TEST.T1128.MAIN');
 select pg_temp.cand('0000000000b2', '0000000000b2', 'TEST.T1128.NO_MAIN');
 select pg_temp.cand('0000000000b3', '0000000000b3', 'TEST.T1128.CH_MAIN');
 select pg_temp.cand('0000000000b4', '0000000000b4', 'TEST.T1128.UNSTORED');
@@ -234,10 +234,10 @@ select lives_ok($$select app.decide_detector((select id from ref.particular_dete
 -- accept_candidate: per kind
 select is(pg_temp.accept('0000000000a1', 'EU') ->> 'rule_key', 'TEST.T1128.EU_HELD',
           '[T-1128] an eurlex candidate is still accepted');
-select is(pg_temp.accept('0000000000b1') ->> 'rule_key', 'TEST.T1128.UK_MAIN',
+select is(pg_temp.accept('0000000000b1') ->> 'rule_key', 'TEST.T1128.MAIN',
           '[K06.main] a candidate from a stored national text (OGL v3) is accepted for its national node');
 select is((select source_id::text || '|' || source_excerpt from ref.rule_versions
-           where rule_key = 'TEST.T1128.UK_MAIN' and status = 'accepted'),
+           where rule_key = 'TEST.T1128.MAIN' and status = 'accepted'),
           '60000000-0000-4000-8128-0000000000b1|Synthetic excerpt.',
           '[K06.main] [K06.must.1] the accepted version cites the stored national text and its excerpt');
 select is(pg_temp.accept('0000000000b2') ->> 'version', '1',
