@@ -1,4 +1,4 @@
-"""All 71 workflows of the Workflow Register (25 Sep 2026), reconstructed for the build.
+"""All 71 workflows of the Workflow Register (25 Sep 2026), reconstructed for the build, plus K06 (D-50, 21 Dec 2026).
 
 'db' and 'dep' are the register's own text (from the PDF). Steps, must-hold and failure cases were reconstructed on
 8 Oct 2026 from the Handoff, the Backend Action Register and the design files, because the original HTML's text was
@@ -8,9 +8,9 @@ Render with: python scripts/workflows/render.py
 W = []
 
 
-def w(id, name, st, scope, ms, who, steps, db, dep, must=(), fail=(), refs=()):
+def w(id, name, st, scope, ms, who, steps, db, dep, must=(), fail=(), refs=(), note=None):
     W.append(dict(id=id, name=name, st=st, scope=scope, ms=ms, who=who, steps=steps, db=db, dep=dep,
-                  must=list(must), fail=list(fail), refs=list(refs)))
+                  must=list(must), fail=list(fail), refs=list(refs), note=note))
 
 
 # ── A · Access ─────────────────────────────────────────────────────────────────────────────────────
@@ -320,7 +320,8 @@ w("K06", "Accept content from national official sources", "BACKEND", "BUILD", "M
   ["A candidate or term whose source is unstored or secondary: refused.",
    "A term in a language its source is not in: refused.",
    "A fetch fails or is refused upstream: nothing stored, bounded retries, the error reaches Sentry."],
-  ["BE-11"])
+  ["BE-11"],
+  note="<sub>Added on 21 Dec 2026 by D-50 (docs/02-decisions.md); not part of the Workflow Register. Changes go through scripts/workflows/data.py and a founder-approved PR.</sub>")
 
 # ── L · Compliance Worker (BE-43: deliberately after launch) ───────────────────────────────────────
 w("L01", "Ask the Compliance Worker", "DRAWN", "LATER", "after launch", "Member",

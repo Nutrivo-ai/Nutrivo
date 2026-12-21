@@ -65,7 +65,7 @@ def page(x):
 ## Steps
 {steps}
 
-## Database (Workflow Register)
+## Database{'' if x['note'] else ' (Workflow Register)'}
 {x['db']}
 
 **Depends on:** {x['dep']}
@@ -83,7 +83,7 @@ def page(x):
 
 Status: not started
 
-{NOTE}
+{x['note'] or NOTE}
 """
 
 

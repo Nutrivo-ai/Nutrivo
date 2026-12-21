@@ -16,7 +16,7 @@ verification that outlives the subscription.
 ## The MVP
 
 The MVP Tracker's Alpha: *a trustworthy EU single-label checker people can log into and use.*
-Of the 71 workflows in the register: **53 are built, 7 are run by people with scripts and 11 come after launch.**
+Of the 71 workflows in the register: **53 are built, 7 are run by people with scripts and 11 come after launch.** K06 (D-50) adds a 72nd, run by staff with scripts.
 The full table is in `docs/workflows/README.md`.
 
 | Area | At launch |
