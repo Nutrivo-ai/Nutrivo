@@ -90,8 +90,8 @@ def test_terms_main_two_keys_reading_the_same_printed_term_write_a_candidate_ent
     assert (entry["term"], entry["kind"], entry["status"], entry["article_ref"]) == (
         "complete feed", "prescribed_designation", "candidate", "Art. 15(a)")
     # Two independent keys: different model classes and prompts, the same stored units, never the first answer.
-    assert [c["prompt_version"] for c in store.model_calls] == ["term_extraction_primary.v2",
-                                                                "term_extraction_secondary.v2"]
+    assert [c["prompt_version"] for c in store.model_calls] == ["term_extraction_primary.v3",
+                                                                "term_extraction_secondary.v3"]
     first_user, second_user = provider.calls[0]["user"], provider.calls[1]["user"]
     assert first_user == second_user and "Article 15" in first_user and "Article 16" not in first_user
     assert provider.calls[0]["system"] != provider.calls[1]["system"]   # the prompts differ

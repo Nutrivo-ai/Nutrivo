@@ -119,8 +119,8 @@ def test_T231_K02_main_each_alternative_carries_its_printed_conditions_and_both_
         cand = store.rows[(f"src-{language}", TYPE_OF_FEED.key)]
         first = cand["first_value"]
         assert first["verified"] and first["unverified_fields"] == [] and first["contradictions"] == []
-        assert first["prompt_version"] == "extraction_primary.v6"
-        assert cand["second_value"]["prompt_version"] == "extraction_secondary.v6"
+        assert first["prompt_version"] == "extraction_primary.v7"
+        assert cand["second_value"]["prompt_version"] == "extraction_secondary.v7"
         # every wording and alternative has its conditions compared on its own
         fields = cand["second_value"]["fields"]
         assert fields["params.applicability.[compound feed].species" if language == "en"
