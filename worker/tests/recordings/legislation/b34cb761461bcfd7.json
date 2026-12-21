@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "url": "https://www.legislation.gov.uk/eur/2009/767/2026-12-21/data.xml",
+  "request_headers": {
+    "accept": "application/xml"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/xml"
+  },
+  "body_sha256": "7f45dcefe2a46195d12bd87c73631754730d347e17b1edffbee2102cf648e067"
+}
