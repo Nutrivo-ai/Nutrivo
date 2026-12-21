@@ -6,7 +6,7 @@ with every change tested end to end and no drift.
 ## The target is written down, and nothing else gets built
 | Artifact | What it fixes | Who changes it |
 |---|---|---|
-| docs/workflows/, spec/acceptance.yaml | The 71 workflows; one acceptance ID per main path, must-hold and failure case | Founders (CODEOWNERS), with a line in docs/02-decisions.md |
+| docs/workflows/, spec/acceptance.yaml | The 72 workflows (71 from the register plus K06, D-50); one acceptance ID per main path, must-hold and failure case | Founders (CODEOWNERS), with a line in docs/02-decisions.md |
 | spec/screens.yaml | Every screen in the designs: route, data, states, visual baseline | Generated in T-012, frozen at gate G4 |
 | spec/nfr.yaml | Performance, availability, accessibility, security and cost budgets | Founders |
 | docs/02-decisions.md | Product and architecture decisions | Founders |

@@ -411,6 +411,19 @@ workflows:
     tests:
       K05.main: 'Release a ruleset: the main path works end to end'
       K05.must.1: No release without passing fixtures.
+  K06:
+    name: Accept content from national official sources
+    scope: BUILD
+    milestone: M11
+    tests:
+      K06.main: 'Accept content from national official sources: the main path works end to end'
+      K06.must.1: Only a stored official text, eurlex or national_gazette, backs an accepted rule or term (BE-11, D-10).
+      K06.must.2: A term is accepted only from a source in its own language, never translated from another version or the EU text.
+      K06.must.3: A national candidate never inherits an EU rule; a mapping to an EU act is confirmed in K02.
+      K06.must.4: Each stored text keeps its publisher's attribution and notice (OGL v3, NLOD 2.0, PublV).
+      K06.fail.1: 'A candidate or term whose source is unstored or secondary: refused.'
+      K06.fail.2: 'A term in a language its source is not in: refused.'
+      K06.fail.3: 'A fetch fails or is refused upstream: nothing stored, bounded retries, the error reaches Sentry.'
   L01:
     name: Ask the Compliance Worker
     scope: LATER
