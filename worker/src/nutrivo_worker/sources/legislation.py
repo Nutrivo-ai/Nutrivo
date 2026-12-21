@@ -3,8 +3,8 @@
 rows carrying the publisher, OGL v3 and its notice (K06.must.4).
 
 - **Polite by the publisher's own rules** (docs/14, read on 21 Dec 2026): the User-Agent D-48 sets; robots.txt is read
-  at the start of every run, a disallowed URL is never requested and its Crawl-delay is the least gap between
-  requests; at most 1,500 requests in any 5 minutes, retries and redirects included. A bot challenge (the AWS WAF
+  at the start of every run and matched with its `*` and `$` wildcards (the site uses them: `Disallow: */data.pdf`),
+  so a disallowed URL is never requested; its Crawl-delay is the least gap between requests; at most 1,500 requests in any 5 minutes, retries and redirects included. A bot challenge (the AWS WAF
   answer) fails at once as `source_blocked` and is never worked around.
 - **Point in time.** A text is asked for as in force on the run date (`/{id}/{run date}/data.xml`). Its `dct:valid`
   names the version that answered, and that version is then fetched under its own date (`/{id}/{valid}/data.xml`),
@@ -30,7 +30,6 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin, urlsplit
-from urllib.robotparser import RobotFileParser
 
 import sentry_sdk
 import yaml
@@ -50,7 +49,8 @@ ROBOTS_URL = f"{BASE}/robots.txt"
 USER_AGENT = "Nutrivo-source-fetcher/1 (+https://nutrivo.ai; mailto:sources@nutrivo.ai)"
 RATE_WINDOW = (1500, 300.0)               # the fair use policy: 1,500 requests in any 5-minute period
 MIN_INTERVAL_WITHOUT_DELAY_S = 1.0        # the policy's "conservative crawl rate" when robots.txt sets no delay
-MAX_BODY_BYTES = 64 * 1024 * 1024
+MAX_BODY_BYTES = 64 * 1024 * 1024         # enforced while reading (http.BodyTooLarge, `too_large`)
+MAX_ROBOTS_BYTES = 512 * 1024
 MAX_FEED_PAGES = 3
 LICENCES = frozenset({"ogl"})             # OGL v3 (ref.sources.licence)
 LANGUAGES = frozenset({"en"})             # Welsh versions exist for WSIs; cy is not a panel language (D-43)
@@ -142,31 +142,88 @@ def load_channels(path: Path) -> list[Channel]:
 
 
 # ── robots.txt ─────────────────────────────────────────────────────────────────────────────────────
-def read_robots(client: PoliteClient) -> RobotFileParser:
+@dataclass(frozen=True)
+class Robots:
+    """The rules robots.txt sets for this fetcher: the group naming its product token, else the `*` group.
+    Paths match as RFC 9309 and Google's parser do: `*` is any run of characters, a final `$` anchors the end, the
+    longest matching rule wins and Allow wins a tie. An empty Disallow allows everything."""
+    rules: tuple[tuple[bool, str], ...] = ()            # (allow, pattern)
+    crawl_delay: float | None = None
+
+    def allows(self, url: str) -> bool:
+        parts = urlsplit(url)
+        path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+        best: tuple[int, bool] | None = None
+        for allow, pattern in self.rules:
+            if pattern and _robots_match(pattern, path):
+                rank = (len(pattern), allow)
+                if best is None or rank > best:
+                    best = rank
+        return True if best is None else best[1]
+
+
+def _robots_match(pattern: str, path: str) -> bool:
+    anchored = pattern.endswith("$")
+    body = pattern[:-1] if anchored else pattern
+    regex = "".join(".*" if ch == "*" else re.escape(ch) for ch in body)
+    return re.match(regex + ("$" if anchored else ""), path) is not None
+
+
+PRODUCT_TOKEN = USER_AGENT.split("/", 1)[0].lower()     # nutrivo-source-fetcher
+
+
+def parse_robots(text: str) -> Robots:
+    """Groups are runs of User-agent lines followed by rules; the group naming our token wins over `*`."""
+    groups: list[tuple[set[str], list[tuple[bool, str]], list[float]]] = []
+    agents: set[str] | None = None
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if ":" not in line:
+            continue
+        key, value = (x.strip() for x in line.split(":", 1))
+        key = key.lower()
+        if key == "user-agent":
+            if agents is None or groups[-1][1] or groups[-1][2]:
+                agents = set()
+                groups.append((agents, [], []))
+            agents.add(value.lower())
+        elif agents is not None and key in ("allow", "disallow"):
+            groups[-1][1].append((key == "allow", value))
+        elif agents is not None and key == "crawl-delay":
+            try:
+                groups[-1][2].append(float(value))
+            except ValueError:
+                pass
+    mine = [g for g in groups if any(a and a != "*" and a in PRODUCT_TOKEN for a in g[0])]
+    chosen = mine or [g for g in groups if "*" in g[0]]
+    rules = tuple(r for g in chosen for r in g[1])
+    delays = [d for g in chosen for d in g[2]]
+    return Robots(rules, max(delays) if delays else None)
+
+
+def read_robots(client: PoliteClient) -> Robots:
     """robots.txt as served now. Its Crawl-delay raises the client's gap between requests (never lowers it). No file
     (404, 410) allows everything, as the robots convention says; any other answer stops the run's requests."""
-    resp = client.get(ROBOTS_URL)
-    parser = RobotFileParser(ROBOTS_URL)
+    resp = client.get(ROBOTS_URL, max_bytes=MAX_ROBOTS_BYTES)
     if resp.status in (404, 410):
-        parser.parse([])
+        robots = Robots()
     elif resp.status == 200:
-        parser.parse(resp.body.decode("utf-8", "replace").splitlines())
+        robots = parse_robots(resp.body.decode("utf-8", "replace"))
     else:
         raise LegislationError(f"robots.txt answered HTTP {resp.status}", "robots_unavailable")
-    delay = parser.crawl_delay(USER_AGENT)
-    client.min_interval_s = max(client.min_interval_s,
-                                float(delay) if delay is not None else MIN_INTERVAL_WITHOUT_DELAY_S)
-    return parser
+    client.min_interval_s = max(client.min_interval_s, robots.crawl_delay if robots.crawl_delay is not None
+                                else MIN_INTERVAL_WITHOUT_DELAY_S)
+    return robots
 
 
-def _allowed(robots: RobotFileParser, url: str) -> None:
-    if not robots.can_fetch(USER_AGENT, url):
+def _allowed(robots: Robots, url: str) -> None:
+    if not robots.allows(url):
         raise LegislationError(f"robots.txt disallows {urlsplit(url).path[:120]}", "robots_disallowed")
 
 
-def _get(client: PoliteClient, robots: RobotFileParser, url: str, accept: str) -> bytes:
+def _get(client: PoliteClient, robots: Robots, url: str, accept: str) -> bytes:
     _allowed(robots, url)
-    resp = client.get(url, {"Accept": accept})
+    resp = client.get(url, {"Accept": accept}, max_bytes=MAX_BODY_BYTES)
     if resp.status == 404:
         raise LegislationError(f"{urlsplit(url).path[:120]} is not available (HTTP 404)", "not_available")
     if resp.status != 200:
@@ -176,8 +233,6 @@ def _get(client: PoliteClient, robots: RobotFileParser, url: str, accept: str) -
                                "unexpected_content_type")
     if not resp.body.strip():
         raise LegislationError(f"{urlsplit(url).path[:120]} came empty", "empty_body")
-    if len(resp.body) > MAX_BODY_BYTES:
-        raise LegislationError(f"{urlsplit(url).path[:120]} is larger than {MAX_BODY_BYTES} bytes", "body_too_large")
     return resp.body
 
 
@@ -220,7 +275,7 @@ def _checked(body: bytes, text: Text) -> Identity:
     return ident
 
 
-def fetch_text(client: PoliteClient, robots: RobotFileParser, text: Text, today: date) -> Document:
+def fetch_text(client: PoliteClient, robots: Robots, text: Text, today: date) -> Document:
     if not text.point_in_time:
         url = f"{BASE}/{text.id}/data.xml"
         body = _get(client, robots, url, CONTENT_TYPE)
@@ -327,7 +382,7 @@ def _doc_id(atom_id: str) -> str | None:
     return m.group(1) if m else None
 
 
-def feed_entries(client: PoliteClient, robots: RobotFileParser, feed: str, since: date,
+def feed_entries(client: PoliteClient, robots: Robots, feed: str, since: date,
                  followed: set[str]) -> list[FeedEntry]:
     """Entries of one feed updated on or after `since`, following its `next` links on the same host only, at most
     MAX_FEED_PAGES pages."""

@@ -2,6 +2,7 @@
 tests/recordings/legislation (README.md: the host challenged this container); failure cases use scripted answers.
 Nothing here reaches the network."""
 import dataclasses
+import io
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -10,6 +11,7 @@ import pytest
 
 from nutrivo_worker import cli
 from nutrivo_worker.sources import fetch as fetch_mod
+from nutrivo_worker.sources import http
 from nutrivo_worker.sources import legislation as lg
 from nutrivo_worker.sources import watch as watch_mod
 from nutrivo_worker.sources.http import PoliteClient, ReplayTransport, Response, TransportError
@@ -55,14 +57,14 @@ class Scripted:
         self.calls = []
         self.replay = ReplayTransport(REC)
 
-    def send(self, method, url, headers, body=None):
+    def send(self, method, url, headers, body=None, *, max_bytes=None):
         self.calls.append((url, dict(headers)))
         if self.answers.get(url):
             a = self.answers[url].pop(0)
             if isinstance(a, Exception):
                 raise a
-            return a
-        return self.replay.send(method, url, headers, body)
+            return dataclasses.replace(a, body=http._capped(io.BytesIO(a.body).read, None, max_bytes, url))
+        return self.replay.send(method, url, headers, body, max_bytes=max_bytes)
 
 
 def client(transport=None, **kw):
@@ -127,7 +129,7 @@ def test_K06_must_4_every_stored_text_keeps_publisher_ogl_v3_and_its_notice():
         assert "Open Government Licence v3.0" in row["notice"]
 
 
-def test_K06_must_4_the_sources_file_channel_names_publisher_ogl_notice_and_the_docs14_texts():
+def test_K06_must_4_the_sources_file_channel_names_publisher_ogl_notice_and_the_docs14_texts(tmp_path):
     """[K06.must.4] content/sources.yaml: the UK channel carries its attribution; every docs/14 UK-GB and UK-NI text
     is listed, in English, and a channel without its notice is refused before anything is fetched."""
     (ch,) = lg.load_channels(SOURCES)
@@ -140,13 +142,10 @@ def test_K06_must_4_the_sources_file_channel_names_publisher_ogl_notice_and_the_
     assert {t.language for t in ch.texts} == {"en"}
     assert [t.id for t in ch.texts if not t.point_in_time] == ["eut/withdrawal-agreement/attachment/1"]
     bad = SOURCES.read_text().replace("    notice: >-\n      Contains public sector", "    unused: >-\n      Contains")
-    p = Path(__file__).parent / "_tmp_sources_no_notice.yaml"
-    try:
-        p.write_text(bad)
-        with pytest.raises(ValueError, match="K06.must.4"):
-            lg.load_channels(p)
-    finally:
-        p.unlink(missing_ok=True)
+    p = tmp_path / "sources_no_notice.yaml"
+    p.write_text(bad)
+    with pytest.raises(ValueError, match="K06.must.4"):
+        lg.load_channels(p)
 
 
 def test_extent_metadata_is_reported_and_never_decides_applicability():
@@ -345,6 +344,7 @@ def test_watch_report_lists_national_updates_and_counts_a_failed_feed():
     d = report.as_dict()
     assert d["national_updates"][0]["id"] == "uksi/2026/9999" and d["summary"]["national_updates"] == 1
     assert d["failures"] == [{"act": "/g", "reason": "source_blocked"}]
+    assert (d["summary"]["failed_acts"], d["summary"]["failed_feeds"]) == (0, 1)
 
 
 # ── CLI ────────────────────────────────────────────────────────────────────────────────────────────
@@ -361,3 +361,42 @@ def test_cli_national_dry_run_from_recordings(capsys, monkeypatch):
 
 def test_cli_refuses_a_national_id_not_in_the_sources_file(capsys):
     assert cli.main(["sources", "fetch", "--national", "uksi/1999/1", "--dry-run", "--replay", str(REC)]) == 2
+
+
+# ── review of #697: robots wildcards, the read-time cap ────────────────────────────────────────────
+def test_robots_wildcards_are_matched_as_the_site_writes_them():
+    """The real robots.txt (21 Dec 2026) disallows `*/data.pdf`: matched with its wildcard, while data.xml and
+    data.feed stay allowed and its Crawl-delay is read."""
+    real = lg.parse_robots(ROBOTS.decode())
+    assert real.crawl_delay == 5.0
+    assert not real.allows(B("eur/2009/767/data.pdf")) and not real.allows(B("defralex/x"))
+    assert real.allows(B("eur/2009/767/2025-11-13/data.xml")) and real.allows(B("uksi/data.feed?title=Feed"))
+    r = lg.parse_robots("User-agent: *\nDisallow: /*/data.xml$\nAllow: /eur/*/data.xml$\nDisallow: /*?title=\n")
+    assert not r.allows(B("uksi/2015/255/data.xml")) and r.allows(B("uksi/2015/255/data.xml.bak"))
+    assert r.allows(B("eur/2009/767/data.xml"))                  # the longer Allow wins
+    assert not r.allows(B("uksi/data.feed?title=Feed"))           # the query is part of the matched path
+
+
+def test_robots_group_naming_the_fetcher_wins_over_the_star_group():
+    text = "User-agent: *\nDisallow: /\n\nUser-agent: Nutrivo-source-fetcher\nDisallow: /defralex\nCrawl-delay: 7\n"
+    r = lg.parse_robots(text)
+    assert r.allows(B("eur/2009/767/data.xml")) and not r.allows(B("defralex")) and r.crawl_delay == 7.0
+    assert not lg.parse_robots("User-agent: *\nDisallow: /\n").allows(B("eur/2009/767/data.xml"))
+    assert lg.parse_robots("User-agent: *\nDisallow:\n").allows(B("eur/2009/767/data.xml"))
+
+
+def test_a_wildcard_disallow_stops_the_request_before_it_is_sent():
+    t = Scripted({lg.ROBOTS_URL: [Response(200, {}, b"User-agent: *\nDisallow: /*/2026-*/data.xml$\n", "u")]})
+    results = run(channels=[dataclasses.replace(CH, texts=(T767,))], transport=t, store=FakeStore())
+    assert (results[0].status, results[0].reason) == ("failed", "robots_disallowed")
+    assert [u for u, _ in t.calls] == [lg.ROBOTS_URL]
+
+
+def test_a_body_over_the_cap_is_refused_while_reading_and_not_retried(monkeypatch, sentry):
+    """The cap is enforced by the transport as it reads (too_large), never after a full download."""
+    monkeypatch.setattr(lg, "MAX_BODY_BYTES", 100)
+    store = FakeStore()
+    t = Scripted()
+    results = run(channels=[dataclasses.replace(CH, texts=(T767,))], transport=t, store=store)
+    assert (results[0].status, results[0].reason) == ("failed", "too_large") and not store.rows
+    assert sum(1 for u, _ in t.calls if u.endswith("/data.xml")) == 1 and len(sentry) == 1

@@ -134,9 +134,8 @@ def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
             return 2
         only = set(args.national or [])
     if args.lang:
-        uk = [dataclasses.replace(c, texts=tuple(t for t in c.texts if t.language in set(args.lang))) for c in uk]
-    if args.lang:
         languages = [lang for lang in languages if lang in set(args.lang)]
+        uk = [dataclasses.replace(c, texts=tuple(t for t in c.texts if t.language in set(args.lang))) for c in uk]
     transport: Transport = ReplayTransport(Path(args.replay)) if args.replay else UrllibTransport()
     if args.record:
         transport = RecordingTransport(transport, Path(args.record))
@@ -287,7 +286,10 @@ def cmd_sources_watch(settings: Settings, args: argparse.Namespace) -> int:
                                known_celex=known, store=store, max_items=args.max_items, national=national)
             emit(report)                 # the report is written even when an act failed
             if report.failures:          # and the check-in reports the run as an error
-                raise watch.WatchFailed(f"{len(report.failures)} of {len(acts)} acts failed")
+                feeds = set(report.national_feeds)
+                failed_feeds = sum(1 for f in report.failures if f.act in feeds)
+                raise watch.WatchFailed(f"{len(report.failures) - failed_feeds} of {len(acts)} acts and "
+                                        f"{failed_feeds} of {len(feeds)} feeds failed")
     except watch.WatchFailed as exc:
         print(f"nutrivo: {exc}", file=sys.stderr)
         return 1

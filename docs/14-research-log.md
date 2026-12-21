@@ -287,6 +287,7 @@ information licensed under the Open Government Licence v3.0." From the Claude Co
 answered with an AWS WAF challenge (HTTP 202, `x-amzn-waf-action: challenge`) while robots.txt and the policy page
 served 200. The fetcher treats that as `source_blocked` (docs/12).
 
+## Still to verify
 1. Counsel's confirmation that label checking is not a high-risk use (Annex III and Annex I).
 2. Bedrock per-token prices for the EU profiles; whether the retention setting `none` applies in every Region the EU
    profile routes to; a Bedrock "not used for training" statement.

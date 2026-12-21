@@ -180,9 +180,11 @@ class Report:
         for i in self.items:
             key = i.relevance if i.status == "triaged" and i.relevance else i.status
             out[key] = out.get(key, 0) + 1
-        out["failed_acts"] = len(self.failures)
+        feeds = set(self.national_feeds)
+        out["failed_acts"] = sum(1 for f in self.failures if f.act not in feeds)
         if self.national_feeds:
             out["national_updates"] = len(self.national_updates)
+            out["failed_feeds"] = sum(1 for f in self.failures if f.act in feeds)
         return out
 
     def as_dict(self) -> dict[str, Any]:

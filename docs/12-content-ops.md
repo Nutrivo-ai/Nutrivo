@@ -451,7 +451,8 @@ UK-NI texts (the Windsor Framework attachment and the NI regulations). `--nation
 `--celex` alone skips the national texts.
 - **The publisher's rules** (read on 21 Dec 2026). The fetcher identifies as
   `Nutrivo-source-fetcher/1 (+https://nutrivo.ai; mailto:sources@nutrivo.ai)`, the role mailbox a founder confirmed
-  on #539. It reads robots.txt at the start of every run: a disallowed URL is never requested, the Crawl-delay
+  on #539. It reads robots.txt at the start of every run and matches it with its `*` and `$` wildcards
+  (the longest rule wins, Allow wins a tie): a disallowed URL is never requested, the Crawl-delay
   (5 s on 21 Dec) is the least gap between requests, and with no robots.txt answer nothing else is requested. It
   makes at most 1,500 requests in any 5 minutes, retries and redirects included. The fair use policy encourages
   download for re-use and points to the feeds for following updates. There is no separate terms page.
@@ -469,13 +470,15 @@ UK-NI texts (the Windsor Framework attachment and the NI regulations). `--nation
 - **Checked, and refused on any doubt.** Before a body is stored it must have a CLML root, a `dc:identifier` naming
   the text asked for, `dc:language` matching the text's language, a `dct:valid` not after the run date, and no DTD.
   Failures are `not_clml`, `identifier_mismatch`, `language_mismatch`, `no_valid_date`, `valid_after_run_date`,
-  `dtd_refused`, `not_xml`, `not_available`, `robots_disallowed` and `source_blocked`.
+  `dtd_refused`, `not_xml`, `not_available`, `robots_disallowed`, `too_large` (over 64 MiB, refused
+  while reading) and `source_blocked`.
 - **The extent is reported, never applied** (docs/14 question 2). `RestrictExtent` is printed with each result and
   stays in the stored body. No column holds it, and nothing reads it to decide where a text applies.
 - **Source watch.** `nutrivo sources watch` reads the channel's Atom feeds (`feeds:` in the sources file) and adds
   `national_updates` to its report: each entry updated since the window, with its id, title and time, and
   `followed: true` when it is a text we store, so a person re-fetches and compares. No model reads these entries and
-  nothing is stored. A failing feed counts as a failed act.
+  nothing is stored. A failing feed is a failure of the run, counted as `failed_feeds` apart from
+  `failed_acts`.
 - **Blocked from the cloud build container.** On 21 Dec 2026 every content URL answered this container with an AWS
   WAF challenge, so the tests replay synthetic recordings in the documented shapes
   (`worker/tests/recordings/legislation/README.md`). The first live run (from GitHub Actions, or
