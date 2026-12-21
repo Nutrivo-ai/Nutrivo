@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "url": "https://api.lovdata.no/v1/publicData/get/gjeldende-sentrale-forskrifter.tar.bz2",
+  "request_headers": {
+    "accept": "application/x-bzip2"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/x-bzip2"
+  },
+  "body_sha256": "98217c27faadb6408117abfb4e6c78f1f91bcf69d529cd9d342f148228374ad9"
+}

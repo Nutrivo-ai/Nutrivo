@@ -2,7 +2,7 @@
 
   nutrivo work     the job loop: every registered handler, the Sentry heartbeat, the reaper every 5 minutes
   nutrivo reap     one reaper pass: stale running jobs requeued, lost queued jobs re-sent (#667)
-  nutrivo sources fetch   official texts (EUR-Lex, legislation.gov.uk) from content/sources.yaml into the 'sources' bucket and ref.sources
+  nutrivo sources fetch   official texts (EUR-Lex, legislation.gov.uk, Lovdata) from content/sources.yaml into the 'sources' bucket and ref.sources
   nutrivo sources import  the Feed Additives Register → ref.feed_additives; the Catalogue → ref.feed_materials
   nutrivo sources watch   new documents linked to those acts, triaged by the model into a report for a person (J01)
   nutrivo horizon record  a person records a horizon item from a watch report, with the stage and dates they give
@@ -116,12 +116,13 @@ def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every document is stored, unchanged, paused or (dry run) fetched; 1 when any failed."""
     from .logs import log_context
-    from .sources import fetch, legislation
+    from .sources import fetch, legislation, lovdata
     from .sources.http import PoliteClient, RecordingTransport, ReplayTransport, Transport, UrllibTransport
 
     acts, languages, licence = fetch.load_sources(Path(args.sources))
     uk = legislation.load_channels(Path(args.sources))
-    national_ids = {t.id for c in uk for t in c.texts}
+    no = lovdata.load_channels(Path(args.sources))
+    national_ids = {t.id for c in uk for t in c.texts} | {t.id for c in no for t in c.texts}
     # --celex narrows to EUR-Lex acts and --national to national texts; with neither, everything is fetched.
     only: set[str] | None = None
     if args.celex or args.national:
@@ -154,6 +155,7 @@ def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
             observability.transaction("content", "sources:fetch"):
         results = fetch.run(acts, languages, client, store, licence=licence)
         results += legislation.run(uk, uk_client, store, only=only)
+        results += lovdata.run(no, client, store, only=only, languages=set(args.lang) if args.lang else None)
     for r in results:
         print(json.dumps(r.as_dict(), ensure_ascii=False))
     counts: dict[str, int] = {}
@@ -703,7 +705,7 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--sources", default=str(WORKER_ROOT.parent / "content" / "sources.yaml"))
     f.add_argument("--celex", action="append", help="only this act (repeatable)")
     f.add_argument("--national", action="append", metavar="ID",
-                   help="only this national text, e.g. eur/2009/767 (repeatable)")
+                   help="only this national text, e.g. eur/2009/767 or FOR-2011-04-02-360 (repeatable)")
     f.add_argument("--lang", action="append", help="only this language (repeatable)")
     f.add_argument("--dry-run", action="store_true", help="fetch and hash only; write nothing")
     f.add_argument("--min-interval", type=float, default=2.0, help="seconds between requests (default 2)")

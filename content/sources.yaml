@@ -123,3 +123,45 @@ national:
         title: The Animal Feed (Hygiene, Sampling etc. and Enforcement) Regulations (Northern Ireland) 2016
       - id: nisr/2011/331
         title: The Weights and Measures (Packaged Goods) Regulations (Northern Ireland) 2011
+  # Lovdata (T-1129, D-49). Ids and titles were read from the fetched texts' own headers on 21 Dec 2026, not written
+  # from memory.
+  - channel: lovdata
+    publisher: Stiftelsen Lovdata
+    dataset: gjeldende-sentrale-forskrifter.tar.bz2
+    licence: nlod_2_0
+    # NLOD 2.0 §5 (data.norge.no/nlod/no/2.0): where the licensor specifies no wording, as Lovdata does not (its API FAQ
+    # only asks users to credit Lovdata), the licensee states this sentence, names the licence and links the source.
+    notice: >-
+      Inneholder data under Norsk lisens for offentlige data (NLOD) 2.0 tilgjengeliggjort av Stiftelsen Lovdata.
+      Lisens: https://data.norge.no/nlod/no/2.0. Kilde:
+      https://api.lovdata.no/v1/publicData/get/gjeldende-sentrale-forskrifter.tar.bz2
+    why: >-
+      Lovdata's current consolidations (not official; Norsk Lovtidend is), nightly, with no past versions: each stored
+      body is a dated snapshot. Norsk Lovtidend avd. I, the official text, is stored by its own fetcher (T-1153;
+      founders on #533, 21 Dec 2026). The notice below was accepted there.
+    # A paused channel is listed as `paused` and nothing is requested. Founders on #533 (21 Dec 2026): it stays paused
+    # until Lovdata confirms in writing that low-volume automated download of the publicData files is acceptable,
+    # although https://api.lovdata.no/robots.txt disallows / for every agent (read 21 Dec 2026). The written yes is
+    # recorded on #533 and in docs/14 before this line is removed.
+    paused: "#533: api.lovdata.no/robots.txt disallows every agent; paused until Lovdata confirms in writing"
+    texts:
+      - id: FOR-2011-04-02-360
+        title: Forskrift om merking og omsetning av fôrvarer
+        language: nb
+        why: docs/14 lists it for 767/2009, 2017/2279, 68/2013 and 2020/354
+      - id: FOR-2005-04-12-319
+        title: Forskrift om tilsetningsstoffer til bruk i fôrvarer
+        language: nb
+        why: docs/14 lists it for 1831/2003
+      - id: FOR-2002-11-07-1290
+        title: Forskrift om fôrvarer
+        language: nb
+        why: docs/14 lists it for Directive 2002/32 (by the researcher's reading, its § 6 and Vedlegg 1)
+      - id: FOR-2010-01-14-39
+        title: Forskrift om fôrhygiene
+        language: nb
+        why: docs/14 lists it for 183/2005
+      - id: FOR-2021-06-16-2130
+        title: Forskrift om krav til nettoinnhold i ferdigpakninger
+        language: nb
+        why: docs/14 lists it for Directive 76/211
