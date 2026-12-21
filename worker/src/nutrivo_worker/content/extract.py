@@ -47,12 +47,15 @@ from .targets import REFUSED_SOURCES, Target
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v6"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213);
-                        # v5: threshold conditions (T-215); v6: prescribed_wording applicability (T-231)
+PROMPT_VERSION = "v7"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213);
+                        # v5: threshold conditions (T-215); v6: prescribed_wording applicability (T-231);
+                        # v7: every printed quotation mark written as ' (incident #691)
 PRIMARY, SECONDARY = "extraction_primary", "extraction_secondary"
 # additive_condition reads the register snapshot beside the act, so it has its own prompts (T-212).
 ADDITIVE_PRIMARY, ADDITIVE_SECONDARY, ADDITIVE_PROMPT_VERSION = (
     "additive_extraction_primary", "additive_extraction_secondary", "v2")   # v2: no excluding strings (T-231)
+# The unverified field naming an excerpt cut before a printed closing quotation mark (incident #691).
+CUT_AT_QUOTE = "excerpt.cut_at_quote"
 OPEN_DECISIONS = ("pending", "needs_review")          # the only decisions extraction ever writes
 # Extracted twice and always reviewed: thresholds and prescribed wordings (D-10); additive_condition, whose species
 # strings are a reading of the register a person must confirm (T-212); and the printed criteria a claim is judged
@@ -130,6 +133,7 @@ class Result:
     reason: str | None = None
     missing_units: list[str] | None = None   # with units_not_in_source: the named units the stored text lacks
     contradictions: list[str] | None = None  # T-231: "<key>:<reason>:<field>" for each key's contradiction
+    checks: list[str] | None = None          # #691: with a withheld first key, the checks it failed (field ids)
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -233,6 +237,8 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
     the second key compares it and thresholds always go to a person."""
     excerpt = output.get("excerpt") or ""
     missing = [] if articles.contains(text, excerpt) else ["excerpt"]
+    if not missing and articles.cut_at_quote(text, excerpt):
+        missing.append(CUT_AT_QUOTE)   # incident #691: a prefix of the print, cut where a " ended the string
     params = output.get("params") or {}
     for path in VERBATIM[shape]:
         within = text if path in IN_UNITS.get(shape, ()) else excerpt
@@ -492,12 +498,16 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                 if not one.output.get("found"):
                     return Result(**base, status="withheld", reason="not_found")  # type: ignore[arg-type]
                 if not one.verified and not one.contradicted:
-                    log.warning("extraction not verbatim", extra=kv(rule_key=target.key, source_id=row.id,
-                                                                     fields=",".join(one.value["unverified_fields"])))
-                    reason = ("species_not_in_register" if all(f in _register_paths(target.shape)
-                                                       for f in one.value["unverified_fields"])
+                    checks = list(one.value["unverified_fields"])
+                    reason = ("excerpt_cut_at_quote" if CUT_AT_QUOTE in checks
+                              else "species_not_in_register" if all(f in _register_paths(target.shape)
+                                                                    for f in checks)
                               else "excerpt_not_in_source")
-                    return Result(**base, status="withheld", reason=reason)  # type: ignore[arg-type]
+                    # The failed checks are field ids, never text (#691): the job log says which one to look at.
+                    log.warning("extraction not verbatim", extra=kv(rule_key=target.key, source_id=row.id,
+                                                                     reason=reason, fields=",".join(checks)))
+                    return Result(**base, status="withheld", reason=reason,  # type: ignore[arg-type]
+                                  checks=checks)
                 if one.contradicted:
                     log.info("extraction contradicted", extra=kv(
                         rule_key=target.key, source_id=row.id,

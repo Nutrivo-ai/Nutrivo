@@ -159,7 +159,9 @@ target × source. It never writes a rule.
   extracted only when the stored text has every unit it names: if any is missing (for example `Annex` of an act whose
   annexes are numbered), the whole target is withheld as `units_not_in_source`, with the missing units listed, and
   no model is called.
-- **First key (K01).** `extraction_primary.v6` runs on the extraction model class. v6 (T-231) adds a prescribed
+- **First key (K01).** `extraction_primary.v7` runs on the extraction model class. v7 (incident #691) has the model
+  write every printed quotation mark as a straight single quote (`'`), whichever mark is printed (§Quotation marks
+  cut short, below); it keeps everything v6 added. v6 (T-231) adds a prescribed
   wording's `applicability` (below, §Conditions beside each wording). v5 (T-215) adds a threshold's
   `conditions`: each qualifier printed on it, verbatim (the case it applies to and any proviso letting another level
   apply), so a text printing several thresholds for different cases gives one candidate per case, each with its own
@@ -192,13 +194,15 @@ target × source. It never writes a rule.
   returns `'` for `‘ ’` unreliably), the excerpt and those params are taken from the stored text (`articles.locate`),
   so the candidate holds the printed text, never the model's copy; `printed_fields` lists them and the model's own
   output stays in `app.model_calls`. If any check fails, the result is withheld as `excerpt_not_in_source` and
-  nothing is written. A character_height band has one unit and states each end as included or not
+  nothing is written; an excerpt cut before a closing quotation mark is withheld as `excerpt_cut_at_quote` instead.
+  The withheld line (`nutrivo content extract` prints one JSON result per pair) and the `extraction not verbatim` log
+  carry `checks`/`fields`: the unverified field ids (`excerpt`, `excerpt.cut_at_quote`, `params.<path>`), never text. A character_height band has one unit and states each end as included or not
   (`from_inclusive`, `to_inclusive`, read from the wording); a line bounded in two units is extracted as one band per
   unit (#325, prompts v2). This
   is also what keeps a term from being translated. The comparison operator is worded differently in every language,
   so it is not checked here: the second key compares it, and thresholds always go to a person. When the
   model abstains, the result is withheld as `not_found`.
-- **Second key (K02).** `extraction_secondary.v6` runs on the judgement model class with its own prompt and the same
+- **Second key (K02).** `extraction_secondary.v7` runs on the judgement model class with its own prompt and the same
   inputs. It never sees the first answer. `agree` is computed field by field: `found`, the article reference and
   every param, with case, whitespace and list order ignored. Excerpts are not compared. The second key's answer gets
   the same printed-text recovery as the first (quotation-mark and dash style only) before it is checked and compared. The per-field map is in
@@ -213,6 +217,20 @@ target × source. It never writes a rule.
   any one of them is its own disagreement, `params.applicability.[<wording>].species` (or `.feed_types`,
   `.replaces`), and a wording only one key gives conditions for is one too. A candidate from before v6 has no
   `applicability` and is superseded by a new row on the next run (§Stale candidates); content-staging re-extracts.
+- **Quotation marks cut short (incident #691, 21 Dec 2026).** German (and Czech, Slovak, Polish, Hungarian, …) prints
+  „…“, closing with U+201C, the mark English opens with. Reproduced on dev with live calls on the stored German
+  767/2009 text: the model typed a straight `"` for the closing `“`, which ends the JSON string, so the excerpt stopped
+  at the opening mark (`die Futtermittelart: „Einzelfuttermittel`) and the rest of the answer was lost or improvised
+  (`"params": null`, or JSON that does not parse). v3's instruction to copy each mark as printed did not stop it. Such
+  a copy is a prefix of the print, so it passed `contains` and was stored (TYPE_OF_FEED, COMPOSITION,
+  MINIMUM_STORAGE_LIFE, ADDITIVES_DECLARATION de). Two changes, the verbatim checks unchanged: prompts v7 (and
+  `term_extraction_*.v3`) ask for every printed mark as `'`, which `articles.locate` already maps back to the print,
+  so the candidate still holds the printed „…“; and `articles.cut_at_quote` flags an excerpt whose located passage
+  holds an odd number of quotation marks (an apostrophe between letters is not one) and stops, on the same line, right
+  before a printed quotation mark. That excerpt is unverified (`excerpt.cut_at_quote`) and a first key is withheld
+  `excerpt_cut_at_quote`; a second key's is `second.unverified`. A dev run with v7 still cut one second-key answer,
+  which this check withholds. Candidates stored from cut excerpts stay as they are (never edited); content-staging
+  re-extracts, a founder's run.
 - **Contradictions (T-231).** A key's answer whose wording excludes the species or feed type it is filed under is
   withheld from acceptance with the reason stored beside it (`content/contradictions.py`): `contradictions` lists
   `{field, wording, filed_under, reason}`, the field joins `unverified_fields` and `verified` is false, so
@@ -346,7 +364,7 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   `own_language` group rests on the two keys and the reviewer: the code checks that the language words are printed
   beside the term, not which language they name. da, de and sv print no own-language expression in point 3(b), so
   their `pet_food` stays `not_found`: a coverage gap a founder opens through K04/K05, never the worker.
-- **Two keys.** `term_extraction_primary.v2` (extraction class) and `term_extraction_secondary.v2` (judgement class,
+- **Two keys.** `term_extraction_primary.v3` (extraction class) and `term_extraction_secondary.v3` (judgement class,
   its own prompt, never the first answer) each return, per term key, the printed term, its article reference and an
   excerpt. A candidate entry is written only when both found it, each key's term is printed as whole words (up to
   whitespace) on one printed line of the units ('Crude fibre' is not printed in 'Crude fibres'), the two are the same string, and at least one excerpt locates it there. The excerpt is a
@@ -355,8 +373,14 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   and only the printed term is stored. A trailing ellipsis (‘best before …’, the act's placeholder for the date) is
   dropped. Otherwise the term is withheld (`not_found`, `first_missing` or `second_missing` when that key returned
   no term for it (T-318), `keys_disagree` with both strings shown,
-  `excerpt_not_in_source`, `second_not_verbatim`, `units_not_in_source`, and for a linked term `link_not_printed`,
-  `keys_disagree_on_link`). v2 (T-232) adds the link fields; v1 read the same terms without them.
+  `excerpt_cut_at_quote` when either key's excerpt stops before the closing mark of a quotation it opened (#691,
+  §Quotation marks cut short), `excerpt_not_in_source`, `second_not_verbatim`, `units_not_in_source`, and for a
+  linked term `link_not_printed`, `keys_disagree_on_link`). A withheld result, and its `term withheld` log line, carry
+  `checks`: each key's failed checks as ids (`first:excerpt_not_located`, `second:term_not_printed`,
+  `…:article_ref_missing`, `…:excerpt_cut_at_quote`, `…:link_not_printed`, `…:not_found`), never text, so the next
+  case is diagnosed from the job log. v3 (#691) asks for every printed quotation mark as `'` and drops v2's
+  permission to write `"`, which cut the German point 5 excerpts at „Rohprotein; v2 (T-232) adds the link fields; v1
+  read the same terms without them.
 - **What a row holds.** `term_key`, `language`, `term`, `kind`, `article_ref` (the first key's), `source_id`; status
   `candidate` and `ruleset_version` null. The model calls are in `app.model_calls` and one Langfuse trace per group ×
   source (`content:terms:<group>:<source_id>`).
@@ -368,9 +392,9 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
 - **Re-reading withheld terms (T-318).** A term withheld under an earlier check is read again by the next
   content-staging run with steps `terms` (same stored source: withheld keys are re-read, stored keys stay
   `unchanged`), then `terms-evidence` for any candidate still without evidence. If the four German point 5 terms
-  are still withheld after that, a founder reads their `app.model_calls` outputs on staging (or a CI job does);
-  only then does a v3 of both term prompts say that for a linked term the excerpt runs to every link word within
-  one paragraph.
+  were still withheld after that (content-staging run 50801532846): the cause was the cut excerpt of incident #691,
+  fixed by the v3 term prompts and `excerpt_cut_at_quote`; the next content-staging run with steps `terms` re-reads
+  them.
 - **Backfill (T-317).** `scripts/env/run.sh dev -- uv run nutrivo content terms-evidence [--dry-run]` locates every
   candidate with no evidence (written before T-317) again, with no model: in its own stored source, which must pass
   the same source and sha256 checks, in the units of its term group, read as rendered, the term printed as whole words
