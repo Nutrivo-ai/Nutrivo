@@ -45,3 +45,81 @@ registers:
       No numbered editions since 5 April 2023, when the online register replaced the PDF (docs/14 §6). Each import
       stores the pull with its sha256 and retrieval date, and that snapshot is what a ruleset pins. Whether the portal
       offers a bulk export is confirmed in T-202 before the importer is written.
+# National official texts (K06, D-50), each through the channel docs/14 records for its publisher. Which EU act each
+# one relates to is docs/14's research note only, confirmed in K02 and never inherited (K06.must.3).
+national:
+  # legislation.gov.uk (T-1135, D-48). Ids and titles are those docs/14 and content/research/2026-12-07-sources-uk-no-ch.md
+  # record from the publisher on 7 Dec 2026, not written from memory. Each text is fetched as point-in-time CLML
+  # (data.xml) in force on the run date. The extent metadata is reported, never applied (docs/14 question 2). The
+  # eudr items (the EU directives as at exit, not assimilated) are left out: in GB they apply through the per-nation
+  # regulations listed here. Welsh versions of the WSIs are not fetched: cy is not a panel language (D-43).
+  - channel: legislation_gov_uk
+    publisher: The National Archives (legislation.gov.uk)
+    licence: ogl
+    # OGL v3 (nationalarchives.gov.uk/doc/open-government-licence/version/3/, read 21 Dec 2026): where the provider
+    # specifies no attribution statement, "you must use the following". The second sentence is the site footer,
+    # quoted on 21 Dec 2026, which also covers the eur items' EUR-Lex-derived content.
+    notice: >-
+      Contains public sector information licensed under the Open Government Licence v3.0
+      (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Source: legislation.gov.uk.
+      legislation.gov.uk: "This site additionally contains content derived from EUR-Lex, reused under the terms of the
+      Commission Decision 2011/833/EU on the reuse of documents from the EU institutions." © Crown and database right.
+    # Paused until the first live answers are recorded (docs/12): the CLML and Atom shapes the fetcher checks were
+    # built from the publisher's documentation, because the host challenged the build container, and ref.sources is
+    # insert-only. A storing run requests nothing; a dry run may fetch and --record. Remove this line only in the
+    # follow-up PR that replaces the synthetic recordings with real ones and passes the tests on them.
+    paused: "T-1135: dct:valid and dc:identifier unverified on a live answer; record from GitHub Actions first (docs/12)"
+    why: >-
+      The UK version of EU-origin law (eur, with UK amendments since 31 Dec 2020) and the per-nation regulations for
+      UK-GB; the Windsor Framework and the NI regulations for UK-NI, whose extraction waits for counsel (T-1147).
+    # Source watch (J01): entries updated since the watch window, listed for a person. The fair use policy points to
+    # feeds for following updates. docs/14 verified the uksi search feed form (`?title=Animal%20Feed`); the other
+    # types use the same documented pattern.
+    feeds:
+      - /uksi/data.feed?title=Feed
+      - /wsi/data.feed?title=Feed
+      - /ssi/data.feed?title=Feed
+      - /nisr/data.feed?title=Feed
+      - /uksi/data.feed?title=Packaged%20Goods
+      - /nisr/data.feed?title=Packaged%20Goods
+    texts:
+      # UK-GB: assimilated EU acts (docs/14 table)
+      - id: eur/2009/767
+        title: Regulation (EC) No 767/2009 on the placing on the market and use of feed (UK version)
+      - id: eur/2017/2279
+        title: Commission Regulation (EU) 2017/2279 amending Annexes II, IV, VI, VII and VIII to Regulation (EC) No 767/2009 (UK version)
+      - id: eur/2003/1831
+        title: Regulation (EC) No 1831/2003 on additives for use in animal nutrition (UK version)
+      - id: eur/2013/68
+        title: Commission Regulation (EU) No 68/2013 on the Catalogue of feed materials (UK version)
+      - id: eur/2020/354
+        title: >-
+          Commission Regulation (EU) 2020/354 establishing a list of intended uses of feed intended for particular
+          nutritional purposes and repealing Directive 2008/38/EC (UK version)
+      - id: eur/2005/183
+        title: Regulation (EC) No 183/2005 laying down requirements for feed hygiene (UK version)
+      # UK-GB: per-nation regulations (D-48: each UK-GB rule cites the three nations' instruments)
+      - id: uksi/2015/255
+        title: The Animal Feed (Composition, Marketing and Use) (England) Regulations 2015
+      - id: uksi/2015/454
+        title: The Animal Feed (Hygiene, Sampling etc. and Enforcement) (England) Regulations 2015
+      - id: wsi/2016/386
+        title: The Animal Feed (Composition, Marketing and Use) (Wales) Regulations 2016
+      - id: wsi/2016/387
+        title: The Animal Feed (Hygiene, Sampling etc. and Enforcement) (Wales) Regulations 2016
+      - id: ssi/2010/373
+        title: The Animal Feed (Scotland) Regulations 2010
+      - id: ssi/2005/608
+        title: The Feed (Hygiene and Enforcement) (Scotland) Regulations 2005
+      - id: uksi/2006/659
+        title: The Weights and Measures (Packaged Goods) Regulations 2006
+      # UK-NI (docs/14; which acts apply in NI, and in which version, is counsel's answer in T-1147)
+      - id: eut/withdrawal-agreement/attachment/1
+        title: Protocol on Ireland/Northern Ireland (Windsor Framework), Withdrawal Agreement attachment 1
+        point_in_time: false    # docs/14: published as made, no consolidation date shown
+      - id: nisr/2016/4
+        title: The Animal Feed (Composition, Marketing and Use) Regulations (Northern Ireland) 2016
+      - id: nisr/2016/5
+        title: The Animal Feed (Hygiene, Sampling etc. and Enforcement) Regulations (Northern Ireland) 2016
+      - id: nisr/2011/331
+        title: The Weights and Measures (Packaged Goods) Regulations (Northern Ireland) 2011
