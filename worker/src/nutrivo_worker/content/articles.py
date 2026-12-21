@@ -153,14 +153,7 @@ _QUOTES = "'\"‘’‚‛“”„‟«»‹›"
 _DASHES = "-‐‑‒–—―"
 
 
-def locate(haystack: str, needle: str) -> str | None:
-    """The passage of `haystack` that `needle` copies, up to whitespace and the style of its quotation marks and
-    dashes, returned exactly as printed (whitespace collapsed); None when it is not there. A model asked to copy a
-    passage sometimes returns straight quotes for ‘ ’ or „ “: the passage is still found, and what is kept is the
-    printed text, never the model's copy."""
-    n = normalise(needle)
-    if not n:
-        return None
+def _locator(n: str) -> str:
     parts = []
     for ch in n:
         if ch == " ":
@@ -171,8 +164,43 @@ def locate(haystack: str, needle: str) -> str | None:
             parts.append(f"[{re.escape(_DASHES)}]")
         else:
             parts.append(re.escape(ch))
-    m = re.search("".join(parts), normalise(haystack))
+    return "".join(parts)
+
+
+def locate(haystack: str, needle: str) -> str | None:
+    """The passage of `haystack` that `needle` copies, up to whitespace and the style of its quotation marks and
+    dashes, returned exactly as printed (whitespace collapsed); None when it is not there. A model asked to copy a
+    passage sometimes returns straight quotes for ‘ ’ or „ “: the passage is still found, and what is kept is the
+    printed text, never the model's copy."""
+    n = normalise(needle)
+    if not n:
+        return None
+    m = re.search(_locator(n), normalise(haystack))
     return m.group(0) if m else None
+
+
+def lines_holding(haystack: str, needle: str) -> list[str]:
+    """The whole printed lines of `haystack` (each whitespace collapsed) that the passage `locate` finds for `needle`
+    runs over: one line for an excerpt within a line, several when it crosses a line break; [] when it is not there.
+    The excerpt a model returns is a locator, often shorter than the sentence it is cut from (T-318)."""
+    n = normalise(needle)
+    if not n:
+        return []
+    lines, spans, at = [], [], 0
+    for raw in haystack.split("\n"):
+        if line := normalise(raw):
+            lines.append(line)
+            spans.append((at, at + len(line)))
+            at += len(line) + 1
+    # The lines joined by one space are normalise(haystack): the offsets of a match there are offsets in the lines.
+    m = re.search(_locator(n), " ".join(lines))
+    if not m:
+        return []
+    return [line for line, (s, e) in zip(lines, spans) if s < m.end() and m.start() < e]
+
+
+def _words(n: str) -> str:
+    return r"\s+".join(re.escape(w) for w in n.split(" "))
 
 
 def printed_as_words(haystack: str, needle: str) -> bool:
@@ -181,5 +209,19 @@ def printed_as_words(haystack: str, needle: str) -> bool:
     n = normalise(needle)
     if not n:
         return False
-    pattern = r"(?<!\w)" + r"\s+".join(re.escape(w) for w in n.split(" ")) + r"(?!\w)"
+    pattern = r"(?<!\w)" + _words(n) + r"(?!\w)"
+    return re.search(pattern, normalise(haystack)) is not None
+
+
+def printed_beside(haystack: str, term: str, words: str) -> bool:
+    """`words` printed as whole words right before or right after `term` in `haystack`, with nothing between them but
+    whitespace, quotation marks and a colon (in English ‘pet food’; suomen kielellä ”lemmikkieläinten ruoka”). How
+    the words naming a language tie to the one expression they give, on a line that lists many languages (Reg.
+    767/2009 Annex II point 3(b), T-318)."""
+    t, w = normalise(term), normalise(words)
+    if not t or not w:
+        return False
+    gap = f"[\\s:{re.escape(_QUOTES)}]*"
+    pattern = (rf"(?<!\w){_words(w)}{gap}{_words(t)}(?!\w)"
+               rf"|(?<!\w){_words(t)}{gap}{_words(w)}(?!\w)")
     return re.search(pattern, normalise(haystack)) is not None
