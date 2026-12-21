@@ -85,7 +85,8 @@ EUR-Lex site answers automated clients with a bot challenge (docs/14). It sends 
 - **Visible.** One JSON line per document: `stored`, `unchanged`, `fetched` (dry run) or `failed` with a reason
   (`source_blocked`, `retries_exhausted`, `not_available`, `language_mismatch`, `storage_error`, ...), then a
   summary. Any failure exits 1 and goes to Sentry with ids and the reason only.
-- **Running it.** `scripts/env/run.sh dev -- uv run nutrivo sources fetch` needs `DATABASE_URL`, `SUPABASE_URL` and
+- **Running it.** `scripts/env/run.sh dev -- uv run nutrivo sources fetch` (which also fetches the national texts,
+  below) needs `DATABASE_URL`, `SUPABASE_URL` and
   `SUPABASE_SERVICE_ROLE_KEY`. `--dry-run` fetches and hashes only. `--celex` and `--lang` narrow the run.
   `--record DIR` and `--replay DIR` write and serve recorded exchanges (tests use `worker/tests/recordings/eurlex`).
   Nothing in it writes rule content or sets any status.
@@ -443,7 +444,39 @@ rows are secondary and never back anything; neither does a row whose fetch store
 - A national candidate never adds a version to, or founds, a rule held on the EU core node; a mapping to
   an EU act is confirmed in K02 and accepted from the stored EUR-Lex text (K06.must.3).
 - The fetchers (T-1129, T-1135, T-1143, and T-1153 for the Norsk Lovtidend announcements, which are stored only and
-  back nothing yet) write these rows. legislation.gov.uk's (T-1135) is below.
+  back nothing yet) write these rows. Lovdata's (T-1129) and legislation.gov.uk's (T-1135) are below.
+
+### Lovdata (NO, T-1129)
+`nutrivo sources fetch` also reads the `national` entries of `content/sources.yaml` with `channel: lovdata`: the five
+forskrifter docs/14 lists, in nb. They come only from Lovdata's free public data (`api.lovdata.no/v1/publicData`),
+never from the lovdata.no site: two requests a run, the `list` (the set must be listed; its `lastModified` is reported)
+and the nightly set `gjeldende-sentrale-forskrifter.tar.bz2`, through the same rate-limited client with bounded
+retries as EUR-Lex.
+- **Stored exactly as served.** Each forskrift is the set's member `sf/sf-YYYYMMDD-NNNN.xml` (FOR-2011-04-02-360 is
+  `sf/sf-20110402-0360.xml`), stored byte for byte at `national/lovdata/{id}/nb/{sha256}.html` with one `ref.sources`
+  row: kind `national_gazette`, url the set's URL with the member as fragment, language `nb`, licence `nlod_2_0`,
+  publisher `Stiftelsen Lovdata`, the notice from the sources file verbatim (NLOD 2.0 §5's default attribution, since
+  Lovdata specifies no wording), `retrieved_at`, sha256 and storage_path. `celex` stays null; the title carries the id
+  and the last change in force the member's header prints. The archive itself is never stored.
+- **A dated snapshot.** The free data has no past versions. The same url, language and sha256 again is `unchanged`;
+  a text that changed is a new row next to the old one, so the row's sha256 and `retrieved_at` are what a ruleset pins.
+- **Checked.** A member is stored only if its header's identifier and title match the sources file and it is marked
+  `lang="no"` (Lovdata's mark for Bokmål); otherwise it fails as `identifier_mismatch`, `title_mismatch` or
+  `language_mismatch`. A title Lovdata changes therefore stops the fetch of that text until a person updates the file.
+- **Bounded.** At most 100 MB is downloaded: a larger declared Content-Length is refused before the body is read, and
+  the body is read only to 100 MB plus one byte (`too_large`, never retried). The archive is read as a stream and never
+  unpacked to disk: at most 32 MB a member and 1 GB scanned (`too_large`); a truncated or corrupt set fails as
+  `unreadable_archive`. The header checks cut each member at `</header>` in bytes before decoding it. Any failure of the list or
+  the set fails every text of the channel, stores nothing, goes to Sentry and exits 1 (K06.fail.3).
+- **Paused.** A channel with `paused` in the sources file requests nothing; each text reports `paused`, exit 0. The
+  Lovdata channel stays paused until Lovdata confirms in writing that low-volume automated download of the publicData
+  files is acceptable, although `api.lovdata.no/robots.txt` disallows every agent (founders on #533, 21 Dec 2026; a
+  founder asks marked@lovdata.no). The written yes is recorded on #533 and in docs/14 before the line is removed;
+  removing it starts the fetch in the next content-staging run.
+- `--national FOR-2011-04-02-360` narrows the run to national texts (`--celex` to EUR-Lex acts; with neither, all run). Tests replay
+  `worker/tests/recordings/lovdata` (its README says how the set was cut down). Norsk Lovtidend avd. I (the official
+  text, docs/14 question 5) is stored by a separate fetcher, T-1153 (founders on #533, 21 Dec 2026). The NLOD 2.0 §5
+  notice was accepted there.
 
 ### legislation.gov.uk (UK-GB, UK-NI; T-1135, D-48)
 `nutrivo sources fetch` also fetches the `legislation_gov_uk` entry under `national:` in `content/sources.yaml`. That
