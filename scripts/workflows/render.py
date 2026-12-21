@@ -89,15 +89,15 @@ Status: not started
 
 def outputs():
     st, sc = Counter(x["st"] for x in W), Counter(x["scope"] for x in W)
-    assert len(W) == 71 and len({x["id"] for x in W}) == 71
-    assert st == {"DRAWN": 48, "PART": 13, "NOT DRAWN": 3, "BACKEND": 7}, st
+    assert len(W) == 72 and len({x["id"] for x in W}) == 72
+    assert st == {"DRAWN": 48, "PART": 13, "NOT DRAWN": 3, "BACKEND": 8}, st
     out = {f"docs/workflows/{x['id']}.md": page(x) for x in W}
     rows = "\n".join(f"| [{x['id']}]({x['id']}.md) | {x['name']} | {DOMAINS[x['id'][0]][0]} | {x['st']} | {x['scope']} | "
                      f"{x['ms']} | {len(tests_for(x))} |" for x in W)
     total = sum(len(tests_for(x)) for x in W if x["scope"] == "BUILD")
     out["docs/workflows/README.md"] = f"""# Workflows
 
-All 71 workflows of the Workflow Register (25 Sep 2026): {st['DRAWN']} drawn, {st['PART']} partly drawn,
+All 72 workflows: the 71 of the Workflow Register (25 Sep 2026) plus K06 (D-50): {st['DRAWN']} drawn, {st['PART']} partly drawn,
 {st['NOT DRAWN']} not drawn, {st['BACKEND']} backend-only. Scope: **{sc['BUILD']} BUILD** (the MVP),
 **{sc['MANUAL']} MANUAL** (people with scripts), **{sc['LATER']} LATER** (after launch).
 **{total} required acceptance IDs** across the BUILD workflows (spec/acceptance.yaml).
@@ -137,7 +137,7 @@ def main():
     for p, c in out.items():
         (ROOT / p).parent.mkdir(parents=True, exist_ok=True)
         (ROOT / p).write_text(c, encoding="utf-8")
-    print(f"rendered 71 workflows and spec/acceptance.yaml ({total} required acceptance IDs)")
+    print(f"rendered {len(W)} workflows and spec/acceptance.yaml ({total} required acceptance IDs)")
 
 
 if __name__ == "__main__":
