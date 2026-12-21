@@ -8,6 +8,9 @@
 - The model only ranks and summarises (`triage`): it never decides coverage, a stage or a date. Its schema has no
   field for either, and a summary that states a date, or calls a document that is not a legal act law, is withheld
   (BE-37). Abstention, a refusal or an unusable answer is withheld with its reason; the item stays in the report.
+- legislation.gov.uk's Atom feeds (T-1135, sources/legislation.py) add `national_updates`: entries updated since
+  `since`, listed for a person with no model call, flagged when they are a text we store. A feed that fails is a
+  failure like an act that fails.
 - A person reads the report and records horizon items (`nutrivo horizon record`, sources/horizon.py)."""
 from __future__ import annotations
 
@@ -16,7 +19,7 @@ import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlencode
 
 import sentry_sdk
@@ -28,6 +31,9 @@ from ..models import ModelCallStore, Models
 from . import eurlex
 from .fetch import Act
 from .http import PoliteClient, SourceError
+
+if TYPE_CHECKING:
+    from .legislation import WatchResult
 
 log = get_logger(__name__)
 
@@ -166,13 +172,19 @@ class Report:
     items: list[Item]
     later_consolidations: list[dict[str, str]]
     failures: list[Failure]
+    national_feeds: list[str] = field(default_factory=list)
+    national_updates: list[dict[str, Any]] = field(default_factory=list)
 
     def counts(self) -> dict[str, int]:
         out: dict[str, int] = {}
         for i in self.items:
             key = i.relevance if i.status == "triaged" and i.relevance else i.status
             out[key] = out.get(key, 0) + 1
-        out["failed_acts"] = len(self.failures)
+        feeds = set(self.national_feeds)
+        out["failed_acts"] = sum(1 for f in self.failures if f.act not in feeds)
+        if self.national_feeds:
+            out["national_updates"] = len(self.national_updates)
+            out["failed_feeds"] = sum(1 for f in self.failures if f.act in feeds)
         return out
 
     def as_dict(self) -> dict[str, Any]:
@@ -181,6 +193,8 @@ class Report:
                 "summary": self.counts(),
                 "items": [i.as_dict() for i in self.items],
                 "later_consolidations": self.later_consolidations,
+                **({"national_feeds": self.national_feeds, "national_updates": self.national_updates}
+                   if self.national_feeds else {}),
                 "failures": [{k: v for k, v in asdict(f).items() if v is not None} for f in self.failures]}
 
     def to_json(self) -> str:
@@ -289,7 +303,8 @@ def rank(items: Iterable[Item]) -> list[Item]:
 
 def run(acts: Sequence[Act], client: PoliteClient, models: Models, *, run_id: str, since: date,
         today: date | None = None, known_celex: Iterable[str] = (), store: ModelCallStore | None = None,
-        max_items: int = DEFAULT_MAX_ITEMS, now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> Report:
+        max_items: int = DEFAULT_MAX_ITEMS, now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        national: WatchResult | None = None) -> Report:
     started = now()
     today = today or started.date()
     followed = {a.celex for a in acts}
@@ -314,6 +329,10 @@ def run(acts: Sequence[Act], client: PoliteClient, models: Models, *, run_id: st
         triage(item, acts, models, store)
         log.info("source watch item", extra=kv(celex=item.celex, kind=item.kind, status=item.status,
                                                relevance=item.relevance, reason=item.withheld_reason))
+    if national is not None:
+        failures += [Failure(f.act, f.reason, f.note) for f in national.failures]
     return Report(run_id=run_id, started_at=started.isoformat(timespec="seconds"), today=today.isoformat(),
                   since=since.isoformat(), prompt_version=PROMPT_VERSION, acts=[a.celex for a in acts],
-                  items=rank(items), later_consolidations=later, failures=failures)
+                  items=rank(items), later_consolidations=later, failures=failures,
+                  national_feeds=national.feeds if national else [],
+                  national_updates=[e.as_dict() for e in national.entries] if national else [])

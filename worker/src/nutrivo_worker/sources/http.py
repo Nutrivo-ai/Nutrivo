@@ -1,5 +1,7 @@
-"""HTTP for official sources: one request every `min_interval_s`, bounded retries with backoff for network errors,
-429 and 5xx (honouring Retry-After), and redirects followed by hand so every hop is rate limited and recorded.
+"""HTTP for official sources: one request every `min_interval_s`, at most `window[0]` requests in any `window[1]`
+seconds when a publisher sets such a cap (legislation.gov.uk: 1,500 in 5 minutes), bounded retries with backoff for
+network errors, 429 and 5xx (honouring Retry-After), and redirects followed by hand so every hop is rate limited and
+recorded. Every attempt counts against both limits, retries and redirects included.
 
 A bot challenge (the AWS WAF answer EUR-Lex gives automated clients) is never retried or worked around: it fails
 at once as `source_blocked`. Record mode keeps each exchange under a directory; replay mode serves them back so tests
@@ -8,10 +10,12 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
 import time
 import urllib.error
 import urllib.request
+from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
@@ -52,6 +56,24 @@ class RecordingMissing(SourceError):
     reason = "recording_missing"
 
 
+class BodyTooLarge(SourceError):
+    """The answer is larger than the caller's `max_bytes`: refused at once, never retried, nothing kept."""
+
+    reason = "too_large"
+
+
+def _capped(read: Callable[[int], bytes], length: str | None, max_bytes: int | None, url: str) -> bytes:
+    """Reads at most max_bytes + 1 bytes; refuses a declared Content-Length over the cap before reading any."""
+    if max_bytes is None:
+        return read(-1)
+    if length is not None and length.strip().isdigit() and int(length) > max_bytes:
+        raise BodyTooLarge(f"{_host(url)} declares {int(length)} bytes, over the {max_bytes} byte limit")
+    data = read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise BodyTooLarge(f"{_host(url)} sent more than the {max_bytes} byte limit")
+    return data
+
+
 @dataclass(frozen=True)
 class Response:
     status: int
@@ -64,7 +86,10 @@ class Response:
 
 
 class Transport(Protocol):
-    def send(self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None) -> Response: ...
+    """`max_bytes` (optional) caps the answer's body: over it, the send raises BodyTooLarge."""
+
+    def send(self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None, *,
+             max_bytes: int | None = None) -> Response: ...
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -79,13 +104,18 @@ class UrllibTransport:
         self.timeout_s = timeout_s
         self._opener = urllib.request.build_opener(_NoRedirect)
 
-    def send(self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None) -> Response:
+    def send(self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None, *,
+             max_bytes: int | None = None) -> Response:
         req = urllib.request.Request(url, data=body, method=method, headers=dict(headers))
         try:
             with self._opener.open(req, timeout=self.timeout_s) as resp:
-                return Response(resp.status, {k.lower(): v for k, v in resp.headers.items()}, resp.read(), url)
+                hdrs = {k.lower(): v for k, v in resp.headers.items()}
+                return Response(resp.status, hdrs, _capped(resp.read, hdrs.get("content-length"), max_bytes, url),
+                                url)
         except urllib.error.HTTPError as exc:      # 3xx (not followed), 4xx and 5xx all come back as responses
-            return Response(exc.code, {k.lower(): v for k, v in exc.headers.items()}, exc.read() or b"", url)
+            hdrs = {k.lower(): v for k, v in exc.headers.items()}
+            return Response(exc.code, hdrs, _capped(exc.read, hdrs.get("content-length"), max_bytes, url) or b"",
+                            url)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
             raise TransportError(type(exc).__name__) from exc
 
@@ -103,8 +133,10 @@ class RecordingTransport:
         self.inner, self.directory = inner, Path(directory)
         self.directory.mkdir(parents=True, exist_ok=True)
 
-    def send(self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None) -> Response:
-        resp = self.inner.send(method, url, headers, body)
+    def send(self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None, *,
+             max_bytes: int | None = None) -> Response:
+        resp = (self.inner.send(method, url, headers, body) if max_bytes is None
+                else self.inner.send(method, url, headers, body, max_bytes=max_bytes))
         key = recording_key(method, url, headers)
         meta = {"method": method.upper(), "url": url,
                 "request_headers": {k.lower(): v for k, v in headers.items() if k.lower() in KEY_HEADERS},
@@ -123,7 +155,8 @@ class ReplayTransport:
         self.directory = Path(directory)
         self.requests: list[str] = []
 
-    def send(self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None) -> Response:
+    def send(self, method: str, url: str, headers: Mapping[str, str], body: bytes | None = None, *,
+             max_bytes: int | None = None) -> Response:
         self.requests.append(url)
         key = recording_key(method, url, headers)
         meta_path = self.directory / f"{key}.json"
@@ -133,6 +166,7 @@ class ReplayTransport:
         payload = gzip.decompress((self.directory / f"{key}.body.gz").read_bytes())
         if hashlib.sha256(payload).hexdigest() != meta["body_sha256"]:
             raise SourceError(f"recording {key} is corrupt", "recording_corrupt")
+        payload = _capped(io.BytesIO(payload).read, None, max_bytes, url)   # the cap as a live answer would meet it
         return Response(meta["status"], meta["headers"], payload, url)
 
 
@@ -161,7 +195,10 @@ class PoliteClient:
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
     wall: Callable[[], float] = time.time
+    user_agent: str = USER_AGENT
+    window: tuple[int, float] | None = None     # (requests, seconds): a sliding cap over every attempt
     _last: float | None = field(default=None, init=False)
+    _sent: deque[float] = field(default_factory=deque, init=False)
     requests_sent: int = field(default=0, init=False)
 
     def _wait_turn(self) -> None:
@@ -169,7 +206,17 @@ class PoliteClient:
             gap = self.min_interval_s - (self.clock() - self._last)
             if gap > 0:
                 self.sleep(gap)
+        if self.window:
+            limit, span = self.window
+            while self._sent and self.clock() - self._sent[0] >= span:
+                self._sent.popleft()
+            if len(self._sent) >= limit:
+                self.sleep(span - (self.clock() - self._sent[0]))
+                while self._sent and self.clock() - self._sent[0] >= span:
+                    self._sent.popleft()
         self._last = self.clock()
+        if self.window:
+            self._sent.append(self._last)
 
     def _upgrade(self, url: str) -> str:
         for host in self.https_hosts:
@@ -177,13 +224,14 @@ class PoliteClient:
                 return "https://" + url[len("http://"):]
         return url
 
-    def _send(self, url: str, headers: Mapping[str, str]) -> Response:
+    def _send(self, url: str, headers: Mapping[str, str], max_bytes: int | None = None) -> Response:
         for attempt in range(1, self.max_attempts + 1):
             self._wait_turn()
             self.requests_sent += 1
             delay: float | None
             try:
-                resp = self.transport.send("GET", url, headers)
+                resp = (self.transport.send("GET", url, headers) if max_bytes is None    # fakes need no cap
+                        else self.transport.send("GET", url, headers, max_bytes=max_bytes))
             except TransportError as exc:
                 failure, delay = f"network ({exc})", None
             else:
@@ -198,11 +246,12 @@ class PoliteClient:
             self.sleep(min(self.backoff_cap_s, max(backoff, delay or 0.0)))
         raise AssertionError("unreachable")
 
-    def get(self, url: str, headers: Mapping[str, str] | None = None) -> Response:
-        hdrs = {"User-Agent": USER_AGENT, **(headers or {})}
+    def get(self, url: str, headers: Mapping[str, str] | None = None, *, max_bytes: int | None = None) -> Response:
+        """`max_bytes` caps each answer's body (BodyTooLarge, `too_large`, never retried)."""
+        hdrs = {"User-Agent": self.user_agent, **(headers or {})}
         url = self._upgrade(url)
         for _ in range(self.max_redirects + 1):
-            resp = self._send(url, hdrs)
+            resp = self._send(url, hdrs, max_bytes)
             if resp.status in (301, 302, 303, 307, 308) and resp.header("location"):
                 url = self._upgrade(urljoin(url, resp.header("location") or ""))
                 continue
