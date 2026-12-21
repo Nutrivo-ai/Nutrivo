@@ -480,13 +480,20 @@ UK-NI texts (the Windsor Framework attachment and the NI regulations). `--nation
   `followed: true` when it is a text we store, so a person re-fetches and compares. No model reads these entries and
   nothing is stored. A failing feed is a failure of the run, counted as `failed_feeds` apart from
   `failed_acts`.
-- **Blocked from the cloud build container.** On 21 Dec 2026 every content URL answered this container with an AWS
-  WAF challenge, so the tests replay synthetic recordings in the documented shapes
-  (`worker/tests/recordings/legislation/README.md`). The first live run (from GitHub Actions, or
-  `scripts/env/run.sh dev -- uv run nutrivo sources fetch --national eur/2009/767 --dry-run --record DIR` on a
-  laptop) either confirms those shapes or fails closed with one of the reasons above. If the challenge persists there
-  too, a founder asks The National Archives for access, as the fair use policy invites. The fetcher never works
-  around a challenge.
+- **Shipped paused; the first live run must be a recorded dry run.** On 21 Dec 2026 every content URL answered the
+  cloud build container with an AWS WAF challenge, so the tests replay synthetic recordings built from the documented
+  shapes (`worker/tests/recordings/legislation/README.md`). `dct:valid` and `dc:identifier` have not been verified on
+  a live answer, and `ref.sources` is insert-only, so the channel is `paused` in `content/sources.yaml`. A storing
+  run requests nothing and reports each text `paused`; only a dry run fetches. The order is fixed:
+  1. The first live run **must** be `nutrivo sources fetch --national eur/2009/767 --dry-run --record DIR`, run from
+     GitHub Actions. It writes nothing.
+  2. A follow-up PR **must** replace the synthetic `data.xml` and Atom recordings with the real ones from that run
+     (and a recorded `nutrivo sources watch`), adjust the fetcher where the real shape differs, and rerun the tests.
+  3. Only that PR, once green, **may** remove the `paused` line. No storing run happens before then.
+
+  If the challenge persists from GitHub Actions, a founder asks The National Archives for access, as the fair use
+  policy invites. The fetcher never works around a challenge. The source watch reads the feeds while the channel is
+  paused, because it stores nothing; a feed in an unexpected shape fails as `not_atom`.
 
 ## Accepting and releasing (K03–K05, J02, T-204)
 Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's person record and is audited.

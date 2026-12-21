@@ -280,11 +280,16 @@ full texts). Question 10 above (the User-Agent) is answered by D-48.
 Read with the D-48 User-Agent before the first fetch. `robots.txt`: `User-agent: *`, `Crawl-delay: 5`, and
 `Disallow: */data.pdf`, `*/data.docx` and `/defralex` only, so `data.xml` and `data.feed` are allowed. The fair use
 policy (`/fair-use-policy`) says, quoted: "we encourage the downloading of data for re-use". It requires a legitimate,
-non-anonymous User-Agent ("strongly recommended" with contact details), following robots.txt and its crawl-delay, and
-"You must not exceed the request rate limit of 1,500 requests in any 5-minute period". For new or updated content it
+non-anonymous User-Agent ("strongly recommended" with contact details), following robots.txt and its crawl-delay,
+"If the crawl-delay setting is not provided, use a conservative crawl rate (e.g. 10 requests per 5-10 seconds)" (the
+fetcher's 1 s floor when robots.txt sets none), and "You must not exceed the request rate limit of 1,500 requests in
+any 5-minute period". For new or updated content it
 points to the New Legislation and Publication Log feeds. No terms page exists (`/terms-and-conditions` is 404).
-Reuse is under the site footer's OGL v3, and the OGL page gives the default attribution "Contains public sector
-information licensed under the Open Government Licence v3.0." From the Claude Code cloud container every content URL
+Reuse is under the site footer's OGL v3. The footer of every page, quoted the same day, ends "This site additionally
+contains content derived from EUR-Lex, reused under the terms of the Commission Decision 2011/833/EU on the reuse of
+documents from the EU institutions. ... © Crown and database right" (the source of both sentences in the stored
+notice). The OGL page gives the default attribution "Contains public sector information licensed under the Open
+Government Licence v3.0." From the Claude Code cloud container every content URL
 answered with an AWS WAF challenge (HTTP 202, `x-amzn-waf-action: challenge`) while robots.txt and the policy page
 served 200. The fetcher treats that as `source_blocked` (docs/12).
 

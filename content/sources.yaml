@@ -64,6 +64,11 @@ national:
       (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/). Source: legislation.gov.uk.
       legislation.gov.uk: "This site additionally contains content derived from EUR-Lex, reused under the terms of the
       Commission Decision 2011/833/EU on the reuse of documents from the EU institutions." © Crown and database right.
+    # Paused until the first live answers are recorded (docs/12): the CLML and Atom shapes the fetcher checks were
+    # built from the publisher's documentation, because the host challenged the build container, and ref.sources is
+    # insert-only. A storing run requests nothing; a dry run may fetch and --record. Remove this line only in the
+    # follow-up PR that replaces the synthetic recordings with real ones and passes the tests on them.
+    paused: "T-1135: dct:valid and dc:identifier unverified on a live answer; record from GitHub Actions first (docs/12)"
     why: >-
       The UK version of EU-origin law (eur, with UK amendments since 31 Dec 2020) and the per-nation regulations for
       UK-GB; the Windsor Framework and the NI regulations for UK-NI, whose extraction waits for counsel (T-1147).

@@ -114,7 +114,7 @@ def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
 
 
 def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
-    """Exit 0 when every document is stored, unchanged or (dry run) fetched; 1 when any failed."""
+    """Exit 0 when every document is stored, unchanged, paused or (dry run) fetched; 1 when any failed."""
     from .logs import log_context
     from .sources import fetch, legislation
     from .sources.http import PoliteClient, RecordingTransport, ReplayTransport, Transport, UrllibTransport

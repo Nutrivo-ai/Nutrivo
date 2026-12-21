@@ -21,7 +21,7 @@ from .store import Meta, SourceStore, StorageError
 
 log = get_logger(__name__)
 
-Status = Literal["stored", "unchanged", "fetched", "failed"]
+Status = Literal["stored", "unchanged", "fetched", "paused", "failed"]
 
 
 @dataclass(frozen=True)

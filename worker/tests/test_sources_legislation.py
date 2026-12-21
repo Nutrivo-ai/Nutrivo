@@ -400,3 +400,29 @@ def test_a_body_over_the_cap_is_refused_while_reading_and_not_retried(monkeypatc
     results = run(channels=[dataclasses.replace(CH, texts=(T767,))], transport=t, store=store)
     assert (results[0].status, results[0].reason) == ("failed", "too_large") and not store.rows
     assert sum(1 for u, _ in t.calls if u.endswith("/data.xml")) == 1 and len(sentry) == 1
+
+
+# ── review of #697 (e0b120a): shipped paused; the whole product token ─────────────────────────────────
+def test_the_channel_ships_paused_so_a_storing_run_requests_nothing():
+    """docs/12: until real recordings replace the synthetic ones, a storing run reports `paused` and sends no request
+    (ref.sources is insert-only); the sources file ships the channel paused."""
+    (shipped,) = lg.load_channels(SOURCES)
+    assert shipped.paused and "docs/12" in shipped.paused
+    t, store = Scripted(), FakeStore()
+    results = run(channels=[dataclasses.replace(CH, paused="unverified")], transport=t, store=store)
+    assert {(r.status, r.reason, r.note) for r in results} == {("paused", "paused", "unverified")}
+    assert t.calls == [] and not store.rows
+
+
+def test_a_paused_channel_still_fetches_on_a_dry_run_so_the_first_live_answers_can_be_recorded():
+    results = run(channels=[dataclasses.replace(CH, paused="unverified")], store=None)
+    assert {r.status for r in results} == {"fetched"}
+
+
+def test_robots_group_matches_the_whole_product_token_case_insensitively():
+    assert lg.PRODUCT_TOKEN == "nutrivo-source-fetcher"
+    mine = "User-agent: *\nDisallow: /\n\nUser-agent: NUTRIVO-Source-Fetcher\nDisallow: /defralex\n"
+    assert lg.parse_robots(mine).allows(B("eur/2009/767/data.xml"))
+    for partial in ("nutrivo", "source", "fetcher", "nutrivo-source-fetcher-2"):
+        other = f"User-agent: *\nDisallow: /\n\nUser-agent: {partial}\nAllow: /\n"
+        assert not lg.parse_robots(other).allows(B("eur/2009/767/data.xml")), partial

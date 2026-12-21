@@ -16,6 +16,10 @@ rows carrying the publisher, OGL v3 and its notice (K06.must.4).
 - **The extent is reported, never applied** (docs/14 question 2): `RestrictExtent` is read from the root, printed
   with the result and kept in the stored body. No column holds it and nothing reads it to decide where a text applies;
   that is K02's reading of the text, and the metadata is known to disagree with it (SI 2006/659).
+- **Paused until the shapes are verified.** The channel ships `paused` (content/sources.yaml): the CLML and Atom
+  shapes were built from the publisher's documentation, not from a live answer (the host challenged the build
+  container), and ref.sources is insert-only. A storing run requests nothing and reports each text `paused`; a dry
+  run (`--dry-run`, store None) still fetches, writes nothing, and can `--record` the first live answers (docs/12).
 - **Source watch.** The Atom feeds listed for the channel are read for entries updated since a date; each is listed
   for a person with its id, title and update time, flagged when it is a text we store. No model reads them and nothing
   is stored (J01)."""
@@ -48,7 +52,7 @@ ROBOTS_URL = f"{BASE}/robots.txt"
 # D-48: the fetcher identifies as this, with the role mailbox the founders created (#539), never a person.
 USER_AGENT = "Nutrivo-source-fetcher/1 (+https://nutrivo.ai; mailto:sources@nutrivo.ai)"
 RATE_WINDOW = (1500, 300.0)               # the fair use policy: 1,500 requests in any 5-minute period
-MIN_INTERVAL_WITHOUT_DELAY_S = 1.0        # the policy's "conservative crawl rate" when robots.txt sets no delay
+MIN_INTERVAL_WITHOUT_DELAY_S = 1.0        # robots.txt sets no delay: the fair use policy's example rate (docs/14)
 MAX_BODY_BYTES = 64 * 1024 * 1024         # enforced while reading (http.BodyTooLarge, `too_large`)
 MAX_ROBOTS_BYTES = 512 * 1024
 MAX_FEED_PAGES = 3
@@ -86,6 +90,7 @@ class Channel:
     notice: str
     texts: tuple[Text, ...]
     feeds: tuple[str, ...] = ()
+    paused: str | None = None         # why storing is paused; a dry run still fetches (docs/12)
 
 
 @dataclass(frozen=True)
@@ -137,7 +142,8 @@ def load_channels(path: Path) -> list[Channel]:
         feeds = tuple(str(f) for f in entry.get("feeds") or [])
         if not all(_FEED.match(f) for f in feeds):
             raise ValueError(f"{CHANNEL}: a feed must be a {HOST} path ending in data.feed")
-        out.append(Channel(publisher, licence, notice, tuple(texts), feeds))
+        paused = entry.get("paused")
+        out.append(Channel(publisher, licence, notice, tuple(texts), feeds, str(paused).strip() if paused else None))
     return out
 
 
@@ -194,7 +200,7 @@ def parse_robots(text: str) -> Robots:
                 groups[-1][2].append(float(value))
             except ValueError:
                 pass
-    mine = [g for g in groups if any(a and a != "*" and a in PRODUCT_TOKEN for a in g[0])]
+    mine = [g for g in groups if PRODUCT_TOKEN in g[0]]       # the whole token, case-insensitive (agents are lowered)
     chosen = mine or [g for g in groups if "*" in g[0]]
     rules = tuple(r for g in chosen for r in g[1])
     delays = [d for g in chosen for d in g[2]]
@@ -308,13 +314,20 @@ def run(channels: Iterable[Channel], client: PoliteClient, store: NationalStore 
         only: set[str] | None = None, today: date | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> list[Result]:
     """Fetch every listed text (or those in `only`). With `store` None it is a dry run: fetched, hashed, not stored.
-    Every text ends `stored`, `unchanged`, `fetched` or `failed` with its reason; a failure goes to Sentry with ids
+    Every text ends `stored`, `unchanged`, `fetched`, `paused` (a storing run on a paused channel: nothing requested)
+    or `failed` with its reason; a failure goes to Sentry with ids
     and the reason only, stores nothing, and the run goes on with the next text."""
     today = today or now().date()
     results: list[Result] = []
     for ch in channels:
         texts = [t for t in ch.texts if only is None or t.id in only]
         if not texts:
+            continue
+        if ch.paused and store is not None:     # nothing is requested; a dry run may still fetch and record
+            for t in texts:
+                log.warning("source paused", extra=kv(act=t.id, language=t.language, publisher=ch.publisher))
+                results.append(Result(t.id, t.language, "paused", reason="paused", note=ch.paused[:300],
+                                      publisher=ch.publisher))
             continue
         try:
             robots = read_robots(client)
