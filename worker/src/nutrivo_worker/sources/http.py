@@ -1,5 +1,7 @@
-"""HTTP for official sources: one request every `min_interval_s`, bounded retries with backoff for network errors,
-429 and 5xx (honouring Retry-After), and redirects followed by hand so every hop is rate limited and recorded.
+"""HTTP for official sources: one request every `min_interval_s`, at most `window[0]` requests in any `window[1]`
+seconds when a publisher sets such a cap (legislation.gov.uk: 1,500 in 5 minutes), bounded retries with backoff for
+network errors, 429 and 5xx (honouring Retry-After), and redirects followed by hand so every hop is rate limited and
+recorded. Every attempt counts against both limits, retries and redirects included.
 
 A bot challenge (the AWS WAF answer EUR-Lex gives automated clients) is never retried or worked around: it fails
 at once as `source_blocked`. Record mode keeps each exchange under a directory; replay mode serves them back so tests
@@ -12,6 +14,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from email.utils import parsedate_to_datetime
@@ -161,7 +164,10 @@ class PoliteClient:
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], float] = time.monotonic
     wall: Callable[[], float] = time.time
+    user_agent: str = USER_AGENT
+    window: tuple[int, float] | None = None     # (requests, seconds): a sliding cap over every attempt
     _last: float | None = field(default=None, init=False)
+    _sent: deque[float] = field(default_factory=deque, init=False)
     requests_sent: int = field(default=0, init=False)
 
     def _wait_turn(self) -> None:
@@ -169,7 +175,17 @@ class PoliteClient:
             gap = self.min_interval_s - (self.clock() - self._last)
             if gap > 0:
                 self.sleep(gap)
+        if self.window:
+            limit, span = self.window
+            while self._sent and self.clock() - self._sent[0] >= span:
+                self._sent.popleft()
+            if len(self._sent) >= limit:
+                self.sleep(span - (self.clock() - self._sent[0]))
+                while self._sent and self.clock() - self._sent[0] >= span:
+                    self._sent.popleft()
         self._last = self.clock()
+        if self.window:
+            self._sent.append(self._last)
 
     def _upgrade(self, url: str) -> str:
         for host in self.https_hosts:
@@ -199,7 +215,7 @@ class PoliteClient:
         raise AssertionError("unreachable")
 
     def get(self, url: str, headers: Mapping[str, str] | None = None) -> Response:
-        hdrs = {"User-Agent": USER_AGENT, **(headers or {})}
+        hdrs = {"User-Agent": self.user_agent, **(headers or {})}
         url = self._upgrade(url)
         for _ in range(self.max_redirects + 1):
             resp = self._send(url, hdrs)

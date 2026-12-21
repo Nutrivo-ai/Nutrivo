@@ -17,7 +17,7 @@ import yaml
 from ..logs import get_logger, kv
 from . import eurlex
 from .http import PoliteClient, SourceError
-from .store import Meta, SourceStore
+from .store import Meta, SourceStore, StorageError
 
 log = get_logger(__name__)
 
@@ -43,6 +43,9 @@ class Result:
     reason: str | None = None
     note: str | None = None
     later_versions: list[str] = field(default_factory=list)
+    publisher: str | None = None               # national texts (K06): the publisher attributed
+    valid_from: str | None = None              # legislation.gov.uk: the point-in-time version's dct:valid, as served
+    extent: str | None = None                  # legislation.gov.uk: RestrictExtent as served; reported, never applied
 
     def as_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v not in (None, [])}
@@ -55,7 +58,7 @@ def load_sources(path: Path) -> tuple[list[Act], list[str], str]:
 
 
 def _failed(act: str, language: str, exc: Exception, **extra: object) -> Result:
-    reason = getattr(exc, "reason", None) if isinstance(exc, SourceError) else None
+    reason = getattr(exc, "reason", None) if isinstance(exc, (SourceError, StorageError)) else None
     with sentry_sdk.isolation_scope() as scope:
         scope.set_tag("source_act", act)
         scope.set_tag("source_language", language)
@@ -63,7 +66,7 @@ def _failed(act: str, language: str, exc: Exception, **extra: object) -> Result:
         sentry_sdk.capture_exception(exc)
     log.error("source fetch failed", extra=kv(act=act, language=language, reason=reason or type(exc).__name__))
     return Result(act, language, "failed", reason=reason or f"error:{type(exc).__name__}",
-                  note=str(exc)[:300] if isinstance(exc, SourceError) else None, **extra)  # type: ignore[arg-type]
+                  note=str(exc)[:300] if isinstance(exc, (SourceError, StorageError)) else None, **extra)  # type: ignore[arg-type]
 
 
 def run(acts: Iterable[Act], languages: Iterable[str], client: PoliteClient, store: SourceStore | None, *,

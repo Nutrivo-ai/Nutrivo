@@ -442,7 +442,47 @@ rows are secondary and never back anything; neither does a row whose fetch store
   from `fr`, `it` or the EU text (K06.must.2).
 - A national candidate never adds a version to, or founds, a rule held on the EU core node; a mapping to
   an EU act is confirmed in K02 and accepted from the stored EUR-Lex text (K06.must.3).
-- The fetchers (T-1129, T-1135, T-1143) write these rows; until one lands, no `national_gazette` row exists.
+- The fetchers (T-1129, T-1135, T-1143) write these rows. legislation.gov.uk's (T-1135) is below.
+
+### legislation.gov.uk (UK-GB, UK-NI; T-1135, D-48)
+`nutrivo sources fetch` also fetches the `legislation_gov_uk` entry under `national:` in `content/sources.yaml`. That
+entry holds the docs/14 UK-GB texts (the `eur` UK versions and the England, Wales and Scotland regulations) and the
+UK-NI texts (the Windsor Framework attachment and the NI regulations). `--national eur/2009/767` narrows the run, and
+`--celex` alone skips the national texts.
+- **The publisher's rules** (read on 21 Dec 2026). The fetcher identifies as
+  `Nutrivo-source-fetcher/1 (+https://nutrivo.ai; mailto:sources@nutrivo.ai)`, the role mailbox a founder confirmed
+  on #539. It reads robots.txt at the start of every run: a disallowed URL is never requested, the Crawl-delay
+  (5 s on 21 Dec) is the least gap between requests, and with no robots.txt answer nothing else is requested. It
+  makes at most 1,500 requests in any 5 minutes, retries and redirects included. The fair use policy encourages
+  download for re-use and points to the feeds for following updates. There is no separate terms page.
+- **Point in time.** Each text is asked for as in force on the run date. The `dct:valid` of the answer names the
+  version, which is then fetched and stored under its own date
+  (`https://www.legislation.gov.uk/{id}/{valid}/data.xml`). The stored URL therefore names the version, and a later
+  run of the same version is `unchanged`. The Withdrawal Agreement attachment has no versions (`point_in_time:
+  false`) and is fetched as published.
+- **Stored exactly as served.** Each CLML body goes byte for byte to
+  `national/legislation_gov_uk/{id}/en/{sha256}.xml`, with one `ref.sources` row: kind `national_gazette`, celex null,
+  url, `en`, licence `ogl`, publisher `The National Archives (legislation.gov.uk)`, and as notice the OGL v3 default
+  attribution plus the site's EUR-Lex reuse sentence, as the sources file quotes them. The title ends with
+  `· point in time {valid}`. English only: the Welsh versions of the WSIs are not fetched, because cy is not a panel
+  language.
+- **Checked, and refused on any doubt.** Before a body is stored it must have a CLML root, a `dc:identifier` naming
+  the text asked for, `dc:language` matching the text's language, a `dct:valid` not after the run date, and no DTD.
+  Failures are `not_clml`, `identifier_mismatch`, `language_mismatch`, `no_valid_date`, `valid_after_run_date`,
+  `dtd_refused`, `not_xml`, `not_available`, `robots_disallowed` and `source_blocked`.
+- **The extent is reported, never applied** (docs/14 question 2). `RestrictExtent` is printed with each result and
+  stays in the stored body. No column holds it, and nothing reads it to decide where a text applies.
+- **Source watch.** `nutrivo sources watch` reads the channel's Atom feeds (`feeds:` in the sources file) and adds
+  `national_updates` to its report: each entry updated since the window, with its id, title and time, and
+  `followed: true` when it is a text we store, so a person re-fetches and compares. No model reads these entries and
+  nothing is stored. A failing feed counts as a failed act.
+- **Blocked from the cloud build container.** On 21 Dec 2026 every content URL answered this container with an AWS
+  WAF challenge, so the tests replay synthetic recordings in the documented shapes
+  (`worker/tests/recordings/legislation/README.md`). The first live run (from GitHub Actions, or
+  `scripts/env/run.sh dev -- uv run nutrivo sources fetch --national eur/2009/767 --dry-run --record DIR` on a
+  laptop) either confirms those shapes or fails closed with one of the reasons above. If the challenge persists there
+  too, a founder asks The National Archives for access, as the fair use policy invites. The fetcher never works
+  around a challenge.
 
 ## Accepting and releasing (K03–K05, J02, T-204)
 Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's person record and is audited.

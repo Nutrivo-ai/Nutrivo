@@ -2,7 +2,7 @@
 
   nutrivo work     the job loop: every registered handler, the Sentry heartbeat, the reaper every 5 minutes
   nutrivo reap     one reaper pass: stale running jobs requeued, lost queued jobs re-sent (#667)
-  nutrivo sources fetch   official texts from content/sources.yaml into the 'sources' bucket and ref.sources
+  nutrivo sources fetch   official texts (EUR-Lex, legislation.gov.uk) from content/sources.yaml into the 'sources' bucket and ref.sources
   nutrivo sources import  the Feed Additives Register → ref.feed_additives; the Catalogue → ref.feed_materials
   nutrivo sources watch   new documents linked to those acts, triaged by the model into a report for a person (J01)
   nutrivo horizon record  a person records a horizon item from a watch report, with the stage and dates they give
@@ -32,6 +32,7 @@
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import sys
 import uuid
@@ -115,21 +116,33 @@ def cmd_report_rerender(settings: Settings, args: argparse.Namespace) -> int:
 def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
     """Exit 0 when every document is stored, unchanged or (dry run) fetched; 1 when any failed."""
     from .logs import log_context
-    from .sources import fetch
+    from .sources import fetch, legislation
     from .sources.http import PoliteClient, RecordingTransport, ReplayTransport, Transport, UrllibTransport
 
     acts, languages, licence = fetch.load_sources(Path(args.sources))
-    if args.celex:
-        acts = [a for a in acts if a.celex in set(args.celex)]
-        if len(acts) != len(set(args.celex)):
+    uk = legislation.load_channels(Path(args.sources))
+    national_ids = {t.id for c in uk for t in c.texts}
+    # --celex narrows to EUR-Lex acts and --national to national texts; with neither, everything is fetched.
+    only: set[str] | None = None
+    if args.celex or args.national:
+        acts = [a for a in acts if a.celex in set(args.celex or [])]
+        if len(acts) != len(set(args.celex or [])):
             print("nutrivo: --celex names an act that is not in the sources file", file=sys.stderr)
             return 2
+        if not set(args.national or []) <= national_ids:
+            print("nutrivo: --national names a text that is not in the sources file", file=sys.stderr)
+            return 2
+        only = set(args.national or [])
+    if args.lang:
+        uk = [dataclasses.replace(c, texts=tuple(t for t in c.texts if t.language in set(args.lang))) for c in uk]
     if args.lang:
         languages = [lang for lang in languages if lang in set(args.lang)]
     transport: Transport = ReplayTransport(Path(args.replay)) if args.replay else UrllibTransport()
     if args.record:
         transport = RecordingTransport(transport, Path(args.record))
     client = PoliteClient(transport, min_interval_s=0.0 if args.replay else args.min_interval)
+    # legislation.gov.uk keeps its own rules (D-48 User-Agent, robots.txt Crawl-delay, 1,500 requests per 5 minutes).
+    uk_client = legislation.client_for(transport, 0.0 if args.replay else args.min_interval)
 
     store = None
     if not args.dry_run:
@@ -141,12 +154,13 @@ def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
     with log_context(request_id=str(uuid.uuid4())), \
             observability.transaction("content", "sources:fetch"):
         results = fetch.run(acts, languages, client, store, licence=licence)
+        results += legislation.run(uk, uk_client, store, only=only)
     for r in results:
         print(json.dumps(r.as_dict(), ensure_ascii=False))
     counts: dict[str, int] = {}
     for r in results:
         counts[r.status] = counts.get(r.status, 0) + 1
-    print(json.dumps({"summary": counts, "requests": client.requests_sent}))
+    print(json.dumps({"summary": counts, "requests": client.requests_sent + uk_client.requests_sent}))
     observability.flush()
     return 1 if counts.get("failed") else 0
 
@@ -227,10 +241,11 @@ def cmd_sources_watch(settings: Settings, args: argparse.Namespace) -> int:
     from datetime import UTC, datetime, timedelta
 
     from .logs import log_context
-    from .sources import fetch, watch
+    from .sources import fetch, legislation, watch
     from .sources.http import PoliteClient, RecordingTransport, ReplayTransport, Transport, UrllibTransport
 
     acts, _, _ = fetch.load_sources(Path(args.sources))
+    uk = [] if args.celex else legislation.load_channels(Path(args.sources))
     if args.celex:
         acts = [a for a in acts if a.celex in set(args.celex)]
         if len(acts) != len(set(args.celex)):
@@ -266,8 +281,10 @@ def cmd_sources_watch(settings: Settings, args: argparse.Namespace) -> int:
                 observability.cron_checkin(observability.SOURCE_WATCH_MONITOR), \
                 observability.transaction("content", "sources:watch"), \
                 observability.content_observation(f"sources:watch:{run_id}", {"request_id": run_id}):
+            uk_client = legislation.client_for(transport, 0.0 if args.replay else args.min_interval)
+            national = legislation.watch(uk, uk_client, since) if uk else None
             report = watch.run(acts, client, models.configure(settings), run_id=run_id, since=since, today=today,
-                               known_celex=known, store=store, max_items=args.max_items)
+                               known_celex=known, store=store, max_items=args.max_items, national=national)
             emit(report)                 # the report is written even when an act failed
             if report.failures:          # and the check-in reports the run as an error
                 raise watch.WatchFailed(f"{len(report.failures)} of {len(acts)} acts failed")
@@ -683,6 +700,8 @@ def main(argv: list[str] | None = None) -> int:
     f = sources_sub.add_parser("fetch", help="fetch the latest consolidated texts and store them with sha256")
     f.add_argument("--sources", default=str(WORKER_ROOT.parent / "content" / "sources.yaml"))
     f.add_argument("--celex", action="append", help="only this act (repeatable)")
+    f.add_argument("--national", action="append", metavar="ID",
+                   help="only this national text, e.g. eur/2009/767 (repeatable)")
     f.add_argument("--lang", action="append", help="only this language (repeatable)")
     f.add_argument("--dry-run", action="store_true", help="fetch and hash only; write nothing")
     f.add_argument("--min-interval", type=float, default=2.0, help="seconds between requests (default 2)")

@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "url": "https://www.legislation.gov.uk/eut/withdrawal-agreement/attachment/1/data.xml",
+  "request_headers": {
+    "accept": "application/xml"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/xml"
+  },
+  "body_sha256": "267b8e59fbe7790ea7bc819321c7ca3c87ee6cda5a15fc4957f8c8af85c27cc6"
+}

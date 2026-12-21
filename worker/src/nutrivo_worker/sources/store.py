@@ -1,7 +1,7 @@
 """Where fetched texts go: the private 'sources' bucket, content-addressed, and one ref.sources row per distinct body.
 
-Idempotent by (kind, celex, language, sha256) for EUR-Lex texts and by (kind, url, sha256) for register pulls: the
-same bytes again give `unchanged` and no new row. The object is uploaded before the row is inserted, so a row never
+Idempotent by (kind, celex, language, sha256) for EUR-Lex texts, by (kind, url, sha256) for register pulls and by
+(kind, url, language, sha256) for national texts (K06): the same bytes again give `unchanged` and no new row. The object is uploaded before the row is inserted, so a row never
 points at a missing object; an object already present under its own hash is the same bytes and counts as uploaded. ref.sources is staff tooling (service role only) and carries no
 status: nothing here accepts anything."""
 from __future__ import annotations
@@ -44,6 +44,29 @@ class StorageNotFound(StorageError):
 class Meta:
     title: str
     licence: str = "eu_reuse"
+    publisher: str | None = None    # national_gazette only (K06.must.4)
+    notice: str | None = None
+
+
+class NationalText(Protocol):
+    """A national official text as fetched (K06): its channel, the publisher's id for it, and the bytes as served."""
+
+    @property
+    def channel(self) -> str: ...
+    @property
+    def id(self) -> str: ...
+    @property
+    def language(self) -> str: ...
+    @property
+    def url(self) -> str: ...
+    @property
+    def content_type(self) -> str: ...
+    @property
+    def extension(self) -> str: ...
+    @property
+    def body(self) -> bytes: ...
+    @property
+    def sha256(self) -> str: ...
 
 
 Stored = tuple[Literal["stored", "unchanged"], str]
@@ -53,6 +76,10 @@ class SourceStore(Protocol):
     def save(self, doc: Document, meta: Meta, retrieved_at: datetime) -> Stored: ...
 
 
+class NationalStore(Protocol):
+    def save_national(self, doc: NationalText, meta: Meta, retrieved_at: datetime) -> Stored: ...
+
+
 class PullStore(Protocol):
     def save_pull(self, pull: Pull, meta: Meta, retrieved_at: datetime) -> Stored: ...
 
@@ -60,6 +87,12 @@ class PullStore(Protocol):
 def storage_path(doc: Document) -> str:
     """The object's path inside the 'sources' bucket, as ref.sources.storage_path holds it."""
     return f"eurlex/{doc.celex}/{doc.language}/{doc.sha256}.xhtml"
+
+
+def national_path(doc: NationalText) -> str:
+    """A national text's path inside the 'sources' bucket: `national/{channel}/{id}/{language}/{sha256}.{ext}`, e.g.
+    `national/legislation_gov_uk/eur/2009/767/en/<sha256>.xml`."""
+    return f"national/{doc.channel}/{doc.id}/{doc.language}/{doc.sha256}.{doc.extension}"
 
 
 def pull_path(pull: Pull) -> str:
@@ -170,5 +203,30 @@ class PgSourceStore:
                 """insert into ref.sources (kind, title, url, language, licence, retrieved_at, sha256, storage_path)
                    values ('register', %s, %s, %s, %s, %s, %s, %s) returning id""",
                 (meta.title, pull.url, pull.language, meta.licence, retrieved_at, pull.sha256, path)
+            ).fetchone()
+            return "stored", str(row["id"])
+
+    def save_national(self, doc: NationalText, meta: Meta, retrieved_at: datetime) -> Stored:
+        """K06: one national_gazette row per distinct body of a text (by url, language and sha256), with the
+        publisher, notice and licence its attribution needs (K06.must.4). celex stays null: the publisher's id for the
+        text is in its url and storage path."""
+        if not (meta.publisher and meta.notice):
+            raise StorageError("a national text is stored only with its publisher and notice (K06.must.4)")
+        path = national_path(doc)
+        with self.conn.transaction(), self.conn.cursor(row_factory=dict_row) as cur:
+            cur.execute("select pg_advisory_xact_lock(hashtextextended(%s, 0))",
+                        (f"ref.sources:national_gazette:{doc.url}:{doc.language}:{doc.sha256}",))
+            row = cur.execute("""select id from ref.sources where kind = 'national_gazette' and url = %s
+                                  and language = %s and sha256 = %s order by created_at limit 1""",
+                              (doc.url, doc.language, doc.sha256)).fetchone()
+            if row:
+                return "unchanged", str(row["id"])
+            self.storage.put(BUCKET, path, doc.body, doc.content_type)
+            row = cur.execute(
+                """insert into ref.sources (kind, title, url, language, licence, retrieved_at, sha256, storage_path,
+                                            publisher, notice)
+                   values ('national_gazette', %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+                (meta.title, doc.url, doc.language, meta.licence, retrieved_at, doc.sha256, path, meta.publisher,
+                 meta.notice)
             ).fetchone()
             return "stored", str(row["id"])

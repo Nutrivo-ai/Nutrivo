@@ -275,7 +275,18 @@ The pet-food category lists sit in each nation's instrument (England SI 2015/255
 Scotland SSI 2010/373 Sch 3); the first six names match and some definitions are worded differently (K02 compares the
 full texts). Question 10 above (the User-Agent) is answered by D-48.
 
-## Still to verify
+## Checked on 21 Dec 2026: legislation.gov.uk access for the fetcher (T-1135)
+Read with the D-48 User-Agent before the first fetch. `robots.txt`: `User-agent: *`, `Crawl-delay: 5`, and
+`Disallow: */data.pdf`, `*/data.docx` and `/defralex` only, so `data.xml` and `data.feed` are allowed. The fair use
+policy (`/fair-use-policy`) says, quoted: "we encourage the downloading of data for re-use". It requires a legitimate,
+non-anonymous User-Agent ("strongly recommended" with contact details), following robots.txt and its crawl-delay, and
+"You must not exceed the request rate limit of 1,500 requests in any 5-minute period". For new or updated content it
+points to the New Legislation and Publication Log feeds. No terms page exists (`/terms-and-conditions` is 404).
+Reuse is under the site footer's OGL v3, and the OGL page gives the default attribution "Contains public sector
+information licensed under the Open Government Licence v3.0." From the Claude Code cloud container every content URL
+answered with an AWS WAF challenge (HTTP 202, `x-amzn-waf-action: challenge`) while robots.txt and the policy page
+served 200. The fetcher treats that as `source_blocked` (docs/12).
+
 1. Counsel's confirmation that label checking is not a high-risk use (Annex III and Annex I).
 2. Bedrock per-token prices for the EU profiles; whether the retention setting `none` applies in every Region the EU
    profile routes to; a Bedrock "not used for training" statement.
