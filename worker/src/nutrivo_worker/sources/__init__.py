@@ -4,6 +4,7 @@
   eurlex   EUR-Lex documents through the Publications Office's CELLAR repository (docs/14: the EUR-Lex site
            challenges automated clients; CELLAR serves the same manifestations to machines)
   lovdata  the Norwegian forskrifter from Lovdata's free public data (K06, T-1129): nightly consolidations, nb
+  legislation  legislation.gov.uk (UK-GB, UK-NI; K06, T-1135): point-in-time CLML and the Atom feeds for source watch
   store    the 'sources' bucket and ref.sources, idempotent by (celex, language, sha256); national texts by
            (url, language, sha256)
   fetch    the run over content/sources.yaml behind `nutrivo sources fetch`

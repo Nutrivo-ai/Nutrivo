@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "url": "https://www.legislation.gov.uk/uksi/2006/659/2022-12-31/data.xml",
+  "request_headers": {
+    "accept": "application/xml"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/xml"
+  },
+  "body_sha256": "2e2651d91ee1280b658648de9db26620638eb7dafa9cb13306523d11c82d7b38"
+}

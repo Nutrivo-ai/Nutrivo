@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "url": "https://www.legislation.gov.uk/uksi/data.feed?title=Feed",
+  "request_headers": {
+    "accept": "application/atom+xml"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/atom+xml"
+  },
+  "body_sha256": "3da3307b39edee6946748c606aef77d005170d5680f51623626ebc92fbf72e35"
+}

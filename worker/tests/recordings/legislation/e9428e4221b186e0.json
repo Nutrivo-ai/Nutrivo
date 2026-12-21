@@ -1,0 +1,10 @@
+{
+  "method": "GET",
+  "url": "https://www.legislation.gov.uk/robots.txt",
+  "request_headers": {},
+  "status": 200,
+  "headers": {
+    "content-type": "text/plain"
+  },
+  "body_sha256": "0d0304e7d54065f33abcbc5902019650b9cf38945b66844068bb540e8ebecbfd"
+}

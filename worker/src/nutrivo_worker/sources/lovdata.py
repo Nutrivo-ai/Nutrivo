@@ -83,6 +83,8 @@ class Document:
     sha256: str
     last_change_in_force: str | None  # as Lovdata's header prints it, never computed
     content_type: str = CONTENT_TYPE
+    channel: str = "lovdata"          # store.national_path: national/lovdata/{id}/{language}/{sha256}.html
+    extension: str = "html"
 
 
 @dataclass

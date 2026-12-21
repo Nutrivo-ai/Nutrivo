@@ -46,6 +46,8 @@ class Result:
     publisher: str | None = None               # national texts (K06): the publisher attributed
     archive_sha256: str | None = None          # Lovdata: the bulk set the text was read from
     archive_last_modified: str | None = None
+    valid_from: str | None = None              # legislation.gov.uk: the point-in-time version's dct:valid, as served
+    extent: str | None = None                  # legislation.gov.uk: RestrictExtent as served; reported, never applied
 
     def as_dict(self) -> dict:
         return {k: v for k, v in asdict(self).items() if v not in (None, [])}
@@ -66,7 +68,7 @@ def _failed(act: str, language: str, exc: Exception, **extra: object) -> Result:
         sentry_sdk.capture_exception(exc)
     log.error("source fetch failed", extra=kv(act=act, language=language, reason=reason or type(exc).__name__))
     return Result(act, language, "failed", reason=reason or f"error:{type(exc).__name__}",
-                  note=str(exc)[:300] if isinstance(exc, SourceError) else None, **extra)  # type: ignore[arg-type]
+                  note=str(exc)[:300] if isinstance(exc, (SourceError, StorageError)) else None, **extra)  # type: ignore[arg-type]
 
 
 def run(acts: Iterable[Act], languages: Iterable[str], client: PoliteClient, store: SourceStore | None, *,
