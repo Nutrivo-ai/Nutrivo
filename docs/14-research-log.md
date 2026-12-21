@@ -232,7 +232,7 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
 | Publisher | Machine access | Point in time | Licence and conditions |
 |---|---|---|---|
 | legislation.gov.uk | `data.xml` (CLML), `data.akn`, Atom feeds | `/{type}/{year}/{n}/{yyyy-mm-dd}/data.xml` | Open Government Licence v3 (attribution). Fair-use policy: a named, non-anonymous User-Agent; at most 1,500 requests per 5 minutes |
-| Lovdata | `api.lovdata.no/v1/publicData` bulk sets, no key | current consolidation only in the free data | NLOD 2.0 (attribution). lovdata.no's robots.txt disallows all crawlers: fetch through the API only |
+| Lovdata | `api.lovdata.no/v1/publicData` bulk sets, no key | current consolidation only in the free data | NLOD 2.0 (attribution). lovdata.no's robots.txt disallows all crawlers, and on 21 Dec 2026 api.lovdata.no/robots.txt also disallowed all paths: the channel stays paused until Lovdata confirms in writing (question 5) |
 | Fedlex | SPARQL (`fedlex.data.admin.ch/sparqlendpoint`), Akoma Ntoso XML per language | consolidations with applicability dates | Not copyrighted (URG Art. 5), but PublV SR 170.512.1 Art. 49: no change to the text, visual separation from commentary, the notice «Dies ist keine amtliche Veröffentlichung. Massgebend ist allein die Veröffentlichung durch die Bundeskanzlei.», and paid redistribution only "in veredelter Form". `fedlex.data.admin.ch/robots.txt` disallows `/filestore/*`, where every file is stored Asked the Federal Chancellery through its contact form (fedlex.admin.ch/de/contact/form) on 9 Dec 2026 about low-volume filestore downloads and PublV Art. 49 for a paid service; receipt confirmed, reply pending (founder) |
 
 **Open questions** (for the content task and, where marked, the founders or counsel)
@@ -244,8 +244,9 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
    per-nation layers for those domains. Founders. Answered by D-48: one UK-GB node.
 4. UK-GB: the GB register of authorised feed additives (FSA, outside legislation.gov.uk) replaces the EU register,
    which does not apply in GB. Researched on 21 Dec 2026 (below, D-48).
-5. NO: store Lovdata's (unofficial) consolidations under NLOD 2.0, or also the Norsk Lovtidend announcements; the **Answered 21 Dec 2026 (#533):** both. Lovdata's consolidations are what K01/K02 read (T-1129); the official Norsk Lovtidend avd. I announcements, published under NLOD 2.0 on data.norge.no, are stored as well so a NO rule can cite the official text (T-1153). api.lovdata.no/robots.txt disallows all paths (checked 21 Dec 2026), so the Lovdata channel stays paused until Lovdata (marked@lovdata.no) confirms automated download of the publicData files in writing.
+5. NO: store Lovdata's (unofficial) consolidations under NLOD 2.0, or also the Norsk Lovtidend announcements; the
    free data has no past versions, so pinning means a nightly snapshot with sha256 and date.
+   **Answered 21 Dec 2026 (#533):** both. Lovdata's consolidations are what K01/K02 read (T-1129); the official Norsk Lovtidend avd. I announcements, published under NLOD 2.0 on data.norge.no, are stored as well (T-1153); how a NO finding cites them beside the consolidation is decided later on #533. api.lovdata.no/robots.txt disallows all paths (checked 21 Dec 2026), so the Lovdata channel stays paused until Lovdata (marked@lovdata.no) confirms automated download of the publicData files in writing.
 6. NO: whether the Norwegian 767/2009 text inside FOR-2011-04-02-360 includes the 2017/2279 annex changes.
 7. CH: whether excerpts next to findings in a paid product meet PublV Art. 49 ("veredelte Form", separation, the
    notice). Counsel.
