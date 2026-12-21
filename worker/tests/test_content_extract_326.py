@@ -42,7 +42,8 @@ def test_incident_326_a_string_cut_at_a_printed_quote_is_withheld_and_the_full_c
     cut = _answer("die Futtermittelart: „Einzelfuttermittel",
                   {"wordings": ["Einzelfuttermittel", "Alleinfuttermittel"], "alternatives": [],
                    "applicability": _plain("Einzelfuttermittel", "Alleinfuttermittel")})
-    assert _check("prescribed_wording", cut, DE_15A) == ["params.wordings", "params.applicability.wording"]
+    assert _check("prescribed_wording", cut, DE_15A) == [extract.CUT_AT_QUOTE, "params.wordings",
+                                                         "params.applicability.wording"]   # #691 names the cut
     whole = _answer("die Futtermittelart: „Einzelfuttermittel“, „Alleinfuttermittel“ oder „Ergänzungsfuttermittel“;",
                     {"wordings": ["Einzelfuttermittel", "Alleinfuttermittel", "Ergänzungsfuttermittel"],
                      "alternatives": [],
