@@ -32,7 +32,7 @@ class EnvelopeInputs:
     node_ids: list[str]
     facts: dict[str, Any]
     nodes: list[NodeInputs]
-    terms: dict[tuple[str, str], tuple[str, ...]]
+    terms: dict[tuple[str, str, str], tuple[str, ...]]   # (term_key, language, node): scoped per panel (T-1154)
 
 
 class PgEnvelopeStore:

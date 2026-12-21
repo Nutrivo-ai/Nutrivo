@@ -18,8 +18,8 @@ from nutrivo_worker.engine.core import Node
 
 SE = Node("EU-SE", ("sv",), "EU")
 FI = Node("EU-FI", ("fi", "sv"), "EU")
-TERMS = {("test_i360_batch", "sv"): ["Testparti"], ("test_i360_desig", "sv"): ["Syntetisk benämning"],
-         ("test_i360_net", "sv"): ["Nettovikt"], ("test_i360_warn", "sv"): ["Testvarning"]}
+TERMS = {("test_i360_batch", "sv", "EU"): ["Testparti"], ("test_i360_desig", "sv", "EU"): ["Syntetisk benämning"],
+         ("test_i360_net", "sv", "EU"): ["Nettovikt"], ("test_i360_warn", "sv", "EU"): ["Testvarning"]}
 
 
 def v(shape: str, params: dict, applicability: dict | None = None, key: str = "TEST.I360.A") -> fd.Version:
@@ -234,8 +234,8 @@ def _synthetic_rule(conn) -> None:
                     effect_type, accepted_by, accepted_at) values ('TEST.I360.PG', 1, 'accepted',
                     '{"particular": "Test batch", "detect": {"term_keys": ["test_i360_pg_batch"]}}',
                     'synthetic', 'synthetic', 'new_obligation', %s, now())""", (person,))
-    conn.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status)
-                    values ('test_i360_pg_batch', 'sv', 'Testparti', 'heading', 'synthetic', 'accepted')""")
+    conn.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status, jurisdiction)
+                    values ('test_i360_pg_batch', 'sv', 'Testparti', 'heading', 'synthetic', 'accepted', 'EU')""")
 
 
 def _as_staff(conn) -> None:

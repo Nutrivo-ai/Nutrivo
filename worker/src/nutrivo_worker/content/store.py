@@ -137,23 +137,28 @@ class PgTermStore:
         finally:
             self.conn.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", (key,))
 
-    def existing(self, source_id: str, language: str, term_keys: list[str]) -> dict[str, tuple[str, str]]:
-        """Entries already read from this source, in any status: term key → (id, status)."""
+    def existing(self, source_id: str, language: str, term_keys: list[str], node: str) -> dict[str, tuple[str, str]]:
+        """Entries already read from this source for this node, in any status: term key → (id, status). The same
+        source read for another node (a EUR-Lex text for EU and for UK-NI) is a separate candidate (T-1154)."""
         with self.conn.cursor(row_factory=dict_row) as cur:
             rows = cur.execute("""select distinct on (term_key) term_key, id, status from ref.term_entries
                                    where source_id = %s and language = %s and term_key = any(%s)
-                                     and ruleset_version is null
-                                   order by term_key, created_at""", (source_id, language, term_keys)).fetchall()
+                                     and jurisdiction = %s and ruleset_version is null
+                                   order by term_key, created_at""",
+                               (source_id, language, term_keys, node)).fetchall()
         return {r["term_key"]: (str(r["id"]), r["status"]) for r in rows}
 
     def insert(self, term_key: str, language: str, term: str, kind: str, article_ref: str, source_id: str,
-               evidence: Evidence) -> str:
+               evidence: Evidence, node: str) -> str:
         """The entry and its evidence (T-317) in one transaction: no candidate is written without the passage that
-        located it."""
+        located it. The entry is held for `node`, the node K01 extracts for (T-1154); one without a node is refused."""
+        if not node:
+            raise ValueError("T-1154: a term candidate is written for one node")
         with self.conn.transaction(), self.conn.cursor(row_factory=dict_row) as cur:
-            r = cur.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id)
-                               values (%s, %s, %s, %s, %s, %s) returning id""",
-                            (term_key, language, term, kind, article_ref, source_id)).fetchone()
+            r = cur.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id,
+                                                           jurisdiction)
+                               values (%s, %s, %s, %s, %s, %s, %s) returning id""",
+                            (term_key, language, term, kind, article_ref, source_id, node)).fetchone()
             self._evidence(cur, str(r["id"]), source_id, evidence)
         return str(r["id"])
 
@@ -213,21 +218,27 @@ class PgDetectorStore:
         finally:
             self.conn.execute("select pg_advisory_unlock(hashtextextended(%s, 0))", (lock,))
 
-    def existing(self, source_id: str, key: str) -> str | None:
-        """A detector already read from this source for the key, in any status."""
+    def existing(self, source_id: str, key: str, node: str) -> str | None:
+        """A detector already read from this source for the key and node, in any status."""
         with self.conn.cursor(row_factory=dict_row) as cur:
             r = cur.execute("""select id from ref.particular_detectors where source_id = %s and detector_key = %s
-                                order by created_at limit 1""", (source_id, key)).fetchone()
+                                  and jurisdiction = %s
+                                order by created_at limit 1""", (source_id, key, node)).fetchone()
         return str(r["id"]) if r else None
 
     def insert(self, key: str, kind: str, params: dict[str, Any], language: str | None, source_id: str,
-               article_ref: str, excerpt: str, extraction_a: dict[str, Any], extraction_b: dict[str, Any]) -> str:
+               article_ref: str, excerpt: str, extraction_a: dict[str, Any], extraction_b: dict[str, Any],
+               node: str) -> str:
+        """One candidate, held for `node`, the node K01 extracts for (T-1154): authoritative, and repeated by its
+        decision. One without a node is refused (the column has no default)."""
+        if not node:
+            raise ValueError("T-1154: a detector candidate is written for one node")
         with self.conn.cursor(row_factory=dict_row) as cur:
             r = cur.execute("""insert into ref.particular_detectors (detector_key, kind, params, language, source_id,
-                                 article_ref, excerpt, extraction_a, extraction_b)
-                               values (%s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+                                 article_ref, excerpt, extraction_a, extraction_b, jurisdiction)
+                               values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
                             (key, kind, Jsonb(params), language, source_id, article_ref, excerpt,
-                             Jsonb(extraction_a), Jsonb(extraction_b))).fetchone()
+                             Jsonb(extraction_a), Jsonb(extraction_b), node)).fetchone()
         return str(r["id"])
 
     def insert_model_call(self, row: dict[str, Any]) -> None:

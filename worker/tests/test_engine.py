@@ -13,9 +13,9 @@ from nutrivo_worker.models import Models
 
 SE = Node("EU-SE", ("sv",), "EU")
 COMPLETE = [Coverage(d, "complete", None, None) for d in core.COVERAGE_DOMAINS]  # #179 DB-1: all six
-TERMS = {("test_batch", "sv"): ("Testparti",), ("test_batch", "en"): ("Test lot",),
-         ("test_designation", "sv"): ("Testfoder för katter",), ("test_designation", "en"): ("Test food for cats",),
-         ("test_designation_alt", "sv"): ("Testkost för katter",), ("test_designation_alt", "en"): ("Test meal for cats",)}
+TERMS = {("test_batch", "sv", "EU"): ("Testparti",), ("test_batch", "en", "EU"): ("Test lot",),
+         ("test_designation", "sv", "EU"): ("Testfoder för katter",), ("test_designation", "en", "EU"): ("Test food for cats",),
+         ("test_designation_alt", "sv", "EU"): ("Testkost för katter",), ("test_designation_alt", "en", "EU"): ("Test meal for cats",)}
 FACTS = {"species": "cat", "life_stage": "adult", "product_class": "complete", "intended_use": None,
          "parnut_status": None, "format": "dry"}
 
@@ -216,7 +216,7 @@ def fixture(name, outcome, panel_data, params=None, expected=None):
     return fr.RuleFixture(name, "TEST.T403.BATCH", 1, "mandatory_particular", name,
                           {"panel": panel_data, "node": {"id": "EU-SE", "languages": ["sv"], "region": "EU"}},
                           outcome, expected, params or {"detect": {"term_keys": ["test_batch"]}}, {"all": []},
-                          {("test_batch", "sv"): ["Testparti"]})
+                          {("test_batch", "sv", "EU"): ["Testparti"]})
 
 
 def test_the_runner_judges_fixtures_with_the_registered_evaluators():

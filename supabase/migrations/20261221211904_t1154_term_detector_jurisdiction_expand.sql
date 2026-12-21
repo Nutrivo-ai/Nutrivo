@@ -27,6 +27,18 @@
 -- rejects or holds anything, and no decision is changed.
 
 -- ─── Columns ─────────────────────────────────────────────────────────────────────────────────────
+-- The EU backfill and default assume every existing entry and detector was extracted for EU. A row backed by a
+-- national text (T-1128) might have been meant for another node, and a detector row could never be corrected
+-- (insert-only): stop here rather than label it EU.
+do $$
+begin
+  if exists (select 1 from ref.term_entries t join ref.sources s on s.id = t.source_id where s.kind <> 'eurlex')
+     or exists (select 1 from ref.particular_detectors d join ref.sources s on s.id = d.source_id
+                where s.kind <> 'eurlex') then
+    raise exception 'T-1154: a term entry or detector is backed by a non-EUR-Lex source; its node is not known to be '
+      'EU, so a person must say which node it is for before this migration runs' using errcode = '22023';
+  end if;
+end $$;
 alter table ref.term_entries add column jurisdiction text references ref.jurisdictions(id);
 comment on column ref.term_entries.jurisdiction is
   'T-1154: the node this entry is accepted FOR; written at extraction (K01 extracts for one node). Its source is '

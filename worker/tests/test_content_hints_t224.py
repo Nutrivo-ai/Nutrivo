@@ -296,7 +296,7 @@ def test_T224_no_prompt_every_rendered_K01_K02_prompt_for_every_target_and_term_
 
     extract.run(all_targets, AnyAct(), None, m, languages=["en", "sv"])
     groups = terms.load_groups(REPO / "content" / "candidates" / "eu-core-terms.yaml", listed)
-    terms.run(groups, AnyAct(), None, m, languages=["en", "sv"])
+    terms.run(groups, AnyAct(), None, m, languages=["en", "sv"], node="EU")
     assert len(provider.calls) > 10
     for call in provider.calls:
         assert "nutrion" not in call["system"].lower() and "nutrion" not in call["user"].lower()

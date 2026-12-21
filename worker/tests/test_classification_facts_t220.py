@@ -162,8 +162,8 @@ def seed_milk_ruleset(conn, rv, person):
                   Jsonb({"eq": ["milk_replacer", True]}), person))
     conn.execute("insert into ref.ruleset_members (ruleset_version, rule_key, version)"
                  " values (%s, 'TEST.T220.MILK_PART', 1)", (rv,))
-    conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status, ruleset_version)"
-                 " values ('test_moisture_t220', 'sv', 'Testfukt', 'heading', 'TEST', 'accepted', %s)", (rv,))
+    conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status, ruleset_version, jurisdiction)"
+                 " values ('test_moisture_t220', 'sv', 'Testfukt', 'heading', 'TEST', 'accepted', %s, 'EU')", (rv,))
     for d in DOMAINS:
         conn.execute("insert into ref.coverage_nodes (ruleset_version, node_id, domain, state, rules_encoded)"
                      " values (%s, 'EU-SE', %s, 'complete', 1)", (rv, d))

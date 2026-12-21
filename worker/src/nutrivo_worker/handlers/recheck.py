@@ -33,6 +33,7 @@ from ..engine.store import CheckRow, PgCheckStore
 from ..errors import PermanentJobError
 from ..fixtures_runner import accepted_terms
 from ..jobs import Job, JobContext, handler
+from ..jurisdiction import terms_for
 from ..logs import get_logger, kv
 from .notify import payload_uuid
 
@@ -90,11 +91,14 @@ def term_keys(params: Any) -> set[str]:
     return out
 
 
-def split_rules(target: list[Rule], base_members: dict[str, int], target_terms: dict[tuple[str, str], Any],
-                base_terms: dict[tuple[str, str], Any]) -> tuple[list[Rule], set[str]]:
+def split_rules(target: list[Rule], base_members: dict[str, int], target_register: dict[tuple[str, str, str], Any],
+                base_register: dict[tuple[str, str, str], Any], node: Node) -> tuple[list[Rule], set[str]]:
     """(rules to evaluate, rule keys to carry forward). A rule is unchanged only when the base ruleset held the same
-    version and every register entry it links is the same in both rulesets. A rule that links structured detectors
-    (D-46) is always evaluated again: its detectors are read from the target ruleset's release snapshot."""
+    version and every register entry it links, as the market's node and region read them (T-1154), is the same in
+    both rulesets. A rule that links structured detectors (D-46) is always evaluated again: its detectors are read
+    from the target ruleset's release snapshot."""
+    target_terms = terms_for(target_register, node.id, node.region)
+    base_terms = terms_for(base_register, node.id, node.region)
     changed: list[Rule] = []
     unchanged: set[str] = set()
     for rule in target:
@@ -137,7 +141,7 @@ class PgRecheckStore(PgCheckStore):
         return {r["rule_key"]: r["version"] for r in self.conn.execute(
             "select rule_key, version from ref.ruleset_members where ruleset_version = %s", (ruleset,)).fetchall()}
 
-    def terms(self, ruleset: str) -> dict[tuple[str, str], tuple[str, ...]]:
+    def terms(self, ruleset: str) -> dict[tuple[str, str, str], tuple[str, ...]]:
         return {k: tuple(v) for k, v in accepted_terms(self.conn, ruleset).items()}
 
     def latest_check(self, product_id: str, node_id: str) -> dict[str, Any] | None:
@@ -193,7 +197,7 @@ class PgRecheckStore(PgCheckStore):
 
 
 def plan_market(store: PgRecheckStore, product_id: str, node_id: str, diff: dict[str, Any],
-                target_members: dict[str, int], target_terms: dict[tuple[str, str], Any]) -> MarketPlan | str:
+                target_members: dict[str, int], target_terms: dict[tuple[str, str, str], Any]) -> MarketPlan | str:
     """The market's re-check plan, or the reason it is skipped."""
     rows = store.base(product_id, node_id)
     if not rows:
@@ -218,7 +222,7 @@ def plan_market(store: PgRecheckStore, product_id: str, node_id: str, diff: dict
         checks.append(BaseCheck(str(r["id"]), panel, list(r["applied_rule_keys"]), list(r["passed_rule_keys"]),
                                 list(r["withheld_rule_keys"]), store.findings(str(r["id"]))))
     base_members = store.members(base_ruleset)
-    changed, unchanged = split_rules(nodes.rules, base_members, target_terms, store.terms(base_ruleset))
+    changed, unchanged = split_rules(nodes.rules, base_members, target_terms, store.terms(base_ruleset), nodes.node)
     digest = store.formula_digest(first["job_id"], node_id)
     classification_id = str(first["classification_id"]) if first["classification_id"] else None
     facts = store.facts(product_id_s, classification_id, digest)

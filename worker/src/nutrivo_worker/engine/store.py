@@ -53,7 +53,7 @@ class CheckInputs:
     facts: dict[str, Any]
     panels: tuple[Panel, ...]
     nodes: list[NodeInputs]
-    terms: dict[tuple[str, str], tuple[str, ...]]
+    terms: dict[tuple[str, str, str], tuple[str, ...]]   # (term_key, language, node): scoped per panel (T-1154)
     actor_id: str | None
     actor_is_external: bool
     detectors: dict[str, tuple[Any, ...]] = field(default_factory=dict)   # D-46, engine.detectors.accepted

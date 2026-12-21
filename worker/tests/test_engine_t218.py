@@ -19,10 +19,10 @@ SE = Node("EU-SE", ("sv",), "EU")
 COMPLETE = [Coverage(d, "complete", None, None) for d in core.COVERAGE_DOMAINS]
 FACTS = {"species": "cat", "life_stage": "adult", "product_class": "complete", "intended_use": None,
          "parnut_status": None, "format": "dry"}
-QTY = Detector("test_qty", "quantity_with_unit", {"units": ["zq", "mzq"]}, None)
-LOT = Detector("test_lot", "presence_of_code", {"prefixes": ["SYN"]}, "sv")
+QTY = Detector("test_qty", "quantity_with_unit", {"units": ["zq", "mzq"]}, None, "EU")
+LOT = Detector("test_lot", "presence_of_code", {"prefixes": ["SYN"]}, "sv", "EU")
 ID = Detector("test_id", "identifier_pattern",
-              {"segments": [{"literal": "ω"}, {"letters": [2, 2]}, {"digits": [3, 6]}]}, None)
+              {"segments": [{"literal": "ω"}, {"letters": [2, 2]}, {"digits": [3, 6]}]}, None, "EU")
 DETECTORS = {"test_qty": (QTY,), "test_lot": (LOT,), "test_id": (ID,)}
 
 
@@ -70,13 +70,13 @@ def test_D04_must_1_t218_a_detector_miss_is_withheld_not_detected_never_failed(k
 
 def test_t218_a_miss_with_terms_and_detectors_linked_is_withheld_not_failed():
     res = _check(_rule({"term_keys": ["test_head"], "detector_keys": ["test_lot"]}), _panel("nothing here"),
-                 terms={("test_head", "sv"): ("syntetisk rubrik",)})
+                 terms={("test_head", "sv", "EU"): ("syntetisk rubrik",)})
     assert res.withheld == ["TEST.T218.MP"] and res.findings[0]["reason_code"] == "not_detected"
 
 
 def test_t218_a_linked_term_still_passes_alongside_a_detector():
     res = _check(_rule({"term_keys": ["test_head"], "detector_keys": ["test_lot"]}), _panel("syntetisk rubrik"),
-                 terms={("test_head", "sv"): ("syntetisk rubrik",)})
+                 terms={("test_head", "sv", "EU"): ("syntetisk rubrik",)})
     assert res.passed == ["TEST.T218.MP"] and res.findings == []      # a term match is not a detector's evidence
 
 
@@ -143,14 +143,14 @@ def test_D04_must_1_t218_no_accepted_detector_is_withheld_data_missing():
 # ── A conditional particular never fails on absence ────────────────────────────────────────────────────────────────
 def test_t218_a_conditional_term_particular_is_withheld_never_failed():
     rule = _rule({"term_keys": ["test_head"]}, conditions=["synthetic condition"])
-    res = _check(rule, _panel("nothing"), terms={("test_head", "sv"): ("syntetisk rubrik",)})
+    res = _check(rule, _panel("nothing"), terms={("test_head", "sv", "EU"): ("syntetisk rubrik",)})
     assert res.withheld == ["TEST.T218.MP"] and res.open_actions == 0
     assert res.findings[0]["reason_code"] == "data_missing"
 
 
 def test_t218_an_unconditional_term_particular_still_fails_on_absence():
     res = _check(_rule({"term_keys": ["test_head"]}), _panel("nothing"),
-                 terms={("test_head", "sv"): ("syntetisk rubrik",)})
+                 terms={("test_head", "sv", "EU"): ("syntetisk rubrik",)})
     assert res.open_actions == 1 and res.label_state == "action"
 
 
@@ -165,10 +165,10 @@ def test_t218_any_panel_passes_on_another_panel_and_withholds_a_miss_everywhere(
 
 # ── Faults are withheld, never passed ──────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("bad", [
-    Detector("test_bad", "quantity_with_unit", {"units": ["zq"], "regex": "\\d+"}, None),
-    Detector("test_bad", "identifier_pattern", {"segments": [{"digits": [0, 3]}]}, None),
-    Detector("test_bad", "identifier_pattern", {"segments": [{"pattern": ".*"}]}, None),
-    Detector("test_bad", "unknown_kind", {}, None)])
+    Detector("test_bad", "quantity_with_unit", {"units": ["zq"], "regex": "\\d+"}, None, "EU"),
+    Detector("test_bad", "identifier_pattern", {"segments": [{"digits": [0, 3]}]}, None, "EU"),
+    Detector("test_bad", "identifier_pattern", {"segments": [{"pattern": ".*"}]}, None, "EU"),
+    Detector("test_bad", "unknown_kind", {}, None, "EU")])
 def test_t218_params_outside_the_kinds_form_are_an_evaluator_error(bad):
     res = _check(_rule({"detector_keys": ["test_bad"]}), _panel("1 zq"), dets={"test_bad": (bad,)})
     assert res.findings[0]["reason_code"] == "evaluator_error" and res.passed == []
@@ -196,7 +196,7 @@ def test_t218_a_fixture_reads_the_accepted_detectors():
 
 def test_t218_recheck_always_evaluates_a_rule_that_links_detectors_again():
     rule = _rule({"detector_keys": ["test_qty"]})
-    changed, unchanged = split_rules([rule], {"TEST.T218.MP": 1}, {}, {})
+    changed, unchanged = split_rules([rule], {"TEST.T218.MP": 1}, {}, {}, SE)
     assert [r.rule_key for r in changed] == ["TEST.T218.MP"] and unchanged == set()
 
 
@@ -209,12 +209,12 @@ def conn():
 def _detector(conn, key, params, source, person, decision="accept"):
     x = Jsonb({"kind": "quantity_with_unit", "params": params})
     row = one(conn, """insert into ref.particular_detectors (detector_key, kind, params, language, source_id,
-                         article_ref, excerpt, extraction_a, extraction_b)
-                       values (%s, 'quantity_with_unit', %s, null, %s, 'TEST Art. 9', 'synthetic', %s, %s)
+                         article_ref, excerpt, extraction_a, extraction_b, jurisdiction)
+                       values (%s, 'quantity_with_unit', %s, null, %s, 'TEST Art. 9', 'synthetic', %s, %s, 'EU')
                        returning id""", key, Jsonb(params), source, x, x)
     if decision:
-        conn.execute("insert into ref.particular_detector_decisions (detector_id, decision, decided_by)"
-                     " values (%s, %s, %s)", (row["id"], decision, person))
+        conn.execute("insert into ref.particular_detector_decisions (detector_id, decision, decided_by, jurisdiction)"
+                     " values (%s, %s, %s, 'EU')", (row["id"], decision, person))
     return row["id"]
 
 
@@ -233,4 +233,4 @@ def test_t218_accepted_detectors_released_snapshot_and_draft(conn):
     assert {k for k in released if k.startswith("test_t218_")} == {"test_t218_before"}
     draft = detectors.accepted(conn, "2026.96-t218-draft")
     assert {k for k in draft if k.startswith("test_t218_")} == {"test_t218_before", "test_t218_after"}
-    assert draft["test_t218_after"] == (Detector("test_t218_after", "quantity_with_unit", {"units": ["mzq"]}, None),)
+    assert draft["test_t218_after"] == (Detector("test_t218_after", "quantity_with_unit", {"units": ["mzq"]}, None, "EU"),)

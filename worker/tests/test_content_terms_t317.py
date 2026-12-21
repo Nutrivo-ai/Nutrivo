@@ -28,7 +28,7 @@ def test_K03_main_T317_a_new_candidate_keeps_the_located_passage_as_printed_and_
     group = terms.TermGroup(TYPE_OF_FEED.group, TYPE_OF_FEED.kind, TYPE_OF_FEED.candidate_source,
                             TYPE_OF_FEED.act, ("Art. 15",), (TYPE_OF_FEED.terms[0],))
     store = Store()
-    (res,) = terms.run([group], EnReader(), store, m)
+    (res,) = terms.run([group], EnReader(), store, m, node="EU")
     ev = store.rows[("src-en", "en", "complete_feed")]["evidence"]
     assert (res.status, res.unit) == ("stored", "Art. 15")
     assert (ev.unit_label, ev.passage, ev.located_by) == ("Art. 15", LINE, "extraction")
@@ -40,7 +40,7 @@ def test_K03_must_1_T317_a_linked_term_keeps_the_printed_replaced_term_and_condi
     condition as that text prints them: never the English row, never a translation."""
     m, _ = models(tmp_path, lambda model, group, lang: alt_answers(lang))
     store = Store()
-    results = terms.run([ALTERNATIVES], Reader(), store, m)
+    results = terms.run([ALTERNATIVES], Reader(), store, m, node="EU")
     assert {r.status for r in results} == {"stored"}
     for r in results:
         ev = store.rows[(r.source_id, r.language, r.term_key)]["evidence"]
@@ -56,7 +56,7 @@ def test_T317_a_withheld_term_writes_no_evidence(tmp_path):
     group = terms.TermGroup(TYPE_OF_FEED.group, TYPE_OF_FEED.kind, TYPE_OF_FEED.candidate_source, TYPE_OF_FEED.act,
                             ("Art. 15",), (TYPE_OF_FEED.terms[0],))
     store = Store()
-    (res,) = terms.run([group], EnReader(), store, m)
+    (res,) = terms.run([group], EnReader(), store, m, node="EU")
     assert res.status == "withheld" and store.rows == {}
 
 
@@ -206,8 +206,8 @@ def test_K03_main_T317_on_postgres_the_backfill_writes_evidence_rows_only_and_on
                         values ('eurlex', %s, 'test:t317', 'https://publications.europa.eu/x', 'sv', 'eu_reuse',
                                 now(), %s, 'eurlex/t317/sv.xhtml') returning id""",
                      (celex, SHAS["sv"])).fetchone()["id"]
-    ids = [pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id)
-                         values (%s, 'sv', %s, 'analytical_constituent', 'Annex II', %s) returning id""",
+    ids = [pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, source_id, jurisdiction)
+                         values (%s, 'sv', %s, 'analytical_constituent', 'Annex II', %s, 'EU') returning id""",
                       (k, t, sid)).fetchone()["id"] for k, t in (("protein_pet_food", "protein"),
                                                                   ("fat_content_pet_food", "inte tryckt"))]
     before = pg.execute("select count(*) n from ref.term_decisions").fetchone()["n"], \

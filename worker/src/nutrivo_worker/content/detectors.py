@@ -195,9 +195,10 @@ def decide(first: KeyRead | None, second: KeyRead | None) -> str | None:
 # ── persistence ─────────────────────────────────────────────────────────────────────────────────────
 class DetectorStore(Protocol):
     def locked(self, source_id: str, key: str) -> contextlib.AbstractContextManager[None]: ...
-    def existing(self, source_id: str, key: str) -> str | None: ...
+    def existing(self, source_id: str, key: str, node: str) -> str | None: ...
     def insert(self, key: str, kind: str, params: dict[str, Any], language: str | None, source_id: str,
-               article_ref: str, excerpt: str, extraction_a: dict[str, Any], extraction_b: dict[str, Any]) -> str: ...
+               article_ref: str, excerpt: str, extraction_a: dict[str, Any], extraction_b: dict[str, Any],
+               node: str) -> str: ...
     def insert_model_call(self, row: dict[str, Any]) -> None: ...
 
 
@@ -245,7 +246,9 @@ def _trace(t: DetectorTarget, row: SourceRow) -> Iterator[None]:
 
 
 def extract_target(t: DetectorTarget, row: SourceRow, reader: SourceReader, store: DetectorStore | None,
-                   models: Models) -> Result:
+                   models: Models, node: str) -> Result:
+    """K01/K02 for one detector from one stored source, for one node (T-1154): the candidate is held for that node,
+    whatever the source's own jurisdiction."""
     base = {"detector_key": t.key, "source_id": row.id, "celex": row.celex, "language": row.language}
     try:
         check_source(row, t.act or "")
@@ -253,7 +256,7 @@ def extract_target(t: DetectorTarget, row: SourceRow, reader: SourceReader, stor
         return Result(**base, status="failed", reason=exc.reason)  # type: ignore[arg-type]
     lock = store.locked(row.id, t.key) if store else contextlib.nullcontext()
     with lock:
-        have = store.existing(row.id, t.key) if store else None
+        have = store.existing(row.id, t.key, node) if store else None
         if have:
             return Result(**base, status="unchanged", detector_id=have)  # type: ignore[arg-type]
         body = reader.body(row)
@@ -281,13 +284,16 @@ def extract_target(t: DetectorTarget, row: SourceRow, reader: SourceReader, stor
         # article references are not compared: the kept one is shown to the accepting person beside the excerpt.
         keep = first if first.located else second
         detector_id = store.insert(t.key, t.kind, first.params, row.language if t.language_bound else None, row.id,
-                                   keep.article_ref, keep.excerpt, rec_a, rec_b)
+                                   keep.article_ref, keep.excerpt, rec_a, rec_b, node)
         return Result(**base, status="stored", detector_id=detector_id)  # type: ignore[arg-type]
 
 
 def run(targets: Iterable[DetectorTarget], reader: SourceReader, store: DetectorStore | None, models: Models, *,
-        languages: list[str] | None = None) -> list[Result]:
-    """Every detector target × its stored sources. A failure is reported and the run goes on."""
+        node: str, languages: list[str] | None = None) -> list[Result]:
+    """Every detector target × its stored sources, extracted for one node (T-1154). A failure is reported and the run
+    goes on."""
+    if not node:
+        raise ValueError("T-1154: K01 extracts detectors for one node; name it")
     results: list[Result] = []
     for t in targets:
         if t.skip_reason:
@@ -309,7 +315,7 @@ def run(targets: Iterable[DetectorTarget], reader: SourceReader, store: Detector
             continue
         for row in rows:
             try:
-                results.append(extract_target(t, row, reader, store, models))
+                results.append(extract_target(t, row, reader, store, models, node))
             except Exception as exc:  # noqa: BLE001
                 results.append(_failed(Result(t.key, "failed", source_id=row.id, celex=row.celex,
                                               language=row.language), exc))

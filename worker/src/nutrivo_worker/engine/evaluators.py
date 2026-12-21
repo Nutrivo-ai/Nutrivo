@@ -33,6 +33,7 @@ from typing import Any
 from .. import fixtures_runner as fr
 from ..config import Settings
 from ..errors import CassetteMissing, SafeError
+from ..jurisdiction import detectors_for, terms_for
 from ..models import Models
 from . import detectors
 from .core import (
@@ -232,9 +233,11 @@ def evaluate_fixture(f: fr.RuleFixture, *, models: Any = None, model_store: Any 
             "additives": product.get("additives")}
     rule = Rule(f.rule_key, f.version, f.shape, "", node.id, f.name, f.params or {}, f.applicability or {"all": []},
                 "")
-    terms = {(k, lang): tuple(v) for (k, lang), v in (f.terms or {}).items()}
+    # T-1154: the fixture's node and its region only; a fixture without a node reads no term (withheld, never a guess)
+    terms = terms_for(f.terms, node.id or None, node.region)
     ctx = RuleContext(rule, panel, panels, node, terms, facts_for(base, node, panel), models=models,
-                      model_store=model_store, claim_thresholds=claim_thresholds, detectors=f.detectors or {})
+                      model_store=model_store, claim_thresholds=claim_thresholds,
+                      detectors=detectors_for(f.detectors, node.id or None, node.region))
     r = evaluate_rule(ctx)
     if r.outcome == "not_applicable":
         return fr.Evaluation("withheld", reason=r.reason or "not_applicable")

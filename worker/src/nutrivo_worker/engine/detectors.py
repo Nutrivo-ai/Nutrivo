@@ -41,6 +41,7 @@ class Detector:
     kind: str
     params: dict[str, Any]
     language: str | None          # None: language-neutral, serves every panel language
+    jurisdiction: str             # T-1154: the node it is accepted for; a panel reads its node and region only
 
 
 def _strings(params: dict[str, Any], field: str) -> tuple[str, ...]:
@@ -150,24 +151,25 @@ def for_language(detectors: dict[str, tuple[Detector, ...]], keys: list[str], la
 
 
 def accepted(conn: Any, ruleset_version: str) -> dict[str, tuple[Detector, ...]]:
-    """The accepted detectors a ruleset reads, by key. A released ruleset reads only its release snapshot
+    """The accepted detectors a ruleset reads, by key, each with the node it is accepted for (T-1154: the engine gives a
+    panel only those of its node and region, jurisdiction.detectors_for). A released ruleset reads only its release snapshot
     (`ref.ruleset_detectors`, written in the release's transaction), never the live set, so two checks pinned to it
     always read the same detectors (non-negotiable 5). A draft reads the live accepted detectors: what its release
     would carry and what its fixture run judges."""
     rows = conn.execute(
         """with released as (select exists (select 1 from ref.ruleset_versions v where v.id = %s) as yes)
-           select d.detector_key, d.kind, d.params, d.language
+           select d.detector_key, d.kind, d.params, d.language, d.jurisdiction
              from ref.particular_detectors d
              join ref.particular_detector_decisions x on x.detector_id = d.id and x.decision = 'accept'
             where (not (select yes from released)
                    or exists (select 1 from ref.ruleset_detectors rd
                                where rd.ruleset_version = %s and rd.detector_id = d.id))
-            order by d.detector_key, d.language nulls first, d.id""",
+            order by d.detector_key, d.jurisdiction, d.language nulls first, d.id""",
         (ruleset_version, ruleset_version)).fetchall()
     out: dict[str, list[Detector]] = {}
     for r in rows:
         out.setdefault(r["detector_key"], []).append(
-            Detector(r["detector_key"], r["kind"], dict(r["params"] or {}), r["language"]))
+            Detector(r["detector_key"], r["kind"], dict(r["params"] or {}), r["language"], r["jurisdiction"]))
     return {k: tuple(v) for k, v in out.items()}
 
 

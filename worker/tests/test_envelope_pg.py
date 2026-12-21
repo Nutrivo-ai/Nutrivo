@@ -75,7 +75,7 @@ def seed(conn, rv="T1002-MAIN", *, extra_rules=(), amount=10):
         rule(conn, rv, person, *args)
     for key, term in (("t1002_batch", "Testparti"), ("t1002_designation", "Testfoder för hundar")):
         conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status,"
-                     " ruleset_version) values (%s, 'sv', %s, 'heading', 'TEST', 'accepted', %s)", (key, term, rv))
+                     " ruleset_version, jurisdiction) values (%s, 'sv', %s, 'heading', 'TEST', 'accepted', %s, 'EU')", (key, term, rv))
     conn.execute("insert into ref.coverage_gaps (gap_id, node_id, domain, reason_code, description) values"
                  " ('GAP-T1002-DK-COMP', 'EU-DK', 'composition', 'not_encoded', 'synthetic') on conflict do nothing")
     for node in ("EU-SE", "EU-DK"):

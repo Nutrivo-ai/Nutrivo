@@ -23,8 +23,8 @@ def add_height_rule(conn, rv, person):
                  (Jsonb(HEIGHT), person))
     conn.execute("insert into ref.ruleset_members (ruleset_version, rule_key, version) values (%s,"
                  " 'TEST.T502.HEIGHT', 1)", (rv,))
-    conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status, ruleset_version)"
-                 " values ('test_weight', 'sv', 'Testvikt', 'heading', 'TEST', 'accepted', %s)", (rv,))
+    conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status, ruleset_version, jurisdiction)"
+                 " values ('test_weight', 'sv', 'Testvikt', 'heading', 'TEST', 'accepted', %s, 'EU')", (rv,))
 
 
 def add_weight_line(conn, s, x_mm, cap_mm):

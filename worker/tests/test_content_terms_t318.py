@@ -39,7 +39,7 @@ def test_K02_main_K03_main_T318_a_short_excerpt_links_the_term_on_its_printed_li
     on, and that whole line is stored as its evidence passage. Covers the 8 point 5 terms withheld on 20 Dec."""
     m, _ = models(tmp_path, lambda model, group, lang: short_answers(lang))
     store = Store()
-    results = terms.run([ALTERNATIVES], Reader(list(POINT_5)), store, m)
+    results = terms.run([ALTERNATIVES], Reader(list(POINT_5)), store, m, node="EU")
     assert {(r.status, r.reason) for r in results} == {("stored", None)}
     for lang, keys in WITHHELD.items():
         for key in keys:
@@ -80,7 +80,7 @@ def test_K02_must_1_T318_a_link_word_printed_only_on_another_line_or_unit_is_sti
                for label in group.units for line in rendered("en", label).split("\n"))
     m, _ = models(tmp_path, lambda model, g, lang: short_answers(lang, fat_content_pet_food=link))
     store = Store()
-    results = {r.term_key: r for r in terms.run([group], Reader(["en"]), store, m)}
+    results = {r.term_key: r for r in terms.run([group], Reader(["en"]), store, m, node="EU")}
     assert (results["fat_content_pet_food"].status, results["fat_content_pet_food"].reason) == (
         "withheld", "link_not_printed")
     assert ("src-en", "en", "fat_content_pet_food") not in store.rows and len(store.rows) == 3
@@ -96,7 +96,7 @@ def test_K02_must_1_T318_a_key_with_no_answer_is_reported_as_missing(tmp_path, m
 
     m, _ = models(tmp_path, answers)
     store = Store()
-    results = {r.term_key: r for r in terms.run([ALTERNATIVES], Reader(["de"]), store, m)}
+    results = {r.term_key: r for r in terms.run([ALTERNATIVES], Reader(["de"]), store, m, node="EU")}
     r = results["fat_content_pet_food"]
     assert (r.status, r.reason) == ("withheld", reason) and "first" not in r.as_dict()
     assert ("src-de", "de", "fat_content_pet_food") not in store.rows and len(store.rows) == 3
@@ -123,7 +123,7 @@ def test_K03_must_1_T318_on_a_point_3b_line_naming_many_languages_the_term_links
     same line also prints, it is link_not_printed."""
     m, _ = models(tmp_path, lambda model, group, lang: pet_food(lang, OWN[lang][1]))
     store = Store()
-    results = {r.language: r for r in terms.run([DESIGNATION], Reader(["en", "fi"]), store, m)}
+    results = {r.language: r for r in terms.run([DESIGNATION], Reader(["en", "fi"]), store, m, node="EU")}
     assert {lang: r.status for lang, r in results.items()} == {"en": "stored", "fi": "stored"}
     for lang, (term, named, *_rest, start) in OWN.items():
         ev = store.rows[(f"src-{lang}", lang, "pet_food")]["evidence"]
@@ -134,7 +134,7 @@ def test_K03_must_1_T318_on_a_point_3b_line_naming_many_languages_the_term_links
         assert articles.printed_as_words(point(lang, start), other)      # the other language's words are on the line
         m, _ = models(tmp_path / f"other-{lang}", lambda model, group, lg: pet_food(lg, OWN[lg][3]))
         store = Store()
-        (r,) = terms.run([DESIGNATION], Reader([lang]), store, m)
+        (r,) = terms.run([DESIGNATION], Reader([lang]), store, m, node="EU")
         assert (r.status, r.reason) == ("withheld", "link_not_printed") and store.rows == {}
 
 

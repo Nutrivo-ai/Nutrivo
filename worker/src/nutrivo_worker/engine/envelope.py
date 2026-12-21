@@ -34,6 +34,7 @@ from typing import Any, Literal
 
 import sentry_sdk
 
+from ..jurisdiction import terms_for
 from ..logs import get_logger, kv
 from . import applicability
 from .claims import CLAIM_NOT_EVALUATED
@@ -210,8 +211,10 @@ def _rule_items(node: Node, rule: Rule, language: str | None, terms: dict[tuple[
 
 
 def build_node(node: Node, rules: list[Rule], coverage: list[Coverage],
-               terms: dict[tuple[str, str], tuple[str, ...]], facts: dict[str, Any]) -> NodeEnvelope:
-    """One market's envelope from the pinned ruleset's members held on the node or its region."""
+               register: dict[tuple[str, str, str], Any], facts: dict[str, Any]) -> NodeEnvelope:
+    """One market's envelope from the pinned ruleset's members held on the node or its region, reading only the
+    register entries held for the node and its region (T-1154)."""
+    terms = terms_for(register, node.id, node.region)
     env = NodeEnvelope(node.id)
     incomplete = False
     for c in coverage:

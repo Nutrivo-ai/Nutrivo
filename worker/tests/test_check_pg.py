@@ -65,7 +65,7 @@ def seed_ruleset(conn, rv, person, *, complete=True, domains=DOMAINS):
                             ("test_designation", "sv", "Testfoder för katter"),
                             ("test_designation", "en", "Test food for cats")):
         conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status,"
-                     " ruleset_version) values (%s, %s, %s, 'heading', 'TEST', 'accepted', %s)", (key, lang, term, rv))
+                     " ruleset_version, jurisdiction) values (%s, %s, %s, 'heading', 'TEST', 'accepted', %s, 'EU')", (key, lang, term, rv))
     for d in domains:
         partial = not complete and d == "claims_wording"
         conn.execute("insert into ref.coverage_nodes (ruleset_version, node_id, domain, state, rules_encoded, gap_id)"
