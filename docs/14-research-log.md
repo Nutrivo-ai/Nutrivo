@@ -237,13 +237,13 @@ authoritative: the AS publication is (PublG SR 170.512 Art. 15).
 
 **Open questions** (for the content task and, where marked, the founders or counsel)
 1. UK-NI: whether 68/2013, 2017/2279 and 2020/354 apply in NI as amending or implementing acts (Windsor Framework
-   Art. 13(3)), and which version of Annex 2 to cite (the 2023 Joint Committee decisions). Counsel.
+   Art. 13(3)), and which version of Annex 2 to cite (the 2023 Joint Committee decisions). Counsel: the gate T-1147 (D-48).
 2. legislation.gov.uk's extent metadata (`E+W+S+N.I.` on the `eur` items, and on SI 2006/659 despite its reg 1(3))
    must not decide applicability.
 3. UK-GB: England, Wales and Scotland have their own enforcement and registration regulations: one UK-GB node, or
-   per-nation layers for those domains. Founders.
+   per-nation layers for those domains. Founders. Answered by D-48: one UK-GB node.
 4. UK-GB: the GB register of authorised feed additives (FSA, outside legislation.gov.uk) replaces the EU register,
-   which does not apply in GB; not yet researched.
+   which does not apply in GB. Researched on 21 Dec 2026 (below, D-48).
 5. NO: store Lovdata's (unofficial) consolidations under NLOD 2.0, or also the Norsk Lovtidend announcements; the
    free data has no past versions, so pinning means a nightly snapshot with sha256 and date.
 6. NO: whether the Norwegian 767/2009 text inside FOR-2011-04-02-360 includes the 2017/2279 annex changes.
