@@ -44,6 +44,8 @@ class Result:
     note: str | None = None
     later_versions: list[str] = field(default_factory=list)
     publisher: str | None = None               # national texts (K06): the publisher attributed
+    archive_sha256: str | None = None          # Lovdata: the bulk set the text was read from
+    archive_last_modified: str | None = None
     valid_from: str | None = None              # legislation.gov.uk: the point-in-time version's dct:valid, as served
     extent: str | None = None                  # legislation.gov.uk: RestrictExtent as served; reported, never applied
 
