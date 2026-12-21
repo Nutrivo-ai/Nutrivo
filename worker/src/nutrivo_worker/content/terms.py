@@ -212,7 +212,9 @@ def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] 
                         # On a line listing many languages, the words naming one tie only to the term beside them.
                         and (not language or any(articles.printed_beside(line, term, words[2]) for line in lines)))
                 break
-    cut = bool(found and answer.excerpt and any(articles.cut_at_quote(u, answer.excerpt) for u in units))
+    # The unit whose text located the excerpt, else any unit the excerpt may be in.
+    cut = bool(found and answer.excerpt and any(articles.cut_at_quote(u, answer.excerpt)
+                                                for u in ([units[unit]] if unit >= 0 else units)))
     return KeyRead(found, term, answer.article_ref.strip(), printed, located, words[0], words[1], words[2], linked,
                    passage, unit, cut)
 

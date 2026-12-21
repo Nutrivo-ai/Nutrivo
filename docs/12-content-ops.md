@@ -197,7 +197,8 @@ target × source. It never writes a rule.
   output stays in `app.model_calls`. If any check fails, the result is withheld as `excerpt_not_in_source` and
   nothing is written; an excerpt cut before a closing quotation mark is withheld as `excerpt_cut_at_quote` instead.
   The withheld line (`nutrivo content extract` prints one JSON result per pair) and the `extraction not verbatim` log
-  carry `checks`/`fields`: the unverified field ids (`excerpt`, `excerpt.cut_at_quote`, `params.<path>`), never text. A character_height band has one unit and states each end as included or not
+  carry `checks`/`fields`: the unverified field ids (`excerpt`, `excerpt.cut_at_quote`, `params.<path>`), never
+  text. A character_height band has one unit and states each end as included or not
   (`from_inclusive`, `to_inclusive`, read from the wording); a line bounded in two units is extracted as one band per
   unit (#325, prompts v2). This
   is also what keeps a term from being translated. The comparison operator is worded differently in every language,
@@ -219,19 +220,22 @@ target × source. It never writes a rule.
   `.replaces`), and a wording only one key gives conditions for is one too. A candidate from before v6 has no
   `applicability` and is superseded by a new row on the next run (§Stale candidates); content-staging re-extracts.
 - **Quotation marks cut short (incident #691, 21 Dec 2026).** German (and Czech, Slovak, Polish, Hungarian, …) prints
-  „…“, closing with U+201C, the mark English opens with. Reproduced on dev with live calls on the stored German
-  767/2009 text: the model typed a straight `"` for the closing `“`, which ends the JSON string, so the excerpt stopped
-  at the opening mark (`die Futtermittelart: „Einzelfuttermittel`) and the rest of the answer was lost or improvised
-  (`"params": null`, or JSON that does not parse). v3's instruction to copy each mark as printed did not stop it. Such
-  a copy is a prefix of the print, so it passed `contains` and was stored (TYPE_OF_FEED, COMPOSITION,
+  „…“, closing with U+201C, the mark English opens with. Reproduced on dev with live calls on the stored German 767/2009
+  text: the model typed a straight `"` for the closing `“`, which ends the JSON string, so the excerpt stopped at the
+  opening mark (`die Futtermittelart: „Einzelfuttermittel`) and the rest of the answer was lost or improvised
+  (`"params": null`, or JSON that does not parse). v3's instruction to copy each mark as printed did not stop it. Such a
+  copy is a prefix of the print, so it passed `contains` and was stored (TYPE_OF_FEED, COMPOSITION,
   MINIMUM_STORAGE_LIFE, ADDITIVES_DECLARATION de). Two changes, the verbatim checks unchanged: prompts v7 (and
-  `term_extraction_*.v3`) ask for every printed mark as `'`, which `articles.locate` already maps back to the print,
-  so the candidate still holds the printed „…“; and `articles.cut_at_quote` flags an excerpt whose located passage
-  holds an odd number of quotation marks (an apostrophe between letters is not one) and stops, on the same line, right
-  before a printed quotation mark. That excerpt is unverified (`excerpt.cut_at_quote`) and a first key is withheld
+  `term_extraction_*.v3`) ask for every printed mark as `'`, which `articles.locate` already maps back to the print, so
+  the candidate still holds the printed „…“; and `articles.cut_at_quote` flags an excerpt whose located passage holds an
+  odd number of quotation marks (an apostrophe between letters is not one) and stops, on the same line, right before a
+  printed quotation mark. That excerpt is unverified (`excerpt.cut_at_quote`) and a first key is withheld
   `excerpt_cut_at_quote`; a second key's is `second.unverified`. A dev run with v7 still cut one second-key answer,
-  which this check withholds. Candidates stored from cut excerpts stay as they are (never edited); content-staging
-  re-extracts, a founder's run.
+  which this check withholds. A candidate already stored from a cut answer (its first or second excerpt cut before a
+  closing mark, or found with `params` null by a K01/K02 prompt before v7) is stale (§Stale candidates): the next run
+  writes a new row with `first_value.supersedes`, whatever the old row's decision, and never reports it `unchanged`; the
+  old row is never edited. Only a candidate whose excerpt holds a quotation mark has its stored body read for this
+  before the `unchanged` check. Content-staging re-extracts, a founder's run.
 - **Contradictions (T-231).** A key's answer whose wording excludes the species or feed type it is filed under is
   withheld from acceptance with the reason stored beside it (`content/contradictions.py`): `contradictions` lists
   `{field, wording, filed_under, reason}`, the field joins `unverified_fields` and `verified` is false, so
@@ -378,8 +382,8 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   §Quotation marks cut short), `excerpt_not_in_source`, `second_not_verbatim`, `units_not_in_source`, and for a
   linked term `link_not_printed`, `keys_disagree_on_link`). A withheld result, and its `term withheld` log line, carry
   `checks`: each key's failed checks as ids (`first:excerpt_not_located`, `second:term_not_printed`,
-  `…:article_ref_missing`, `…:excerpt_cut_at_quote`, `…:link_not_printed`, `…:not_found`), never text, so the next
-  case is diagnosed from the job log. v3 (#691) asks for every printed quotation mark as `'` and drops v2's
+  `…:article_ref_missing`, `…:excerpt_cut_at_quote`, `…:link_not_printed`, `…:not_found`), never text, so
+  the next case is diagnosed from the job log. v3 (#691) asks for every printed quotation mark as `'` and drops v2's
   permission to write `"`, which cut the German point 5 excerpts at „Rohprotein; v2 (T-232) adds the link fields; v1
   read the same terms without them.
 - **What a row holds.** `term_key`, `language`, `term`, `kind`, `article_ref` (the first key's), `source_id`; status

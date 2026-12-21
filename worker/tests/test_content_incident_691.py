@@ -235,3 +235,77 @@ def test_incident_691_prompts_ask_for_a_single_quote_for_every_printed_mark_and_
     assert "„ “ ” » « ‘ ’ ‚ ‹ ›" in system and "straight single quote (')" in system
     assert 'straight double quote (")' in system or 'never as ",' in system
     assert "may be written as straight quotes" not in system      # v2's ' " invitation is gone
+
+
+# ── candidates already stored from cut answers are re-read (review of #699, item 1) ─────────────────────────────
+CUT_V6 = {"found": True, "article_ref": "Art. 15(a)", "excerpt": "die Futtermittelart: „Einzelfuttermittel",
+          "abstain_reason": None, "params": None}
+WHOLE_V7 = {"found": True, "article_ref": "Art. 15(a)", "excerpt": ART_15A, "abstain_reason": None,
+            "params": {"wordings": ["Einzelfuttermittel", "Alleinfuttermittel", "Ergänzungsfuttermittel"],
+                       "alternatives": [],
+                       "applicability": [{"wording": w, "species": [], "feed_types": [], "replaces": []}
+                                         for w in ("Einzelfuttermittel", "Alleinfuttermittel",
+                                                   "Ergänzungsfuttermittel")]}}
+
+
+def stored_cut_candidate(store, decision="needs_review"):
+    """A v6 TYPE_OF_FEED de candidate as staging holds it (#2): both keys cut, `agree` true, both values set."""
+    first = {"extraction": CUT_V6, "verified": True, "unverified_fields": [], "contradictions": [],
+             "prompt_version": "extraction_primary.v6"}
+    second = {**first, "prompt_version": "extraction_secondary.v6"}
+    old_id = store.insert_first("src-de", "EU.767.TYPE_OF_FEED", "Art. 15", "02009R0767-20181226 de Art. 15(a)",
+                                first)
+    store.set_second(old_id, second, True, decision)
+    return old_id
+
+
+def test_incident_691_a_stored_cut_candidate_is_superseded_by_a_new_row_never_reported_unchanged(tmp_path):
+    from test_content_extract import Store as CandidateStore
+    store = CandidateStore()
+    old_id = stored_cut_candidate(store)
+    old = store.find("src-de", "EU.767.TYPE_OF_FEED")
+    assert extract.stale("prescribed_wording", old, UNITS["Art. 15"].text)
+    whole = json.dumps(WHOLE_V7, ensure_ascii=False)
+    m, _ = models(tmp_path, whole, whole)
+    res = extract.extract_pair(TARGETS["EU.767.TYPE_OF_FEED"], ROW, Reader(), store, m)
+    assert res.status != "unchanged" and (res.status, res.reason) == ("stored", f"supersedes:{old_id}")
+    new = store.rows[("src-de", "EU.767.TYPE_OF_FEED")]
+    assert new["id"] != old_id and new["first_value"]["supersedes"] == old_id
+    assert new["first_value"]["extraction"]["excerpt"] == ART_15A              # the printed „…“
+    assert store.all_rows[0]["first_value"]["extraction"] == CUT_V6           # never edited
+    assert store.all_rows[0]["decision"] == "needs_review"
+
+
+@pytest.mark.parametrize("first, second, prompt, cut", [
+    (CUT_V6, None, "extraction_primary.v6", True),                            # cut excerpt (and params null)
+    ({**CUT_V6, "excerpt": ART_15A}, None, "extraction_primary.v6", True),    # params null under v6
+    ({**CUT_V6, "excerpt": ART_15A}, None, "extraction_primary.v7", False),   # v7 is not judged on params alone
+    (WHOLE_V7, CUT_V6, "extraction_primary.v6", True),                        # the second key was cut
+    (WHOLE_V7, WHOLE_V7, "extraction_primary.v6", False),                     # whole answers stay unchanged
+])
+def test_incident_691_stale_names_a_cut_first_or_second_answer(first, second, prompt, cut):
+    from nutrivo_worker.content.extract import Candidate
+    value = {"extraction": first, "contradictions": [], "prompt_version": prompt}
+    second_value = ({"extraction": second, "contradictions": [], "prompt_version": "extraction_secondary.v7"}
+                    if second else None)
+    assert extract.stale("prescribed_wording", Candidate("c", value, second_value, "pending"),
+                         UNITS["Art. 15"].text) is cut
+
+
+def test_incident_691_a_whole_stored_candidate_stays_unchanged(tmp_path):
+    from test_content_extract import Store as CandidateStore
+    store = CandidateStore()
+    value = {"extraction": WHOLE_V7, "verified": True, "unverified_fields": [], "contradictions": [],
+             "prompt_version": "extraction_primary.v6"}
+    old_id = store.insert_first("src-de", "EU.767.TYPE_OF_FEED", "Art. 15", "x", value)
+    store.set_second(old_id, {**value, "prompt_version": "extraction_secondary.v6"}, True, "needs_review")
+    m, provider = models(tmp_path, "{}", "{}")
+    res = extract.extract_pair(TARGETS["EU.767.TYPE_OF_FEED"], ROW, Reader(), store, m)
+    assert (res.status, res.candidate_id) == ("unchanged", old_id) and provider.calls == []
+
+
+def test_incident_691_terms_check_the_cut_on_the_unit_that_located_the_excerpt():
+    answer = terms.TermAnswer(key="k", found=True, term="Wort", article_ref="Art. 1", excerpt="mit „Wort")
+    # Whole where it locates (the first unit ends the line there); cut-looking only in the second unit.
+    read = terms.verify(answer, ["Satz mit „Wort", "andere mit „Wort“ hier"])
+    assert read.located and read.unit == 0 and not read.cut

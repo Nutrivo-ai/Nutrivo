@@ -150,6 +150,7 @@ def contains(haystack: str, needle: str) -> bool:
 
 
 _QUOTES = "'\"‘’‚‛“”„‟«»‹›"
+QUOTES = _QUOTES   # every quotation mark style a model may write for a printed one
 _DASHES = "-‐‑‒–—―"
 
 
@@ -196,7 +197,8 @@ def cut_at_quote(haystack: str, needle: str) -> bool:
     if not n:
         return False
     text = "\n".join(line for line in (normalise(raw) for raw in haystack.split("\n")) if line)
-    m = re.search(_locator(n), text)
+    # The occurrence `contains` accepts when the copy is exact, else the one `locate` finds (quote style aside).
+    m = re.search(_words(n), text) or re.search(_locator(n), text)
     if not m:
         return False
     after = text[m.end():].lstrip(" ")
