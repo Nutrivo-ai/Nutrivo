@@ -17,13 +17,14 @@ For each term group in content/candidates/eu-core-terms.yaml × stored source (o
    T-232) names the key it `replaces`, and its group the `condition` that limits it; a group whose unit lists
    expressions for several languages (Annex II point 3(b)) is `own_language`. Both keys then also return, verbatim,
    the replaced term, the printed condition and the words naming the language the term is given for. Each must be
-   printed in the passage that locates the term, and the two keys must read the same, or the term is withheld
-   (`link_not_printed`, `keys_disagree_on_link`). The link is the targets file's; the printed words are its evidence,
-   reported with the result for the reviewer.
+   printed on the whole printed line(s) of the unit that the excerpt locating the term runs over (T-318: the excerpt
+   is the shortest locator, the act's sentence is the line), the language words right beside the term, and the two
+   keys must read the same, or the term is withheld (`link_not_printed`, `keys_disagree_on_link`). The link is the
+   targets file's; the printed words are its evidence, reported with the result for the reviewer.
 6. The units are read as rendered (`articles.split_units(rendered=True)`): the EUR-Lex consolidation markers are not
    words of the act and would split a term over three lines.
 7. A stored entry keeps its evidence in the same transaction (`ref.term_evidence`, T-317): the passage that located
-   the term, as printed, the unit it is in, and the printed link words, so the reviewer reads the term in its text.
+   the term, as printed (for a linked term its whole printed line(s), T-318), the unit it is in, and the printed link words, so the reviewer reads the term in its text.
    Candidates written before T-317 get theirs from `terms_evidence.backfill`, without a model.
 8. Nothing here accepts or rejects a term: that is `app.decide_term`, a person's click in /admin/terms (K03), which
    accepts only a term with located evidence (P0058).
@@ -170,7 +171,8 @@ class KeyRead:
     condition: str = ""
     language_named: str = ""
     linked: bool = False  # every link word asked for is printed in the passage that locates the term
-    passage: str = ""     # the passage that locates the term, as printed (whitespace collapsed)
+    passage: str = ""     # the passage that locates the term, as printed (whitespace collapsed); for a linked term
+    #                       the whole printed line(s) of the unit the excerpt runs over, one per line (T-318)
     unit: int = -1        # the index of the unit it is in
 
 
@@ -180,7 +182,8 @@ def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] 
     reference for the person to check it against. The excerpt is a locator only: it is found within one unit up to
     the style of its quotation marks and dashes (`articles.locate`), which models do not reliably copy; the term never
     is, and only the printed term is ever stored. A trailing ellipsis (the act's placeholder for a date) is dropped
-    first."""
+    first. A linked term's link words (`needs`) are looked for on the whole printed line(s) the excerpt runs over, the
+    language words right beside the term (T-318)."""
     term = _ELLIPSIS.sub("", articles.normalise(answer.term))
     found = bool(answer.found and term)
     printed = bool(found and answer.article_ref.strip()
@@ -194,8 +197,17 @@ def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] 
             found_at = articles.locate(u, answer.excerpt)
             if found_at and articles.printed_as_words(found_at, term):
                 located, passage, unit = True, found_at, i
-                # `needs` says which link words the term must carry: (replaced term, condition, language named).
-                linked = all(not need or (w and articles.printed_as_words(passage, w)) for need, w in zip(needs, words))
+                if any(needs):
+                    # T-318: a linked term's link words are looked for on the whole printed line(s) the excerpt runs
+                    # over, which are its passage: the excerpt is the shortest locator, the act's sentence is the line.
+                    lines = articles.lines_holding(u, answer.excerpt)
+                    passage = "\n".join(lines)
+                    replaced, condition, language = needs
+                    linked = (
+                        (not replaced or any(articles.printed_as_words(line, words[0]) for line in lines))
+                        and (not condition or any(articles.printed_as_words(line, words[1]) for line in lines))
+                        # On a line listing many languages, the words naming one tie only to the term beside them.
+                        and (not language or any(articles.printed_beside(line, term, words[2]) for line in lines)))
                 break
     return KeyRead(found, term, answer.article_ref.strip(), printed, located, words[0], words[1], words[2], linked,
                    passage, unit)
@@ -349,6 +361,10 @@ def extract_group(group: TermGroup, row: SourceRow, reader: SourceReader, store:
             a, b = first.get(spec.key), second.get(spec.key)
             needs = _needs(group, spec)
             reason = decide(a, b, needs)
+            if reason == "keys_disagree" and not (a and a.found):
+                reason = "first_missing"      # T-318: name the key that returned no term, not a bare disagreement
+            elif reason == "keys_disagree" and not (b and b.found):
+                reason = "second_missing"
             if reason:
                 shown = {"first": a.term, "second": b.term} if reason == "keys_disagree" and a and b else {}
                 results.append(Result(**base, status="withheld", term_key=spec.key,  # type: ignore[arg-type]

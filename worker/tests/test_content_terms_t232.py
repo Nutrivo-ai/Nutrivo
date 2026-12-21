@@ -222,8 +222,9 @@ def test_K02_main_T232_point_3b_yields_pet_food_only_where_the_text_gives_its_ow
     # A condition that is not printed in the passage, or none at all.
     ({"fat_content_pet_food": {"condition": "for cats and dogs"}}, "link_not_printed"),
     ({"fat_content_pet_food": {"condition": ""}}, "link_not_printed"),
-    # An excerpt that locates the term but not the words that link it.
-    ({"fat_content_pet_food": {"excerpt": "‘crude fat’ may be replaced by ‘fat content’"}}, "link_not_printed"),
+    # A condition printed in the unit (point 3(b)) but not on the line the excerpt locates (T-318: the line, not the
+    # unit).
+    ({"fat_content_pet_food": {"condition": "in the designation of feed for pets"}}, "link_not_printed"),
 ])
 def test_K02_must_1_T232_a_link_both_keys_do_not_read_in_the_same_printed_passage_is_withheld(tmp_path, second,
                                                                                                reason):
