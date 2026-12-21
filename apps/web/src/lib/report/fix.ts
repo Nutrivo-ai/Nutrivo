@@ -256,8 +256,12 @@ function termsFor(terms: TermRow[], tree: string[], rulesetVersion: string, key:
   const own = terms.filter(
     (t) => (t.status ?? "accepted") === "accepted" && t.term_key === key && t.language === language && tree.includes(t.jurisdiction),
   );
-  const pinned = own.filter((t) => t.ruleset_version === rulesetVersion);
-  const chosen = pinned.length ? pinned : own.filter((t) => t.ruleset_version === null);
+  // Per node, as the engine decides it (fixtures_runner.accepted_terms), then the tree merged (jurisdiction.terms_for).
+  const chosen = tree.flatMap((node) => {
+    const mine = own.filter((t) => t.jurisdiction === node);
+    const pinned = mine.filter((t) => t.ruleset_version === rulesetVersion);
+    return pinned.length ? pinned : mine.filter((t) => t.ruleset_version === null);
+  });
   return [...new Set(chosen.map((t) => t.term))];
 }
 

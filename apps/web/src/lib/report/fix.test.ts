@@ -359,6 +359,9 @@ describe("Copy required term (D-31, D-33)", () => {
     expect(requiredTerm(f, "de", RULESET, ["CH-CH", "CH"], ctx(ch))?.text).toBe("Alleinfutter CH");
     // The CH-CH entry stays in its own tree: Germany still reads only the EU wording.
     expect(requiredTerm(f, "de", RULESET, EU_DE, ctx(ch))?.text).toBe("Alleinfuttermittel");
+    // Pinned or not is decided per node, as the engine does: an EU-DE pin does not hide the EU wording.
+    const pinnedNode = { ...r, terms: [...r.terms, { term_key: "complete_feed", language: "de", term: "Alleinfutter DE", ruleset_version: RULESET, jurisdiction: "EU-DE" }] };
+    expect(requiredTerm(f, "de", RULESET, EU_DE, ctx(pinnedNode))).toBeNull(); // two wordings fit: the person chooses
     // A market whose region is not the entry's reads nothing, end to end.
     const elsewhere = rows({ markets: rows().markets.map((m) => ({ ...m, region: "CH" })) });
     expect(market(buildFix(elsewhere), "EU-DE").groups[0].items[0].term).toBeNull();
