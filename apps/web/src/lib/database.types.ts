@@ -2362,14 +2362,14 @@ isOneToOne: false
                   ]
                 },"sources": {
                   Row: {
-                    "celex": string | null,"created_at": string,"id": string,"kind": string,"language": string | null,"licence": string,"retrieved_at": string | null,"sha256": string | null,"storage_path": string | null,"title": string,"url": string
+                    "celex": string | null,"created_at": string,"id": string,"kind": string,"language": string | null,"licence": string,"notice": string | null,"publisher": string | null,"retrieved_at": string | null,"sha256": string | null,"storage_path": string | null,"title": string,"url": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "celex"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"language"?: string | null,"licence"?: string,"retrieved_at"?: string | null,"sha256"?: string | null,"storage_path"?: string | null,"title": string,"url": string
+                    "celex"?: string | null,"created_at"?: string,"id"?: string,"kind": string,"language"?: string | null,"licence"?: string,"notice"?: string | null,"publisher"?: string | null,"retrieved_at"?: string | null,"sha256"?: string | null,"storage_path"?: string | null,"title": string,"url": string
                   }
                   Update: {
-                    "celex"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"language"?: string | null,"licence"?: string,"retrieved_at"?: string | null,"sha256"?: string | null,"storage_path"?: string | null,"title"?: string,"url"?: string
+                    "celex"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"language"?: string | null,"licence"?: string,"notice"?: string | null,"publisher"?: string | null,"retrieved_at"?: string | null,"sha256"?: string | null,"storage_path"?: string | null,"title"?: string,"url"?: string
                   }
                   Relationships: [
                     
