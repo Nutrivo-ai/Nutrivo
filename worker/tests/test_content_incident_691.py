@@ -194,7 +194,7 @@ def term_answers(excerpts):
 def test_incident_691_terms_point_5_with_single_quotes_stores_all_four_german_terms_with_printed_evidence(tmp_path):
     m, _ = models(tmp_path, term_answers(V3_EXCERPTS), term_answers(V3_EXCERPTS))
     store = Store()
-    results = terms.extract_group(ALTERNATIVES, ROW, Reader(), store, m)
+    results = terms.extract_group(ALTERNATIVES, ROW, Reader(), store, m, "EU")
     assert [(r.term_key, r.status) for r in results] == [(k, "stored") for k in TERMS]
     for key, (term, replaced) in TERMS.items():
         entry = store.rows[("src-de", "de", key)]
@@ -207,7 +207,7 @@ def test_incident_691_terms_point_5_with_single_quotes_stores_all_four_german_te
 def test_incident_691_terms_point_5_cut_at_the_opening_quote_is_withheld_with_each_keys_failed_checks(tmp_path):
     m, _ = models(tmp_path, term_answers(V2_EXCERPTS), term_answers(V3_EXCERPTS))
     store = Store()
-    results = {r.term_key: r for r in terms.extract_group(ALTERNATIVES, ROW, Reader(), store, m)}
+    results = {r.term_key: r for r in terms.extract_group(ALTERNATIVES, ROW, Reader(), store, m, "EU")}
     assert {r.status for r in results.values()} == {"withheld"} and store.rows == {}
     assert {r.reason for r in results.values()} == {"excerpt_cut_at_quote"}
     # „Rohprotein: cut, and the term „Protein“ is never inside the excerpt (what staging saw as excerpt_not_in_source).
