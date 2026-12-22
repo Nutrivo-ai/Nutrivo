@@ -2,17 +2,18 @@
 -- keyed to the node a person accepts them FOR; the source (here a stored EUR-Lex text, as UK-NI and CH extraction
 -- read) is recorded separately. A panel reads its node and that node's ancestors in its own region tree only: an EU
 -- entry never serves CH-CH (P0048, P0054 per jurisdiction), never blocks accepting the same key and language for CH-CH,
--- and a candidate without a node is refused. CH and CH-CH are synthetic test nodes inserted inside this transaction
--- (T-1130 seeds the real ones; #696 N3). Everything here is synthetic (TEST.T1154.* rules, test_t1154_* keys).
+-- and a candidate without a node is refused. CH and CH-CH are the nodes T-1130 seeds (D-49; until then this file
+-- inserted synthetic ones, #696 N3). Everything here is synthetic (TEST.T1154.* rules, test_t1154_* keys).
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 select plan(48);
 set local client_min_messages = warning;
 
--- ─── Test nodes, people, a stored EUR-Lex text ──────────────────────────────────────────────────
-insert into ref.jurisdictions (id, parent_id, node_type, name, languages) values
-  ('CH', null, 'region', 'Synthetic CH region', '{}'), ('CH-CH', 'CH', 'country', 'Synthetic CH market', '{de}');
+-- ─── People and a stored EUR-Lex text (CH and CH-CH are seeded, T-1130) ─────────────────────────
+-- This file judges one label language: the seeded CH-CH prints de, fr and it, so inside this transaction (rolled back)
+-- it prints de only, and every completeness count below is about de.
+update ref.jurisdictions set languages = '{de}' where id = 'CH-CH';
 insert into auth.users (id, email) values ('00000000-0000-4000-8154-0000000000a1','sam@staff.test');
 insert into app.people (id, user_id, display_name, email) values
   ('10000000-0000-4000-8154-0000000000a1','00000000-0000-4000-8154-0000000000a1','sam','sam@staff.test');
