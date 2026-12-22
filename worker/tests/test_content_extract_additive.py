@@ -84,10 +84,10 @@ def test_K01_main_T212_additive_condition_is_extracted_with_its_own_prompts_and_
     assert first["verified"] and second["verified"] and first["unverified_fields"] == []
     assert first["extraction"]["params"]["species_wordings"]["cat"] == ["All animal species", "Cats and dogs"]
     assert first["register"] == {"source_id": "reg-pull-1", "sha256": "f" * 64, "species": list(SPECIES)}
-    assert first["prompt_version"] == "additive_extraction_primary.v2"
-    assert second["prompt_version"] == "additive_extraction_secondary.v2"
-    assert [c["prompt_version"] for c in store.model_calls] == ["additive_extraction_primary.v2",
-                                                                "additive_extraction_secondary.v2"]
+    assert first["prompt_version"] == "additive_extraction_primary.v3"
+    assert second["prompt_version"] == "additive_extraction_secondary.v3"
+    assert [c["prompt_version"] for c in store.model_calls] == ["additive_extraction_primary.v3",
+                                                                "additive_extraction_secondary.v3"]
     # Each key sees the named units and the register's strings, never the rest of the act.
     assert len(provider.users) == 2
     for user in provider.users:
