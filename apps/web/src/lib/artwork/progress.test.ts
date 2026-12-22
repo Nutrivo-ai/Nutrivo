@@ -13,7 +13,11 @@ describe("extraction progress from app.jobs", () => {
     expect(describeJob(row({ status: "running", progress: { stage: "<script>" } }))).toMatchObject({ stage: "reading" });
     expect(
       describeJob(row({ status: "succeeded", progress: { stage: "done", status: "partial", panels: 9, panels_extracted: 6, failure_codes: ["outlined_text"] } })),
-    ).toEqual({ phase: "done", status: "partial", panels: 9, extracted: 6, failureCodes: ["outlined_text"] });
+    ).toEqual({ phase: "done", status: "partial", panels: 9, extracted: 6, failureCodes: ["outlined_text"], runId: null });
+    // incident 655: the run the job wrote, so the screen waits for that run and shows no earlier one.
+    expect(describeJob(row({ status: "succeeded", progress: { stage: "done", status: "succeeded", extraction_run_id: "r2" } }))).toMatchObject({
+      runId: "r2",
+    });
   });
 
   it("a failed job is a visible terminal state that never shows the raw error", () => {

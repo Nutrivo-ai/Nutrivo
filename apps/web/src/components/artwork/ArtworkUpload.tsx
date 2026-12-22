@@ -3,11 +3,11 @@
 import posthog from "posthog-js";
 import * as Sentry from "@sentry/nextjs";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Button, ErrorState, LoadingState, NoPermissionState, cx } from "@/components/kit";
-import { cardStatus, fileLine, unlocks } from "@/lib/artwork/describe";
+import { cardStatus, fileLine, showsUploadResult, unlocks, type UploadedResult } from "@/lib/artwork/describe";
 import { useExtractJob, type JobView } from "@/lib/artwork/progress";
-import type { ArtworkSummary } from "@/lib/artwork/queries";
+import { readArtworkVersionNumber, type ArtworkSummary } from "@/lib/artwork/queries";
 import {
   ACCEPT_ATTR,
   RASTER_NOTICE,
@@ -26,6 +26,11 @@ const STAGE_LABEL: Record<UploadStage, string> = {
   uploading: "Uploading",
   registering: "Registering the artwork",
 };
+
+// incident 655: once an extraction is done, the server's read is asked again this often, this many times in all, until it names
+// the version just read; then the screen says it could not show the result (docs/18: bounded, and a visible end).
+export const REFRESH_EVERY_MS = 4_000;
+export const REFRESH_TRIES = 8;
 
 const TONE: Record<string, string> = {
   clear: "text-clear",
@@ -65,12 +70,55 @@ export function ArtworkUpload({
   const [generation, setGeneration] = useState(0);
   const [retry, setRetry] = useState<{ pending: boolean; refusal: RetryRefusal | null }>({ pending: false, refusal: null });
   const job = useExtractJob(db, state.step === "extracting" ? state.artworkVersionId : null, { generation });
-  const [refreshed, setRefreshed] = useState<string | null>(null);
 
-  if (state.step === "extracting" && job.view.phase === "done" && refreshed !== state.artworkVersionId) {
-    setRefreshed(state.artworkVersionId);
+  // incident 655: the card is drawn from the server's `latest`, which names the previous version until a refresh brings the new
+  // one back. Each finished extraction (keyed by version and generation, so a retry's run counts too) refreshes the
+  // page from an effect, then again until `latest` is this upload's result, and never draws the previous card meanwhile.
+  const doneView = state.step === "extracting" && job.view.phase === "done" ? job.view : null;
+  const doneId = doneView && state.step === "extracting" ? state.artworkVersionId : null;
+  const doneKey = doneId ? `${doneId}:${generation}` : null;
+  const [refresh, setRefresh] = useState<{ key: string; tries: number } | null>(null);
+  const [versionOf, setVersionOf] = useState<{ id: string; version: number | null } | null>(null);
+  const uploaded: UploadedResult | null =
+    doneView && doneId
+      ? { id: doneId, runId: doneView.runId, version: versionOf?.id === doneId ? versionOf.version : null }
+      : null;
+  const fresh = uploaded !== null && showsUploadResult(latest, uploaded);
+  // The effect below makes the first refresh as soon as a key is done, so a key with no record yet has had one try.
+  const tries = !doneKey ? 0 : refresh?.key === doneKey ? refresh.tries : 1;
+  const awaiting = uploaded !== null && !fresh;
+  const gaveUp = awaiting && tries > REFRESH_TRIES;
+
+  useEffect(() => {
+    if (!doneKey || !doneId) return;
     router.refresh();
-  }
+    let live = true;
+    // Its version number: an earlier version's file again (D01.must.4) is not waited for as if it were new.
+    readArtworkVersionNumber(db, productId, doneId).then(
+      (version) => live && setVersionOf({ id: doneId, version }),
+      (error: unknown) => {
+        Sentry.captureException(error, { tags: { artwork_version_id: doneId } });
+        if (live) setVersionOf({ id: doneId, version: null });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [doneKey, doneId, db, productId, router]);
+
+  useEffect(() => {
+    if (!awaiting || !doneKey || tries === 0 || tries > REFRESH_TRIES) return;
+    const timer = setTimeout(() => {
+      if (tries < REFRESH_TRIES) router.refresh();
+      setRefresh({ key: doneKey, tries: tries + 1 });
+    }, REFRESH_EVERY_MS);
+    return () => clearTimeout(timer);
+  }, [awaiting, doneKey, tries, router]);
+
+  useEffect(() => {
+    // docs/17: the server read stayed stale for every try, which is what incident 655 saw on staging. Ids only.
+    if (gaveUp && doneId) Sentry.captureMessage("artwork result not shown", { level: "warning", tags: { artwork_version_id: doneId } });
+  }, [gaveUp, doneId]);
 
   async function start(file: File) {
     setState({ step: "uploading", stage: "checking", fileName: file.name });
@@ -119,10 +167,12 @@ export function ArtworkUpload({
     if (file && !busy) void start(file);
   }
 
-  const done = state.step === "extracting" && job.view.phase === "done";
+  const done = doneView !== null;
   const busy =
-    state.step === "uploading" || (state.step === "extracting" && job.view.phase !== "done" && job.view.phase !== "failed");
-  const showLatest = latest?.run && (state.step === "idle" || done);
+    state.step === "uploading" ||
+    (state.step === "extracting" && job.view.phase !== "done" && job.view.phase !== "failed") ||
+    (awaiting && !gaveUp);
+  const showLatest = latest?.run && (state.step === "idle" || fresh);
   const choose = () => input.current?.click();
 
   return (
@@ -140,6 +190,8 @@ export function ArtworkUpload({
           onCheckAgain={() => setGeneration((g) => g + 1)}
         />
       ) : null}
+
+      {state.step === "extracting" && awaiting ? <ResultPending fileName={state.fileName} gaveUp={gaveUp} /> : null}
 
       {state.step === "uploading" ? (
         <LoadingState label={`${STAGE_LABEL[state.stage]} · ${state.fileName}`}>
@@ -249,6 +301,24 @@ export function ArtworkCard({ art, workspaceId, productId }: { art: ArtworkSumma
         </p>
       ) : null}
     </>
+  );
+}
+
+/**
+ * incident 655: an extraction is done but the page's read does not show its result yet. No design draws these two states, so
+ * they take the kit's loading and error states; the error never promises that reading again shows this very file,
+ * because the product's newest artwork is what the page shows.
+ */
+export function ResultPending({ fileName, gaveUp, onReadAgain }: { fileName: string; gaveUp: boolean; onReadAgain?: () => void }) {
+  return gaveUp ? (
+    <ErrorState
+      where="ARTWORK · NOT SHOWN"
+      title="The result could not be shown"
+      body={`${fileName} was read, and nothing is lost or counted twice, but this screen could not load the result. Reading the page again shows the product's current artwork.`}
+      action={{ label: "Read the page again", onClick: onReadAgain ?? (() => window.location.reload()), variant: "primary" }}
+    />
+  ) : (
+    <LoadingState label={`Showing the result · ${fileName}`}>The file has been read. Its result appears here in a moment.</LoadingState>
   );
 }
 
