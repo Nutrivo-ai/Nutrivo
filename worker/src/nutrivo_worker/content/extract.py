@@ -53,7 +53,11 @@ PROMPT_VERSION = "v7"   # v2: bands per unit (#325); v3: verbatim quotes and run
 PRIMARY, SECONDARY = "extraction_primary", "extraction_secondary"
 # additive_condition reads the register snapshot beside the act, so it has its own prompts (T-212).
 ADDITIVE_PRIMARY, ADDITIVE_SECONDARY, ADDITIVE_PROMPT_VERSION = (
-    "additive_extraction_primary", "additive_extraction_secondary", "v2")   # v2: no excluding strings (T-231)
+    "additive_extraction_primary", "additive_extraction_secondary", "v3")   # v2: no excluding strings (T-231);
+#                                                                              v3: printed marks written as ' (#701)
+# The first prompt version of each K01/K02 purpose that asks for every printed quotation mark as ' (#691, #701): a
+# found answer with `params` null from an older version is the shape a typed " left behind.
+SINGLE_QUOTE_SINCE = {PRIMARY: 7, SECONDARY: 7, ADDITIVE_PRIMARY: 3, ADDITIVE_SECONDARY: 3}
 # The unverified field naming an excerpt cut before a printed closing quotation mark (incident #691).
 CUT_AT_QUOTE = "excerpt.cut_at_quote"
 OPEN_DECISIONS = ("pending", "needs_review")          # the only decisions extraction ever writes
@@ -292,7 +296,8 @@ def _one_item(params: dict[str, Any], excerpt: str) -> bool:
 def _cut_by_quote(value: dict[str, Any] | None, text: str | None) -> bool:
     """A stored key's answer that a " typed for a printed closing mark cut short (incident #691): its excerpt is cut
     before the closing quotation mark (`articles.cut_at_quote`), or it was found with `params` null by a K01/K02 prompt
-    older than v7 (the shape the cut answers had: `"params": null` after the cut string)."""
+    older than the one asking for printed marks as ' (`SINGLE_QUOTE_SINCE`: extraction v7, additive v3 since #701; the
+    shape the cut answers had: `"params": null` after the cut string)."""
     value = value or {}
     answer = value.get("extraction") or {}
     if not answer.get("found"):
@@ -300,8 +305,8 @@ def _cut_by_quote(value: dict[str, Any] | None, text: str | None) -> bool:
     if text is not None and answer.get("excerpt") and articles.cut_at_quote(text, answer["excerpt"]):
         return True
     purpose, _, version = str(value.get("prompt_version") or "").rpartition(".v")
-    return (answer.get("params") is None and purpose in (PRIMARY, SECONDARY) and version.isdigit()
-            and int(version) < 7)
+    return (answer.get("params") is None and purpose in SINGLE_QUOTE_SINCE and version.isdigit()
+            and int(version) < SINGLE_QUOTE_SINCE[purpose])
 
 
 def may_be_cut(candidate: Candidate) -> bool:
