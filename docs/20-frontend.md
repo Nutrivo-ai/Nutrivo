@@ -498,7 +498,9 @@ Superseded on screen by T-1115 above; the routing, the reads under RLS, Realtime
   stay at the route as references). The built rail stays and its Home entry is renamed Today (founder, 27 Nov 2026).
   The header shows "Today · <day>" over the workspace's name. Below it are the products, markets and printed panel
   languages, then the ranked open items beside "Label state by market". Everything is read under RLS. Today writes
-  nothing: every action is a link to the screen that does it.
+  nothing: every action is a link to the screen that does it. From incident #674 (the follow-up to #661), the label
+  findings are read as the board reads them: the latest jobs' checks by `job_id` first, then their findings by
+  `check_id`, so the read touches only the person's own jobs' rows and never walks every workspace's findings.
 - **Open items, ranked.** Each kind of item comes from one source and has one primary action:
   1. Blocked registration: `app.product_nodes.display_state = 'blocked'`, from an expired or missing registration
      (BE-14). Action: Open registration (S-NV2-020).
@@ -556,6 +558,8 @@ Superseded on screen by T-1115 above; the routing, the reads under RLS, Realtime
     position (`fractionX`, `fractionY`: the built rail is not the design's menu, so columns start at other fractions).
     S-TDY-002's phone shows only demo counts and names, and S-TDY-006 is the shell's loading, error and NoAccess, so
     neither has a region of its own.
+  - `src/lib/today/queries.test.ts`: the findings read's shape (checks by job, then findings by check id, never a
+    `checks!inner` embed filtered on `checks.job_id`), the check's panel language reattached, and the read cap (#674).
   - `src/lib/today/model.test.ts`: the ranking, the latest-job and plan rules, withholding an action without a rule
     (including an `authored_definition` with none), document replacement, and the registration words.
   - `src/components/today/Today.test.tsx`: a viewer is offered read actions, never Re-check or Request document.
