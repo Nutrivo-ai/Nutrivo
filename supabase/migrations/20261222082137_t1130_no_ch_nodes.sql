@@ -88,7 +88,7 @@ create trigger market_held_rules_guard before insert or update of node_id on ref
 -- False while the node's own additive and feed-material registers are not accepted. T-1149 (NO) and T-1150 (CH)
 -- replace it (create or replace, same signature).
 create function private.node_register_scoped(p_node text) returns boolean
-language sql immutable set search_path = '' as $$
+language sql stable set search_path = '' as $$
   select p_node is null or p_node not in ('NO', 'NO-NO', 'CH', 'CH-CH')
 $$;
 
