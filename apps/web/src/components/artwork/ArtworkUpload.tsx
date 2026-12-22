@@ -82,11 +82,11 @@ export function ArtworkUpload({
   const fresh = uploaded !== null && showsUploadResult(latest, uploaded);
   const awaiting = uploaded !== null && !fresh;
   const gaveUp = awaiting && gaveUpKey === doneKey;
-  // The wait's timers read the latest render's answer.
+  // The wait's timers read the latest render's answer: synced after every render.
   const freshNow = useRef(fresh);
   useEffect(() => {
     freshNow.current = fresh;
-  }, [fresh]);
+  });
 
   useEffect(() => {
     if (!doneKey || !doneId) return;
@@ -112,6 +112,9 @@ export function ArtworkUpload({
     return () => {
       live = false;
       cancel();
+      // A give-up belongs to its own wait. The same key can come back (an earlier version's file again, D01.must.4),
+      // and its new wait starts with "Showing the result", never the last wait's ARTWORK · NOT SHOWN.
+      setGaveUpKey(null);
     };
   }, [doneKey, doneId, db, productId, router]);
 

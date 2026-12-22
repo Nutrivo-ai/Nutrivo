@@ -21,6 +21,8 @@ export type ResultWaitOptions = {
  * Reads the page once now, whatever it holds (the rest of the screen follows the new artwork too), then every `every`
  * ms while the result is not fresh, `tries` reads in all; after the last read's interval, `onGiveUp` once. Returns a
  * cancel, for a new upload, a retry's new generation, or leaving the screen: nothing is read or reported after it.
+ * Once `isFresh()` is true the wait ends for good: it is assumed never to turn false again for the same wait, which
+ * holds for showsUploadResult, since an upload's version number only goes from unknown to known.
  */
 export function waitForResult({
   refresh,
