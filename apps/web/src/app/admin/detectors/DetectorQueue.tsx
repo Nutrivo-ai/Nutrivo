@@ -68,7 +68,7 @@ export function DetectorQueue({ candidates, accepted, initial }: { candidates: D
   const blocked = selected ? detectorBlocked(selected) : null;
 
   const next = () => candidates[(index + 1) % candidates.length]?.id ?? null;
-  const name = (d: DetectorCandidate) => `${d.detectorKey} (${d.language ? d.language.toUpperCase() : "any language"}, ${d.jurisdiction})`;
+  const name = (d: DetectorCandidate) => `${d.detectorKey} (${d.language ? d.language.toUpperCase() : "any language"}) for ${d.jurisdiction}`;
 
   function decide(decision: "accept" | "reject") {
     if (!selected) return;
