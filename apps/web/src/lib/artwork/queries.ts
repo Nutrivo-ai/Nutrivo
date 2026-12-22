@@ -137,6 +137,20 @@ export async function readArtwork(db: Db, productId: string, artworkId: string):
   return data ? toSummary(data as unknown as ArtworkRow) : null;
 }
 
+/** An artwork version's number, or null when it cannot be read: S-NV2-002 compares it with the latest (incident 655). */
+export async function readArtworkVersionNumber(db: Db, productId: string, artworkId: string): Promise<number | null> {
+  if (!isUuid(artworkId)) return null;
+  const { data, error } = await db
+    .schema("app")
+    .from("artwork_versions")
+    .select("version")
+    .eq("id", artworkId)
+    .eq("product_id", productId)
+    .maybeSingle();
+  if (error) throw new ShellReadError("artwork", error);
+  return data?.version ?? null;
+}
+
 /** One row per printed panel of a run, in panel order, with how many text objects each carries. */
 export async function readPanels(db: Db, runId: string): Promise<PanelRow[]> {
   const { data, error } = await db

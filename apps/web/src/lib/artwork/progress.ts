@@ -14,7 +14,15 @@ export type JobView =
   | { phase: "waiting" }
   | { phase: "queued"; retrying: boolean }
   | { phase: "running"; stage: string; label: string }
-  | { phase: "done"; status: "succeeded" | "partial" | "failed"; panels: number; extracted: number; failureCodes: string[] }
+  | {
+      phase: "done";
+      status: "succeeded" | "partial" | "failed";
+      panels: number;
+      extracted: number;
+      failureCodes: string[];
+      /** The run this job wrote (progress.extraction_run_id), so the screen shows that run and no earlier one (incident 655). */
+      runId: string | null;
+    }
   | { phase: "failed"; reason: string };
 
 const STAGE_LABEL: Record<string, string> = {
@@ -37,6 +45,7 @@ export function describeJob(row: JobRow | null): JobView {
       panels: num(p.panels),
       extracted: num(p.panels_extracted),
       failureCodes: Array.isArray(p.failure_codes) ? p.failure_codes.map(String) : [],
+      runId: typeof p.extraction_run_id === "string" ? p.extraction_run_id : null,
     };
   }
   if (row.status === "failed" || row.status === "cancelled") {
