@@ -56,13 +56,13 @@ insert into ref.rule_candidates (id, source_id, article, proposed_rule_key, firs
    pg_temp.val('{"particular":"synthetic_c"}','Synthetic excerpt C.'),
    pg_temp.val('{"particular":"synthetic_c"}','Synthetic excerpt C.'), true, 'pending');
 
-insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id) values
+insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id, jurisdiction) values
   ('80000000-0000-4000-8204-0000000000a1','test_t204_term','sv','syntetisk term','heading','Synthetic Act Art. 1',
-   '60000000-0000-4000-8204-0000000000a1'),
+   '60000000-0000-4000-8204-0000000000a1','EU'),
   ('80000000-0000-4000-8204-0000000000a2','test_t204_term','de','synthetischer Begriff','heading','Synthetic Act Art. 1',
-   '60000000-0000-4000-8204-0000000000a2'),
+   '60000000-0000-4000-8204-0000000000a2','EU'),
   ('80000000-0000-4000-8204-0000000000a3','test_t204_other','sv','annan term','heading','Synthetic Act Art. 2',
-   '60000000-0000-4000-8204-0000000000a1');
+   '60000000-0000-4000-8204-0000000000a1','EU');
 -- T-317: a term is accepted only with evidence locating it in its own stored source (P0058).
 insert into ref.term_evidence (term_entry_id, source_id, unit_label, passage, located_by) values
   ('80000000-0000-4000-8204-0000000000a1','60000000-0000-4000-8204-0000000000a1','Art. 1',
@@ -93,7 +93,7 @@ select throws_ok($$select app.accept_candidate('70000000-0000-4000-8204-00000000
                  '42501', null, '[T-204] a member who is not staff cannot accept a candidate');
 select throws_ok($$select app.release_ruleset('0000.00-empty')$$, '42501', null,
                  '[T-204] a member who is not staff cannot release a ruleset');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8204-0000000000a1', 'accept')$$, '42501', null,
+select throws_ok($$select app.decide_term('80000000-0000-4000-8204-0000000000a1', 'accept', 'EU')$$, '42501', null,
                  '[T-204] a member who is not staff cannot decide a term');
 
 -- ─── Staff: accepting a candidate takes values only from a verified extraction ─────────────────────
@@ -362,11 +362,11 @@ select throws_ok($$select app.release_ruleset('2026.90-c')$$, '22023', null,
                  '[T-204] a release that drops a previous member is refused until its effect is decided');
 
 -- ─── K03: term decisions, BE-11 ────────────────────────────────────────────────────────────────
-select throws_ok($$select app.decide_term('80000000-0000-4000-8204-0000000000a2', 'accept')$$, '22023', null,
+select throws_ok($$select app.decide_term('80000000-0000-4000-8204-0000000000a2', 'accept', 'EU')$$, '22023', null,
                  '[T-204] BE-11: a German term from an English text is never accepted');
-select throws_ok($$select app.decide_term('80000000-0000-4000-8204-0000000000a3', 'amend')$$, '22023', null,
+select throws_ok($$select app.decide_term('80000000-0000-4000-8204-0000000000a3', 'amend', 'EU')$$, '22023', null,
                  '[T-204] amend is not offered until it is defined');
-select lives_ok($$select app.decide_term('80000000-0000-4000-8204-0000000000a1', 'accept', 'checked against the text')$$,
+select lives_ok($$select app.decide_term('80000000-0000-4000-8204-0000000000a1', 'accept', 'EU', 'checked against the text')$$,
                 '[T-204] staff accept a term from its own language''s stored text');
 reset role;
 select is((select t.status || '/' || d.decision || '/' || (d.decided_by = '10000000-0000-4000-8204-0000000000a1')::text

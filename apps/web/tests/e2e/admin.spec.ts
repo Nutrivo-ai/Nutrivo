@@ -110,7 +110,7 @@ async function term(termKey: string, language: string, text: string, sourceId: s
   const { data, error } = await admin()
     .schema("ref")
     .from("term_entries")
-    .insert({ term_key: termKey, language, term: text, kind: "prescribed_designation", article_ref: "TEST Art. 1(1)", source_id: sourceId })
+    .insert({ term_key: termKey, language, term: text, kind: "prescribed_designation", article_ref: "TEST Art. 1(1)", source_id: sourceId, jurisdiction: "EU" })
     .select("id")
     .single();
   if (error) throw error;
@@ -139,7 +139,7 @@ async function detector(key: string, kind: "quantity_with_unit" | "presence_of_c
     .schema("ref")
     .from("particular_detectors")
     .insert({
-      detector_key: key, kind, params, language, source_id: sourceId, article_ref: "TEST Art. 9(1)", excerpt: `TEST detector excerpt ${run}`,
+      detector_key: key, kind, params, language, jurisdiction: "EU", source_id: sourceId, article_ref: "TEST Art. 9(1)", excerpt: `TEST detector excerpt ${run}`,
       extraction_a: read("detector_extraction"), extraction_b: read("detector_extraction_secondary"),
     })
     .select("id")
@@ -239,9 +239,9 @@ test.describe("@local-only /admin content console", () => {
     }
     await axe(page);
     // Under her own session every staff RPC refuses (42501), and the staff tables give her nothing.
-    const refused = await ann.db.schema("app").rpc("decide_term", { p_term_entry: plTerm, p_decision: "accept" });
+    const refused = await ann.db.schema("app").rpc("decide_term", { p_term_entry: plTerm, p_decision: "accept", p_node: "EU" });
     expect(refused.error?.code).toBe("42501");
-    const detectorRefused = await ann.db.schema("app").rpc("decide_detector", { p_detector: detHeld, p_decision: "accept" });
+    const detectorRefused = await ann.db.schema("app").rpc("decide_detector", { p_detector: detHeld, p_decision: "accept", p_node: "EU" });
     expect(detectorRefused.error?.code).toBe("42501");
     expect(await detectorDecision(detHeld)).toEqual([]);
     const read = await ann.db.schema("ref").from("rule_candidates").select("id").eq("id", candidate);
@@ -350,7 +350,7 @@ test.describe("@local-only /admin content console", () => {
     await page.goto(`/admin/terms?entry=${derived}`);
     await expect(detail.getByRole("heading", { level: 2 })).not.toHaveText(EN_TEXT);
     // The database refuses it too, under the staff person's own session.
-    const refused = await staff.db.schema("app").rpc("decide_term", { p_term_entry: derived, p_decision: "accept" });
+    const refused = await staff.db.schema("app").rpc("decide_term", { p_term_entry: derived, p_decision: "accept", p_node: "EU" });
     expect(refused.error?.code).toBe("22023");
     expect(refused.error?.message).toContain("BE-11");
     expect(await termRow(derived)).toBe("candidate");
@@ -439,7 +439,7 @@ test.describe("@local-only /admin content console", () => {
     expect([await decisions(), await audits()]).toEqual(before);
     for (const id of ids) expect(await termRow(id)).toBe("candidate");
     // The database refuses the unlocated term's acceptance too, under the staff person's own session.
-    const refused = await staff.db.schema("app").rpc("decide_term", { p_term_entry: unlocated, p_decision: "accept" });
+    const refused = await staff.db.schema("app").rpc("decide_term", { p_term_entry: unlocated, p_decision: "accept", p_node: "EU" });
     expect(refused.error?.code).toBe("P0058");
     expect(await termRow(unlocated)).toBe("candidate");
     expect(errors).toEqual([]);
@@ -766,7 +766,7 @@ test.describe("@local-only /admin content console", () => {
     const svSource = await source("sv");
     const accepted = await admin().schema("ref").from("term_entries").insert({
       term_key: KEY, language: "sv", term: `TEST syntetiskt parti ${run}`, kind: "heading", article_ref: "TEST Art. 2(1)",
-      source_id: svSource, status: "accepted",
+      source_id: svSource, status: "accepted", jurisdiction: "EU",
     });
     if (accepted.error) throw accepted.error;
     const value = { verified: true, extraction: { found: true, article_ref: "TEST Art. 2(1)", excerpt: `TEST synthetic excerpt two ${run}`, params: { particular: "TEST batch", conditions: [] } } };
@@ -1047,14 +1047,14 @@ test.describe("@local-only /admin content console", () => {
     await expect(detail.getByRole("button", { name: "ACCEPT" })).toBeDisabled();
     await axe(page);
     // The database refuses it too, under the staff person's own session.
-    const refused = await staff.db.schema("app").rpc("decide_detector", { p_detector: detDuplicate, p_decision: "accept" });
+    const refused = await staff.db.schema("app").rpc("decide_detector", { p_detector: detDuplicate, p_decision: "accept", p_node: "EU" });
     expect(refused.error?.code).toBe("22023");
     expect(refused.error?.message).toContain(`an accepted detector already exists for ${DET}_net [pl]`);
     expect(await detectorDecision(detDuplicate)).toEqual([]);
     // Nor does an extraction ever enter as anything but a candidate: a detector read from another language's text is
     // refused on insert (BE-11), so it never reaches this queue.
     const derived = await admin().schema("ref").from("particular_detectors").insert({
-      detector_key: `${DET}_derived`, kind: "presence_of_code", params: { prefixes: ["TEST-P"] }, language: "pl", source_id: enSource,
+      detector_key: `${DET}_derived`, kind: "presence_of_code", params: { prefixes: ["TEST-P"] }, language: "pl", jurisdiction: "EU", source_id: enSource,
       article_ref: "TEST Art. 9(1)", excerpt: "TEST", extraction_a: { kind: "presence_of_code", params: { prefixes: ["TEST-P"] } },
       extraction_b: { kind: "presence_of_code", params: { prefixes: ["TEST-P"] } },
     });

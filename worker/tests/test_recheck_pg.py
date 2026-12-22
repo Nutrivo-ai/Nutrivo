@@ -77,7 +77,7 @@ def seed_members(conn, a, b, which):
             continue
         for key, lang, term in entries:
             conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status,"
-                         " ruleset_version) values (%s, %s, %s, 'heading', 'TEST', 'accepted', %s)",
+                         " ruleset_version, jurisdiction) values (%s, %s, %s, 'heading', 'TEST', 'accepted', %s, 'EU')",
                          (key, lang, term, rv))
 
 
@@ -368,8 +368,8 @@ def release_c(conn, b):
     conn.execute("insert into ref.coverage_nodes (ruleset_version, node_id, domain, state, rules_encoded)"
                  " select %s, node_id, domain, state, rules_encoded from ref.coverage_nodes where ruleset_version = %s",
                  (c, b))
-    conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status, ruleset_version)"
-                 " select term_key, language, term, kind, article_ref, status, %s from ref.term_entries"
+    conn.execute("insert into ref.term_entries (term_key, language, term, kind, article_ref, status, ruleset_version, jurisdiction)"
+                 " select term_key, language, term, kind, article_ref, status, %s, jurisdiction from ref.term_entries"
                  " where ruleset_version = %s", (c, b))
     return c, diff(conn, c, effect="tightened_threshold", rule=BATCH, from_v=1, to_v=2)
 

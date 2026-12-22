@@ -39,6 +39,7 @@ import sentry_sdk
 from . import fixtures_runner as fr
 from .engine import applicability, quantitative
 from .engine.core import Node, Panel, facts_for
+from .jurisdiction import terms_for
 from .logs import get_logger, kv
 
 log = get_logger(__name__)
@@ -102,7 +103,7 @@ class Result:
 class DraftStore(Protocol):
     def versions(self, rule_key: str | None) -> list[Version]: ...
     def nodes(self, node_id: str) -> list[Node]: ...
-    def terms(self) -> dict[tuple[str, str], list[str]]: ...
+    def terms(self) -> dict[tuple[str, str, str], list[str]]: ...
     def lock(self, v: Version) -> None: ...
     def existing(self, v: Version) -> list[Existing]: ...
     def insert(self, v: Version, p: Proposal, runner: str) -> str: ...
@@ -126,7 +127,7 @@ def _keys(params: dict[str, Any], shape: str) -> list[str]:
     return [k for k in keys if isinstance(k, str) and k] if isinstance(keys, list) else []
 
 
-def _wording(terms: dict[tuple[str, str], list[str]], keys: list[str], language: str) -> str | None:
+def _wording(terms: dict[tuple[str, str], tuple[str, ...]], keys: list[str], language: str) -> str | None:
     for k in keys:
         for t in terms.get((k, language), ()):
             if t and t.strip():
@@ -239,7 +240,7 @@ def _shape_inputs(v: Version, wording: str, language: str) -> tuple[dict[str, An
     return SHAPE_NOT_DRAFTED
 
 
-def proposals(v: Version, nodes: list[Node], terms: dict[tuple[str, str], list[str]]) \
+def proposals(v: Version, nodes: list[Node], terms: dict[tuple[str, str, str], list[str]]) \
         -> tuple[list[Proposal], Node | None, str | None] | str:
     """Passed, failed and withheld proposals for the first node and language the version can be drafted in, or the
     reason it cannot be."""
@@ -250,8 +251,9 @@ def proposals(v: Version, nodes: list[Node], terms: dict[tuple[str, str], list[s
         return PARAMS_INCOMPLETE
     reason = NO_LINKED_TERM
     for node in nodes:
+        own = terms_for(terms, node.id, node.region)   # T-1154: the node's own tree only, never another tree's term
         for language in node.languages:
-            wording = _wording(terms, keys, language)
+            wording = _wording(own, keys, language)
             if wording is None:
                 continue
             facts = applicable_facts(v.applicability or {"all": []}, node, language)
@@ -291,7 +293,7 @@ class _One:
         return [self.fixture]
 
 
-def engine_agrees(v: Version, p: Proposal, terms: dict[tuple[str, str], list[str]]) -> tuple[bool, str | None]:
+def engine_agrees(v: Version, p: Proposal, terms: dict[tuple[str, str, str], list[str]]) -> tuple[bool, str | None]:
     """Whether the engine's outcome for the proposal is its expected outcome, and what the engine said when not."""
     fixture = fr.RuleFixture("proposed", v.rule_key, v.version, v.shape, p.name, p.input, p.expected_outcome,
                              p.expected, v.params, v.applicability or {"all": []}, terms)
@@ -308,7 +310,7 @@ def _same(e: Existing, p: Proposal) -> bool:
             and (e.expected or None) == (p.expected or None))
 
 
-def draft_version(store: DraftStore, v: Version, terms: dict[tuple[str, str], list[str]], *, dry_run: bool,
+def draft_version(store: DraftStore, v: Version, terms: dict[tuple[str, str, str], list[str]], *, dry_run: bool,
                   runner: str) -> list[Result]:
     built = proposals(v, store.nodes(v.node_id), terms)
     if isinstance(built, str):
@@ -391,14 +393,14 @@ class PgDraftStore:
         own = [n for n in out if n.id == node_id and n.languages]
         return own or [n for n in out if n.id != node_id]
 
-    def terms(self) -> dict[tuple[str, str], list[str]]:
+    def terms(self) -> dict[tuple[str, str, str], list[str]]:
         rows = self.conn.execute(
-            """select term_key, language, term from ref.term_entries
+            """select term_key, language, jurisdiction, term from ref.term_entries
                 where status = 'accepted' and ruleset_version is null
-                order by term_key, language, created_at, id""").fetchall()
-        out: dict[tuple[str, str], list[str]] = {}
+                order by term_key, language, jurisdiction, created_at, id""").fetchall()
+        out: dict[tuple[str, str, str], list[str]] = {}
         for r in rows:
-            out.setdefault((r["term_key"], r["language"]), []).append(r["term"])
+            out.setdefault((r["term_key"], r["language"], r["jurisdiction"]), []).append(r["term"])
         return out
 
     def lock(self, v: Version) -> None:

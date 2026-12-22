@@ -431,7 +431,7 @@ def cmd_content_detectors(settings: Settings, args: argparse.Namespace) -> int:
         store = None if args.dry_run else PgDetectorStore(conn)
         with log_context(request_id=str(uuid.uuid4())), \
                 observability.transaction("content", "content:detectors"):
-            results = detectors.run(chosen, reader, store, models.configure(settings),
+            results = detectors.run(chosen, reader, store, models.configure(settings), node=args.node,
                                     languages=requested or languages)
     finally:
         conn.close()
@@ -469,7 +469,8 @@ def cmd_content_terms(settings: Settings, args: argparse.Namespace) -> int:
         store = None if args.dry_run else PgTermStore(conn)
         with log_context(request_id=str(uuid.uuid4())), \
                 observability.transaction("content", "content:terms"):
-            results = terms.run(chosen, reader, store, models.configure(settings), languages=languages)
+            results = terms.run(chosen, reader, store, models.configure(settings), node=args.node,
+                                languages=languages)
     finally:
         conn.close()
     counts: dict[str, int] = {}
@@ -755,6 +756,8 @@ def main(argv: list[str] | None = None) -> int:
     tm.add_argument("--sources", default=str(WORKER_ROOT.parent / "content" / "sources.yaml"))
     tm.add_argument("--group", action="append", help="only this term group (repeatable)")
     tm.add_argument("--lang", action="append", help="only this language (repeatable)")
+    tm.add_argument("--node", required=True,
+                    help="T-1154: the jurisdiction node these candidates are extracted for (EU, UK-GB, UK-NI, NO-NO, CH-CH); every candidate is held for it, whatever its source's own jurisdiction")
     tm.add_argument("--dry-run", action="store_true", help="extract and compare; write no term entry")
     te = content_sub.add_parser("terms-evidence",
                                 help="T-317: locate each candidate term in its own stored source, no model (evidence only)")
@@ -773,6 +776,8 @@ def main(argv: list[str] | None = None) -> int:
     dt.add_argument("--sources", default=str(WORKER_ROOT.parent / "content" / "sources.yaml"))
     dt.add_argument("--detector", action="append", help="only this detector key (repeatable)")
     dt.add_argument("--lang", action="append", help="only this language (repeatable)")
+    dt.add_argument("--node", required=True,
+                    help="T-1154: the jurisdiction node these candidates are extracted for (EU, UK-GB, UK-NI, NO-NO, CH-CH); every candidate is held for it, whatever its source's own jurisdiction")
     dt.add_argument("--dry-run", action="store_true", help="extract and compare; write no detector")
     evals = sub.add_parser("evals", help="model evaluation harnesses (docs/07)")
     evals_sub = evals.add_subparsers(dest="evals_command", metavar="command", required=True)

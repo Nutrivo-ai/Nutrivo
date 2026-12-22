@@ -418,8 +418,9 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
 - **Idempotent.** An entry already read from the same source, in any status, is `unchanged`; a group whose entries
   all exist calls no model; a rejected entry is not proposed again from the same text. A new consolidated text gives
   new candidates.
-- **Running it.** `scripts/env/run.sh dev -- uv run nutrivo content terms`, with the settings `content extract`
-  needs. `--group`, `--lang` and `--dry-run` narrow it. On 14 Nov 2026 against the local stack: 19 terms × 5
+- **Running it.** `scripts/env/run.sh dev -- uv run nutrivo content terms --node <node>`, with the settings
+  `content extract` needs. `--node` is required (T-1154): every candidate is written for that one node, and an
+  entry serves only panels of that node's own tree; `nutrivo content detectors` takes `--node` the same way. `--group`, `--lang` and `--dry-run` narrow it. On 14 Nov 2026 against the local stack: 19 terms × 5
   languages, 95 stored, 60 model calls, about 2 minutes.
 - **The reviewer checks** the term against the stored text in its language. The Finnish 767/2009 prints `juottorehu`
   for both milk replacer designations, so two keys carry the same Finnish string.

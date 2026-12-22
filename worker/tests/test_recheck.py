@@ -1,6 +1,6 @@
 """T-903 · the recheck planner (J05) without Postgres: which rules a scoped re-check evaluates, and how the carried
 outcomes merge with the fresh ones. tests/test_recheck_pg.py runs the whole job on the local stack."""
-from nutrivo_worker.engine.core import CheckResult, Coverage, Panel, Rule
+from nutrivo_worker.engine.core import CheckResult, Coverage, Node, Panel, Rule
 from nutrivo_worker.handlers.recheck import BaseCheck, merge, split_rules, term_keys
 
 DOMAINS = ("mandatory_particulars", "composition", "claims_wording", "type_geometry", "language", "registration")
@@ -20,9 +20,9 @@ def test_term_keys_collects_every_linked_register_key():
 def test_J05_must_1_only_a_changed_member_or_a_changed_linked_term_is_evaluated():
     target = [rule("SAME", 1, {"term_key": "x"}), rule("BUMPED", 2), rule("NEW", 1), rule("TERMS", 1, {"term_key": "t"})]
     base_members = {"SAME": 1, "BUMPED": 1, "TERMS": 1, "GONE": 1}
-    base_terms = {("x", "sv"): ("X",), ("t", "sv"): ("Old",)}
-    target_terms = {("x", "sv"): ("X",), ("t", "sv"): ("New",)}
-    changed, unchanged = split_rules(target, base_members, target_terms, base_terms)
+    base_terms = {("x", "sv", "EU"): ("X",), ("t", "sv", "EU"): ("Old",)}
+    target_terms = {("x", "sv", "EU"): ("X",), ("t", "sv", "EU"): ("New",)}
+    changed, unchanged = split_rules(target, base_members, target_terms, base_terms, Node("EU-SE", ("sv",), "EU"))
     assert sorted(r.rule_key for r in changed) == ["BUMPED", "NEW", "TERMS"]
     assert unchanged == {"SAME"}                       # GONE is in neither: a withdrawn rule is simply dropped
 

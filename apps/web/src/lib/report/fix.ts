@@ -26,6 +26,8 @@ export type FixMarketRow = {
   name: string;
   /** Official labelling languages (ref.jurisdictions.languages, ISO 639-1). */
   languages: string[];
+  /** The node's region (ref.jurisdictions.parent_id; null when the node is a region). Its own tree is node + region. */
+  region?: string | null;
   last_check_job_id: string | null;
   /** Optional so a caller that does not read it gets Unknown, never Registered (CLAUDE.md 8). */
   registration_state?: string | null;
@@ -34,7 +36,15 @@ export type FixMarketRow = {
 export type RuleRow = { rule_key: string; shape: string };
 export type RuleVersionRow = { rule_key: string; version: number; params: unknown };
 export type MemberRow = { ruleset_version: string; rule_key: string; version: number };
-export type TermRow = { term_key: string; language: string; term: string; ruleset_version: string | null; status?: string };
+/** `jurisdiction` is the node the entry was accepted for (T-1154); a panel reads only its own tree's entries. */
+export type TermRow = {
+  term_key: string;
+  language: string;
+  term: string;
+  ruleset_version: string | null;
+  status?: string;
+  jurisdiction: string;
+};
 /** A queued or running check job; `node_ids` are the markets it checks (a market-scoped re-check holds some, issue 274). */
 export type ActiveJobRow = { id: string; status: string; artwork_version_id: string | null; node_ids?: string[] | null };
 
@@ -239,12 +249,19 @@ function linkedKeys(shape: string | undefined, params: unknown): string[] {
 
 /**
  * The accepted register entries for a ruleset, as the engine reads them (worker fixtures_runner.accepted_terms): an
- * entry pinned to the ruleset, else the entries pinned to none, per term key and language.
+ * entry pinned to the ruleset, else the entries pinned to none, per term key and language, read only from the market
+ * node and its region (T-1154): another tree's entry never serves, and there is no fallback.
  */
-function termsFor(terms: TermRow[], rulesetVersion: string, key: string, language: string): string[] {
-  const own = terms.filter((t) => (t.status ?? "accepted") === "accepted" && t.term_key === key && t.language === language);
-  const pinned = own.filter((t) => t.ruleset_version === rulesetVersion);
-  const chosen = pinned.length ? pinned : own.filter((t) => t.ruleset_version === null);
+function termsFor(terms: TermRow[], tree: string[], rulesetVersion: string, key: string, language: string): string[] {
+  const own = terms.filter(
+    (t) => (t.status ?? "accepted") === "accepted" && t.term_key === key && t.language === language && tree.includes(t.jurisdiction),
+  );
+  // Per node, as the engine decides it (fixtures_runner.accepted_terms), then the tree merged (jurisdiction.terms_for).
+  const chosen = tree.flatMap((node) => {
+    const mine = own.filter((t) => t.jurisdiction === node);
+    const pinned = mine.filter((t) => t.ruleset_version === rulesetVersion);
+    return pinned.length ? pinned : mine.filter((t) => t.ruleset_version === null);
+  });
   return [...new Set(chosen.map((t) => t.term))];
 }
 
@@ -257,6 +274,7 @@ export function requiredTerm(
   f: Pick<FixFindingRow, "rule_key" | "rule_version">,
   language: string | null,
   rulesetVersion: string,
+  tree: string[],
   ctx: { rules: Map<string, RuleRow>; versions: Map<string, RuleVersionRow>; members: Map<string, number>; terms: TermRow[] },
 ): { text: string; lang: string; langName: string } | null {
   if (!f.rule_key || !language || language === "und") return null;
@@ -265,7 +283,7 @@ export function requiredTerm(
   const rv = ctx.versions.get(`${f.rule_key}|${version}`);
   if (!rv) return null;
   const keys = linkedKeys(ctx.rules.get(f.rule_key)?.shape, rv.params);
-  const wordings = [...new Set(keys.flatMap((k) => termsFor(ctx.terms, rulesetVersion, k, language)))];
+  const wordings = [...new Set(keys.flatMap((k) => termsFor(ctx.terms, tree, rulesetVersion, k, language)))];
   return wordings.length === 1 ? { text: wordings[0], lang: language, langName: languageName(language) } : null;
 }
 
@@ -385,6 +403,7 @@ export function buildFix(rows: FixRows): FixModel {
         if (!prev || prev.at < c.at) byPanel.set(key, c);
       }
       const languages = m.languages ?? [];
+      const tree = [m.node_id, ...(m.region && m.region !== m.node_id ? [m.region] : [])];
       const judgedLanguage = (lang: string | null) => languages.length === 0 || (!!lang && languages.includes(lang));
       const checks = [...byPanel.values()].sort((a, b) => {
         const pa = a.panel_id ? panels.get(a.panel_id) : undefined;
@@ -444,7 +463,7 @@ export function buildFix(rows: FixRows): FixModel {
             gapHref: shown.state === "not_assessed" && shown.gapId !== null ? shown.gapHref : null,
             reasonCode: shown.state === "not_assessed" ? shown.reasonCode : null,
             measure: shown.measure,
-            term: shown.state === "action" ? requiredTerm(f, f.language ?? lang ?? null, c.ruleset_version, ctx) : null,
+            term: shown.state === "action" ? requiredTerm(f, f.language ?? lang ?? null, c.ruleset_version, tree, ctx) : null,
             box,
           };
           if (item.kind === "fix") {

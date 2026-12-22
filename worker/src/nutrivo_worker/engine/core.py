@@ -25,6 +25,7 @@ from typing import Any, Literal
 import sentry_sdk
 
 from ..errors import ModelError
+from ..jurisdiction import TermRegister, detectors_for, terms_for
 from ..logs import get_logger, kv
 from . import applicability
 
@@ -105,7 +106,8 @@ class Node:
 
 @dataclass
 class RuleContext:
-    """What an evaluator may read. `terms[(term_key, language)]` holds the accepted register entries."""
+    """What an evaluator may read. `terms[(term_key, language)]` holds the accepted register entries and `detectors`
+    the accepted detectors held for the panel's node and its region only (T-1154)."""
 
     rule: Rule
     panel: Panel
@@ -234,13 +236,15 @@ def _withheld_message(reason: str) -> str:
 
 
 def evaluate_check(node: Node, panel: Panel, panels: tuple[Panel, ...], rules: list[Rule],
-                   coverage: list[Coverage], terms: dict[tuple[str, str], tuple[str, ...]],
+                   coverage: list[Coverage], terms: TermRegister | dict[tuple[str, str, str], tuple[str, ...]],
                    base_facts: dict[str, Any], *, models: Any = None, workspace_id: str | None = None,
                    model_store: Any = None, claim_thresholds: Any = None,
                    judgement_cache: dict[Any, Any] | None = None,
                    detectors: dict[str, tuple[Any, ...]] | None = None,
                    model_budget: Any = None) -> CheckResult:
-    """One node × panel. `rules` are the ruleset's members held on the node or its region."""
+    """One node × panel. `rules` are the ruleset's members held on the node or its region. `terms` is the register by
+    (term_key, language, node) and `detectors` the accepted detectors by key; the panel reads only those held for its
+    node and its region (T-1154), never another tree's."""
     result = CheckResult(node.id, panel, "not_assessed")
     common = {"panel_id": panel.id, "language": panel.language}
     incomplete = coverage_incomplete(coverage)
@@ -258,10 +262,12 @@ def evaluate_check(node: Node, panel: Panel, panels: tuple[Panel, ...], rules: l
     # finding needs a gap_id from ref.coverage_gaps, which a missing row does not give, and none is invented here.
     # The check is not_assessed, as private.verdict_guard requires (coverage_incomplete).
     facts = facts_for(base_facts, node, panel)
+    own_terms = terms_for(terms, node.id, node.region)
+    own_detectors = detectors_for(detectors, node.id, node.region)
     failed = False
     for rule in sorted(rules, key=lambda r: r.rule_key):
-        ctx = RuleContext(rule, panel, panels, node, terms, facts, models, workspace_id, model_store,
-                          claim_thresholds, judgement_cache, detectors or {}, model_budget)
+        ctx = RuleContext(rule, panel, panels, node, own_terms, facts, models, workspace_id, model_store,
+                          claim_thresholds, judgement_cache, own_detectors, model_budget)
         r = evaluate_rule(ctx)
         if r.outcome == "not_applicable":
             continue

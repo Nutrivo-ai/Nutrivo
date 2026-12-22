@@ -7,7 +7,7 @@ NODE = Node("EU-SE", ("sv",), "EU")
 COMPLETE = [Coverage(d, "complete", None, None) for d in COVERAGE_DOMAINS]
 FACTS = {"species": "dog", "life_stage": None, "product_class": None, "intended_use": None, "parnut_status": None,
          "format": "wet", "additives": []}
-TERMS = {("t_net", "sv"): ("Nettovikt",)}
+TERMS = {("t_net", "sv", "EU"): ("Nettovikt",)}
 
 
 def rule(key, shape, params, applicability=None):

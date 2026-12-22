@@ -46,20 +46,24 @@ type MemberArgs = Fns["set_draft_member"]["Args"];
 const text = (v: FormDataEntryValue | null) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 
 // ─── K03 ──────────────────────────────────────────────────────────────────────────────────────────
-export async function decideTerm(entryId: string, decision: "accept" | "reject", note: string | null) {
+// T-1154: the person decides the entry for the node it was extracted for; the database refuses any other node.
+export async function decideTerm(entryId: string, node: string, decision: "accept" | "reject", note: string | null) {
   return run<string>(
     "decide_term",
-    (db) => db.schema("app").rpc("decide_term", { p_term_entry: entryId, p_decision: decision, p_note: note ?? undefined }),
+    (db) =>
+      db.schema("app").rpc("decide_term", { p_term_entry: entryId, p_decision: decision, p_node: node, p_note: note ?? undefined }),
     ["/admin/terms"],
   );
 }
 
 // ─── D-46 · structured detectors (K02 → a person, T-219) ──────────────────────────────────────────
 // The only way a detector becomes accepted: the person's click, through app.decide_detector (staff at aal2).
-export async function decideDetector(detectorId: string, decision: "accept" | "reject", note: string | null) {
+// T-1154: decided for the node it was extracted for (the detector row's node is authoritative).
+export async function decideDetector(detectorId: string, node: string, decision: "accept" | "reject", note: string | null) {
   return run<string>(
     "decide_detector",
-    (db) => db.schema("app").rpc("decide_detector", { p_detector: detectorId, p_decision: decision, p_note: note ?? undefined }),
+    (db) =>
+      db.schema("app").rpc("decide_detector", { p_detector: detectorId, p_decision: decision, p_node: node, p_note: note ?? undefined }),
     ["/admin/detectors", "/admin/rules"],
   );
 }

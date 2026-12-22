@@ -238,9 +238,9 @@ class Evidence:
 
 class TermStore(Protocol):
     def locked(self, source_id: str, group: str) -> contextlib.AbstractContextManager[None]: ...
-    def existing(self, source_id: str, language: str, term_keys: list[str]) -> dict[str, tuple[str, str]]: ...
+    def existing(self, source_id: str, language: str, term_keys: list[str], node: str) -> dict[str, tuple[str, str]]: ...
     def insert(self, term_key: str, language: str, term: str, kind: str, article_ref: str, source_id: str,
-               evidence: Evidence) -> str: ...
+               evidence: Evidence, node: str) -> str: ...
     def insert_model_call(self, row: dict[str, Any]) -> None: ...
 
 
@@ -356,7 +356,9 @@ def _trace(group: TermGroup, row: SourceRow) -> Iterator[None]:
 
 
 def extract_group(group: TermGroup, row: SourceRow, reader: SourceReader, store: TermStore | None,
-                  models: Models) -> list[Result]:
+                  models: Models, node: str) -> list[Result]:
+    """K01/K02 for one group from one stored source, for one node (T-1154): every candidate is held for the node it is
+    extracted for, whatever the source's own jurisdiction (UK-NI and CH read EUR-Lex texts)."""
     base = {"group": group.group, "source_id": row.id, "celex": row.celex, "language": row.language}
     try:
         check_source(row, group.act or "")
@@ -365,7 +367,7 @@ def extract_group(group: TermGroup, row: SourceRow, reader: SourceReader, store:
     lock = store.locked(row.id, group.group) if store else contextlib.nullcontext()
     with lock:
         keys = [s.key for s in group.terms]
-        have = store.existing(row.id, row.language or "", keys) if store else {}
+        have = store.existing(row.id, row.language or "", keys, node) if store else {}
         results = [Result(**base, status="unchanged", term_key=k, term_entry_id=have[k][0],  # type: ignore[arg-type]
                           reason=f"already_{have[k][1]}") for k in keys if k in have]
         todo = [s for s in group.terms if s.key not in have]
@@ -415,15 +417,19 @@ def extract_group(group: TermGroup, row: SourceRow, reader: SourceReader, store:
                 results.append(Result(**base, status="extracted", term_key=spec.key,  # type: ignore[arg-type]
                                       unit=evidence.unit_label, **link))
                 continue
-            entry = store.insert(spec.key, row.language or "", a.term, group.kind, a.article_ref, row.id, evidence)
+            entry = store.insert(spec.key, row.language or "", a.term, group.kind, a.article_ref, row.id, evidence,
+                                 node)
             results.append(Result(**base, status="stored", term_key=spec.key,  # type: ignore[arg-type]
                                   term_entry_id=entry, unit=evidence.unit_label, **link))
         return results
 
 
 def run(groups: Iterable[TermGroup], reader: SourceReader, store: TermStore | None, models: Models, *,
-        languages: list[str] | None = None) -> list[Result]:
-    """Every term group × its stored sources. A failure is reported and the run goes on."""
+        node: str, languages: list[str] | None = None) -> list[Result]:
+    """Every term group × its stored sources, extracted for one node (T-1154). A failure is reported and the run goes
+    on."""
+    if not node:
+        raise ValueError("T-1154: K01 extracts terms for one node; name it")
     results: list[Result] = []
     for group in groups:
         if group.skip_reason:
@@ -439,7 +445,7 @@ def run(groups: Iterable[TermGroup], reader: SourceReader, store: TermStore | No
             continue
         for row in rows:
             try:
-                results.extend(extract_group(group, row, reader, store, models))
+                results.extend(extract_group(group, row, reader, store, models, node))
             except Exception as exc:  # noqa: BLE001
                 results.append(_failed(Result(group.group, "failed", source_id=row.id, celex=row.celex,
                                               language=row.language), exc))

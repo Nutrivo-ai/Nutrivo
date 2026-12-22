@@ -10,8 +10,8 @@ from nutrivo_worker.engine.core import COVERAGE_DOMAINS, Coverage, Node, Panel, 
 
 SE = Node("EU-SE", ("sv",), "EU")
 COMPLETE = [Coverage(d, "complete", None, None) for d in COVERAGE_DOMAINS]  # #179 DB-1: all six
-TERMS = {("test_weight", "sv"): ("Testvikt",), ("test_weight", "en"): ("Test weight",),
-         ("test_moisture", "sv"): ("Testfukt",)}
+TERMS = {("test_weight", "sv", "EU"): ("Testvikt",), ("test_weight", "en", "EU"): ("Test weight",),
+         ("test_moisture", "sv", "EU"): ("Testfukt",)}
 FACTS = {"species": "cat", "life_stage": "adult", "product_class": "complete", "intended_use": None,
          "parnut_status": None, "format": "dry", "quantity": None, "quantities": {}, "additives": []}
 BAND = [{"quantity_from": None, "quantity_to": None, "quantity_unit": "g", "min_height_mm": 2.0}]
@@ -260,7 +260,7 @@ def test_the_runner_judges_character_height_fixtures():
     def fx(name, outcome, panel_data, expected=None):
         return fr.RuleFixture(name, "TEST.T502.HEIGHT", 1, "character_height", name,
                               {"panel": panel_data, "node": {"id": "EU-SE", "languages": ["sv"], "region": "EU"}},
-                              outcome, expected, params, {"all": []}, {("test_weight", "sv"): ["Testvikt"]})
+                              outcome, expected, params, {"all": []}, {("test_weight", "sv", "EU"): ["Testvikt"]})
 
     fixtures = [
         fx("tall", "passed", {"language": "sv", "text_objects": [{"text": "Testvikt 1 kg", "x_height_mm": 2.4}]}),

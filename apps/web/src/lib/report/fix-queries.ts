@@ -85,7 +85,7 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
 
   const [jurisdictions, checkRows] = await Promise.all([
     nodeIds.length || outside.length
-      ? ref.from("jurisdictions").select("id, name, languages").in("id", [...nodeIds, ...outside])
+      ? ref.from("jurisdictions").select("id, name, languages, parent_id").in("id", [...nodeIds, ...outside])
       : Promise.resolve(none),
     jobIds.length
       ? app
@@ -179,7 +179,7 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
     ),
   ];
   const termRows = termKeys.length
-    ? await ref.from("term_entries").select("term_key, language, term, ruleset_version, status").in("term_key", termKeys).eq("status", "accepted")
+    ? await ref.from("term_entries").select("term_key, language, term, ruleset_version, status, jurisdiction").in("term_key", termKeys).eq("status", "accepted")
     : none;
 
   const rows: FixRows = {
@@ -189,6 +189,7 @@ export async function readFix(supabase: Client, workspaceId: string, productId: 
       node_id: m.node_id,
       name: placeOf.get(m.node_id)?.name ?? m.node_id,
       languages: placeOf.get(m.node_id)?.languages ?? [],
+      region: placeOf.get(m.node_id)?.parent_id ?? null,
       last_check_job_id: m.last_check_job_id,
       registration_state: m.registration_state,
     })),

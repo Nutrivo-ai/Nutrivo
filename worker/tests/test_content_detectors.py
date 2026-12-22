@@ -68,15 +68,15 @@ class Store:
         self.locks.append((source_id, key))
         yield
 
-    def existing(self, source_id, key):
+    def existing(self, source_id, key, node):
         r = self.rows.get((source_id, key))
-        return r["id"] if r else None
+        return r["id"] if r and r.get("node", "EU") == node else None
 
-    def insert(self, key, kind, params, language, source_id, article_ref, excerpt, extraction_a, extraction_b):
+    def insert(self, key, kind, params, language, source_id, article_ref, excerpt, extraction_a, extraction_b, node):
         rid = f"det-{len(self.rows) + 1}"
         self.rows[(source_id, key)] = {"id": rid, "kind": kind, "params": params, "language": language,
                                        "article_ref": article_ref, "excerpt": excerpt, "a": extraction_a,
-                                       "b": extraction_b}
+                                       "b": extraction_b, "node": node}
         return rid
 
     def insert_model_call(self, r):
@@ -87,7 +87,7 @@ def test_K01_main_t218_two_agreeing_keys_write_a_candidate_detector(tmp_path):
     """[K01.main] Extract: a detector candidate from the stored text, with its article and verbatim excerpt."""
     m, provider = models(tmp_path, ans(["mass", "volume"]), ans(["volume", "mass"]))
     store = Store()
-    [r] = detectors.run([QTY], Reader(), store, m)
+    [r] = detectors.run([QTY], Reader(), store, m, node="EU")
     assert (r.status, r.language) == ("stored", "en")
     row = store.rows[("src-en", "test_quantity")]
     assert (row["kind"], row["params"], row["language"], row["article_ref"], row["excerpt"]) == (
@@ -120,7 +120,7 @@ def test_K02_must_1_t218_nothing_reaches_the_detectors_on_one_key_or_unprinted_v
     does not print writes nothing."""
     m, _ = models(tmp_path, first, second)
     store = Store()
-    [r] = detectors.run([QTY], Reader(), store, m)
+    [r] = detectors.run([QTY], Reader(), store, m, node="EU")
     assert (r.status, r.reason) == ("withheld", reason) and store.rows == {}
     pa, pb = (detectors.params_of("quantity_with_unit", detectors.DetectorAnswer.model_validate(a)) if a["found"]
               else None for a in (first, second))
@@ -137,7 +137,7 @@ def test_K03_must_1_t218_a_language_bound_detector_takes_its_sources_language(tm
     m, _ = models(tmp_path, ans(["lot", "batch"], ref="Art. 15(d)", excerpt=line),
                   ans(["batch", "lot"], ref="Art. 15(d)", excerpt=line), key=LOT.key)
     store = Store()
-    [r] = detectors.run([LOT], Reader(), store, m)
+    [r] = detectors.run([LOT], Reader(), store, m, node="EU")
     assert r.status == "stored"
     assert store.rows[("src-en", "test_lot")]["language"] == "en"
     assert store.rows[("src-en", "test_lot")]["params"] == {"prefixes": ["batch", "lot"]}
@@ -150,14 +150,14 @@ def test_t218_identifier_segments_agree_and_their_literals_are_printed(tmp_path)
     m, _ = models(tmp_path, ans(segments=segs, ref="Art. 15(c)", excerpt=line),
                   ans(segments=segs, ref="Art. 15(c)", excerpt=line), key=IDENT.key)
     store = Store()
-    [r] = detectors.run([IDENT], Reader(), store, m)
+    [r] = detectors.run([IDENT], Reader(), store, m, node="EU")
     assert r.status == "stored"
     assert store.rows[("src-en", "test_ident")]["params"] == {"segments": [{"literal": "approval"},
                                                                            {"digits": [1, 10]}]}
     bad = [{"type": "literal", "text": "not printed here", "min": 0, "max": 0}]
     m2, _ = models(tmp_path, ans(segments=bad, ref="Art. 15(c)", excerpt=line),
                    ans(segments=bad, ref="Art. 15(c)", excerpt=line), key=IDENT.key)
-    [r2] = detectors.run([IDENT], Reader(), Store(), m2)
+    [r2] = detectors.run([IDENT], Reader(), Store(), m2, node="EU")
     assert (r2.status, r2.reason) == ("withheld", "first_not_verbatim")
 
 
@@ -166,7 +166,7 @@ def test_t218_the_stored_excerpt_is_the_printed_passage_never_the_models_copy(tm
     m, _ = models(tmp_path, ans(["feed material"], ref="Art. 15(a)", excerpt=copied),
                   ans(["feed material"], ref="Art. 15(a)", excerpt=copied), key=LOT.key)
     store = Store()
-    [r] = detectors.run([LOT], Reader(), store, m)
+    [r] = detectors.run([LOT], Reader(), store, m, node="EU")
     assert r.status == "stored"
     assert store.rows[("src-en", "test_lot")]["excerpt"] == "the type of feed: ‘feed material’, ‘complete feed’"
 
@@ -174,9 +174,9 @@ def test_t218_the_stored_excerpt_is_the_printed_passage_never_the_models_copy(tm
 def test_t218_idempotent_and_dry_run(tmp_path):
     m, provider = models(tmp_path, ans(["mass"]), ans(["mass"]))
     store = Store({("src-en", "test_quantity"): {"id": "det-0"}})
-    [r] = detectors.run([QTY], Reader(), store, m)
+    [r] = detectors.run([QTY], Reader(), store, m, node="EU")
     assert (r.status, r.detector_id) == ("unchanged", "det-0") and provider.calls == []
-    [dry] = detectors.run([QTY], Reader(), None, m)
+    [dry] = detectors.run([QTY], Reader(), None, m, node="EU")
     assert dry.status == "extracted"
 
 
@@ -187,7 +187,7 @@ def test_K01_must_1_t218_a_refused_or_unlisted_source_is_never_read(tmp_path):
     unlisted = detectors.DetectorTarget("test_y", "quantity_with_unit", "Reg. 999/2099, Art. 1", "units", None,
                                         ("Art. 1",), False)
     m, provider = models(tmp_path, ans(["mass"]), ans(["mass"]))
-    results = detectors.run([refused, unlisted], Reader(), Store(), m)
+    results = detectors.run([refused, unlisted], Reader(), Store(), m, node="EU")
     assert [(r.status, r.reason) for r in results] == [("skipped", "source_refused"),
                                                        ("skipped", "act_not_resolved")]
     assert provider.calls == []
@@ -229,12 +229,14 @@ def test_t218_pg_store_writes_a_candidate_and_the_guard_refuses_a_disagreement(c
     rec = {"kind": "quantity_with_unit", "params": {"units": ["zq"]}, "verified": True}
     with store.locked(str(source), "test_t218_pg"):
         rid = store.insert("test_t218_pg", "quantity_with_unit", {"units": ["zq"]}, None, str(source), "Art. 1",
-                           "synthetic", rec, rec)
-    assert store.existing(str(source), "test_t218_pg") == rid
+                           "synthetic", rec, rec, "EU")
+    assert store.existing(str(source), "test_t218_pg", "EU") == rid
+    assert store.existing(str(source), "test_t218_pg", "UK-NI") is None   # T-1154: the same text read for UK-NI is new
+    assert one(conn, "select jurisdiction from ref.particular_detectors where id = %s", rid)["jurisdiction"] == "EU"
     assert one(conn, "select private.detector_status(%s) as s", rid)["s"] == "candidate"
     other = {**rec, "params": {"units": ["zz"]}}
     with pytest.raises(Exception, match="both extractions"):
         conn.execute("""insert into ref.particular_detectors (detector_key, kind, params, language, source_id,
-                          article_ref, excerpt, extraction_a, extraction_b)
-                        values ('test_t218_pg2', 'quantity_with_unit', %s, null, %s, 'Art. 1', 's', %s, %s)""",
+                          article_ref, excerpt, extraction_a, extraction_b, jurisdiction)
+                        values ('test_t218_pg2', 'quantity_with_unit', %s, null, %s, 'Art. 1', 's', %s, %s, 'EU')""",
                      (Jsonb({"units": ["zq"]}), source, Jsonb(rec), Jsonb(other)))

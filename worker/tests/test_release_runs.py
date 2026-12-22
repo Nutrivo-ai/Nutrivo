@@ -69,8 +69,8 @@ def test_from_the_gate_every_golden_panel_is_judged_and_an_unjudged_one_fails_th
 
 # ─── prescribed_wording alternatives only through register keys (D-31) ───────────────────────────────────────────
 
-TERMS = {("test_t210_designation", "sv"): ("Testfoder för katter",),
-         ("test_t210_alt", "sv"): ("Testkost för katter",), ("test_t210_alt", "en"): ("Test meal for cats",)}
+TERMS = {("test_t210_designation", "sv", "EU"): ("Testfoder för katter",),
+         ("test_t210_alt", "sv", "EU"): ("Testkost för katter",), ("test_t210_alt", "en", "EU"): ("Test meal for cats",)}
 SE = Node("EU-SE", ("sv",), "EU")
 COMPLETE = [Coverage(d, "complete", None, None) for d in core.COVERAGE_DOMAINS]
 FACTS = {"species": "cat", "life_stage": "adult", "product_class": "complete", "intended_use": None,
@@ -210,8 +210,8 @@ def _synthetic_draft(conn):
                     effect_type, accepted_by, accepted_at) values ('TEST.T210.A', 1, 'accepted',
                     '{"particular": "Test batch", "detect": {"term_keys": ["test_t210_batch"]}}',
                     'synthetic', 'synthetic', 'new_obligation', %s, now())""", (person,))
-    conn.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status)
-                    values ('test_t210_batch', 'sv', 'Testparti', 'heading', 'synthetic', 'accepted')""")
+    conn.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status, jurisdiction)
+                    values ('test_t210_batch', 'sv', 'Testparti', 'heading', 'synthetic', 'accepted', 'EU')""")
     node = {"id": "EU-SE", "languages": ["sv"], "region": "EU"}
     for name, text, lang, outcome, expected in (
             ("printed", "Testparti: 42", "sv", "passed", None),
@@ -271,11 +271,11 @@ def test_pg_a_released_ruleset_reads_its_term_snapshot_never_terms_accepted_late
         snap = pg.execute("select entries from ref.ruleset_term_snapshots where ruleset_version = %s",
                           (DRAFT,)).fetchone()
         assert snap is not None and snap["entries"] >= 1
-        assert fr.accepted_terms(pg, DRAFT)[("test_t210_batch", "sv")] == ["Testparti"]
-        pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status)
-                      values ('test_t210_batch', 'sv', 'Senare testparti', 'heading', 'synthetic', 'accepted')""")
-        assert fr.accepted_terms(pg, DRAFT)[("test_t210_batch", "sv")] == ["Testparti"]          # released: frozen
-        assert "Senare testparti" in fr.accepted_terms(pg, "2026.92-next")[("test_t210_batch", "sv")]  # a draft: live
+        assert fr.accepted_terms(pg, DRAFT)[("test_t210_batch", "sv", "EU")] == ["Testparti"]
+        pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status, jurisdiction)
+                      values ('test_t210_batch', 'sv', 'Senare testparti', 'heading', 'synthetic', 'accepted', 'EU')""")
+        assert fr.accepted_terms(pg, DRAFT)[("test_t210_batch", "sv", "EU")] == ["Testparti"]          # released: frozen
+        assert "Senare testparti" in fr.accepted_terms(pg, "2026.92-next")[("test_t210_batch", "sv", "EU")]  # a draft: live
         with pytest.raises(psycopg.Error):
             pg.execute("delete from ref.ruleset_terms where ruleset_version = %s", (DRAFT,))
         raise psycopg.Rollback()
@@ -288,11 +288,11 @@ def test_pg_a_ruleset_released_before_snapshots_reads_the_live_register(pg):
         pg.execute("set local session_replication_role = replica")     # no snapshot trigger: an old release
         pg.execute("insert into ref.ruleset_versions (id, notes) values ('TEST-T870-OLD', 'released before snapshots')")
         pg.execute("set local session_replication_role = origin")
-        pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status)
-                      values ('test_t870_old', 'sv', 'Levande term', 'heading', 'synthetic', 'accepted')""")
+        pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status, jurisdiction)
+                      values ('test_t870_old', 'sv', 'Levande term', 'heading', 'synthetic', 'accepted', 'EU')""")
         assert not pg.execute("select 1 from ref.ruleset_term_snapshots where ruleset_version = 'TEST-T870-OLD'"
                               ).fetchone()
-        assert fr.accepted_terms(pg, "TEST-T870-OLD")[("test_t870_old", "sv")] == ["Levande term"]
+        assert fr.accepted_terms(pg, "TEST-T870-OLD")[("test_t870_old", "sv", "EU")] == ["Levande term"]
         raise psycopg.Rollback()
 
 

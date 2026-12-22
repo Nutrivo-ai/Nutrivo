@@ -38,6 +38,7 @@ from xml.etree import ElementTree as ET
 import sentry_sdk
 
 from .errors import SafeError
+from .jurisdiction import TermRegister
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SYNTH_DIR = REPO_ROOT / "fixtures" / "synth" / "out"
@@ -87,7 +88,7 @@ class RuleFixture:
     expected: dict[str, Any] | None = None
     params: dict[str, Any] = field(default_factory=dict)             # the pinned rule version's
     applicability: dict[str, Any] = field(default_factory=lambda: {"all": []})
-    terms: dict[tuple[str, str], list[str]] = field(default_factory=dict)  # accepted register, (term_key, language)
+    terms: dict[tuple[str, str, str], list[str]] = field(default_factory=dict)  # register, (key, language, node)
     detectors: dict[str, Any] = field(default_factory=dict)  # D-46: accepted detectors by key (engine.detectors)
 
 
@@ -252,27 +253,29 @@ def _accepted_detectors(conn: Any, ruleset_version: str) -> dict[str, Any]:
     return detectors.accepted(conn, ruleset_version)
 
 
-def accepted_terms(conn: Any, ruleset_version: str) -> dict[tuple[str, str], list[str]]:
-    """The accepted term register for a ruleset: entries pinned to it, else those pinned to none (#45). A ruleset
-    released with a term snapshot (audit finding 4, #38) reads its snapshot instead of the live register, so a term
-    accepted after its release never changes what it matches; drafts, and rulesets released before snapshots, read
-    the live entries pinned to none."""
+def accepted_terms(conn: Any, ruleset_version: str) -> TermRegister:
+    """The accepted term register for a ruleset, keyed by (term_key, language, node): every entry is held for the node a
+    person accepted it for (T-1154), and a panel reads only its own tree's (terms_for). Entries pinned to the ruleset
+    win over those pinned to none for the same key, language and node (#45). A ruleset released with a term snapshot
+    (audit finding 4, #38) reads its snapshot instead of the live register, so a term accepted after its release never
+    changes what it matches; drafts, and rulesets released before snapshots, read the live entries pinned to none."""
     rows = conn.execute(
         """with snap as (select exists (select 1 from ref.ruleset_term_snapshots s where s.ruleset_version = %s) as taken)
-           select distinct on (term_key, language, term) term_key, language, term
+           select distinct on (term_key, language, jurisdiction, term) term_key, language, jurisdiction, term
              from ref.term_entries
             where status = 'accepted' and (ruleset_version = %s or ruleset_version is null)
               and not (ruleset_version is null and exists (
                     select 1 from ref.term_entries p where p.status = 'accepted' and p.ruleset_version = %s
-                       and p.term_key = term_entries.term_key and p.language = term_entries.language))
+                       and p.term_key = term_entries.term_key and p.language = term_entries.language
+                       and p.jurisdiction = term_entries.jurisdiction))
               and (ruleset_version is not null or not (select taken from snap) or exists (
                     select 1 from ref.ruleset_terms rt
                      where rt.ruleset_version = %s and rt.term_entry_id = term_entries.id))
-            order by term_key, language, term""",
+            order by term_key, language, jurisdiction, term""",
         (ruleset_version, ruleset_version, ruleset_version, ruleset_version)).fetchall()
-    out: dict[tuple[str, str], list[str]] = {}
+    out: TermRegister = {}
     for r in rows:
-        out.setdefault((r["term_key"], r["language"]), []).append(r["term"])
+        out.setdefault((r["term_key"], r["language"], r["jurisdiction"]), []).append(r["term"])
     return out
 
 

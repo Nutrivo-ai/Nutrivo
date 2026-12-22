@@ -172,7 +172,7 @@ def test_K02_main_T232_every_market_language_yields_the_point_5_alternatives_as_
     and language, with the key it replaces, the replaced term and the condition both keys read as printed."""
     m, provider = models(tmp_path, lambda model, group, lang: alt_answers(lang))
     store = Store()
-    results = terms.run([ALTERNATIVES], Reader(), store, m)
+    results = terms.run([ALTERNATIVES], Reader(), store, m, node="EU")
     assert {r.status for r in results} == {"stored"} and len(results) == 4 * len(BODIES)
     for r in results:
         term, replaced = POINT_5[r.language][0][r.term_key]
@@ -205,7 +205,7 @@ def test_K02_main_T232_point_3b_yields_pet_food_only_where_the_text_gives_its_ow
 
     m, _ = models(tmp_path, answers)
     store = Store()
-    results = {r.language: r for r in terms.run([DESIGNATION], Reader(), store, m)}
+    results = {r.language: r for r in terms.run([DESIGNATION], Reader(), store, m, node="EU")}
     assert {lang: r.status for lang, r in results.items()} == {
         "en": "stored", "fi": "stored", "sv": "withheld", "da": "withheld", "de": "withheld"}
     assert {r.reason for lang, r in results.items() if lang not in own} == {"not_found"}
@@ -232,7 +232,7 @@ def test_K02_must_1_T232_a_link_both_keys_do_not_read_in_the_same_printed_passag
     keys do not both read, as printed, beside it is withheld and writes nothing; the others are candidates only."""
     m, _ = models(tmp_path, lambda model, group, lang: alt_answers(lang, **(second if model == "eu.judge" else {})))
     store = Store()
-    results = {r.term_key: r for r in terms.run([ALTERNATIVES], Reader(["en"]), store, m)}
+    results = {r.term_key: r for r in terms.run([ALTERNATIVES], Reader(["en"]), store, m, node="EU")}
     assert (results["fat_content_pet_food"].status, results["fat_content_pet_food"].reason) == ("withheld", reason)
     assert ("src-en", "en", "fat_content_pet_food") not in store.rows
     assert {r["status"] for r in store.rows.values()} == {"candidate"} and len(store.rows) == 3
@@ -243,7 +243,7 @@ def test_K02_must_1_T232_an_alternative_is_a_candidate_term_and_never_a_rule_or_
     no decision. Linking a term to a rule stays a person's act in /admin/rules (D-31)."""
     m, _ = models(tmp_path, lambda model, group, lang: alt_answers(lang))
     store = Store()
-    terms.run([ALTERNATIVES], Reader(["de"]), store, m)
+    terms.run([ALTERNATIVES], Reader(["de"]), store, m, node="EU")
     assert {r["status"] for r in store.rows.values()} == {"candidate"}
     assert not hasattr(store, "decisions") and set(vars(store)) == {"rows", "model_calls", "locks"}
 
@@ -260,7 +260,7 @@ def test_K03_must_1_T232_each_language_is_read_from_its_own_text_and_a_translati
 
     m, provider = models(tmp_path, answers)
     store = Store()
-    results = terms.run([ALTERNATIVES], Reader(["en", "sv"]), store, m)
+    results = terms.run([ALTERNATIVES], Reader(["en", "sv"]), store, m, node="EU")
     sv = {r.term_key: r for r in results if r.language == "sv"}
     assert all(r.status == "withheld" for r in sv.values())
     assert not [k for k in store.rows if k[1] == "sv"]
