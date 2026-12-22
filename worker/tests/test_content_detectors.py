@@ -72,6 +72,9 @@ class Store:
         r = self.rows.get((source_id, key))
         return r["id"] if r and r.get("node", "EU") == node else None
 
+    def excerpt(self, detector_id):
+        return next((r.get("excerpt", "") for r in self.rows.values() if r["id"] == detector_id), "")
+
     def insert(self, key, kind, params, language, source_id, article_ref, excerpt, extraction_a, extraction_b, node):
         rid = f"det-{len(self.rows) + 1}"
         self.rows[(source_id, key)] = {"id": rid, "kind": kind, "params": params, "language": language,
@@ -95,8 +98,8 @@ def test_K01_main_t218_two_agreeing_keys_write_a_candidate_detector(tmp_path):
     # Both extractions carry the same kind and params: what the database guard compares.
     assert row["a"]["params"] == row["b"]["params"] == row["params"]
     assert row["a"]["kind"] == row["b"]["kind"] == "quantity_with_unit"
-    assert [c["prompt_version"] for c in store.model_calls] == ["detector_extraction_primary.v1",
-                                                                "detector_extraction_secondary.v1"]
+    assert [c["prompt_version"] for c in store.model_calls] == ["detector_extraction_primary.v2",
+                                                                "detector_extraction_secondary.v2"]
     assert [c["model_id"] for c in provider.calls] == ["eu.extract", "eu.judge"]
     assert provider.calls[0]["system"] != provider.calls[1]["system"]
     assert provider.calls[0]["user"] == provider.calls[1]["user"] and "Article 16" not in provider.calls[0]["user"]
@@ -232,6 +235,7 @@ def test_t218_pg_store_writes_a_candidate_and_the_guard_refuses_a_disagreement(c
                            "synthetic", rec, rec, "EU")
     assert store.existing(str(source), "test_t218_pg", "EU") == rid
     assert store.existing(str(source), "test_t218_pg", "UK-NI") is None   # T-1154: the same text read for UK-NI is new
+    assert store.excerpt(rid) == "synthetic"     # #701: the stored excerpt, read to tell a cut one
     assert one(conn, "select jurisdiction from ref.particular_detectors where id = %s", rid)["jurisdiction"] == "EU"
     assert one(conn, "select private.detector_status(%s) as s", rid)["s"] == "candidate"
     other = {**rec, "params": {"units": ["zz"]}}

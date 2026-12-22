@@ -226,6 +226,12 @@ class PgDetectorStore:
                                 order by created_at limit 1""", (source_id, key, node)).fetchone()
         return str(r["id"]) if r else None
 
+    def excerpt(self, detector_id: str) -> str:
+        """The stored (printed) excerpt of a detector row, read to tell whether it was cut at a quote (#701)."""
+        with self.conn.cursor(row_factory=dict_row) as cur:
+            r = cur.execute("select excerpt from ref.particular_detectors where id = %s", (detector_id,)).fetchone()
+        return str(r["excerpt"]) if r else ""
+
     def insert(self, key: str, kind: str, params: dict[str, Any], language: str | None, source_id: str,
                article_ref: str, excerpt: str, extraction_a: dict[str, Any], extraction_b: dict[str, Any],
                node: str) -> str:
