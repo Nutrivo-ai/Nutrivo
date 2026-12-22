@@ -10,14 +10,19 @@ target's `languages` only):
    reference and an excerpt. The target fixes the kind; a model never chooses it.
 4. A candidate is written only when both keys found it, every printed value (a unit, a prefix, an identifier's
    literal) is printed as whole words in the units, the two keys' params are identical, and at least one key's
-   excerpt locates a passage of the units. The database refuses a row whose two extractions differ
+   excerpt locates a passage of the units that is not cut before the closing mark of a quotation it opened
+   (`articles.cut_at_quote`, incidents #691/#701: a straight double quote typed for a printed closing mark ends the
+   model's string). The database refuses a row whose two extractions differ
    (private.particular_detector_guard). An identifier's segment lengths are not printed as such: the person who
    accepts the detector checks them against the excerpt.
 5. Nothing here accepts or rejects a detector: that is `app.decide_detector`, a person's click (T-219).
 
 A `language_bound` target writes a detector in the source's language (a prefix printed in that language's text); any
 other target writes a language-neutral one (language null), and should name `languages` so it is read once.
-Idempotent per (detector key, source): a detector from the same source in any status is `unchanged`."""
+Idempotent per (detector key, source): a detector from the same source in any status is `unchanged`. One whose
+stored excerpt is cut before a closing quotation mark (stored before #701) is reported `unchanged` with reason
+`excerpt_cut_at_quote` so a person sees it; it is never edited, and no new row supersedes it (detectors have no
+superseded state the database or /admin/detectors would honour)."""
 from __future__ import annotations
 
 import contextlib
@@ -41,7 +46,7 @@ from .targets import REFUSED_SOURCES, TargetError, resolve
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"   # v2: every printed quotation mark in the excerpt written as ' (incident #701)
 PRIMARY, SECONDARY = "detector_extraction_primary", "detector_extraction_secondary"
 KINDS = ("quantity_with_unit", "identifier_pattern", "presence_of_code")   # ref.particular_detectors.kind
 _KEY = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -128,6 +133,7 @@ class KeyRead:
     excerpt: str
     printed: bool                   # every printed value is printed as whole words in the units
     located: bool                   # the excerpt locates a passage of one unit, and that passage prints every value
+    cut: bool = False               # the located excerpt stops before the closing mark of a quotation it opened (#701)
 
 
 def params_of(kind: str, answer: DetectorAnswer) -> dict[str, Any] | None:
@@ -167,12 +173,31 @@ def verify(kind: str, answer: DetectorAnswer, units: list[str]) -> KeyRead:
         for v in _printed_values(params)))
     # The excerpt is a locator: what is kept is the passage as the official text prints it (articles.locate), never
     # the model's copy, and that passage must itself print every value, so the person checks the right lines.
-    passage = None
+    # A located passage cut before the closing mark of a quotation it opened is a prefix of the print, not what the
+    # model meant to copy (a typed " ended its string, #691/#701): it locates nothing.
+    passage, cut = None, False
     if printed and answer.excerpt.strip():
-        passage = next((p for p in (articles.locate(u, answer.excerpt) for u in units) if p), None)
+        unit = next((u for u in units if articles.locate(u, answer.excerpt)), None)
+        if unit is not None:
+            cut = articles.cut_at_quote(unit, answer.excerpt)
+            passage = None if cut else articles.locate(unit, answer.excerpt)
     located = bool(passage and params is not None
                    and all(articles.printed_as_words(passage, v) for v in _printed_values(params)))
-    return KeyRead(found, params, ref, passage or "", printed, located)
+    return KeyRead(found, params, ref, passage or "", printed, located, cut)
+
+
+def failed_checks(read: KeyRead | None) -> list[str]:
+    """The checks of `verify` one key's read failed, as ids for the job log (#701); never any text."""
+    if read is None or not read.found:
+        return ["not_found"]
+    out = [] if read.article_ref else ["article_ref_missing"]
+    if not read.printed:
+        out.append("value_not_printed")
+    elif read.cut:
+        out.append("excerpt_cut_at_quote")
+    elif not read.located:
+        out.append("excerpt_not_located")
+    return out
 
 
 def decide(first: KeyRead | None, second: KeyRead | None) -> str | None:
@@ -188,7 +213,7 @@ def decide(first: KeyRead | None, second: KeyRead | None) -> str | None:
     if first.params != second.params:
         return "keys_disagree"
     if not (first.located or second.located):
-        return "excerpt_not_in_source"
+        return "excerpt_cut_at_quote" if first.cut or second.cut else "excerpt_not_in_source"
     return None
 
 
@@ -196,6 +221,7 @@ def decide(first: KeyRead | None, second: KeyRead | None) -> str | None:
 class DetectorStore(Protocol):
     def locked(self, source_id: str, key: str) -> contextlib.AbstractContextManager[None]: ...
     def existing(self, source_id: str, key: str, node: str) -> str | None: ...
+    def excerpt(self, detector_id: str) -> str: ...
     def insert(self, key: str, kind: str, params: dict[str, Any], language: str | None, source_id: str,
                article_ref: str, excerpt: str, extraction_a: dict[str, Any], extraction_b: dict[str, Any],
                node: str) -> str: ...
@@ -214,6 +240,7 @@ class Result:
     missing_units: list[str] | None = None
     first: dict[str, Any] | None = None    # each key's params, shown only when the keys disagree (official text)
     second: dict[str, Any] | None = None
+    checks: list[str] | None = None        # with withheld: each key's failed checks, "first:<id>" (ids, never text)
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -233,7 +260,8 @@ def _read(models: Models, purpose: str, kind: str, inputs: dict[str, Any], store
     answer = DetectorAnswer.model_validate(res.raw_output)
     read = verify(kind, answer, texts)
     record = {"kind": kind, "params": read.params, "article_ref": read.article_ref, "excerpt": answer.excerpt,
-              "found": answer.found, "verified": read.printed, "prompt_version": f"{purpose}.{PROMPT_VERSION}"}
+              "found": answer.found, "verified": read.printed and not read.cut,
+              "prompt_version": f"{purpose}.{PROMPT_VERSION}"}
     return read, record
 
 
@@ -257,8 +285,23 @@ def extract_target(t: DetectorTarget, row: SourceRow, reader: SourceReader, stor
     lock = store.locked(row.id, t.key) if store else contextlib.nullcontext()
     with lock:
         have = store.existing(row.id, t.key, node) if store else None
+        body: bytes | None = None
         if have:
-            return Result(**base, status="unchanged", detector_id=have)  # type: ignore[arg-type]
+            assert store is not None
+            stored = store.excerpt(have)
+            if not any(ch in articles.QUOTES for ch in stored):
+                return Result(**base, status="unchanged", detector_id=have)  # type: ignore[arg-type]
+            # #701: a stored excerpt holding a quotation mark is checked against the units for a cut before its
+            # closing mark. The row is never edited and nothing supersedes it: the result names it for a person.
+            body = reader.body(row)
+            check_body(row, body)
+            stored_units = articles.split_units(body)
+            cut = any(articles.cut_at_quote(stored_units[u].text, stored) for u in t.units if u in stored_units)
+            if cut:
+                log.warning("stored detector excerpt cut at quote", extra=kv(detector_key=t.key, source_id=row.id,
+                                                                            detector_id=have))
+            return Result(**base, status="unchanged", detector_id=have,  # type: ignore[arg-type]
+                          reason="excerpt_cut_at_quote" if cut else None)
         body = reader.body(row)
         check_body(row, body)
         all_units = articles.split_units(body)
@@ -276,7 +319,12 @@ def extract_target(t: DetectorTarget, row: SourceRow, reader: SourceReader, stor
             # As terms: a disagreement shows both keys' reads, so a person can see what to correct before a re-run.
             shown = ({"first": first.params, "second": second.params}
                      if reason == "keys_disagree" and first.found and second.found else {})
-            return Result(**base, status="withheld", reason=reason, **shown)  # type: ignore[arg-type]
+            # The failed checks are ids, never text (#701): the job log says which key and check to look at.
+            checks = ([f"first:{c}" for c in failed_checks(first)] + [f"second:{c}" for c in failed_checks(second)])
+            log.warning("detector withheld", extra=kv(detector_key=t.key, source_id=row.id, reason=reason,
+                                                      checks=",".join(checks)))
+            return Result(**base, status="withheld", reason=reason, checks=checks or None,  # type: ignore[arg-type]
+                          **shown)
         if store is None:
             return Result(**base, status="extracted")  # type: ignore[arg-type]
         assert first.params is not None

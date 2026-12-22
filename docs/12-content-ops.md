@@ -235,7 +235,11 @@ target × source. It never writes a rule.
   closing mark, or found with `params` null by a K01/K02 prompt before v7) is stale (§Stale candidates): the next run
   writes a new row with `first_value.supersedes`, whatever the old row's decision, and never reports it `unchanged`; the
   old row is never edited. Only a candidate whose excerpt holds a quotation mark has its stored body read for this
-  before the `unchanged` check. Content-staging re-extracts, a founder's run.
+  before the `unchanged` check. Content-staging re-extracts, a founder's run. Incident #701 (22 Dec 2026) applies the
+  same fix to the other prompts that quote a source excerpt: `additive_extraction_*.v3` (an additive candidate found
+  with `params` null by a v1 or v2 prompt, or with a cut excerpt, is stale and superseded the same way) and
+  `detector_extraction_*.v2` (§Detectors below). `classification.v1` quotes label text, not a source excerpt, and is
+  not changed here.
 - **Contradictions (T-231).** A key's answer whose wording excludes the species or feed type it is filed under is
   withheld from acceptance with the reason stored beside it (`content/contradictions.py`): `contradictions` lists
   `{field, wording, filed_under, reason}`, the field joins `unverified_fields` and `verified` is false, so
@@ -289,7 +293,8 @@ target × source. It never writes a rule.
   with no example of its own is withheld `claim_not_evaluated` (and fails the harness with `no_examples`). With both, the
   rule is still withheld `claim_not_evaluated` until a harness threshold record exists (#209 Q1). Every claim candidate goes to `needs_review`.
 - **Additive rules (T-212).** An `additive_condition` target is extracted from its act's named units like any other,
-  with its own prompts (`additive_extraction_primary.v2`, `additive_extraction_secondary.v2` since T-231; v1 before) and a second data block:
+  with its own prompts (`additive_extraction_primary.v3`, `additive_extraction_secondary.v3` since incident #701,
+  every printed quotation mark written as `'`; v2 from T-231; v1 before) and a second data block:
   the distinct species strings of the `ref.feed_additives` rows written from the newest stored register pull (rows
   only an older pull wrote are left out). `check` and the article come from the act; `species_wordings.dog` and
   `.cat` are register strings, and each must equal one of that snapshot's strings exactly, unsplit, or the
@@ -578,9 +583,18 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
   stored official text in that language prints it), never from memory or label convention. The candidates come from
   `nutrivo content detectors` (K01/K02 for detectors, `content/detectors.py`): for each target in
   content/candidates/eu-core-detectors.yaml (pointers only: act, units, kind, key) × stored source, two independent
-  keys (`detector_extraction_primary.v1`, `detector_extraction_secondary.v1`) read the named units; a candidate is
-  written only when both return identical params, every unit, prefix or identifier literal is printed as whole words
-  in the units, and an excerpt locates a passage that itself prints every value. The excerpt stored is that passage
+  keys (`detector_extraction_primary.v2`, `detector_extraction_secondary.v2` since incident #701, every printed
+  quotation mark written as `'`; v1 before) read the named units; a candidate is written only when both return
+  identical params, every unit, prefix or identifier literal is printed as whole words in the units, and an excerpt
+  locates a passage that itself prints every value and is not cut before the closing mark of a quotation it opened
+  (`articles.cut_at_quote`, §Quotation marks cut short). When neither key's excerpt locates one and a key's was cut,
+  the detector is withheld `excerpt_cut_at_quote`; every withheld line, and its `detector withheld` log line, carries
+  `checks`, each key's failed checks as ids (`first:not_found`, `…:article_ref_missing`, `…:value_not_printed`,
+  `…:excerpt_cut_at_quote`, `…:excerpt_not_located`), never text. A detector already stored for the source and key
+  stays `unchanged` and is never edited; when its stored excerpt is cut before a closing mark the line says so
+  (`reason: excerpt_cut_at_quote`, and a `stored detector excerpt cut at quote` log line) for a person. Detectors have
+  no superseded state the database or /admin/detectors honours, and a detector in any status keeps its source and key
+  `unchanged`, so no new row is written beside it; how a cut stored detector is re-read is a question on #701. The excerpt stored is that passage
   as the official text prints it, never the model's copy. Anything else is withheld with a reason and writes nothing:
   a disagreement reaches a person only as a `withheld` line in the run's output, as for terms, and is re-run after the
   targets or prompts are corrected. The two keys' article references are not compared; the stored one is shown

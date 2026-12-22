@@ -11,6 +11,7 @@ import {
   panelVerdict,
   reasonLabel,
   runHeadline,
+  showsUploadResult,
   textLayers,
 } from "./describe";
 import { RASTER_NOTICE } from "./upload";
@@ -29,6 +30,35 @@ const panel = (index: number, failureCode: string | null): PanelRow => ({
 });
 
 describe("what an extraction says", () => {
+  it("[incident 655] the previous version's card never stands in for the version just read", () => {
+    // latest is version 1 ("a", run "r"); version 2 ("b") was just read by run "r2".
+    const v2 = { id: "b", runId: "r2", version: 2 };
+    // Before the server read catches up, latest is still version 1, Complete: not this upload's result.
+    expect(showsUploadResult(art(run("succeeded")), v2)).toBe(false);
+    expect(showsUploadResult(art(run("succeeded")), { ...v2, version: null })).toBe(false);
+    expect(showsUploadResult(null, v2)).toBe(false);
+    // Version 2 read back, but its run not yet: not a result either.
+    expect(showsUploadResult({ ...art(null), id: "b", version: 2 }, v2)).toBe(false);
+    // Version 2 with the run its job wrote, whatever that run says (D01.must.3: a failed run is a result too).
+    expect(showsUploadResult({ ...art({ ...run("succeeded"), id: "r2" }), id: "b", version: 2 }, v2)).toBe(true);
+    expect(showsUploadResult({ ...art({ ...run("failed", ["rasterised"]), id: "r2" }), id: "b", version: 2 }, v2)).toBe(true);
+    // A job with no run id in its progress: any run of the version just read.
+    expect(showsUploadResult({ ...art(run("partial")), id: "b", version: 2 }, { ...v2, runId: null })).toBe(true);
+  });
+
+  it("[incident 655] after a retry, the earlier run of the same version is not the retry's result", () => {
+    const failedEarlier = { ...art({ ...run("failed", ["unreadable"]), id: "r1" }), id: "b", version: 2 };
+    expect(showsUploadResult(failedEarlier, { id: "b", runId: "r2", version: 2 })).toBe(false);
+  });
+
+  it("[incident 655] D01.must.4: an earlier version's file again, or a newer upload since, shows the product's newest artwork", () => {
+    // Version 1's bytes again return version 1 ("a"); latest is version 3 ("c"): its card is shown, never a wait.
+    const v3 = { ...art({ ...run("succeeded"), id: "r3" }), id: "c", version: 3 };
+    expect(showsUploadResult(v3, { id: "a", runId: "r", version: 1 })).toBe(true);
+    // Until the version number of what was uploaded is read, a different latest is not assumed to be newer.
+    expect(showsUploadResult(v3, { id: "a", runId: "r", version: null })).toBe(false);
+  });
+
   it("the card is Complete only when every panel was read", () => {
     expect(cardStatus(run("succeeded"))).toEqual({ label: "Complete", tone: "clear" });
     expect(cardStatus(run("partial")).label).toBe("Partial");

@@ -52,6 +52,22 @@ export function cardStatus(run: RunSummary | null): CardStatus {
   }
 }
 
+/** What an upload read: its artwork version, the run its extract job wrote, and its version number once read. */
+export type UploadedResult = { id: string; runId: string | null; version: number | null };
+
+/**
+ * incident 655: whether the server's `latest` may be drawn as the card once an upload's extraction is done. It may when it is
+ * the version just read with the run its job wrote (not an earlier run of the same version, after a retry), or when it
+ * is a newer version than the upload: re-registering an earlier version's file returns that version (D01.must.4), and
+ * another editor may have uploaded since, so the product's newest artwork is then the true answer. Anything else is the
+ * previous artwork, or a stale read, and never stands in for this upload's result.
+ */
+export function showsUploadResult(latest: ArtworkSummary | null, uploaded: UploadedResult): boolean {
+  if (!latest?.run) return false;
+  if (latest.id === uploaded.id) return uploaded.runId === null || latest.run.id === uploaded.runId;
+  return uploaded.version !== null && latest.version > uploaded.version;
+}
+
 /** The card's mono line: "<file> · vector text extracted" and its kin. */
 export function fileLine(art: ArtworkSummary): string {
   const name = art.fileName ?? `artwork v${art.version}`;
