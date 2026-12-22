@@ -54,7 +54,7 @@ from .targets import REFUSED_SOURCES, TargetError, resolve
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"   # v2: link words (T-232); v3: every printed quotation mark written as ' (incident #691)
 PRIMARY, SECONDARY = "term_extraction_primary", "term_extraction_secondary"
 KINDS = ("prescribed_designation", "heading", "analytical_constituent", "category", "claim_term")  # ref.term_entries
 _TERM_KEY = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -174,6 +174,7 @@ class KeyRead:
     passage: str = ""     # the passage that locates the term, as printed (whitespace collapsed); for a linked term
     #                       the whole printed line(s) of the unit the excerpt runs over, one per line (T-318)
     unit: int = -1        # the index of the unit it is in
+    cut: bool = False     # the excerpt stops before a printed closing quotation mark it opened (#691)
 
 
 def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] = (False, False, False)) -> KeyRead:
@@ -183,7 +184,9 @@ def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] 
     the style of its quotation marks and dashes (`articles.locate`), which models do not reliably copy; the term never
     is, and only the printed term is ever stored. A trailing ellipsis (the act's placeholder for a date) is dropped
     first. A linked term's link words (`needs`) are looked for on the whole printed line(s) the excerpt runs over, the
-    language words right beside the term (T-318)."""
+    language words right beside the term (T-318). An excerpt cut before the closing quotation mark of one it opened
+    (`articles.cut_at_quote`: a straight double quote typed for a printed closing mark ended the string, #691) marks
+    the read `cut`, and `decide` withholds it."""
     term = _ELLIPSIS.sub("", articles.normalise(answer.term))
     found = bool(answer.found and term)
     printed = bool(found and answer.article_ref.strip()
@@ -209,8 +212,11 @@ def verify(answer: TermAnswer, units: list[str], needs: tuple[bool, bool, bool] 
                         # On a line listing many languages, the words naming one tie only to the term beside them.
                         and (not language or any(articles.printed_beside(line, term, words[2]) for line in lines)))
                 break
+    # The unit whose text located the excerpt, else any unit the excerpt may be in.
+    cut = bool(found and answer.excerpt and any(articles.cut_at_quote(u, answer.excerpt)
+                                                for u in ([units[unit]] if unit >= 0 else units)))
     return KeyRead(found, term, answer.article_ref.strip(), printed, located, words[0], words[1], words[2], linked,
-                   passage, unit)
+                   passage, unit, cut)
 
 
 # ── persistence ─────────────────────────────────────────────────────────────────────────────────────
@@ -256,6 +262,7 @@ class Result:
     language_named: str | None = None
     missing_units: list[str] | None = None   # with units_not_in_source: the named units the stored text lacks
     unit: str | None = None            # the unit whose passage located the term (its evidence, T-317)
+    checks: list[str] | None = None    # with withheld: each key's failed checks, "first:<id>" (ids, never text, #691)
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -291,6 +298,24 @@ def _read(models: Models, purpose: str, inputs: dict, store: TermStore | None, t
     return out
 
 
+def failed_checks(read: KeyRead | None, needs: tuple[bool, bool, bool] = (False, False, False)) -> list[str]:
+    """The checks of `verify` one key's read failed, as ids for the job log (#691); never any text."""
+    if read is None or not read.found:
+        return ["not_found"]
+    out = []
+    if not read.article_ref:
+        out.append("article_ref_missing")
+    elif not read.printed:
+        out.append("term_not_printed")
+    if read.cut:
+        out.append("excerpt_cut_at_quote")
+    if read.printed and not read.located:
+        out.append("excerpt_not_located")
+    if any(needs) and read.located and not read.linked:
+        out.append("link_not_printed")
+    return out
+
+
 def decide(first: KeyRead | None, second: KeyRead | None, needs: tuple[bool, bool, bool] = (False, False, False)
            ) -> str | None:
     """None when the term may be written: both keys found it, each read is printed verbatim in the units, the two are
@@ -301,6 +326,8 @@ def decide(first: KeyRead | None, second: KeyRead | None, needs: tuple[bool, boo
         return "not_found"
     if not (first and first.found) or not (second and second.found):
         return "keys_disagree"
+    if first.cut or second.cut:
+        return "excerpt_cut_at_quote"   # #691: the answer was cut short where a " ended the string
     if not first.printed:
         return "excerpt_not_in_source"
     if not second.printed:
@@ -369,8 +396,12 @@ def extract_group(group: TermGroup, row: SourceRow, reader: SourceReader, store:
                 reason = "second_missing"
             if reason:
                 shown = {"first": a.term, "second": b.term} if reason == "keys_disagree" and a and b else {}
+                checks = [f"{name}:{c}" for name, read in (("first", a), ("second", b))
+                          for c in failed_checks(read, needs)]
+                log.info("term withheld", extra=kv(term_group=group.group, term_key=spec.key, source_id=row.id,
+                                                   language=row.language, reason=reason, checks=",".join(checks)))
                 results.append(Result(**base, status="withheld", term_key=spec.key,  # type: ignore[arg-type]
-                                      reason=reason, **shown))
+                                      reason=reason, checks=checks or None, **shown))
                 continue
             assert a is not None and b is not None
             # The evidence is the first key's located passage, else the second's (a linked term needs both located).

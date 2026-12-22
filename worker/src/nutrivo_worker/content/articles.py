@@ -150,6 +150,7 @@ def contains(haystack: str, needle: str) -> bool:
 
 
 _QUOTES = "'\"‘’‚‛“”„‟«»‹›"
+QUOTES = _QUOTES   # every quotation mark style a model may write for a printed one
 _DASHES = "-‐‑‒–—―"
 
 
@@ -177,6 +178,34 @@ def locate(haystack: str, needle: str) -> str | None:
         return None
     m = re.search(_locator(n), normalise(haystack))
     return m.group(0) if m else None
+
+
+def _is_mark(text: str, i: int) -> bool:
+    """A quotation mark, not an apostrophe between two letters (operator’s, l'étiquette)."""
+    inside = 0 < i < len(text) - 1 and text[i - 1].isalpha() and text[i + 1].isalpha()
+    return text[i] in _QUOTES and not inside
+
+
+def cut_at_quote(haystack: str, needle: str) -> bool:
+    """The passage `locate` finds for `needle` stops right before a printed quotation mark, on the same line, while it
+    holds an odd number of quotation marks: it opened a quotation and was cut before its closing mark. That is what a
+    model's copy looks like when it typed a straight double quote for a printed closing mark (German „Rohprotein“ with
+    U+201C closing): the " ends the JSON string, so the copy stops at „Rohprotein and the rest of the answer is lost or
+    improvised (incident #691). Such a copy is a prefix of the print and passes `contains`, yet it is not the passage
+    the model meant to copy, so the answer is withheld (`excerpt_cut_at_quote`). False when `needle` is not there."""
+    n = normalise(needle)
+    if not n:
+        return False
+    text = "\n".join(line for line in (normalise(raw) for raw in haystack.split("\n")) if line)
+    # The occurrence `contains` accepts when the copy is exact, else the one `locate` finds (quote style aside).
+    m = re.search(_words(n), text) or re.search(_locator(n), text)
+    if not m:
+        return False
+    after = text[m.end():].lstrip(" ")
+    if not after or after[0] not in _QUOTES:
+        return False
+    passage = m.group(0)
+    return sum(1 for i in range(len(passage)) if _is_mark(passage, i)) % 2 == 1
 
 
 def lines_holding(haystack: str, needle: str) -> list[str]:

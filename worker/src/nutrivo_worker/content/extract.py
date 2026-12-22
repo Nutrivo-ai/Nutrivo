@@ -47,12 +47,15 @@ from .targets import REFUSED_SOURCES, Target
 
 log = get_logger(__name__)
 
-PROMPT_VERSION = "v6"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213);
-                        # v5: threshold conditions (T-215); v6: prescribed_wording applicability (T-231)
+PROMPT_VERSION = "v7"   # v2: bands per unit (#325); v3: verbatim quotes and runs (#326); v4: claim_judgement (T-213);
+                        # v5: threshold conditions (T-215); v6: prescribed_wording applicability (T-231);
+                        # v7: every printed quotation mark written as ' (incident #691)
 PRIMARY, SECONDARY = "extraction_primary", "extraction_secondary"
 # additive_condition reads the register snapshot beside the act, so it has its own prompts (T-212).
 ADDITIVE_PRIMARY, ADDITIVE_SECONDARY, ADDITIVE_PROMPT_VERSION = (
     "additive_extraction_primary", "additive_extraction_secondary", "v2")   # v2: no excluding strings (T-231)
+# The unverified field naming an excerpt cut before a printed closing quotation mark (incident #691).
+CUT_AT_QUOTE = "excerpt.cut_at_quote"
 OPEN_DECISIONS = ("pending", "needs_review")          # the only decisions extraction ever writes
 # Extracted twice and always reviewed: thresholds and prescribed wordings (D-10); additive_condition, whose species
 # strings are a reading of the register a person must confirm (T-212); and the printed criteria a claim is judged
@@ -130,6 +133,7 @@ class Result:
     reason: str | None = None
     missing_units: list[str] | None = None   # with units_not_in_source: the named units the stored text lacks
     contradictions: list[str] | None = None  # T-231: "<key>:<reason>:<field>" for each key's contradiction
+    checks: list[str] | None = None          # #691: with a withheld first key, the checks it failed (field ids)
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in asdict(self).items() if v is not None}
@@ -233,6 +237,8 @@ def unverified_fields(shape: str, output: dict[str, Any], text: str) -> list[str
     the second key compares it and thresholds always go to a person."""
     excerpt = output.get("excerpt") or ""
     missing = [] if articles.contains(text, excerpt) else ["excerpt"]
+    if not missing and articles.cut_at_quote(text, excerpt):
+        missing.append(CUT_AT_QUOTE)   # incident #691: a prefix of the print, cut where a " ended the string
     params = output.get("params") or {}
     for path in VERBATIM[shape]:
         within = text if path in IN_UNITS.get(shape, ()) else excerpt
@@ -283,11 +289,36 @@ def _one_item(params: dict[str, Any], excerpt: str) -> bool:
     return False
 
 
-def stale(shape: str, candidate: Candidate) -> bool:
+def _cut_by_quote(value: dict[str, Any] | None, text: str | None) -> bool:
+    """A stored key's answer that a " typed for a printed closing mark cut short (incident #691): its excerpt is cut
+    before the closing quotation mark (`articles.cut_at_quote`), or it was found with `params` null by a K01/K02 prompt
+    older than v7 (the shape the cut answers had: `"params": null` after the cut string)."""
+    value = value or {}
+    answer = value.get("extraction") or {}
+    if not answer.get("found"):
+        return False
+    if text is not None and answer.get("excerpt") and articles.cut_at_quote(text, answer["excerpt"]):
+        return True
+    purpose, _, version = str(value.get("prompt_version") or "").rpartition(".v")
+    return (answer.get("params") is None and purpose in (PRIMARY, SECONDARY) and version.isdigit()
+            and int(version) < 7)
+
+
+def may_be_cut(candidate: Candidate) -> bool:
+    """Whether a stored key's excerpt holds a quotation mark, so `stale` needs the unit text to tell (#691)."""
+    return any(any(ch in articles.QUOTES for ch in ((v or {}).get("extraction") or {}).get("excerpt") or "")
+               for v in (candidate.first_value, candidate.second_value))
+
+
+def stale(shape: str, candidate: Candidate, text: str | None = None) -> bool:
     """A candidate whose first extraction lacks a param the shape's current schema requires (e.g. a threshold from
     before `conditions`, T-215), or, for a shape the contradiction check reads, was stored before that check ran (no
     `contradictions` key, T-231: an additive candidate from `additive_extraction_*.v1` may file "… except dogs" under
-    dog, or carry raw HTML): superseded by a new candidate row, never edited (corrections are rows)."""
+    dog, or carry raw HTML), or whose first or second answer a typed " cut short (incident #691, `_cut_by_quote`;
+    `text` is the target's units, needed for the excerpt check): superseded by a new candidate row, never edited
+    (corrections are rows)."""
+    if _cut_by_quote(candidate.first_value, text) or _cut_by_quote(candidate.second_value, text):
+        return True
     first = (candidate.first_value or {}).get("extraction") or {}
     params = first.get("params")
     if not first.get("found") or not isinstance(params, dict):
@@ -461,14 +492,24 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
     with lock:
         existing = store.find(row.id, target.key) if store else None
         supersedes = None
-        if existing and stale(target.shape, existing):
+        body: bytes | None = None
+        all_units: dict[str, articles.Unit] = {}
+        if existing and may_be_cut(existing):
+            # #691: whether a stored excerpt was cut before a closing quotation mark is read against the units, so
+            # the body is read here; only a candidate whose excerpt holds a quotation mark needs it.
+            body = reader.body(row)
+            check_body(row, body)
+            all_units = articles.split_units(body)
+        if existing and stale(target.shape, existing,
+                              "\n".join(all_units[u].text for u in target.units if u in all_units) or None):
             supersedes, existing = existing.id, None    # a new row; the old one stays, never edited
         if existing and (existing.decision not in OPEN_DECISIONS or existing.second_value is not None):
             return Result(**base, status="unchanged", candidate_id=existing.id,  # type: ignore[arg-type]
                           decision=existing.decision)
-        body = reader.body(row)
-        check_body(row, body)
-        all_units = articles.split_units(body)
+        if body is None:
+            body = reader.body(row)
+            check_body(row, body)
+            all_units = articles.split_units(body)
         # Every unit the target names, or none: a target is never extracted from part of what it names.
         if missing := [label for label in target.units if label not in all_units]:
             return Result(**base, status="withheld", reason="units_not_in_source",  # type: ignore[arg-type]
@@ -492,12 +533,16 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                 if not one.output.get("found"):
                     return Result(**base, status="withheld", reason="not_found")  # type: ignore[arg-type]
                 if not one.verified and not one.contradicted:
-                    log.warning("extraction not verbatim", extra=kv(rule_key=target.key, source_id=row.id,
-                                                                     fields=",".join(one.value["unverified_fields"])))
-                    reason = ("species_not_in_register" if all(f in _register_paths(target.shape)
-                                                       for f in one.value["unverified_fields"])
+                    checks = list(one.value["unverified_fields"])
+                    reason = ("excerpt_cut_at_quote" if CUT_AT_QUOTE in checks
+                              else "species_not_in_register" if all(f in _register_paths(target.shape)
+                                                                    for f in checks)
                               else "excerpt_not_in_source")
-                    return Result(**base, status="withheld", reason=reason)  # type: ignore[arg-type]
+                    # The failed checks are field ids, never text (#691): the job log says which one to look at.
+                    log.warning("extraction not verbatim", extra=kv(rule_key=target.key, source_id=row.id,
+                                                                     reason=reason, fields=",".join(checks)))
+                    return Result(**base, status="withheld", reason=reason,  # type: ignore[arg-type]
+                                  checks=checks)
                 if one.contradicted:
                     log.info("extraction contradicted", extra=kv(
                         rule_key=target.key, source_id=row.id,
