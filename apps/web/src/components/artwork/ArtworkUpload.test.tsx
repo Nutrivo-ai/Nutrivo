@@ -2,7 +2,7 @@
 // (docs/20: every state), neither shows the previous version's card, and the error never promises this very file.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { REFRESH_EVERY_MS, REFRESH_TRIES, ResultPending } from "./ArtworkUpload";
+import { ResultPending } from "./ArtworkUpload";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({}) }));
@@ -26,10 +26,5 @@ describe("the Artwork card after an extraction, before its result is read back (
     expect(html).not.toMatch(/shows (it|this file)/);
     expect(html).toMatch(/<button[^>]*>[^<]*Read the page again/);
     expect(html).not.toContain("data-artwork-card");
-  });
-
-  it("[incident 655] the wait is bounded: a handful of reads over about half a minute, then the error (docs/18)", () => {
-    expect(REFRESH_TRIES).toBeGreaterThan(1);
-    expect(REFRESH_TRIES * REFRESH_EVERY_MS).toBeLessThanOrEqual(60_000);
   });
 });

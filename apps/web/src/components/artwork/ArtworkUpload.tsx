@@ -8,6 +8,7 @@ import { Button, ErrorState, LoadingState, NoPermissionState, cx } from "@/compo
 import { cardStatus, fileLine, showsUploadResult, unlocks, type UploadedResult } from "@/lib/artwork/describe";
 import { useExtractJob, type JobView } from "@/lib/artwork/progress";
 import { readArtworkVersionNumber, type ArtworkSummary } from "@/lib/artwork/queries";
+import { waitForResult } from "@/lib/artwork/resultWait";
 import {
   ACCEPT_ATTR,
   RASTER_NOTICE,
@@ -26,11 +27,6 @@ const STAGE_LABEL: Record<UploadStage, string> = {
   uploading: "Uploading",
   registering: "Registering the artwork",
 };
-
-// incident 655: once an extraction is done, the server's read is asked again this often, this many times in all, until it names
-// the version just read; then the screen says it could not show the result (docs/18: bounded, and a visible end).
-export const REFRESH_EVERY_MS = 4_000;
-export const REFRESH_TRIES = 8;
 
 const TONE: Record<string, string> = {
   clear: "text-clear",
@@ -77,21 +73,33 @@ export function ArtworkUpload({
   const doneView = state.step === "extracting" && job.view.phase === "done" ? job.view : null;
   const doneId = doneView && state.step === "extracting" ? state.artworkVersionId : null;
   const doneKey = doneId ? `${doneId}:${generation}` : null;
-  const [refresh, setRefresh] = useState<{ key: string; tries: number } | null>(null);
+  const [gaveUpKey, setGaveUpKey] = useState<string | null>(null);
   const [versionOf, setVersionOf] = useState<{ id: string; version: number | null } | null>(null);
   const uploaded: UploadedResult | null =
     doneView && doneId
       ? { id: doneId, runId: doneView.runId, version: versionOf?.id === doneId ? versionOf.version : null }
       : null;
   const fresh = uploaded !== null && showsUploadResult(latest, uploaded);
-  // The effect below makes the first refresh as soon as a key is done, so a key with no record yet has had one try.
-  const tries = !doneKey ? 0 : refresh?.key === doneKey ? refresh.tries : 1;
   const awaiting = uploaded !== null && !fresh;
-  const gaveUp = awaiting && tries > REFRESH_TRIES;
+  const gaveUp = awaiting && gaveUpKey === doneKey;
+  // The wait's timers read the latest render's answer.
+  const freshNow = useRef(fresh);
+  useEffect(() => {
+    freshNow.current = fresh;
+  }, [fresh]);
 
   useEffect(() => {
     if (!doneKey || !doneId) return;
-    router.refresh();
+    // Bounded (lib/artwork/resultWait.ts): reads the page now, then again while stale, then gives up once.
+    const cancel = waitForResult({
+      refresh: () => router.refresh(),
+      isFresh: () => freshNow.current,
+      onGiveUp: () => {
+        // docs/17: the server read stayed stale for every try, which is what incident 655 saw on staging. Ids only.
+        Sentry.captureMessage("artwork result not shown", { level: "warning", tags: { artwork_version_id: doneId } });
+        setGaveUpKey(doneKey);
+      },
+    });
     let live = true;
     // Its version number: an earlier version's file again (D01.must.4) is not waited for as if it were new.
     readArtworkVersionNumber(db, productId, doneId).then(
@@ -103,22 +111,9 @@ export function ArtworkUpload({
     );
     return () => {
       live = false;
+      cancel();
     };
   }, [doneKey, doneId, db, productId, router]);
-
-  useEffect(() => {
-    if (!awaiting || !doneKey || tries === 0 || tries > REFRESH_TRIES) return;
-    const timer = setTimeout(() => {
-      if (tries < REFRESH_TRIES) router.refresh();
-      setRefresh({ key: doneKey, tries: tries + 1 });
-    }, REFRESH_EVERY_MS);
-    return () => clearTimeout(timer);
-  }, [awaiting, doneKey, tries, router]);
-
-  useEffect(() => {
-    // docs/17: the server read stayed stale for every try, which is what incident 655 saw on staging. Ids only.
-    if (gaveUp && doneId) Sentry.captureMessage("artwork result not shown", { level: "warning", tags: { artwork_version_id: doneId } });
-  }, [gaveUp, doneId]);
 
   async function start(file: File) {
     setState({ step: "uploading", stage: "checking", fileName: file.name });
