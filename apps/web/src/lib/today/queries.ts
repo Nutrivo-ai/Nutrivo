@@ -103,40 +103,45 @@ export async function readToday(supabase: Client, workspaceId: string, today: st
   const productIds = [...live];
   const until = addDays(today, EXPIRING_WITHIN_DAYS);
 
-  const [checks, findings, expiring] = await Promise.all([
-    (async () => {
-      const out: TodayCheckRow[] = [];
-      for (const b of batches(jobs)) {
-        out.push(
-          ...(await paged<TodayCheckRow>("checks", (from, to) =>
-            app.from("checks").select("job_id, product_id, node_id, language, label_state").in("job_id", b).order("id").range(from, to),
-          )),
-        );
-      }
-      return out;
-    })(),
-    (async () => {
-      const out: TodayFindingRow[] = [];
-      for (const b of batches(jobs)) {
-        const left = FINDINGS_READ_CAP - out.length;
-        if (left <= 0) break;
-        out.push(
-          ...(await paged<TodayFindingRow>(
-            "findings",
-            (from, to) =>
-              app
-                .from("check_findings")
-                .select("id, product_id, node_id, rule_key, state, provenance, citation, message, recommended_action, language, checks!inner(job_id, language)")
-                .in("checks.job_id", b)
-                .eq("state", "action")
-                .order("id")
-                .range(from, to) as unknown as PromiseLike<Result<TodayFindingRow[]>>,
-            left,
-          )),
-        );
-      }
-      return out;
-    })(),
+  // Incident 674 (follow-up to 661): first the jobs' checks (checks_job), then their findings by check_id
+  // (check_findings_check), with each check's {job_id, language} reattached. One check_findings read embedding
+  // checks!inner and filtered on checks.job_id is a LATERAL subquery PostgREST limits, so Postgres walks
+  // check_findings_pkey in id order across every workspace's findings, running the RLS helpers on each row: the board
+  // hit the 8 s statement_timeout that way (NUTRIVO-WEB-Z), and Today, reading only 'action' findings, scans further
+  // for each page. Each read here touches only the person's own jobs' rows.
+  const checksAndFindings = (async () => {
+    const checks: (TodayCheckRow & { id: string })[] = [];
+    for (const b of batches(jobs)) {
+      checks.push(
+        ...(await paged<TodayCheckRow & { id: string }>("checks", (from, to) =>
+          app.from("checks").select("id, job_id, product_id, node_id, language, label_state").in("job_id", b).order("id").range(from, to),
+        )),
+      );
+    }
+    const checkOf = new Map(checks.map((c) => [c.id, { job_id: c.job_id, language: c.language }]));
+    const findings: TodayFindingRow[] = [];
+    for (const b of batches(checks.map((c) => c.id))) {
+      const left = FINDINGS_READ_CAP - findings.length;
+      if (left <= 0) break;
+      const read = await paged<Omit<TodayFindingRow, "checks"> & { check_id: string }>(
+        "findings",
+        (from, to) =>
+          app
+            .from("check_findings")
+            .select("id, check_id, product_id, node_id, rule_key, state, provenance, citation, message, recommended_action, language")
+            .in("check_id", b)
+            .eq("state", "action")
+            .order("id")
+            .range(from, to),
+        left,
+      );
+      findings.push(...read.map(({ check_id, ...f }) => ({ ...f, checks: checkOf.get(check_id) ?? null })));
+    }
+    return { checks, findings };
+  })();
+
+  const [{ checks, findings }, expiring] = await Promise.all([
+    checksAndFindings,
     // Clean supplier documents of a product that have expired or expire within the notice window.
     (async () => {
       const out: TodayDocumentRow[] = [];
