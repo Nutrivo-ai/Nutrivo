@@ -1,6 +1,7 @@
 // T-1001 · E01 Create a brief (S-NV2-004): the formula and intended claims a person enters, as plain values. Pure, so
 // the screen and its unit tests share one reading. The database decides what is valid (app.set_formula_lines,
 // app.set_intended_claims); these only shape input and say what the screen shows.
+import { isOneMarket, isOneMarketRegion, marketLabel } from "@/lib/markets/label";
 import { isRateLimited, rateLimitMessage, type RpcErrorLike } from "@/lib/rate-limit";
 
 /** One formula line as app.set_formula_lines takes it. The register row is the person's pick, never inferred. */
@@ -148,10 +149,17 @@ export function readClaims(text: string): string[] {
     .filter((c) => c !== "");
 }
 
-/** "EU · DE, AT, FR  ·  US · TX" from node ids such as EU-DE and US-TX; a region node alone reads as itself. */
+/**
+ * "EU · DE, AT, FR  ·  US · TX" from node ids such as EU-DE and US-TX; a region node alone reads as itself, and a region
+ * with one market by its market's name ("Norway", never "NO · NO"; D-49, T-1152).
+ */
 export function targetNodes(nodes: string[]): string {
   const groups = new Map<string, string[]>();
   for (const id of nodes) {
+    if (isOneMarket(id) || isOneMarketRegion(id)) {
+      groups.set(marketLabel(id), []);
+      continue;
+    }
     const [region, ...rest] = id.split("-");
     const list = groups.get(region) ?? [];
     if (rest.length) list.push(rest.join("-"));

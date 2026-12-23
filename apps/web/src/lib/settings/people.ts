@@ -4,6 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { isRole, type Role } from "@/lib/shell/routes";
+import { isOneMarket, isOneMarketRegion, marketLabel } from "@/lib/markets/label";
 
 type Client = SupabaseClient<Database>;
 
@@ -53,6 +54,25 @@ export type InvitationRow = {
 
 export type Family = { id: string; name: string };
 export type Market = { id: string; name: string; parentId: string | null };
+
+/**
+ * The scope picker's option for a market: "EU · DE · Germany", a region as "EU · all of European Union", and a region's
+ * only market by its name alone ("Norway", never "NO · NO · Norway"; D-49, T-1152).
+ */
+/**
+ * The scope picker's options: a region with one market is offered once, as its market ("Norway"), never also as
+ * "NO · all of Norway" (T-1152).
+ */
+export function scopeOptions(markets: Market[]): { id: string; label: string }[] {
+  return markets
+    .filter((m) => !(isOneMarketRegion(m.id) && markets.some((o) => o.id === `${m.id}-${m.id}`)))
+    .map((m) => ({ id: m.id, label: scopeOptionLabel(m) }));
+}
+
+export function scopeOptionLabel(m: Market): string {
+  if (isOneMarket(m.id) || isOneMarketRegion(m.id)) return marketLabel(m.id, m.name);
+  return m.parentId ? `${marketLabel(m.id)} · ${m.name}` : `${m.id} · all of ${m.name}`;
+}
 
 export type PeopleData = {
   members: MemberRow[];
@@ -221,10 +241,13 @@ export function scopeText(
   }
   if (scope.nodeIds) {
     // A region id has no parent ("EU"); a market under it reads as the design writes nodes ("EU · DE").
-    const isRegion = (id: string) => (markets.find((m) => m.id === id)?.parentId ?? null) === null && !id.includes("-");
+    // A region with one market reads as its market's name ("Norway", never "NO · NO" or "NO markets only"; D-49, T-1152).
+    const isRegion = (id: string) =>
+      (markets.find((m) => m.id === id)?.parentId ?? null) === null && !id.includes("-") && !isOneMarketRegion(id);
     const ids = scope.nodeIds;
+    const label = (id: string) => marketLabel(id, isOneMarketRegion(id) || isOneMarket(id) ? markets.find((m) => m.id === id)?.name : null);
     if (ids.length <= 2 && ids.every(isRegion)) parts.push(`${ids.join(" and ")} markets only`);
-    else if (ids.length <= 2) parts.push(ids.map((id) => id.replace("-", " · ")).join(", "));
+    else if (ids.length <= 2) parts.push(ids.map(label).join(", "));
     else parts.push(plural(ids.length, "market"));
   }
   if (parts.length === 0) {

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from html import escape
 
+from .jurisdiction import market_label
 from .mail import Attachment, Email
 
 INK, PAPER, RULE, PANEL = "#101216", "#ffffff", "#dde0e6", "#f4f5f7"
@@ -204,8 +205,8 @@ def short_date(at: date) -> str:
 
 
 def market_code(node_id: str) -> str:
-    """EU-FR reads EU · FR, as everywhere in the product."""
-    return node_id.replace("-", " · ")
+    """EU-FR reads EU · FR, as everywhere in the product; NO-NO reads Norway, never NO · NO (D-49, T-1152)."""
+    return market_label(node_id)
 
 
 def euro(cents: int, *, whole: bool = False) -> str:

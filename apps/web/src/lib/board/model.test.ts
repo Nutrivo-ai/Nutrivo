@@ -292,6 +292,14 @@ describe("portfolio findings (F04)", () => {
     expect(g.finding.state === "not_assessed" && g.finding.gapId && g.finding.gapHref).toBe(`/w/${WS}/library/coverage/EU-AT#GAP-EU-AT-claims`);
   });
 
+  it("T-1152: a finding in a region with one market reads as the market's name, never \"NO · NO\" or the EU", () => {
+    const J1 = [...J, { id: "NO", name: "Norway", parent_id: null, node_type: "region" }, { id: "NO-NO", name: "Norway", parent_id: "NO", node_type: "country" }] as BoardJurisdictionRow[];
+    const base = rows({ jurisdictions: J1, nodes: [node(P1, "NO-NO", { label_state: "not_assessed", display_state: "not_assessed", ruleset_version: RS, last_check_job_id: JOB })] });
+    const out = buildFindings(base, [finding("f-no", { node_id: "NO-NO", checks: { job_id: JOB, language: "nb" } })], []);
+    expect(out.items.map((i) => i.nodeLabel)).toEqual(["Norway"]);
+    expect(JSON.stringify(out)).not.toMatch(/European Union|NO · NO/);
+  });
+
   it("filters findings like the board: by state, by blocked market, by market; leaves out discontinued products", () => {
     const f = (over: Partial<BoardFilters>) =>
       buildFindings(rows({ filters: { ...FILTERS, view: "findings", ...over } }), [gapped, action, sweden], gaps).items.map((i) => i.finding.id);

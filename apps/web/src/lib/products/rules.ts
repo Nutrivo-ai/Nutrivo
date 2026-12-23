@@ -1,5 +1,6 @@
 // T-401 (C01–C04, B02): what the product screens decide without the database. The database decides everything that
 // matters (permissions, the recipe cap, the allowance); this turns its answers into what a person reads.
+import { isOneMarket, isOneMarketRegion, marketLabel } from "@/lib/markets/label";
 import { isRateLimited, rateLimitMessage } from "@/lib/rate-limit";
 
 export const STAGES = ["brief", "in_development", "active", "discontinued"] as const;
@@ -187,14 +188,21 @@ export function marketGroups(nodes: JurisdictionNode[], regions: string[]): { re
     .filter((g) => g.nodes.length > 0);
 }
 
-/** "EU · DE, FR, NL · UK · GB" as the design writes a market list. */
+/**
+ * "EU · DE, FR, NL · UK · GB" as the design writes a market list. A region with one market prints its market's name
+ * only ("Norway", never "NO · NO"; D-49, T-1152).
+ */
 export function marketLine(nodeIds: string[]): string {
   const byRegion = new Map<string, string[]>();
   for (const id of [...nodeIds].sort()) {
+    if (isOneMarket(id) || isOneMarketRegion(id)) {
+      byRegion.set(marketLabel(id), []);
+      continue;
+    }
     const [region, ...rest] = id.split("-");
     const list = byRegion.get(region) ?? [];
     list.push(rest.join("-") || region);
     byRegion.set(region, list);
   }
-  return [...byRegion.entries()].map(([region, list]) => `${region} · ${list.join(", ")}`).join(" · ");
+  return [...byRegion.entries()].map(([region, list]) => (list.length ? `${region} · ${list.join(", ")}` : region)).join(" · ");
 }

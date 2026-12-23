@@ -6,7 +6,7 @@ import { cache, Suspense } from "react";
 import { EmptyState, ErrorState, LoadingState } from "@/components/kit";
 import { SiteFooter, SiteHeader } from "@/components/public/Site";
 import { REQUEST_ID_HEADER } from "@/lib/observability/request-id";
-import { DOMAIN_LABEL, isoDay, longDay, readCoverage, type Coverage, type DomainState, type NodeCoverage, type RegionCoverage } from "@/lib/public/coverage";
+import { DOMAIN_LABEL, isoDay, longDay, nodeSubtitle, readCoverage, type Coverage, type DomainState, type NodeCoverage, type RegionCoverage } from "@/lib/public/coverage";
 import { PUBLIC_ROUTES, START, START_LABEL } from "@/lib/public/links";
 import { sx } from "@/lib/public/sx";
 
@@ -315,7 +315,9 @@ function RegionIndex({ coverage, region, detail }: { coverage: Coverage; region:
               <span aria-hidden="true" style={sx(DEPTH[n.depth].glyph)} />
               <div style={sx("min-width: 0")}>
                 <p style={sx("margin: 0; font-size: 13.5px; font-weight: 500; line-height: 1.3")}>{n.name}</p>
-                <p style={sx("margin: 3px 0 0; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.05em; color: var(--n600)")}>{n.id.replace("-", " · ")}</p>
+                {nodeSubtitle(n.id) && (
+                  <p style={sx("margin: 3px 0 0; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.05em; color: var(--n600)")}>{nodeSubtitle(n.id)}</p>
+                )}
               </div>
             </div>
             <p role="cell" data-col="rules" style={sx(`margin: 0; padding: 12px 15px; font-family: var(--mono); font-size: 13px; color: ${n.rules === 0 ? "var(--none)" : "var(--ink)"}`)}>{n.rules}</p>
