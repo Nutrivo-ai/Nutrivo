@@ -164,8 +164,7 @@ def pg():
 
 def test_t1154_pg_accepted_terms_are_keyed_by_node_and_a_pin_overrides_only_its_own_node(pg):
     with pg.transaction():
-        pg.execute("""insert into ref.jurisdictions (id, parent_id, node_type, name, languages) values
-                      ('CH', null, 'region', 'Synthetic CH', '{}'), ('CH-CH', 'CH', 'country', 'Synthetic CH-CH', '{de}')""")
+        # CH and CH-CH are seeded since T-1130 (D-49); this test used to insert synthetic ones.
         pg.execute("""insert into ref.term_entries (term_key, language, term, kind, article_ref, status, jurisdiction)
                       values ('test_t1154_pg', 'de', 'Testcharge', 'heading', 'synthetic', 'accepted', 'EU'),
                              ('test_t1154_pg', 'de', 'Prüfcharge', 'heading', 'synthetic', 'accepted', 'CH-CH')""")

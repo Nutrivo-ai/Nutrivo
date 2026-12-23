@@ -106,7 +106,7 @@ is in `private.valid_applicability`, `engine/applicability.py` `FIELDS` and the 
    domains (mandatory_particulars, composition, claims_wording, type_geometry, language, registration); a domain with no
    coverage row is not encoded: it makes the check not_assessed but gets no finding, since there is no gap_id to name
    and none is invented (#179 DB-1).
-3. Select member rules held on the node or its region whose applicability is true for the confirmed classification,
+3. Select member rules held on the node or its legal region (`ref.jurisdictions.parent_id`: EU for EU-DE, NO for NO-NO, never EU for NO-NO or CH-CH, D-49) whose applicability is true for the confirmed classification,
    the product and this panel.
 4. If the panel is not assessable, withhold every rule that reads panel text, using the panel's failure code.
 5. Run each remaining rule's evaluator: passed (no finding), failed (finding `action`, provenance deterministic_rule

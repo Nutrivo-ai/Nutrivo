@@ -95,17 +95,53 @@ class AdditiveRow:
     expiry: date | None
 
 
+# A 200 application/json answer that does not parse (incident #715: a well-framed answer whose body was not JSON, while
+# the same request before and after served the whole register) is asked again, at most this many times in all, through
+# the same polite client. Then the pull fails `not_json` and nothing is written.
+JSON_ATTEMPTS = 3
+
+
+def json_problem(body: bytes) -> str | None:
+    """None when `body` parses as JSON; otherwise what is wrong with it, in sizes and positions only (never its text):
+    markup (an HTML or XML page), gzip (an encoded body), truncated (it opens an array or object and does not end with
+    the closing bracket) or invalid."""
+    try:
+        json.loads(body)
+        return None
+    except UnicodeDecodeError:
+        return f"undecodable: {len(body)} bytes"
+    except json.JSONDecodeError as exc:
+        text = body.strip()
+        closer = {b"[": b"]", b"{": b"}"}.get(text[:1])
+        kind = ("markup" if text[:1] == b"<" else "gzip" if text[:2] == b"\x1f\x8b"
+                else "truncated" if closer and (len(text) == 1 or text[-1:] != closer) else "invalid")
+        return f"{kind}: {len(body)} bytes, {exc.msg} at byte {exc.pos}"
+    except ValueError as exc:
+        return f"invalid: {len(body)} bytes, {type(exc).__name__}"
+
+
 def fetch(client: PoliteClient, name: str) -> Pull:
     url, language, _ = ENDPOINTS[name]
-    resp = client.get(url, {"Accept": JSON})
-    if resp.status != 200:
-        raise SourceError(f"HTTP {resp.status} for register {name}", f"http_{resp.status}")
-    content_type = resp.header("content-type") or ""
-    if not content_type.startswith(JSON):
-        raise SourceError(f"register {name} came as {content_type[:60]!r}", "unexpected_content_type")
-    if not resp.body.strip():
-        raise SourceError(f"register {name} came empty", "empty_body")
-    return Pull(REGISTER, name, url, language, content_type, resp.body, hashlib.sha256(resp.body).hexdigest())
+    problem = None
+    for attempt in range(1, JSON_ATTEMPTS + 1):
+        resp = client.get(url, {"Accept": JSON})
+        if resp.status != 200:
+            raise SourceError(f"HTTP {resp.status} for register {name}", f"http_{resp.status}")
+        content_type = resp.header("content-type") or ""
+        if not content_type.startswith(JSON):
+            raise SourceError(f"register {name} came as {content_type[:60]!r}", "unexpected_content_type")
+        if not resp.body.strip():
+            raise SourceError(f"register {name} came empty", "empty_body")
+        sha256 = hashlib.sha256(resp.body).hexdigest()
+        problem = json_problem(resp.body)
+        if problem is None:
+            return Pull(REGISTER, name, url, language, content_type, resp.body, sha256)
+        log.warning("register answer is not JSON", extra=kv(register=REGISTER, item=name, attempt=attempt,
+                                                             sha256=sha256, problem=problem))
+        if attempt < JSON_ATTEMPTS:
+            client.sleep(min(client.backoff_cap_s, client.backoff_base_s * 2 ** (attempt - 1)))
+    raise SourceError(f"register {name} came as {JSON} but is not JSON after {JSON_ATTEMPTS} attempts "
+                      f"(last {sha256[:16]}, {problem}); nothing written", "not_json")
 
 
 # ── reading the portal's value trees ───────────────────────────────────────────────────────────────
