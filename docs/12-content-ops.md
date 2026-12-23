@@ -122,9 +122,11 @@ imported. Tests replay `worker/tests/recordings/register` and `worker/tests/reco
   "all", so neither showed it. Fixed in #720: an uncapped body is read with `read()` (the documented whole-body read on
   every version), a capped one with one positive `read(cap + 1)`; `test_content_incident_720.py` sends the recorded
   answers through `UrllibTransport` with real chunked framing. Two guards fail closed on a body that still ends with
-  the last-chunk line (`\r\n0\r\n\r\n`, which no decoded XHTML or JSON answer does): the transport refuses a chunked
-  answer read that way (`chunk_framing`, nothing stored), and every content reader refuses a stored source body that
-  carries it (`source_chunk_framed`, in `extract.check_body`, before any model call; hints recheck nothing).
+  the last-chunk line (`\r\n0\r\n\r\n`, which no decoded XHTML or JSON answer does): every source fetch
+  (`PoliteClient`) refuses a chunked answer read that way (`chunk_framing`, nothing stored), and a stored body that
+  carries it, read back from Storage (whose reads do not pass that guard), is refused by name before any model call:
+  extract, terms, detectors and terms-evidence fail it `source_chunk_framed` in `extract.check_body`, and the
+  reviewer hint sheet marks each quote `not_checked` with reason `source_chunk_framed` and no `checked_against`.
 - **Recovery from #720, insert-only.** A EUR-Lex text is `unchanged` only when the **newest** row for its celex and
   language holds the same sha256; bytes an older row holds, behind a newer row, are stored again as a new row (the
   object under that sha256 is already in the bucket). Readers take the newest row per celex and language, so after

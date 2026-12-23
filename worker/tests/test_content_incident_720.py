@@ -131,14 +131,51 @@ def test_720_a_body_with_chunk_framing_inside_is_diagnosed_as_such():
     assert register.json_problem(real) is None
 
 
-def test_720_a_chunked_answer_still_carrying_its_framing_fails_closed(server):
-    """The transport's own guard: whatever reads the socket, a framed body is never handed on (stored or parsed)."""
-    real, chunk = BODIES["refdata"], 8192
-    BODIES["framed"] = real[:chunk] + b"".join(b"\r\n%x\r\n%s" % (len(real[i:i + chunk]), real[i:i + chunk])
-                                               for i in range(chunk, len(real), chunk)) + b"\r\n0\r\n\r\n"
+def _framed(real: bytes, chunk: int = 8192) -> bytes:
+    """What CPython 3.12's read(-1) returned for a chunked answer: the first chunk, then the rest of the stream raw."""
+    return real[:chunk] + b"".join(b"\r\n%x\r\n%s" % (len(real[i:i + chunk]), real[i:i + chunk])
+                                   for i in range(chunk, len(real), chunk)) + b"\r\n0\r\n\r\n"
+
+
+def test_720_a_source_fetch_still_carrying_its_framing_fails_closed(server):
+    """The source client's guard: a framed answer is never handed to a fetcher, so it is never stored or parsed."""
+    BODIES["framed"] = _framed(BODIES["refdata"])
     try:
+        client = PoliteClient(UrllibTransport(timeout_s=30), min_interval_s=0.0, sleep=lambda s: None)
         with pytest.raises(http.SourceError) as err:
-            UrllibTransport(timeout_s=30).send("GET", f"{server}/framed", {})
+            client.get(f"{server}/framed")
         assert err.value.reason == "chunk_framing"
     finally:
         del BODIES["framed"]
+
+
+def test_720_a_framed_object_read_back_from_storage_is_refused_by_name_by_the_content_readers(server):
+    """Storage reads are not source fetches: the bytes reach the reader, and check_body refuses them as such."""
+    from nutrivo_worker.content.extract import SourceRefused, SourceRow, check_body
+    from nutrivo_worker.sources.store import StorageClient
+
+    key = "storage/v1/object/authenticated/sources/framed"
+    BODIES[key] = body = _framed(BODIES["eurlex"])
+    try:
+        got = StorageClient(server, "service-key-for-tests").get("sources", "framed")
+        assert got == body
+        row = SourceRow("src-1", "eurlex", "09999R9720-20181226", "en", "t", "u",
+                        hashlib.sha256(body).hexdigest(), "framed")
+        with pytest.raises(SourceRefused) as refused:
+            check_body(row, got)
+        assert refused.value.reason == "source_chunk_framed"
+    finally:
+        del BODIES[key]
+
+
+def test_720_hints_do_not_recheck_against_a_framed_text_and_say_why(tmp_path):
+    from test_content_hints_t224 import EN_767, Reader, by_uid, sheet
+
+    class FramedReader(Reader):
+        def body(self, r):
+            return _framed(EN_767)
+
+    s = sheet(tmp_path, reader=FramedReader())
+    assert s["targets"]["EU.767.CLAIMS_GENERAL"]["checked_against"] is None
+    quote = by_uid(s, "EU.767.CLAIMS_SUBSTANTIATION")["SYN-SUBST"]["quote"]
+    assert quote["status"] == "not_checked" and quote["reason"] == "source_chunk_framed"

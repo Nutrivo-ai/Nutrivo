@@ -246,6 +246,7 @@ class Stored:
     celex: str | None
     sha256: str | None
     units: dict[str, articles.Unit]
+    refused: str | None = None      # a reason the stored text cannot be checked against, e.g. source_chunk_framed
 
 
 def stored_text(reader: SourceReader, act: str | None) -> Stored | None:
@@ -256,8 +257,8 @@ def stored_text(reader: SourceReader, act: str | None) -> Stored | None:
         return None
     row = rows[0]
     body = reader.body(row)
-    if chunk_framed(body):      # stored with its HTTP chunk framing (incident #720): no text to recheck against
-        return None
+    if chunk_framed(body):      # stored with its HTTP chunk framing (incident #720): nothing to recheck against
+        return Stored(row.celex, row.sha256, {}, refused="source_chunk_framed")
     return Stored(row.celex, row.sha256, articles.split_units(body))
 
 
@@ -267,6 +268,8 @@ def recheck(quote: str | None, stored: Stored | None, target_units: tuple[str, .
     base: dict[str, Any] = {"text": quote, "language": LANGUAGE}
     if stored is None:
         return {**base, "status": "not_checked", "reason": "no_stored_text"}
+    if stored.refused:
+        return {**base, "status": "not_checked", "reason": stored.refused}
     needle = articles.normalise(quote)
     found = [label for label, u in stored.units.items() if needle in articles.normalise(u.text)]
     if not found:
@@ -303,7 +306,7 @@ def build(nutrion: Path, worklist_md: str, targets: list[Target], reader: Source
         out[key] = {
             "candidate_source": t.candidate_source,
             "checked_against": ({"celex": stored.celex, "language": LANGUAGE, "sha256": stored.sha256}
-                                if stored else None),
+                                if stored and not stored.refused else None),
             "hints": hints,
         }
     return {"about": ABOUT, "nutrion_commit": commit,
