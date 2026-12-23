@@ -743,3 +743,14 @@ notes in spec/screens.yaml and the founder's decisions of 30 Nov 2026 on issue #
 ## 6 · Performance
 Lighthouse budgets on the public pages (LCP under 2.5 s); a 1.5 s budget for the board with 300 recipes
 (spec/nfr.yaml).
+
+**Reads under RLS never filter on an embedded table under a limit or a range (incidents #661, #674, #707).** A
+PostgREST read that embeds `other!inner(...)` and filters on `other.column` becomes a LATERAL subquery that Postgres
+cannot join: with a LIMIT or a range it walks the outer table in primary-key order across every workspace, running the
+RLS helpers on each row, and passes the 8 s statement_timeout as staging's data grows. Read the keys first by an indexed
+column, then the rows by those keys, as the board and Today read findings (checks by `job_id`, then findings by
+`check_id`) and as `recipeHasArtwork` (`src/lib/products/queries.ts`, on Upload & scope) reads whether a recipe has an
+artwork: the family's products by `family_id` (`products_family`), then an artwork of any of them by `product_id`
+(#707: the embed it replaces took 1.1 s on average on staging, and a new recipe with no artwork read every workspace's
+artworks). `src/lib/products/queries.test.ts` pins that shape and `supabase/tests/app/99_recipe_artwork_read.test.sql`
+the indexes it uses.
