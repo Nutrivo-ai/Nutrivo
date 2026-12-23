@@ -2,6 +2,7 @@
 // touches a session or holds a password longer than the call that checks it.
 import { checkPassword, MIN_PASSWORD } from "@/lib/auth/rules";
 import { plans } from "../../../../../config/pricing";
+import { marketLabel } from "@/lib/markets/label";
 
 export const ONBOARDING = "/onboarding";
 
@@ -210,7 +211,8 @@ const REGION_COPY: Record<string, { v: string; featured: string[] }> = {
   },
 };
 
-const nodeLabel = (id: string) => (id === "US-FED" ? "US · Federal" : id.replace("-", " · "));
+// A region with one market prints its name only ("Norway", never "NO · NO"; D-49, T-1152).
+export const nodeLabel = (id: string) => (id === "US-FED" ? "US · Federal" : marketLabel(id));
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 export function regionCards(rows: JurisdictionRow[]): RegionCard[] {

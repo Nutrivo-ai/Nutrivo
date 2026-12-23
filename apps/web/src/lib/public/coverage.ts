@@ -6,6 +6,7 @@ import * as Sentry from "@sentry/nextjs";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { jurisdictionName } from "@/lib/jurisdictions/names";
+import { isOneMarket, marketLabel } from "@/lib/markets/label";
 
 export const DOMAINS = [
   "mandatory_particulars",
@@ -164,3 +165,11 @@ const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
 export const isoDay = (date: string | null) => (date ? date.slice(0, 10) : "—");
 /** Dates as the coverage design prints them in running text (4 Sep 2026). */
 export const longDay = (date: Date | string) => DAY.format(typeof date === "string" ? new Date(date) : date);
+
+/**
+ * The mono line under a market's name on /coverage: "EU · DE". A region with one market has none, since its name line
+ * already says "Norway" and its id is never a label (D-49, docs/26 section 4, T-1152).
+ */
+export function nodeSubtitle(nodeId: string): string | null {
+  return isOneMarket(nodeId) ? null : marketLabel(nodeId);
+}

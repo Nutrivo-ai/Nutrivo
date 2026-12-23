@@ -13,6 +13,7 @@
 // - a finding reads as in its label report (findingOf): only the latest check job of each market, an action with its
 //   rule, a withheld finding with its gap or the statement that none was recorded.
 import { findingOf, nodeCode, type FindingRow, type GapRow, type ReportFinding } from "@/lib/report/model";
+import { isOneMarket, marketLabel } from "@/lib/markets/label";
 
 export type BoardProductRow = {
   id: string;
@@ -384,6 +385,7 @@ export function buildFindings(
   const products = new Map(rows.products.filter((p) => p.stage !== "discontinued").map((p) => [p.id, p]));
   const node = new Map(rows.nodes.map((n) => [`${n.product_id}|${n.node_id}`, n]));
   const parent = new Map(rows.jurisdictions.map((j) => [j.id, j.parent_id]));
+  const nameOf = new Map(rows.jurisdictions.map((j) => [j.id, j.name]));
   const gapMap = new Map(gaps.map((g) => [g.gap_id, g]));
 
   const open = findings.filter((f) => {
@@ -412,7 +414,7 @@ export function buildFindings(
       productId: p.id,
       productName: p.name,
       nodeId: f.node_id,
-      nodeLabel: region ? `${region} · ${nodeCode(f.node_id)}` : f.node_id,
+      nodeLabel: isOneMarket(f.node_id) ? marketLabel(f.node_id, nameOf.get(f.node_id)) : region ? `${region} · ${nodeCode(f.node_id)}` : f.node_id,
       language: (f.language ?? f.checks?.language)?.toUpperCase() ?? null,
       href: cellHref(workspaceId, p.id, f.node_id),
       finding: findingOf(f, "—", workspaceId, gapMap) as PortfolioFinding["finding"],
