@@ -89,7 +89,9 @@ def _capped(read: Callable[..., bytes], length: str | None, max_bytes: int | Non
 
 
 def _unframed(resp: Response) -> Response:
-    """Fails closed when a chunked answer's body still carries its framing: never stored, never retried (#720)."""
+    """Fails closed when a chunked answer's body still carries its framing: never stored, never retried (#720). Applied
+    to source fetches only (`PoliteClient`): a Storage read of a stored body goes on to the content readers, whose
+    `check_body` refuses a framed one by name (`source_chunk_framed`)."""
     if "chunked" in (resp.header("transfer-encoding") or "").lower() and chunk_framed(resp.body):
         raise SourceError(f"{_host(resp.url)} answer was read with its chunk framing", "chunk_framing")
     return resp
@@ -131,12 +133,12 @@ class UrllibTransport:
         try:
             with self._opener.open(req, timeout=self.timeout_s) as resp:
                 hdrs = {k.lower(): v for k, v in resp.headers.items()}
-                return _unframed(Response(resp.status, hdrs,
-                                          _capped(resp.read, hdrs.get("content-length"), max_bytes, url), url))
+                return Response(resp.status, hdrs, _capped(resp.read, hdrs.get("content-length"), max_bytes, url),
+                                url)
         except urllib.error.HTTPError as exc:      # 3xx (not followed), 4xx and 5xx all come back as responses
             hdrs = {k.lower(): v for k, v in exc.headers.items()}
-            return _unframed(Response(exc.code, hdrs,
-                                      _capped(exc.read, hdrs.get("content-length"), max_bytes, url) or b"", url))
+            return Response(exc.code, hdrs, _capped(exc.read, hdrs.get("content-length"), max_bytes, url) or b"",
+                            url)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
             raise TransportError(type(exc).__name__) from exc
 
@@ -256,6 +258,7 @@ class PoliteClient:
             except TransportError as exc:
                 failure, delay = f"network ({exc})", None
             else:
+                resp = _unframed(resp)
                 if resp.header("x-amzn-waf-action"):
                     raise SourceBlocked(f"bot challenge ({resp.header('x-amzn-waf-action')}) from {_host(url)}")
                 if resp.status not in RETRY_STATUSES:
