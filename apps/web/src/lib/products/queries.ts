@@ -165,17 +165,32 @@ export async function readAllowance(db: Db, workspaceId: string): Promise<Allowa
  * Whether any product of this recipe (family) has an artwork: on Free a new artwork for it is then free (D-34).
  * Display only: it reads under the person's RLS, so for a member scoped to some families it can miss an artwork and
  * show the next-recipe card where the upload would be accepted. app.register_artwork decides, never this.
+ *
+ * Incident 707: first the family's products (products_family), then an artwork of any of them by product_id
+ * (artwork_versions_product_id_version_key). One artwork_versions read embedding products!inner and filtered on
+ * products.family_id is a LATERAL subquery under a LIMIT, as incident 661 found for the board: Postgres walked every
+ * workspace's artwork_versions, running the RLS helpers on each row, and a family with no artwork yet (every new
+ * product's) read them all (staging: mean 1.1 s over 492 calls). Each read here touches only this family's rows.
  */
 export async function recipeHasArtwork(db: Db, familyId: string): Promise<boolean> {
-  const { data, error } = await db
-    .schema("app")
-    .from("artwork_versions")
-    .select("id, products!inner(family_id)")
-    .eq("products.family_id", familyId)
-    .limit(1);
-  if (error) throw new ShellReadError("the recipe's artworks", error);
-  return (data ?? []).length > 0;
+  const products = await db.schema("app").from("products").select("id").eq("family_id", familyId);
+  if (products.error) throw new ShellReadError("the recipe's products", products.error);
+  const ids = (products.data ?? []).map((p) => p.id);
+  for (let i = 0; i < ids.length; i += ARTWORK_ID_BATCH) {
+    const { data, error } = await db
+      .schema("app")
+      .from("artwork_versions")
+      .select("id")
+      .in("product_id", ids.slice(i, i + ARTWORK_ID_BATCH))
+      .limit(1);
+    if (error) throw new ShellReadError("the recipe's artworks", error);
+    if ((data ?? []).length > 0) return true;
+  }
+  return false;
 }
+
+/** Product ids per artwork read: well inside PostgREST's URL length (a uuid and a comma are 37 characters). */
+const ARTWORK_ID_BATCH = 100;
 
 export type ProductDetail = {
   id: string;
