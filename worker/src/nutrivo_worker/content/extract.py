@@ -41,6 +41,7 @@ from ..errors import ModelError, SafeError
 from ..logs import get_logger, kv
 from ..markup import strip_markup
 from ..models import ModelResult, Models
+from ..sources.http import chunk_framed
 from . import articles, contradictions
 from .schemas import IN_UNITS, NUMBERS, OUTPUT_SCHEMAS, REGISTER, VERBATIM
 from .targets import REFUSED_SOURCES, Target
@@ -159,6 +160,8 @@ def check_source(row: SourceRow, act: str) -> None:
 def check_body(row: SourceRow, body: bytes) -> None:
     if hashlib.sha256(body).hexdigest() != row.sha256:
         raise SourceRefused(f"source {row.id} body does not match its sha256", "source_hash_mismatch")
+    if chunk_framed(body):      # stored with its HTTP chunk framing by the reader fault of incident #720
+        raise SourceRefused(f"source {row.id} body carries HTTP chunk framing", "source_chunk_framed")
 
 
 def _verbatim_values(params: Any, path: str) -> list[str]:

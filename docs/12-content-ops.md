@@ -80,8 +80,12 @@ EUR-Lex site answers automated clients with a bot challenge (docs/14). It sends 
   url of the manifestation fetched, licence from the file, `retrieved_at`, sha256 and storage_path. An act with no
   consolidated version is stored as published under its own CELEX id, and the output says so.
 - **Checked.** A body that does not read as the requested language fails as `language_mismatch` and is not stored.
-- **Idempotent.** The same celex, language and sha256 again gives `unchanged` and no new row. A body that changed
-  gives a new row; the old one stays, so an excerpt keeps matching the text it was taken from.
+- **Idempotent.** The same celex, language and sha256 as the newest row of that text gives `unchanged` and no new row.
+  A body that changed gives a new row; the old one stays, so an excerpt keeps matching the text it was taken from. A
+  body an older row holds, behind a newer row, is stored again as a new row, so the newest row is always what was
+  served last (#720).
+- **Read whole.** A chunked answer that still ends with its last-chunk line fails `chunk_framing` and is not stored
+  (#720, §Importing the additive register).
 - **Visible.** One JSON line per document: `stored`, `unchanged`, `fetched` (dry run) or `failed` with a reason
   (`source_blocked`, `retries_exhausted`, `not_available`, `language_mismatch`, `storage_error`, ...), then a
   summary. Any failure exits 1 and goes to Sentry with ids and the reason only.
@@ -115,9 +119,20 @@ imported. Tests replay `worker/tests/recordings/register` and `worker/tests/reco
   answer over one chunk was corrupted on the runner: the three register pulls (break at a multiple of 8,192 bytes) and
   the EUR-Lex texts of `sources fetch`, which the 23 Dec content-staging runs stored as new rows (`stored: 45`, a
   different sha256 for every text in each run). A cloud session's proxy de-chunks and CPython 3.13 reads `-1` as
-  "all", so neither showed it. Fixed in #720 (`read()`); `test_content_incident_720.py` sends the recorded answers
-  through `UrllibTransport` with real chunked framing. Those 23 Dec `ref.sources` rows on staging are a founder's to
-  supersede (insert-only).
+  "all", so neither showed it. Fixed in #720: an uncapped body is read with `read()` (the documented whole-body read on
+  every version), a capped one with one positive `read(cap + 1)`; `test_content_incident_720.py` sends the recorded
+  answers through `UrllibTransport` with real chunked framing. Two guards fail closed on a body that still ends with
+  the last-chunk line (`\r\n0\r\n\r\n`, which no decoded XHTML or JSON answer does): the transport refuses a chunked
+  answer read that way (`chunk_framing`, nothing stored), and every content reader refuses a stored source body that
+  carries it (`source_chunk_framed`, in `extract.check_body`, before any model call; hints recheck nothing).
+- **Recovery from #720, insert-only.** A EUR-Lex text is `unchanged` only when the **newest** row for its celex and
+  language holds the same sha256; bytes an older row holds, behind a newer row, are stored again as a new row (the
+  object under that sha256 is already in the bucket). Readers take the newest row per celex and language, so after
+  the fix one `steps: fetch` run makes the true text the newest again; the 90 rows that runs 51299138571 and
+  51361717490 stored on 23 Dec stay as history, are never read as current, and are refused if read by id. Founder
+  steps, on `main` with the fix: (1) content-staging `steps: fetch`: every text `stored`, each with the sha256 run
+  50599576422 (20 Dec) reported for that act and language (same consolidations); any other sha256 means stop;
+  (2) `steps: fetch` again: every text `unchanged`; (3) then `steps: all`. The list of rows is on #720.
 - **What becomes a row of `ref.feed_additives`.** Only an entry the register lets us write without guessing: its
   identification number is present and on no other entry (compared without spaces, dots or case: the register
   prints `4d3` and `4d 3`, `E 160a` and `E 160 a`), no authorisation has a deletion date, no linked act withdraws,

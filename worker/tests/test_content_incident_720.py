@@ -76,15 +76,21 @@ def server(monkeypatch):
     srv.server_close()
 
 
-def test_720_an_uncapped_body_is_read_whole_never_with_a_negative_amount():
-    asked = []
+@pytest.mark.parametrize("max_bytes", [None, 10, 1 << 20])
+def test_720_reads_ask_the_whole_body_or_cap_plus_one_never_a_negative_amount(max_bytes):
+    body, asked = b"0123456789" * 3, []
 
     def read(*args):
         asked.append(args)
-        return b"whole"
+        n = args[0] if args else None
+        return body if n is None else body[:n]
 
-    assert http._capped(read, None, None, "https://x.invalid/") == b"whole"
-    assert asked == [()]                                   # read(), not read(-1)
+    if max_bytes == 10:
+        with pytest.raises(http.BodyTooLarge):
+            http._capped(read, None, max_bytes, "https://x.invalid/")
+    else:
+        assert http._capped(read, None, max_bytes, "https://x.invalid/") == body
+    assert asked == ([()] if max_bytes is None else [(max_bytes + 1,)])   # read() or read(cap + 1), never read(-1)
 
 
 @pytest.mark.parametrize("name", sorted(BODIES))
@@ -123,3 +129,16 @@ def test_720_a_body_with_chunk_framing_inside_is_diagnosed_as_such():
     problem = register.json_problem(framed)
     assert problem.startswith(f"chunk_framing at byte {chunk}: {len(framed)} bytes")
     assert register.json_problem(real) is None
+
+
+def test_720_a_chunked_answer_still_carrying_its_framing_fails_closed(server):
+    """The transport's own guard: whatever reads the socket, a framed body is never handed on (stored or parsed)."""
+    real, chunk = BODIES["refdata"], 8192
+    BODIES["framed"] = real[:chunk] + b"".join(b"\r\n%x\r\n%s" % (len(real[i:i + chunk]), real[i:i + chunk])
+                                               for i in range(chunk, len(real), chunk)) + b"\r\n0\r\n\r\n"
+    try:
+        with pytest.raises(http.SourceError) as err:
+            UrllibTransport(timeout_s=30).send("GET", f"{server}/framed", {})
+        assert err.value.reason == "chunk_framing"
+    finally:
+        del BODIES["framed"]
