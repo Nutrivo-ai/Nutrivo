@@ -622,7 +622,10 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
 - **Coverage** is edited on a draft (`app.create_ruleset_draft`, `app.set_draft_member`, `app.set_draft_coverage`,
   gaps with `app.open_coverage_gap`). Complete needs every member rule of that node and domain tested (P0010),
   every term they link accepted in each of the node's languages (P0048), and every detector they link accepted for
-  each of the node's languages (P0054).
+  each of the node's languages (P0054). A market the latest release does not cover (NO-NO and CH-CH, D-49) enters a
+  draft only through `app.add_draft_coverage_node`, all six domains not encoded on its open gaps; while its own
+  additive and feed-material registers are not accepted, its composition stays not encoded and no additive rule held
+  on it joins the draft (P0059).
 - **Release** with `app.release_ruleset` once the fixture run for the draft passed (docs/05 §The release gate). It
   writes the diffs, and alerts follow only for non-editorial ones.
 - **A release is sealed (#197).** When the releasing transaction commits, `ref.ruleset_seals` records it. From then on
