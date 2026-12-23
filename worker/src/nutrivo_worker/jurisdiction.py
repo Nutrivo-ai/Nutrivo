@@ -14,7 +14,9 @@ TermRegister = dict[tuple[str, str, str], list[str]]
 
 # T-1152 (D-49, docs/26 section 4): Norway and Switzerland are legal regions with one market each (NO-NO, CH-CH). Such a
 # market prints its name only ("Norway"), never "NO · NO", and never under the European Union. The names are the seeded
-# ref.jurisdictions names (T-1130), for when a caller has no name at hand.
+# ref.jurisdictions names (T-1130), for when a caller has no name at hand. is_one_market reads the id alone; the region
+# test in market_label reads this map, so a migration that seeds another one-market region adds it here and in
+# apps/web/src/lib/markets/label.ts.
 ONE_MARKET_NAMES = {"NO-NO": "Norway", "CH-CH": "Switzerland"}
 
 

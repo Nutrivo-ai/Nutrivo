@@ -5,11 +5,12 @@ vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn(), captureMessage: vi
 import { targetNodes } from "@/lib/briefs/rules";
 import { nodeLabel } from "@/lib/onboarding/rules";
 import { marketLine } from "@/lib/products/rules";
+import { nodeSubtitle } from "@/lib/public/coverage";
 import { marketOf, sharedFacts, type SharedReport } from "@/lib/public/share";
 import { buildReport, type ReportRows } from "@/lib/report/model";
 import { whatText, type AuditRow } from "@/lib/settings/audit";
 import { marketCode } from "@/lib/settings/overview";
-import { scopeOptionLabel, scopeText, type Market } from "@/lib/settings/people";
+import { scopeOptionLabel, scopeOptions, scopeText, type Market } from "@/lib/settings/people";
 import { isOneMarket, isOneMarketRegion, marketLabel } from "./label";
 
 // T-1152 (D-49, docs/26 section 4): a region with one market prints the market's name only, never "NO · NO".
@@ -78,8 +79,19 @@ describe("T-1152 market labels (D-49)", () => {
     expect(scopeOptionLabel(markets[5])).toBe("Switzerland");
     expect(scopeOptionLabel(markets[1])).toBe("EU · DE · Germany");
     expect(scopeOptionLabel(markets[0])).toBe("EU · all of European Union");
-    expect(marketCode("NO-NO")).toBe("Norway");
+    // The region and its only market are offered once, as "Norway"; never "NO · all of Norway" beside it.
+    expect(scopeOptions(markets).map((o) => o.label)).toEqual(["EU · all of European Union", "EU · DE · Germany", "Norway", "Switzerland"]);
+    expect(scopeOptions(markets).map((o) => o.id)).toEqual(["EU", "EU-DE", "NO-NO", "CH-CH"]);
+    // The overview's short code is the same as the board's and Today's ("NO", as nodeCode gives): never "NO · NO".
+    expect(marketCode("NO-NO")).toBe("NO");
     expect(marketCode("EU-DE")).toBe("DE");
+  });
+
+  it("T-1152: /coverage prints no NO · NO line under Norway or Switzerland, and EU · DE under Germany", () => {
+    expect(nodeSubtitle("NO-NO")).toBeNull();
+    expect(nodeSubtitle("CH-CH")).toBeNull();
+    expect(nodeSubtitle("EU-DE")).toBe("EU · DE");
+    expect(nodeSubtitle("US-TX")).toBe("US · TX");
   });
 
   it("T-1152: a NO-NO or CH-CH share never names the European Union, even without the market's name", () => {

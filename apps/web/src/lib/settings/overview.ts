@@ -10,7 +10,6 @@ import { plans } from "../../../../../config/pricing";
 import { isLive, isPaidPlan } from "@/lib/billing/plans";
 import type { Usage } from "@/lib/billing/read";
 import { ROLE_TITLE, isActive, relativeTime, type InvitationRow, type MemberRow, type PeopleData } from "./people";
-import { isOneMarket, isOneMarketRegion, marketLabel } from "@/lib/markets/label";
 
 type Client = SupabaseClient<Database>;
 
@@ -126,9 +125,7 @@ export async function readChecksThisMonth(supabase: Client, ws: string, now: Dat
 // ── What each row says ──────────────────────────────────────────────────────────────────────────────────────────
 
 /** "DE" for EU-DE, "TX" for US-TX, "EU" for the region itself: the design writes markets by their short code. */
-/** A region with one market reads as its name ("Norway"), never "NO" (D-49, T-1152). */
-export const marketCode = (nodeId: string) =>
-  isOneMarket(nodeId) || isOneMarketRegion(nodeId) ? marketLabel(nodeId) : (nodeId.split("-").pop() ?? nodeId);
+export const marketCode = (nodeId: string) => nodeId.split("-").pop() ?? nodeId;
 
 export type PersonLine = {
   id: string;

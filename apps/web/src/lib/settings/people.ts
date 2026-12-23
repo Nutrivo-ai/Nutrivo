@@ -59,8 +59,18 @@ export type Market = { id: string; name: string; parentId: string | null };
  * The scope picker's option for a market: "EU · DE · Germany", a region as "EU · all of European Union", and a region's
  * only market by its name alone ("Norway", never "NO · NO · Norway"; D-49, T-1152).
  */
+/**
+ * The scope picker's options: a region with one market is offered once, as its market ("Norway"), never also as
+ * "NO · all of Norway" (T-1152).
+ */
+export function scopeOptions(markets: Market[]): { id: string; label: string }[] {
+  return markets
+    .filter((m) => !(isOneMarketRegion(m.id) && markets.some((o) => o.id === `${m.id}-${m.id}`)))
+    .map((m) => ({ id: m.id, label: scopeOptionLabel(m) }));
+}
+
 export function scopeOptionLabel(m: Market): string {
-  if (isOneMarket(m.id)) return marketLabel(m.id, m.name);
+  if (isOneMarket(m.id) || isOneMarketRegion(m.id)) return marketLabel(m.id, m.name);
   return m.parentId ? `${marketLabel(m.id)} · ${m.name}` : `${m.id} · all of ${m.name}`;
 }
 

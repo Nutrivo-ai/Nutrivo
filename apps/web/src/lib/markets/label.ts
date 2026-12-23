@@ -3,7 +3,11 @@
 // their id is visible in gap ids and URLs, never as a label, so such a market prints its name only ("Norway"), never
 // "NO · NO", and never under the European Union.
 
-/** The seeded names of the one-market regions' markets (ref.jurisdictions, T-1130), for when no name is at hand. */
+/**
+ * The seeded names of the one-market regions' markets (ref.jurisdictions, T-1130), for when no name is at hand.
+ * isOneMarket reads the id alone (code repeats region); isOneMarketRegion reads this map, so a migration that seeds
+ * another one-market region (an XX-XX node) adds it here and in nutrivo_worker.jurisdiction.ONE_MARKET_NAMES.
+ */
 const ONE_MARKET_NAMES: Readonly<Record<string, string>> = { "NO-NO": "Norway", "CH-CH": "Switzerland" };
 
 const split = (nodeId: string): [string, string] => {

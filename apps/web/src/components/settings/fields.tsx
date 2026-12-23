@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from "react";
 import { cx } from "@/components/kit";
-import { ROLE_TITLE, ROLES_DESC, scopeOptionLabel, type Family, type Market } from "@/lib/settings/people";
+import { ROLE_TITLE, ROLES_DESC, scopeOptions, type Family, type Market } from "@/lib/settings/people";
 import type { Role } from "@/lib/shell/routes";
 
 // The form parts the settings screens share, drawn as the Workspace Settings file draws its inputs (`.ntv-in`).
@@ -140,7 +140,7 @@ export function ScopeFields({
       <Choice
         legend="Markets"
         all="Every market"
-        options={markets.map((m) => ({ id: m.id, label: scopeOptionLabel(m) }))}
+        options={scopeOptions(markets)}
         value={value.nodeIds}
         onChange={(nodeIds) => set({ nodeIds })}
       />
