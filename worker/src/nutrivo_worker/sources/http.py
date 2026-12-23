@@ -62,16 +62,37 @@ class BodyTooLarge(SourceError):
     reason = "too_large"
 
 
-def _capped(read: Callable[[int], bytes], length: str | None, max_bytes: int | None, url: str) -> bytes:
-    """Reads at most max_bytes + 1 bytes; refuses a declared Content-Length over the cap before reading any."""
+CHUNK_TERMINATOR = b"\r\n0\r\n\r\n"
+
+
+def chunk_framed(body: bytes) -> bool:
+    """True when `body` ends with the last-chunk line of HTTP chunked framing: a decoded answer never does (an XHTML text
+    ends with `</html>`, a JSON answer with `]` or `}`), a body read raw off a chunked socket always does (#720)."""
+    return body.endswith(CHUNK_TERMINATOR)
+
+
+def _capped(read: Callable[..., bytes], length: str | None, max_bytes: int | None, url: str) -> bytes:
+    """Reads at most max_bytes + 1 bytes; refuses a declared Content-Length over the cap before reading any.
+
+    Without a cap the body is read with `read()` (amt None, the documented whole-body read, decoded on every CPython
+    version), never `read(-1)`: on CPython 3.12 (the GitHub runner's 3.12.3) `HTTPResponse.read(-1)` on a chunked
+    answer reads the first chunk and then the rest of the socket raw, chunk-size lines and CRLFs included (incident
+    #720). With a cap it is one positive read, which http.client reads through the chunk decoder."""
     if max_bytes is None:
-        return read(-1)
+        return read()
     if length is not None and length.strip().isdigit() and int(length) > max_bytes:
         raise BodyTooLarge(f"{_host(url)} declares {int(length)} bytes, over the {max_bytes} byte limit")
-    data = read(max_bytes + 1)
+    data = read(max_bytes + 1)          # one positive read: http.client reads it through the chunk decoder
     if len(data) > max_bytes:
         raise BodyTooLarge(f"{_host(url)} sent more than the {max_bytes} byte limit")
     return data
+
+
+def _unframed(resp: Response) -> Response:
+    """Fails closed when a chunked answer's body still carries its framing: never stored, never retried (#720)."""
+    if "chunked" in (resp.header("transfer-encoding") or "").lower() and chunk_framed(resp.body):
+        raise SourceError(f"{_host(resp.url)} answer was read with its chunk framing", "chunk_framing")
+    return resp
 
 
 @dataclass(frozen=True)
@@ -110,12 +131,12 @@ class UrllibTransport:
         try:
             with self._opener.open(req, timeout=self.timeout_s) as resp:
                 hdrs = {k.lower(): v for k, v in resp.headers.items()}
-                return Response(resp.status, hdrs, _capped(resp.read, hdrs.get("content-length"), max_bytes, url),
-                                url)
+                return _unframed(Response(resp.status, hdrs,
+                                          _capped(resp.read, hdrs.get("content-length"), max_bytes, url), url))
         except urllib.error.HTTPError as exc:      # 3xx (not followed), 4xx and 5xx all come back as responses
             hdrs = {k.lower(): v for k, v in exc.headers.items()}
-            return Response(exc.code, hdrs, _capped(exc.read, hdrs.get("content-length"), max_bytes, url) or b"",
-                            url)
+            return _unframed(Response(exc.code, hdrs,
+                                      _capped(exc.read, hdrs.get("content-length"), max_bytes, url) or b"", url))
         except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
             raise TransportError(type(exc).__name__) from exc
 

@@ -37,6 +37,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from ..sources.http import chunk_framed
 from . import articles
 from .extract import SourceRow
 from .targets import Target
@@ -254,7 +255,10 @@ def stored_text(reader: SourceReader, act: str | None) -> Stored | None:
     if not rows:
         return None
     row = rows[0]
-    return Stored(row.celex, row.sha256, articles.split_units(reader.body(row)))
+    body = reader.body(row)
+    if chunk_framed(body):      # stored with its HTTP chunk framing (incident #720): no text to recheck against
+        return None
+    return Stored(row.celex, row.sha256, articles.split_units(body))
 
 
 def recheck(quote: str | None, stored: Stored | None, target_units: tuple[str, ...]) -> dict[str, Any]:

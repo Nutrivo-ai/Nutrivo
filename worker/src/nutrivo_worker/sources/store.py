@@ -1,7 +1,8 @@
 """Where fetched texts go: the private 'sources' bucket, content-addressed, and one ref.sources row per distinct body.
 
-Idempotent by (kind, celex, language, sha256) for EUR-Lex texts, by (kind, url, sha256) for register pulls and by
-(kind, url, language, sha256) for national texts (K06): the same bytes again give `unchanged` and no new row. The object is uploaded before the row is inserted, so a row never
+Idempotent for EUR-Lex texts by (kind, celex, language) and the newest row's sha256 (bytes an older row holds, behind
+a newer one, are stored again: #720), by (kind, url, sha256) for register pulls and by (kind, url, language, sha256)
+for national texts (K06): the same bytes again give `unchanged` and no new row. The object is uploaded before the row is inserted, so a row never
 points at a missing object; an object already present under its own hash is the same bytes and counts as uploaded. ref.sources is staff tooling (service role only) and carries no
 status: nothing here accepts anything."""
 from __future__ import annotations
@@ -173,12 +174,16 @@ class PgSourceStore:
     def save(self, doc: Document, meta: Meta, retrieved_at: datetime) -> Stored:
         path = storage_path(doc)
         with self.conn.transaction(), self.conn.cursor(row_factory=dict_row) as cur:
+            # `unchanged` only when the newest row of this text is these bytes: readers take the newest row per celex and
+            # language (content.store.PgSourceReader), so bytes an older row holds are stored again as a new row, never
+            # left behind a newer one. Incident #720: a re-fetch after the 23 Dec rows (stored with chunk framing) is
+            # how the true text becomes the newest again, insert-only. The object at `path` may exist (put allows it).
             cur.execute("select pg_advisory_xact_lock(hashtextextended(%s, 0))",
-                        (f"ref.sources:eurlex:{doc.celex}:{doc.language}:{doc.sha256}",))
-            row = cur.execute("""select id from ref.sources where kind = 'eurlex' and celex = %s and language = %s
-                                  and sha256 = %s order by created_at limit 1""",
-                              (doc.celex, doc.language, doc.sha256)).fetchone()
-            if row:
+                        (f"ref.sources:eurlex:{doc.celex}:{doc.language}",))
+            row = cur.execute("""select id, sha256 from ref.sources where kind = 'eurlex' and celex = %s and language = %s
+                                  order by created_at desc, id desc limit 1""",
+                              (doc.celex, doc.language)).fetchone()
+            if row and row["sha256"] == doc.sha256:
                 return "unchanged", str(row["id"])
             self.storage.put(BUCKET, path, doc.body, doc.content_type)
             row = cur.execute(

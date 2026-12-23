@@ -1,7 +1,7 @@
 """One fetch run over content/sources.yaml: for each act, its latest consolidated version in each launch language.
 
-Every document ends in a visible state: `stored` (new body, new ref.sources row), `unchanged` (same sha256 already
-stored, no row), `fetched` (dry run: hashed, not stored) or `failed` with a reason code. Failures go to Sentry with
+Every document ends in a visible state: `stored` (new body, new ref.sources row), `unchanged` (the newest row of
+the text already holds this sha256, no row; bytes only an older row holds are `stored` again, #720), `fetched` (dry run: hashed, not stored) or `failed` with a reason code. Failures go to Sentry with
 ids and the reason only; the run carries on with the next document and the command exits non-zero."""
 from __future__ import annotations
 
