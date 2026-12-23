@@ -102,6 +102,15 @@ imported. Tests replay `worker/tests/recordings/register` and `worker/tests/reco
   entry, the legislation they cite and the reference labels. Each body is stored byte for byte in the `sources`
   bucket at `register/feed-additives/{endpoint}/{sha256}.json` with a `ref.sources` row (kind `register`, url,
   `retrieved_at`, sha256, licence `eu_reuse`); the same body again is `unchanged`.
+- **An answer that is not JSON (incident #715, 23 Dec 2026).** A 200 `application/json` answer whose body does not
+  parse is asked again through the same polite client, at most three times in all (`register.JSON_ATTEMPTS`, backoff
+  between attempts); each such answer is logged with its sha256 and what is wrong with it. If none parses, the pull
+  fails `not_json`, and the note names the last answer's sha256 prefix, its size and whether it was `markup` (an HTML
+  or XML page), `gzip`, `truncated` (opens an array or object and does not close it), `undecodable` or `invalid`,
+  never its text; nothing is stored or written. On #715 the content-staging run (run 51299138571) failed this way;
+  read-only GETs of the same URL afterwards served the register as before (200, chunked, no redirect or content
+  encoding, 20,207,627 bytes, 2,044 entries, one sha256 three times), so the API had not changed or moved.
+  An HTML or consent page served as `text/html` still fails `unexpected_content_type`.
 - **What becomes a row of `ref.feed_additives`.** Only an entry the register lets us write without guessing: its
   identification number is present and on no other entry (compared without spaces, dots or case: the register
   prints `4d3` and `4d 3`, `E 160a` and `E 160 a`), no authorisation has a deletion date, no linked act withdraws,
