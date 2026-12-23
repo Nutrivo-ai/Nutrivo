@@ -101,21 +101,29 @@ class AdditiveRow:
 JSON_ATTEMPTS = 3
 
 
+_FRAMING = re.compile(rb"\r\n[0-9A-Fa-f]{1,8}\r\n")
+
+
 def json_problem(body: bytes) -> str | None:
     """None when `body` parses as JSON; otherwise what is wrong with it, in sizes and positions only (never its text):
-    markup (an HTML or XML page), gzip (an encoded body), truncated (it opens an array or object and does not end with
-    the closing bracket) or invalid."""
+    gzip (an encoded body), markup (an HTML or XML page), chunk_framing (HTTP chunk-size lines inside the body, the
+    reader fault of incident #720), truncated (it opens an array or object and does not end with the closing bracket),
+    undecodable (not UTF-8) or invalid. Positions are characters of the decoded text, as the decoder counts them."""
+    text = body.strip()
+    if text[:2] == b"\x1f\x8b":
+        return f"gzip: {len(body)} bytes"
     try:
         json.loads(body)
         return None
     except UnicodeDecodeError:
         return f"undecodable: {len(body)} bytes"
     except json.JSONDecodeError as exc:
-        text = body.strip()
+        framing = _FRAMING.search(body)
         closer = {b"[": b"]", b"{": b"}"}.get(text[:1])
-        kind = ("markup" if text[:1] == b"<" else "gzip" if text[:2] == b"\x1f\x8b"
+        kind = ("markup" if text[:1] == b"<"
+                else f"chunk_framing at byte {framing.start()}" if framing
                 else "truncated" if closer and (len(text) == 1 or text[-1:] != closer) else "invalid")
-        return f"{kind}: {len(body)} bytes, {exc.msg} at byte {exc.pos}"
+        return f"{kind}: {len(body)} bytes, {exc.msg} at char {exc.pos}"
     except ValueError as exc:
         return f"invalid: {len(body)} bytes, {type(exc).__name__}"
 

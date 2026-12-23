@@ -76,7 +76,7 @@ def test_715_an_answer_that_stays_not_json_fails_not_json_and_writes_nothing():
 def test_715_the_note_says_what_came_instead_without_quoting_it():
     page = b"<!DOCTYPE html><html><body>Service temporarily unavailable</body></html>"
     assert register.json_problem(page).startswith("markup: ")
-    assert register.json_problem(gzip.compress(REAL, mtime=0)).startswith(("gzip: ", "undecodable: "))
+    assert register.json_problem(gzip.compress(REAL, mtime=0)).startswith("gzip: ")
     assert register.json_problem(REAL[:1000]).startswith("truncated: 1000 bytes")
     assert register.json_problem(b'[{"value": nul}]').startswith("invalid: ")
     outcomes, _, _ = run(FirstAnswers(page, page, page))

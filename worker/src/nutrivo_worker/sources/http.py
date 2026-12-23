@@ -62,10 +62,14 @@ class BodyTooLarge(SourceError):
     reason = "too_large"
 
 
-def _capped(read: Callable[[int], bytes], length: str | None, max_bytes: int | None, url: str) -> bytes:
-    """Reads at most max_bytes + 1 bytes; refuses a declared Content-Length over the cap before reading any."""
+def _capped(read: Callable[..., bytes], length: str | None, max_bytes: int | None, url: str) -> bytes:
+    """Reads at most max_bytes + 1 bytes; refuses a declared Content-Length over the cap before reading any.
+
+    Without a cap the body is read with `read()`, never `read(-1)`: on CPython 3.12 (the GitHub runner's 3.12.3),
+    `HTTPResponse.read(-1)` on a chunked answer reads the first chunk and then the rest of the socket raw, chunk-size
+    lines and CRLFs included, so every body over one chunk came back corrupted (incident #720)."""
     if max_bytes is None:
-        return read(-1)
+        return read()
     if length is not None and length.strip().isdigit() and int(length) > max_bytes:
         raise BodyTooLarge(f"{_host(url)} declares {int(length)} bytes, over the {max_bytes} byte limit")
     data = read(max_bytes + 1)

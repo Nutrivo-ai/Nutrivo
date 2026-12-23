@@ -102,15 +102,22 @@ imported. Tests replay `worker/tests/recordings/register` and `worker/tests/reco
   entry, the legislation they cite and the reference labels. Each body is stored byte for byte in the `sources`
   bucket at `register/feed-additives/{endpoint}/{sha256}.json` with a `ref.sources` row (kind `register`, url,
   `retrieved_at`, sha256, licence `eu_reuse`); the same body again is `unchanged`.
-- **An answer that is not JSON (incident #715, 23 Dec 2026).** A 200 `application/json` answer whose body does not
-  parse is asked again through the same polite client, at most three times in all (`register.JSON_ATTEMPTS`, backoff
-  between attempts); each such answer is logged with its sha256 and what is wrong with it. If none parses, the pull
-  fails `not_json`, and the note names the last answer's sha256 prefix, its size and whether it was `markup` (an HTML
-  or XML page), `gzip`, `truncated` (opens an array or object and does not close it), `undecodable` or `invalid`,
-  never its text; nothing is stored or written. On #715 the content-staging run (run 51299138571) failed this way;
-  read-only GETs of the same URL afterwards served the register as before (200, chunked, no redirect or content
-  encoding, 20,207,627 bytes, 2,044 entries, one sha256 three times), so the API had not changed or moved.
-  An HTML or consent page served as `text/html` still fails `unexpected_content_type`.
+- **An answer that is not JSON (incidents #715 and #720, 23 Dec 2026).** A 200 `application/json` answer whose body
+  does not parse is asked again through the same polite client, at most three times in all (`register.JSON_ATTEMPTS`,
+  backoff between attempts; with the client's own retries on 429 and 5xx, at most 12 requests); each such answer is
+  logged with its sha256 and what is wrong with it. If none parses, the pull fails `not_json`, and the note names the
+  last answer's sha256 prefix, its size and whether it was `gzip`, `markup` (an HTML or XML page), `chunk_framing`
+  (HTTP chunk-size lines inside the body), `truncated` (opens an array or object and does not close it), `undecodable`
+  or `invalid`, never its text; nothing is stored or written. An HTML or consent page served as `text/html` still
+  fails `unexpected_content_type`. The cause on #715 and #720 was our reader, not the portal: T-1135 (21 Dec) made
+  `sources/http.py` read an uncapped body with `read(-1)`, which CPython 3.12 (the GitHub runner's 3.12.3) answers
+  on a chunked reply with the first chunk and then the raw stream, chunk framing included. Every uncapped source
+  answer over one chunk was corrupted on the runner: the three register pulls (break at a multiple of 8,192 bytes) and
+  the EUR-Lex texts of `sources fetch`, which the 23 Dec content-staging runs stored as new rows (`stored: 45`, a
+  different sha256 for every text in each run). A cloud session's proxy de-chunks and CPython 3.13 reads `-1` as
+  "all", so neither showed it. Fixed in #720 (`read()`); `test_content_incident_720.py` sends the recorded answers
+  through `UrllibTransport` with real chunked framing. Those 23 Dec `ref.sources` rows on staging are a founder's to
+  supersede (insert-only).
 - **What becomes a row of `ref.feed_additives`.** Only an entry the register lets us write without guessing: its
   identification number is present and on no other entry (compared without spaces, dots or case: the register
   prints `4d3` and `4d 3`, `E 160a` and `E 160 a`), no authorisation has a deletion date, no linked act withdraws,
