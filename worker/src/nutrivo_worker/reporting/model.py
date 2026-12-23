@@ -24,12 +24,13 @@ FORMAT = "nutrivo-label-report/1"
 TEMPLATE = "label_report.v2"  # new reports; v1 stays registered for those issued with it
 STATE_ORDER = {"action": 0, "not_assessed": 1, "info": 2}
 
-# Labelling languages of the EU nodes (ISO 639-1), for the document's own wording. A code not listed prints as itself.
+# Labelling languages of the nodes (ISO 639-1), for the document's own wording: the EU's, and Norway's nb (T-1152). A
+# code not listed prints as itself.
 LANGUAGES = {
     "bg": "Bulgarian", "cs": "Czech", "da": "Danish", "de": "German", "el": "Greek", "en": "English",
     "es": "Spanish", "et": "Estonian", "fi": "Finnish", "fr": "French", "ga": "Irish", "hr": "Croatian",
     "hu": "Hungarian", "it": "Italian", "lt": "Lithuanian", "lv": "Latvian", "mt": "Maltese", "nl": "Dutch",
-    "pl": "Polish", "pt": "Portuguese", "ro": "Romanian", "sk": "Slovak", "sl": "Slovenian", "sv": "Swedish",
+    "nb": "Norwegian Bokmål", "pl": "Polish", "pt": "Portuguese", "ro": "Romanian", "sk": "Slovak", "sl": "Slovenian", "sv": "Swedish",
 }
 
 

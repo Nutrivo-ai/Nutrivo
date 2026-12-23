@@ -12,6 +12,29 @@ from typing import Any
 TermRegister = dict[tuple[str, str, str], list[str]]
 
 
+# T-1152 (D-49, docs/26 section 4): Norway and Switzerland are legal regions with one market each (NO-NO, CH-CH). Such a
+# market prints its name only ("Norway"), never "NO · NO", and never under the European Union. The names are the seeded
+# ref.jurisdictions names (T-1130), for when a caller has no name at hand.
+ONE_MARKET_NAMES = {"NO-NO": "Norway", "CH-CH": "Switzerland"}
+
+
+def is_one_market(node_id: str) -> bool:
+    """A region's only market: its code repeats its region's (NO-NO, CH-CH)."""
+    region, _, code = node_id.partition("-")
+    return bool(code) and code == region
+
+
+def market_label(node_id: str, name: str | None = None) -> str:
+    """The market as the product writes it: EU-FR reads "EU · FR", US-TX "US · TX", a region alone as itself, and a
+    region's only market by its name ("Norway", never "NO · NO")."""
+    if is_one_market(node_id):
+        return name or ONE_MARKET_NAMES.get(node_id) or node_id.partition("-")[0]
+    if f"{node_id}-{node_id}" in ONE_MARKET_NAMES:
+        return name or ONE_MARKET_NAMES[f"{node_id}-{node_id}"]
+    region, _, code = node_id.partition("-")
+    return f"{region} · {code}" if code else region
+
+
 def tree(node_id: str | None, region: str | None) -> tuple[str, ...]:
     """A node and its ancestors in its own tree: the node and its region. Nothing for a panel with no node."""
     return tuple(dict.fromkeys(n for n in (node_id, region) if n))
@@ -45,4 +68,4 @@ def detectors_for(detectors: Mapping[str, tuple[Any, ...]] | None, node_id: str 
     return out
 
 
-__all__ = ["TermRegister", "detectors_for", "terms_for", "tree"]
+__all__ = ["ONE_MARKET_NAMES", "TermRegister", "detectors_for", "is_one_market", "market_label", "terms_for", "tree"]

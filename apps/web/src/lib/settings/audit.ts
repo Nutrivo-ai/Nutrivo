@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import { isRole } from "@/lib/shell/routes";
 import { ROLE_TITLE } from "./people";
+import { marketLabel } from "@/lib/markets/label";
 
 type Client = SupabaseClient<Database>;
 
@@ -160,7 +161,7 @@ const obj = (v: Json | null | undefined): Obj => (v && typeof v === "object" && 
 const str = (v: Json | undefined): string | null => (typeof v === "string" && v.trim() !== "" ? v : null);
 const list = (v: Json | undefined): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const node = (id: string) => id.replace("-", " · ");
+const node = (id: string) => marketLabel(id); // "EU · DE"; "Norway", never "NO · NO" (D-49, T-1152)
 const nodes = (ids: string[]) => (ids.length <= 3 ? ids.map(node).join(", ") : plural(ids.length, "market"));
 const role = (v: Json | undefined) => {
   const r = str(v);

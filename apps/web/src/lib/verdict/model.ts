@@ -9,6 +9,7 @@
 // - the answer carries its provenance and is pinned to its ruleset and artwork hash (CLAUDE.md non-negotiable 5).
 import { PROVENANCE_LABEL, type Provenance, type VerdictState } from "@/components/kit/states";
 import { gapHref, nodeCode } from "@/lib/report/model";
+import { isOneMarket, marketLabel } from "@/lib/markets/label";
 
 export type NodeRow = {
   node_id: string;
@@ -167,7 +168,10 @@ export function buildVerdict(rows: VerdictRows): Verdict | null {
     : null;
 
   const because = subject.isSelf ? "" : ` ${self.name} shows it because ${subjectName} does: a market never hides a failing one inside it.`;
-  const chrome = self.parent_id ? `${nodeCode(self.parent_id)} · ${nodeCode(self.id)}` : nodeCode(self.id);
+  // A region with one market reads as its name ("Norway", never "NO · NO"; D-49, T-1152).
+  const chrome = isOneMarket(self.id)
+    ? marketLabel(self.id, self.name)
+    : self.parent_id ? `${nodeCode(self.parent_id)} · ${nodeCode(self.id)}` : nodeCode(self.id);
   const common = { nodeId, chrome, nodeName: self.name, state, subject, pinned, reportHref };
   const registrationHref = `${base}/nodes/${encodeURIComponent(subjectRow.node_id)}/registration`;
   const reportLink: VerdictLink = { label: "Open the label report", href: reportHref };

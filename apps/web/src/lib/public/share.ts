@@ -4,6 +4,7 @@
 // goes to the function in a POST body, never in a URL the server builds. A revoked, expired, unknown or malformed link
 // reads the same: the function answers exactly {"status":"unknown"} for all of them.
 import * as Sentry from "@sentry/nextjs";
+import { isOneMarket, marketLabel } from "@/lib/markets/label";
 import { shortHash } from "@/lib/share/model";
 import { makeLimiter } from "./verify";
 import { FUNCTION_REGION } from "./region";
@@ -68,8 +69,12 @@ export function parseShare(body: unknown): Shared | null {
   };
 }
 
-/** The market as the rest of the app names it ("Germany"), its id when the name is not known. */
+/**
+ * The market as the rest of the app names it ("Germany"), its id when the name is not known. A region with one market
+ * is named, never printed as its id ("Norway", never "NO-NO"; D-49, T-1152).
+ */
 export function marketOf(s: SharedReport): string | null {
+  if (s.node_id && isOneMarket(s.node_id)) return marketLabel(s.node_id, s.node_name);
   return s.node_name ?? s.node_id;
 }
 

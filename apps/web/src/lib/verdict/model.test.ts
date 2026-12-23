@@ -64,6 +64,24 @@ function rows(o: Partial<VerdictRows>): VerdictRows {
 }
 
 describe("buildVerdict (S-MOB-003)", () => {
+  it("T-1152: a region with one market heads its verdict with the market's name, never \"NO · NO\" or the EU", () => {
+    for (const [id, name] of [["NO-NO", "Norway"], ["CH-CH", "Switzerland"]] as const) {
+      const region = id.slice(0, 2);
+      const v = buildVerdict(
+        rows({
+          nodeId: id,
+          jurisdictions: [...rows({}).jurisdictions, { id: region, name, parent_id: null }, { id, name, parent_id: region }],
+          nodes: [node(id)],
+          rollup: "not_assessed",
+          checks: [check("c1", id, "not_assessed")],
+        }),
+      )!;
+      expect(v.chrome).toBe(name);
+      expect(v.nodeName).toBe(name);
+      expect(JSON.stringify(v)).not.toMatch(/European Union|NO · NO|CH · CH/);
+    }
+  });
+
   it("is null for a market the product is not in", () => {
     expect(buildVerdict(rows({ nodes: [node("EU-FR")], rollup: "not_assessed" }))).toBeNull();
   });
