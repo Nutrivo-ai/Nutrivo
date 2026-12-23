@@ -38,7 +38,7 @@ select is((select count(*)::int from app.products), 1, 'BE-02: a member sees onl
 select is((select count(*)::int from app.products where workspace_id = '20000000-0000-4000-8000-00000000000b'), 0,
           'BE-02: another workspace''s rows are invisible');
 select is((select count(*)::int from app.model_calls), 0, 'BE-02: a table with no policy is unreadable, not public');
-select is((select count(*)::int from ref.jurisdictions), 83, 'BE-01: authenticated users read ref freely');
+select is((select count(*)::int from ref.jurisdictions), 87, 'BE-01: authenticated users read ref freely');
 reset role;
 
 update app.memberships set access_ends_at = now() - interval '1 day'
