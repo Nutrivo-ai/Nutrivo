@@ -1538,6 +1538,9 @@ isOneToOne: false
 "accept_supplier_upload":
 { Args: { "p_path": string,"p_sha256": string,"p_token": string }; Returns: Json
                            },
+"add_draft_coverage_node":
+{ Args: { "p_draft": string,"p_node": string }; Returns: undefined
+                           },
 "add_product_markets":
 { Args: { "p_nodes": (string)[],"p_product": string }; Returns: number
                            },

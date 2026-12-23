@@ -88,7 +88,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | memberships.role | admin · portfolio_manager · editor · viewer |
 | workspaces.default_operator | `{name, address, country (ISO 3166-1 alpha-2), approval_number?}`, exactly as printed; set by `app.set_default_operator` |
 | products.stage | brief · in_development · active · discontinued |
-| jurisdictions.node_type | region · country · state · federal (83 nodes: EU + 27, UK + GB + NI, US + federal + 50) |
+| jurisdictions.node_type | region · country · state · federal (87 nodes: EU + 27, UK + GB + NI, US + federal + 50, NO + NO-NO, CH + CH-CH). NO and CH are legal regions with one market each (D-49, T-1130): `NO-NO` (nb) and `CH-CH` (de, fr, it), named Norway and Switzerland; their rules are held on the market node, never on the region (P0060), so a rule held on EU is never read for their panels. Their coverage gaps (`GAP-NO-NO-*`, `GAP-CH-CH-*`) are open and not encoded; a draft covers them only once a person adds them with `app.add_draft_coverage_node`, so nothing public names them before a release that does |
 | product_nodes.label_state | clear · action · not_assessed |
 | product_nodes.registration_state | not_required · registered · not_registered · expired · unknown |
 | product_nodes.display_state (generated) | blocked if not_registered or expired; not_assessed if clear but registration unknown; else label_state |
@@ -147,6 +147,8 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | P0056 | T-308: `app.confirm_copy_deck` refuses a copy deck that has not been read yet, or whose read failed: nothing is confirmed before it is read |
 | P0057 | T-308: `app.confirm_copy_deck` refuses a copy deck already confirmed: a confirmed deck is read-only; upload it again to change it |
 | P0058 | T-317: `app.decide_term` refuses to accept a term entry without located evidence: no `ref.term_evidence` row from the entry's own source. Evidence is *located*, not an exact match: the row exists only when the term is printed (up to whitespace) in a passage of that source (`private.term_evidence_guard`); "Exact match in excerpt" on the card is a review aid, not this check. Rejecting needs no evidence, so such an entry can only be rejected, and is extracted again |
+| P0059 | D-49 (T-1130): while a node's own additive and feed-material registers are not accepted (`private.node_register_scoped` false: NO, NO-NO, CH, CH-CH until T-1149 and T-1150), its `composition` coverage is only `not_encoded` (draft or release) and no `additive_condition` rule held on it joins a draft or a release, since it would read the EU register |
+| P0060 | D-49 (T-1130): a rule is never held on the region `NO` or `CH`; their rules are held on the market node (`NO-NO`, `CH-CH`) |
 
 ## Naming reconciliation
 | Handoff and BE register (5 Sep) | Workflow Register (25 Sep) | This repository |
