@@ -694,7 +694,7 @@ def _staff_run(staff, admin, args: argparse.Namespace) -> dict:  # type: ignore[
     return out  # type: ignore[no-any-return]
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="nutrivo", description="Nutrivo worker commands")
     sub = parser.add_subparsers(dest="command", metavar="command")
     sub.add_parser("work", help="run the job loop")
@@ -816,6 +816,11 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--email", required=True, help="the user's email (matched case-insensitively, exactly once)")
         sp.add_argument("--dry-run", action="store_true", help="show what would change; change nothing")
     st_sub.add_parser("list", help="the emails that hold the flag")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
     args = parser.parse_args(argv)
     if not args.command or (args.command == "fixtures" and not args.fixtures_command):
         parser.print_help()
