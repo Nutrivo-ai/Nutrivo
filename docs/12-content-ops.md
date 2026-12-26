@@ -487,8 +487,8 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
 Sessions hold only the dev identity, and staging's secrets are in the GitHub environment `staging` (docs/16), so the
 pipeline runs there as the `content-staging` workflow: a founder starts it from Actions → content-staging → Run
 workflow, on `main`. With `steps: all` it runs, in order, `nutrivo sources fetch`, `sources import additives` and
-`materials`, `content extract` (a second pass resumes any failed second key), `content terms`, `content terms-evidence`
-(T-317, no model; also run with `steps: terms`, or alone as `steps: terms-evidence`) and `fixtures draft`
+`materials`, `content extract` (a second pass resumes any failed second key), `content terms --node EU`,
+`content terms-evidence` (T-317, no model; also run with `steps: terms`, or alone as `steps: terms-evidence`) and `fixtures draft`
 (proposed fixtures for accepted versions, no model call, #360); one step can be run alone, and `dry_run` writes
 nothing. `steps: fixtures-run` with `draft_id` (never part of `all`, and refused with `dry_run`) runs
 `nutrivo fixtures run --draft <id>`: the draft's confirmed fixtures, recorded in `ref.fixture_runs` for the release
@@ -497,6 +497,8 @@ gate, with the JSON report kept in the artifact. The id is checked before stagin
 Nothing in it accepts, confirms, rejects or releases: that stays a person's click in /admin. Before the first run: staging is
 deployed with the migrations, and its Infisical project holds `DATABASE_URL`, `SUPABASE_URL`,
 `SUPABASE_SERVICE_ROLE_KEY` and the `BEDROCK_MODEL_*` values of docs/07 (`make doctor` from the `doctor` workflow).
+`worker/tests/test_content_staging_commands.py` parses every command of the workflow against the CLI, so a new required
+argument fails in CI, not on staging (#735).
 On the local stack on 14 Nov 2026 the whole sequence took about 11 minutes.
 
 ## National official texts (K06, D-50, T-1128)
