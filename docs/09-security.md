@@ -103,6 +103,9 @@ found certificates issued for a report other than the market's latest clear chec
 `20261114142050_security_sweep.sql` fixes them and adds the RPC rate limits. **Scans:** gitleaks clean on history and tree; `pip-audit` clean
 after the T-1103 lock bumps (pillow 13, certifi, opentelemetry, pypdf); `pnpm audit --prod` clean, with one moderate,
 dev-only advisory (`minimatch` under `eslint-config-next`). The nightly audit keeps both, at high and above.
+One time-boxed `pip-audit` exception (#725): GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940, pillow ImageMath integer divide/modulo SIGFPE, no
+fixed release; ImageMath unused by the worker and its dependencies) is ignored in `.github/workflows/nightly.yml` until 2027-01-31; from
+1 Feb 2027 the step drops the flag and fails again until pillow is bumped and the exception removed.
 `vite` is a direct, exact-pinned devDependency of apps/web although no code imports it (#627): it is only a peer
 (of vitest and, optionally, of `@sentry/cloudflare` under `@sentry/nextjs`), and pnpm never moves an auto-installed
 peer off its locked version, not through `pnpm update` and not through `overrides`. Bump it there when an advisory needs it.
