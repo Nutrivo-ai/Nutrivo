@@ -87,8 +87,14 @@ jobs:
         timeout-minutes: 10
         if: ${{ !cancelled() }}
         run: |
+          # Time-boxed exception (#725, docs/09): GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940), a SIGFPE in pillow's ImageMath
+          # integer divide/modulo. No fixed pillow release exists (last affected 13.0.0), and neither the worker nor its
+          # dependencies use ImageMath. https://github.com/advisories/GHSA-rr9w-vmjp-9cg9
+          # Expires 2027-01-31: from 1 Feb 2027 the flag drops out and the audit fails again until pillow is bumped.
+          ignore=()
+          if [[ "$(date -u +%F)" < 2027-02-01 ]]; then ignore=(--ignore-vuln GHSA-rr9w-vmjp-9cg9); fi
           (cd worker && uv export --frozen --no-hashes --no-emit-project --format requirements-txt > /tmp/worker-requirements.txt \
-            && uvx pip-audit -r /tmp/worker-requirements.txt --disable-pip --no-deps)
+            && uvx pip-audit -r /tmp/worker-requirements.txt --disable-pip --no-deps "${ignore[@]}")
           if [ -f apps/web/package.json ]; then pnpm --dir apps/web audit --prod --audit-level high; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         timeout-minutes: 5
