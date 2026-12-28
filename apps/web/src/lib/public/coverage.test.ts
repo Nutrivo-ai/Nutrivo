@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { depthOf, DOMAINS, nodeName, shapeCoverage, type SnapshotRow } from "./coverage";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { depthOf, DOMAINS, nodeName, readCoverage, shapeCoverage, type SnapshotRow } from "./coverage";
+
+const captureMessage = vi.hoisted(() => vi.fn());
+vi.mock("@sentry/nextjs", () => ({ captureMessage }));
 
 const row = (node_id: string, domain: string, state: SnapshotRow["state"], rules = 0, last: string | null = null): SnapshotRow => ({
   node_id, domain, state, rules_encoded: rules, method: "machine_extraction_person_accepted", last_checked_at: last,
@@ -64,5 +67,19 @@ describe("public coverage, computed only from public.coverage_snapshot()", () =>
     expect(nodeName("US-FED")).toBe("US federal (FDA CVM)");
     expect(nodeName("US-WY")).toBe("Wyoming");
     expect(nodeName("EU")).toBe("EU");
+  });
+});
+
+describe("a coverage read that cannot be made", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("reaches Sentry when the build has no Supabase URL or key, instead of only the visitor", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "");
+    expect(await readCoverage("req-1")).toEqual({ ok: false });
+    expect(captureMessage).toHaveBeenCalledExactlyOnceWith(
+      "coverage_snapshot read failed: not_configured",
+      expect.objectContaining({ level: "error", tags: expect.objectContaining({ route: "coverage", request_id: "req-1" }) }),
+    );
   });
 });
