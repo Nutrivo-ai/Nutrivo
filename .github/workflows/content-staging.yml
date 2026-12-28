@@ -99,7 +99,8 @@ jobs:
           fi
       - name: Extract candidate terms (K01/K02 for terms)
         if: env.STEPS == 'all' || env.STEPS == 'terms'
-        run: uv run --frozen nutrivo content terms $DRY | tee -a ../content-staging.jsonl
+        # --node is required (T-1154): eu-core-terms.yaml holds the EU core term groups, so the entries are for node EU.
+        run: uv run --frozen nutrivo content terms --node EU $DRY | tee -a ../content-staging.jsonl
       - name: Locate the evidence of candidate terms (T-317, no model)
         if: env.STEPS == 'all' || env.STEPS == 'terms' || env.STEPS == 'terms-evidence'
         # Re-locates each candidate term without evidence in its own stored source, by the extraction's matching rules,
