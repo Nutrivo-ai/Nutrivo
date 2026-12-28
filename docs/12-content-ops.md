@@ -215,6 +215,11 @@ target × source. It never writes a rule.
   `supersedes:<old id>`. The old row is never edited and keeps its decision. An open one stays in the queue, where
   /admin/rules marks it Superseded, links the newer candidate and offers no Accept; `app.accept_candidate` refuses
   it with P0052 (T-221, decided on #419), so the reviewer has nothing to do with it and reviews the newer row.
+  **A text stored again (#736, founder decision of 28 Dec 2026).** `ref.sources` is insert-only, so storing a text
+  again (as #720 did) gives it a new row, and the next run writes fresh candidates that name no older one. An older
+  candidate is therefore also superseded by any later candidate of the same rule key and the same text: the same kind,
+  language and celex (the consolidated version's own id), or the same url for a national text, whichever source row it
+  came from and whatever the later row's decision. Another language or another consolidated version supersedes nothing.
   A run reads a key's newest row by `created_at`.
   It keeps everything v4 and v3 added. v4 (T-213) adds claim_judgement (below). v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
