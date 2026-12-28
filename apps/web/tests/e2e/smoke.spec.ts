@@ -18,3 +18,12 @@ test("home page renders without console errors @smoke", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// The one public page that needs nothing but the web's own Supabase URL and anon key: the doctor and the synthetic check
+// use Infisical's, so only this sees a build whose own values are wrong (v0.2.0: /coverage and /verify failed in
+// production with every check green). A failure rolls the release back.
+test("the coverage page reads the database the web was built with @smoke", async ({ page }) => {
+  await page.goto("/coverage");
+  await expect(page.getByTestId("regions").or(page.getByTestId("coverage-empty")).or(page.getByTestId("coverage-error"))).toBeVisible();
+  await expect(page.getByTestId("coverage-error")).toHaveCount(0);
+});
