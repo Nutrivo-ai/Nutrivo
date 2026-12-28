@@ -134,7 +134,7 @@ admin can start it.
    DSN outside Sentry's EU region or a `VISITOR_KEY_SECRET` shorter than 32 characters stops the deploy there. Before deploying the worker it records the deploy that was live, as its
    rollback target.
 3. Runs the `@smoke` suite against the build it just deployed (`STAGING_DOMAIN`, or the deployment's own URL): health,
-   the home page, and the synthetic user (#183, `tests/e2e/smoke-synthetic.spec.ts`), who signs in, runs a full export
+   the home page, the coverage page's read of the database, and the synthetic user (#183, `tests/e2e/smoke-synthetic.spec.ts`), who signs in, runs a full export
    through the queue and the worker to `succeeded` in the workspace "Synthetic monitoring" (made once, the first time,
    then reused), and gets "unknown" from `verify` for a reference that cannot exist. Staging only: it skips without
    `SYNTHETIC_USER_EMAIL`, `SYNTHETIC_USER_PASSWORD` and the service role, and for `make smoke ENV=prod`.
