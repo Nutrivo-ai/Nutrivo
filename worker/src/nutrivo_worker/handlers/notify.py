@@ -19,6 +19,7 @@ in this process's memory and in the email, nowhere else (docs/09). Sending error
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import uuid
 from collections.abc import Callable
@@ -293,6 +294,13 @@ def send_rule_changed(job: Job, ctx: JobContext, store: NotifyStore, mailer: mai
 
 
 # ── Template 04 · document_expiring (H04) ──────────────────────────────────────────────────────────────
+def document_label(doc_type: str) -> str:
+    """"certificate_of_analysis" reads "Certificate of analysis": the name every screen gives the document (typeLabel in
+    apps/web/src/lib/documents/library.ts), so the email and the document library say the same. Never the key itself."""
+    words = re.sub(r"[_-]+", " ", doc_type).strip()
+    return words[:1].upper() + words[1:]
+
+
 def send_document_expiring(job: Job, ctx: JobContext, store: NotifyStore, mailer: mail.Mailer | None = None) -> None:
     """A notice at 60, 30 or 7 days to the people the producer names as owning the document pack, plus the admins on
     the 7-day notice only. A document that is not expiring at that notice is a recorded no-op."""
@@ -307,8 +315,9 @@ def send_document_expiring(job: Job, ctx: JobContext, store: NotifyStore, mailer
     if doc is None:
         raise PermanentJobError(f"document {document_id} does not exist")
     ws = _same_workspace(job, doc["workspace_id"], f"document {document_id}")
-    if not doc["display_name"]:
-        raise PermanentJobError(f"document {document_id} has no display name")   # never print a doc_type key
+    name = document_label(doc["doc_type"])
+    if not name:
+        raise PermanentJobError(f"document {document_id} has no display name")
     expires_on: date | None = doc["valid_to"]
     remaining = (expires_on - datetime.now(UTC).date()).days if expires_on else -1
     if not 0 <= remaining <= days:
@@ -322,7 +331,7 @@ def send_document_expiring(job: Job, ctx: JobContext, store: NotifyStore, mailer
 
     def render(r: Recipient) -> mail.Email:
         return email_templates.document_expiring(
-            to=r.email or "", document=doc["display_name"], supplier=doc["supplier_name"], expires_on=expires_on,
+            to=r.email or "", document=name, supplier=doc["supplier_name"], expires_on=expires_on,
             days=remaining, recipes=doc["recipes"], registrations=doc["registrations"], url=url,
             owner=r.key in owners)
 
