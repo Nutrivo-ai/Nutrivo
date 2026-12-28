@@ -30,6 +30,8 @@
     `vercel pull --environment=production` there, #19) and to the Render services `nutrivo-worker-staging` and `nutrivo-load-staging` (the nightly load test's cron job, docs/23 §7); the prod project to Vercel **Production** and `nutrivo-worker-prod`. The
     syncs carry the canonical names: the web build maps `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `POSTHOG_KEY`,
     `POSTHOG_HOST` and `SENTRY_DSN_WEB` onto the browser's `NEXT_PUBLIC_*` names itself (apps/web/next.config.ts).
+    A staging or prod build takes `SUPABASE_URL` and `SUPABASE_ANON_KEY` even when a `NEXT_PUBLIC_SUPABASE_*` value is
+    set on the Vercel project, and warns in the build log that the leftover is ignored: delete it there.
   - One secret is shared by the web server and the Edge Functions: `VISITOR_KEY_SECRET` (staging and prod, each its
     own, 32 characters or more). The sync gives it to the web server, which never maps it to a `NEXT_PUBLIC_*` name;
     `scripts/deploy/function-secrets.sh` gives it to the Supabase project. The web server signs the visitor it calls
