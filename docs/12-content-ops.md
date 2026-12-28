@@ -471,7 +471,10 @@ language's own stored text (BE-11). It never accepts, rejects or updates an entr
   operator name and address, 15(c) establishment approval number, 15(d) batch or lot reference number or 15(e) net
   quantity: it describes them. So `eu-core-terms.yaml` has no group for them, and none may be added from label
   convention (a 'Lot' or 'Net weight' prefix is not in the act). Linking a key that is not prescribed wording would
-  fail a correct label, because `mandatory_particular` fails a panel that prints none of its terms. These four rules
+  fail a correct label, because `mandatory_particular` fails a panel that prints none of its terms. Art. 17(1)(c), the
+  producer's particulars, links no term either; it is a rule key of its own (EU.767.PRODUCER_IDENTIFICATION) since #737
+  split it from Art. 15(c) (EU.767.ESTABLISHMENT_APPROVAL_NUMBER; founder decision of 28 Dec 2026). The key that named
+  both, EU.767.ESTABLISHMENT_NUMBER, is retired: a person rejects its open candidates. These rules
   stay withheld `data_missing` until a founder decides how they are detected (structured detectors, proposed on the
   T-214 issue; D-31 allows term entries only). `worker/tests/test_engine_t214.py` holds that.
 - **Four more particulars with no term (T-226, D-47 item 3).** The same stored text quotes no wording for Art. 17(1)(a)
