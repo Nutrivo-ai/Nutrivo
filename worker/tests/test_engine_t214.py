@@ -16,7 +16,8 @@ FACTS = {"species": "cat", "life_stage": "adult", "product_class": "complete", "
          "parnut_status": None, "format": "dry"}
 # What a label typically prints for these particulars (synthetic): a lot code, a quantity, an address, a number.
 PRINTED = ("L 2345 0911", "2 kg", "Testföretaget AB, Testgatan 1, 111 11 Teststad", "αSE123456")
-KEYS = ("EU.767.OPERATOR", "EU.767.ESTABLISHMENT_NUMBER", "EU.767.BATCH", "EU.767.NET_QUANTITY")
+KEYS = ("EU.767.OPERATOR", "EU.767.ESTABLISHMENT_APPROVAL_NUMBER", "EU.767.BATCH", "EU.767.NET_QUANTITY",
+        "EU.767.PRODUCER_IDENTIFICATION")     # Art. 17(1)(c), its own key since #737; it links no term either
 
 
 def _panel(*texts: str) -> Panel:

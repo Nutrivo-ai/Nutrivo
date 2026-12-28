@@ -482,28 +482,14 @@
         }
       ]
     },
-    "EU.767.ESTABLISHMENT_NUMBER": {
-      "candidate_source": "Reg. 767/2009, Art. 15(c) (establishment approval number, if available, with Reg. 183/2005 Art. 10) and Art. 17(1)(c) (the producer's name or number where the producer is not the person responsible for labelling)",
+    "EU.767.ESTABLISHMENT_APPROVAL_NUMBER": {
+      "candidate_source": "Reg. 767/2009, Art. 15(c) (establishment approval number, if available, with Reg. 183/2005 Art. 10)",
       "checked_against": {
         "celex": "02009R0767-20181226",
         "language": "en",
         "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
       },
       "hints": [
-        {
-          "hint": "nutrion:EU-767-2009-ART15-ANALYTICAL",
-          "quote": {
-            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
-            "language": "en",
-            "status": "verbatim",
-            "found_in": [
-              "Art. 17"
-            ],
-            "in_target_units": true
-          },
-          "conflict_notes": [],
-          "report_notes": []
-        },
         {
           "hint": "nutrion:EU-767-2009-ART15-APPROVAL-NUMBER",
           "quote": {
@@ -526,34 +512,6 @@
             "status": "verbatim",
             "found_in": [
               "Art. 15"
-            ],
-            "in_target_units": true
-          },
-          "conflict_notes": [],
-          "report_notes": []
-        },
-        {
-          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION",
-          "quote": {
-            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
-            "language": "en",
-            "status": "verbatim",
-            "found_in": [
-              "Art. 17"
-            ],
-            "in_target_units": true
-          },
-          "conflict_notes": [],
-          "report_notes": []
-        },
-        {
-          "hint": "nutrion:EU-767-2009-ART17-PRODUCER-PARTICULARS",
-          "quote": {
-            "text": "in cases where the producer is not the person responsible for the labelling, the following shall be provided: \n \n \n \n \n \n \n — \n \n \n the name or business name and address of the producer, or \n \n \n \n \n \n \n \n \n \n \n — \n \n \n the approval number of the producer as referred to in Article 15(c) or an identifying number in accordance with Articles 9, 23 or 24 of Regulation (EC) No 183/2005; if such number is not available, an identifying number allocated at the request of the producers or the importing feed business operator, which shall be in accordance with the format laid down in Chapter II of Annex V to Regulation (EC) No 183/2005",
-            "language": "en",
-            "status": "verbatim",
-            "found_in": [
-              "Art. 17"
             ],
             "in_target_units": true
           },
@@ -1281,6 +1239,58 @@
             "status": "verbatim",
             "found_in": [
               "Art. 19"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        }
+      ]
+    },
+    "EU.767.PRODUCER_IDENTIFICATION": {
+      "candidate_source": "Reg. 767/2009, Art. 17(1)(c) (the producer's name or number where the producer is not the person responsible for labelling)",
+      "checked_against": {
+        "celex": "02009R0767-20181226",
+        "language": "en",
+        "sha256": "da76a11aad7e584f7cdb4c7ef89142e767b30b5e0fc0881e9402e9440eb45567"
+      },
+      "hints": [
+        {
+          "hint": "nutrion:EU-767-2009-ART15-ANALYTICAL",
+          "quote": {
+            "text": "the compulsory declarations provided for in Chapter II of Annex VI or VII, as applicable.",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-COMPOSITION",
+          "quote": {
+            "text": "a list of the feed materials of which the feed is composed, bearing the heading ‘composition’ and indicating the name of each feed material in accordance with Article 16(1)(a), and listing those feed materials in descending order by weight calculated on the moisture content in the compound feed; that list may include the percentage by weight; and",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
+            ],
+            "in_target_units": true
+          },
+          "conflict_notes": [],
+          "report_notes": []
+        },
+        {
+          "hint": "nutrion:EU-767-2009-ART17-PRODUCER-PARTICULARS",
+          "quote": {
+            "text": "in cases where the producer is not the person responsible for the labelling, the following shall be provided: \n \n \n \n \n \n \n — \n \n \n the name or business name and address of the producer, or \n \n \n \n \n \n \n \n \n \n \n — \n \n \n the approval number of the producer as referred to in Article 15(c) or an identifying number in accordance with Articles 9, 23 or 24 of Regulation (EC) No 183/2005; if such number is not available, an identifying number allocated at the request of the producers or the importing feed business operator, which shall be in accordance with the format laid down in Chapter II of Annex V to Regulation (EC) No 183/2005",
+            "language": "en",
+            "status": "verbatim",
+            "found_in": [
+              "Art. 17"
             ],
             "in_target_units": true
           },

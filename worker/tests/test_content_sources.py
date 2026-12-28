@@ -38,8 +38,8 @@ def test_targets_resolve_to_their_first_act_and_its_units():
     by_key = {t.key: t for t in targets.load_targets(
         WORKER_ROOT.parent / "content" / "candidates" / "eu-core.yaml", listed)}
     assert (by_key["EU.767.BATCH"].act, by_key["EU.767.BATCH"].units) == ("32009R0767", ("Art. 15",))
-    # An aside naming another act's article does not add it; a bare "and 17(1)(c)" stays with the first act.
-    assert by_key["EU.767.ESTABLISHMENT_NUMBER"].units == ("Art. 15", "Art. 17")
+    # An aside naming another act's article does not add it.
+    assert by_key["EU.767.ESTABLISHMENT_APPROVAL_NUMBER"].units == ("Art. 15",)
     assert by_key["EU.767.MOISTURE"].units == ("Art. 15", "Annex I")
     assert by_key["EU.767.ADDITIVES_DECLARATION"].units == ("Art. 15", "Annex VII")
     assert by_key["EU.76-211.FIGURE_HEIGHT"].act == "31976L0211"
@@ -54,7 +54,23 @@ def test_targets_resolve_to_their_first_act_and_its_units():
     assert all(t.skip_reason is None for t in by_key.values() if t.shape in targets.EXTRACTED_SHAPES)
 
 
+def test_K01_main_issue_737_each_establishment_obligation_is_its_own_target():
+    """[K01.main] #737: Art. 15(c) and Art. 17(1)(c) are different obligations, so one key never names both: each target
+    reads only its own article and says which provision it covers. The key that named both is retired."""
+    acts, _, _ = load_sources(WORKER_ROOT.parent / "content" / "sources.yaml")
+    by_key = {t.key: t for t in targets.load_targets(
+        WORKER_ROOT.parent / "content" / "candidates" / "eu-core.yaml", {a.celex for a in acts})}
+    assert "EU.767.ESTABLISHMENT_NUMBER" not in by_key
+    approval, producer = by_key["EU.767.ESTABLISHMENT_APPROVAL_NUMBER"], by_key["EU.767.PRODUCER_IDENTIFICATION"]
+    assert (approval.units, producer.units) == (("Art. 15",), ("Art. 17",))
+    assert "Art. 15(c)" in (approval.extract or "") and "Art. 17(1)(c)" in (producer.extract or "")
+    assert all((t.act, t.shape, t.skip_reason) == ("32009R0767", "mandatory_particular", None)
+               for t in (approval, producer))
+
+
 @pytest.mark.parametrize("source,act,units", [
+    # An aside in parentheses naming another act stays out, and a later bare article joins the first act.
+    ("Reg. 767/2009, Art. 15(c) (with Reg. 183/2005 Art. 10) and Art. 17(1)(c)", "32009R0767", ("Art. 15", "Art. 17")),
     # An act's only annex, printed without a number, is the unit "Annex" (articles.py); a target can name it.
     ("Reg. 68/2013, Annex Part C", "32013R0068", ("Annex",)),
     ("Reg. (EU) No 68/2013, Annex Part C, as amended by Reg. 2022/1104", "32013R0068", ("Annex",)),

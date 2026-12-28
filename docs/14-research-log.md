@@ -138,7 +138,7 @@ Checked only whether each cited provision covers the named subject, against 0200
 |---|---|
 | EU.767.TYPE_OF_FEED | Type of feed is Art. 15(a), not Art. 17 (re-read in the consolidated text) |
 | EU.767.OPERATOR, BATCH, NET_QUANTITY | Confirmed: Art. 15(b), 15(d), 15(e) |
-| EU.767.ESTABLISHMENT_NUMBER | Art. 15(c) covers the establishment approval number "if available" (with Reg. 183/2005 Art. 10); "registration number" is not used there. Art. 17(1)(c) adds the producer's number where the producer is not the labeller |
+| EU.767.ESTABLISHMENT_NUMBER | Art. 15(c) covers the establishment approval number "if available" (with Reg. 183/2005 Art. 10); "registration number" is not used there. Art. 17(1)(c) adds the producer's number where the producer is not the labeller. Two rule keys since 28 Dec 2026 (#737): EU.767.ESTABLISHMENT_APPROVAL_NUMBER and EU.767.PRODUCER_IDENTIFICATION |
 | EU.767.ADDITIVES_DECLARATION | Art. 15(f) refers to Chapter I of Annex VI or VII "as applicable"; Annex VII covers non-food producing animals (not only pet food); Ch. I is largely as amended by 2017/2279 and 2018/1903 |
 | EU.767.MOISTURE | Art. 15(g) refers to point 6 of Annex I only; Annex II is not cited for moisture (re-read in the consolidated text) |
 | EU.767.SPECIES_AND_USE, COMPOSITION, MINIMUM_STORAGE_LIFE | Confirmed: Art. 17(1)(a) and (b), 17(1)(e), 17(1)(d) |
