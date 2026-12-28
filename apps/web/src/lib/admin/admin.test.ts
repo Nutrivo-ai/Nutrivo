@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Json } from "@/lib/database.types";
 import { extraction, fixtureRunLine, fixtureSummary, releaseBlockers, supersededBy, textKey, type CandidateLink, type DraftMember } from "./model";
 import { DEFAULT_MIN_CONFIDENCE, currentLinks, detectorBlocked, hasLinks, isStaff, judgementFromForm, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
 
@@ -308,5 +309,13 @@ describe("fixtureRunLine", () => {
     const run = { id: "r1", passed: true, ruleFixturesRan: 12, runner: "ci", ranAt: "2026-12-18T15:05:09+01:00" };
     expect(fixtureRunLine(run, 14)).toBe("Latest fixture run: passed, 12 of 14 fixtures judged, by ci, 2026-12-18 14:05 UTC.");
     expect(fixtureRunLine({ ...run, passed: false }, 14)).toContain("failed, 12 of 14");
+  });
+});
+
+describe("[J02.main] an extraction with empty params is never offered for acceptance", () => {
+  const value = (params: object) => ({ verified: true, extraction: { found: true, article_ref: "TEST Art. 1", excerpt: "TEST excerpt", params } }) as Json;
+  it("is not acceptable without a param, and is with one", () => {
+    expect(extraction(value({}))?.acceptable).toBe(false);
+    expect(extraction(value({ particular: "TEST", conditions: [] }))?.acceptable).toBe(true);
   });
 });

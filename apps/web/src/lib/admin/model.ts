@@ -43,7 +43,7 @@ export function extraction(value: Json | null): Extraction | null {
   const isObject = params !== null && typeof params === "object" && !Array.isArray(params);
   const v = value as Record<string, Json>;
   return {
-    verified, found, articleRef, excerpt, params, acceptable: verified && found && !!articleRef && !!excerpt && isObject,
+    verified, found, articleRef, excerpt, params, acceptable: verified && found && !!articleRef && !!excerpt && isObject && Object.keys(params).length > 0,
     contradictions: contradictionsOf(v), checked: "contradictions" in v,
   };
 }

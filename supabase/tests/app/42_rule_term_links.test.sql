@@ -31,8 +31,8 @@ values
    pg_temp.val('{"particular":"synthetic","detect":{"term_keys":["test_t209_batch"]}}'),
    pg_temp.val('{"particular":"synthetic","detect":{"term_keys":["test_t209_batch"]}}'), true, 'pending'),
   ('70000000-0000-4000-8209-0000000000a3','60000000-0000-4000-8209-0000000000a1','Art. 9','TEST.T209.PW',
-   pg_temp.val('{"wordings":["synthetic designation"],"alternatives":[]}'),
-   pg_temp.val('{"wordings":["synthetic designation"],"alternatives":[]}'), true, 'pending');
+   pg_temp.val('{"wordings":["synthetic designation"],"alternatives":[],"applicability":[{"wording":"synthetic designation","species":[],"feed_types":[],"replaces":[]}]}'),
+   pg_temp.val('{"wordings":["synthetic designation"],"alternatives":[],"applicability":[{"wording":"synthetic designation","species":[],"feed_types":[],"replaces":[]}]}'), true, 'pending');
 insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id, status, jurisdiction) values
   ('80000000-0000-4000-8209-0000000000a1','test_t209_batch','sv','syntetiskt parti','heading','Synthetic Act Art. 9',
    '60000000-0000-4000-8209-0000000000a1','accepted','EU'),
@@ -122,9 +122,9 @@ select results_eq(
   $$select version, effect_type, supersedes_version, status, params from ref.rule_versions
     where rule_key = 'TEST.T209.PW' order by version$$,
   $$values (1, 'prescribed_wording'::text, null::int, 'accepted'::text,
-            '{"wordings":["synthetic designation"],"alternatives":[]}'::jsonb),
+            '{"wordings":["synthetic designation"],"alternatives":[],"applicability":[{"wording":"synthetic designation","species":[],"feed_types":[],"replaces":[]}]}'::jsonb),
            (2, 'editorial', 1, 'accepted',
-            '{"wordings":["synthetic designation"],"alternatives":[],"term_key":"test_t209_desig","match":"exact"}')$$,
+            '{"wordings":["synthetic designation"],"alternatives":[],"applicability":[{"wording":"synthetic designation","species":[],"feed_types":[],"replaces":[]}],"term_key":"test_t209_desig","match":"exact"}')$$,
   '[D-31] a re-link is a new accepted editorial version superseding the last; the extraction''s params are kept');
 select is((select count(*)::int from ref.rule_fixtures where rule_key = 'TEST.T209.PW' and version = 2), 0,
           '[D-31] fixtures are not copied: the re-linked version is tested anew');

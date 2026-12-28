@@ -207,7 +207,7 @@ test.describe("@local-only /admin content console", () => {
       evidence(gated, plSource, `TEST rodzaj paszy: TEST dwuetapowy ${run}`),
       evidence(held, plSource, `TEST punkt 1: TEST wstrzymany ${run} albo TEST inny`),
     ]);
-    const value = { verified: true, extraction: { found: true, article_ref: "TEST Art. 1(1)", excerpt: `TEST synthetic excerpt ${run}`, params: { value: 1 } } };
+    const value = { verified: true, extraction: { found: true, article_ref: "TEST Art. 1(1)", excerpt: `TEST synthetic excerpt ${run}`, params: { particular: "TEST particular", conditions: [] } } };
     const inserted = await admin()
       .schema("ref")
       .from("rule_candidates")
@@ -902,6 +902,60 @@ test.describe("@local-only /admin content console", () => {
     await expect(stale.locator("[data-blocked]")).toHaveAttribute("data-superseded-by", newer.data.id);
     await expect(stale.getByRole("link", { name: "Go to the newer candidate" })).toHaveCount(0);
     await axe(page);
+    expect(errors).toEqual([]);
+  });
+
+  test("[K02.main] a rejection says why: a wrong extraction is extracted again until its retries are spent, and incomplete params are refused", async ({ page, context, baseURL }) => {
+    test.setTimeout(120_000);
+    // Setup as the service role: one candidate as a first run writes it, one as the second retry in a row writes it, and
+    // one whose params lack what its shape requires. Synthetic, not law.
+    const KEY = `TEST.REJECT.${RUN}`;
+    const value = (params: { [key: string]: Json }, extra: { [key: string]: Json } = {}): Json => ({
+      verified: true, ...extra, extraction: { found: true, article_ref: "TEST Art. 8(1)", excerpt: `TEST synthetic excerpt eight ${run}`, params },
+    });
+    const whole = { particular: "TEST particular", conditions: [] };
+    const add = async (name: string, first: Json) => {
+      const made = await admin().schema("ref").from("rule_candidates").insert({
+        source_id: enSource, article: "TEST Art. 8", proposed_rule_key: `${KEY}.${name}`, first_value: first, second_value: first, agree: true, decision: "needs_review",
+      }).select("id").single();
+      if (made.error) throw made.error;
+      return made.data.id;
+    };
+    const [first, last, partial] = [await add("FIRST", value(whole)), await add("LAST", value(whole, { retries: 2 })), await add("PARTIAL", value({ particular: "TEST particular" }))];
+
+    await signIn(context, staff, baseURL!);
+    const errors = watch(page);
+    await openRules(page, KEY);
+    const said = page.locator('[data-said="rules"]');
+    const reject = async (id: string, note: string) => {
+      const card = page.locator(`[data-candidate="${id}"]`);
+      await card.getByRole("button", { name: "Reject", exact: true }).click();
+      await card.getByLabel(/The extraction is wrong/).check();
+      await card.getByLabel(/What is wrong/).fill(note);
+      return card;
+    };
+    const card = await reject(first, `TEST wrong point ${run}`);
+    await axe(page);
+    await card.getByRole("button", { name: "Reject this candidate" }).click();
+    await expect(said).toContainText("The next extraction run reads the text again with your note.");
+    await expect(card).toHaveCount(0);
+    const row = await admin().schema("ref").from("rule_candidates").select("decision, reject_reason, reject_note, extract_again").eq("id", first).single();
+    expect(row.data).toEqual({ decision: "rejected", reject_reason: "wrong_extraction", reject_note: `TEST wrong point ${run}`, extract_again: true });
+
+    // The third wrong extraction in a row stays with a person, and the page keeps saying so.
+    const spent = await reject(last, `TEST still wrong ${run}`);
+    await spent.getByRole("button", { name: "Reject this candidate" }).click();
+    await expect(said).toContainText("Its retries are used up");
+    await expect(page.locator(`[data-spent="${last}"]`)).toContainText(`Last note: TEST still wrong ${run}`);
+    await expect(page.locator(`[data-spent="${first}"]`)).toHaveCount(0);
+    await axe(page);
+
+    const refused = await staff.db.schema("app").rpc("accept_candidate", {
+      p_candidate: partial, p_use: "first", p_title: "TEST", p_shape: "mandatory_particular", p_domain: "mandatory_particulars",
+      p_node: "EU-SE", p_applicability: { all: [] }, p_effect_type: "new_obligation",
+    });
+    expect(refused.error?.code).toBe("22023");
+    expect(refused.error?.message).toContain("needs: conditions");
     expect(errors).toEqual([]);
   });
 

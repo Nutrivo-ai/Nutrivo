@@ -30,31 +30,31 @@ $$;
 
 insert into ref.rule_candidates (id, source_id, article, proposed_rule_key, first_value, second_value, agree, decision) values
   ('70000000-0000-4000-8204-0000000000a1','60000000-0000-4000-8204-0000000000a1','Art. 1','TEST.T204.A',
-   pg_temp.val('{"particular":"synthetic_a"}','Synthetic excerpt A one.'),
-   pg_temp.val('{"particular":"synthetic_a"}','Synthetic excerpt A one.'), true, 'pending'),
+   pg_temp.val('{"particular":"synthetic_a","conditions":[]}','Synthetic excerpt A one.'),
+   pg_temp.val('{"particular":"synthetic_a","conditions":[]}','Synthetic excerpt A one.'), true, 'pending'),
   ('70000000-0000-4000-8204-0000000000a2','60000000-0000-4000-8204-0000000000a1','Art. 1','TEST.T204.A',
-   pg_temp.val('{"particular":"synthetic_a2"}','Synthetic excerpt A two.'),
-   pg_temp.val('{"particular":"synthetic_a2_other"}','Synthetic excerpt A two.'), false, 'needs_review'),
+   pg_temp.val('{"particular":"synthetic_a2","conditions":[]}','Synthetic excerpt A two.'),
+   pg_temp.val('{"particular":"synthetic_a2_other","conditions":[]}','Synthetic excerpt A two.'), false, 'needs_review'),
   ('70000000-0000-4000-8204-0000000000b1','60000000-0000-4000-8204-0000000000a1','Art. 2','TEST.T204.B',
-   pg_temp.val('{"particular":"synthetic_b"}','Synthetic excerpt B one.'),
-   pg_temp.val('{"particular":"synthetic_b"}','Synthetic excerpt B one.'), true, 'pending'),
+   pg_temp.val('{"particular":"synthetic_b","conditions":[]}','Synthetic excerpt B one.'),
+   pg_temp.val('{"particular":"synthetic_b","conditions":[]}','Synthetic excerpt B one.'), true, 'pending'),
   ('70000000-0000-4000-8204-0000000000b2','60000000-0000-4000-8204-0000000000a1','Art. 2','TEST.T204.B',
-   pg_temp.val('{"particular":"synthetic_b"}','Synthetic excerpt B one, reworded.'),
-   pg_temp.val('{"particular":"synthetic_b"}','Synthetic excerpt B one, reworded.'), true, 'pending'),
+   pg_temp.val('{"particular":"synthetic_b","conditions":[]}','Synthetic excerpt B one, reworded.'),
+   pg_temp.val('{"particular":"synthetic_b","conditions":[]}','Synthetic excerpt B one, reworded.'), true, 'pending'),
   ('70000000-0000-4000-8204-0000000000a3','60000000-0000-4000-8204-0000000000a1','Art. 1','TEST.T204.A',
-   pg_temp.val('{"particular":"synthetic_a2_other"}','Synthetic excerpt A two, reworded.'),
-   pg_temp.val('{"particular":"synthetic_a2_other"}','Synthetic excerpt A two, reworded.'), true, 'pending'),
+   pg_temp.val('{"particular":"synthetic_a2_other","conditions":[]}','Synthetic excerpt A two, reworded.'),
+   pg_temp.val('{"particular":"synthetic_a2_other","conditions":[]}','Synthetic excerpt A two, reworded.'), true, 'pending'),
   ('70000000-0000-4000-8204-0000000000d1','60000000-0000-4000-8204-0000000000a1','Art. 4','TEST.T204.D',
-   pg_temp.val('{"particular":"synthetic_d"}','Synthetic excerpt D.'),
-   pg_temp.val('{"particular":"synthetic_d"}','Synthetic excerpt D.'), true, 'pending'),
+   pg_temp.val('{"particular":"synthetic_d","conditions":[]}','Synthetic excerpt D.'),
+   pg_temp.val('{"particular":"synthetic_d","conditions":[]}','Synthetic excerpt D.'), true, 'pending'),
   ('70000000-0000-4000-8204-0000000000c1','60000000-0000-4000-8204-0000000000a1','Art. 3','TEST.T204.C',
-   pg_temp.val('{"particular":"synthetic_c"}','Synthetic excerpt C.'), null, null, 'pending'),
+   pg_temp.val('{"particular":"synthetic_c","conditions":[]}','Synthetic excerpt C.'), null, null, 'pending'),
   ('70000000-0000-4000-8204-0000000000c2','60000000-0000-4000-8204-0000000000a1','Art. 3','TEST.T204.C',
-   pg_temp.val('{"particular":"synthetic_c"}','Synthetic excerpt C.', false),
-   pg_temp.val('{"particular":"synthetic_c"}','Synthetic excerpt C.'), false, 'needs_review'),
+   pg_temp.val('{"particular":"synthetic_c","conditions":[]}','Synthetic excerpt C.', false),
+   pg_temp.val('{"particular":"synthetic_c","conditions":[]}','Synthetic excerpt C.'), false, 'needs_review'),
   ('70000000-0000-4000-8204-0000000000c3','60000000-0000-4000-8204-0000000000a1','Art. 3','TEST.T204.C',
-   pg_temp.val('{"particular":"synthetic_c"}','Synthetic excerpt C.'),
-   pg_temp.val('{"particular":"synthetic_c"}','Synthetic excerpt C.'), true, 'pending');
+   pg_temp.val('{"particular":"synthetic_c","conditions":[]}','Synthetic excerpt C.'),
+   pg_temp.val('{"particular":"synthetic_c","conditions":[]}','Synthetic excerpt C.'), true, 'pending');
 
 insert into ref.term_entries (id, term_key, language, term, kind, article_ref, source_id, jurisdiction) values
   ('80000000-0000-4000-8204-0000000000a1','test_t204_term','sv','syntetisk term','heading','Synthetic Act Art. 1',
@@ -131,7 +131,7 @@ select lives_ok($$select app.reject_candidate('70000000-0000-4000-8204-000000000
                 '[T-204] staff reject a candidate');
 reset role;
 
-select ok((select rv.status = 'accepted' and rv.params = '{"particular":"synthetic_a"}'
+select ok((select rv.status = 'accepted' and rv.params = '{"particular":"synthetic_a","conditions":[]}'
                   and rv.source_excerpt = 'Synthetic excerpt A one.' and rv.article_ref = 'Synthetic Act Art. 1(a)'
                   and rv.source_id = '60000000-0000-4000-8204-0000000000a1'
                   and rv.accepted_by = '10000000-0000-4000-8204-0000000000a1' and rv.extraction_a is not null
@@ -303,13 +303,13 @@ select lives_ok($$select app.accept_candidate('70000000-0000-4000-8204-000000000
 select lives_ok($$select app.accept_candidate('70000000-0000-4000-8204-0000000000b2', 'first', null, null, null, null,
                     '{"all": []}', 'editorial')$$, '[J02.must.2] an editorial change is accepted as a new version');
 reset role;
-select throws_ok($$update ref.rule_versions set params = '{"particular":"changed"}'
+select throws_ok($$update ref.rule_versions set params = '{"particular":"changed","conditions":[]}'
                    where rule_key = 'TEST.T204.A' and version = 1$$, 'P0008', null,
                  '[J02.must.1] an accepted version cannot be edited');
 select throws_ok($$delete from ref.rule_versions where rule_key = 'TEST.T204.A' and version = 1$$, 'P0008', null,
                  '[J02.must.1] an accepted version cannot be deleted');
 select is((select params::text || ' ' || status from ref.rule_versions where rule_key = 'TEST.T204.A' and version = 1),
-          '{"particular": "synthetic_a"} accepted', '[J02.must.1] version 1 is unchanged after the change was accepted');
+          '{"conditions": [], "particular": "synthetic_a"} accepted', '[J02.must.1] version 1 is unchanged after the change was accepted');
 
 set local role authenticated;
 select app.create_ruleset_draft('2026.90-b');

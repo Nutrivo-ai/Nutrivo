@@ -221,6 +221,16 @@ target × source. It never writes a rule.
   language and celex (the consolidated version's own id), or the same url for a national text, whichever source row it
   came from and whatever the later row's decision. Another language or another consolidated version supersedes nothing.
   A run reads a key's newest row by `created_at`.
+  **A rejected candidate (founder decision of 28 Dec 2026).** Rejecting says why. *The extraction is wrong* needs a
+  note; the next run then writes a new row for the key, and both keys read the note as part of the target's `extract`,
+  a pointer the prompts never take a value from, so every value is still copied from the stored text. The new row is
+  always `needs_review`, whatever the keys agree on, and counts its retries in `first_value.retries`. The note stays on
+  the rejected row, because an accepted version carries its extractions and customers can read those. After two
+  retries in a row the run reports `retries_spent`, calls no model, and /admin/rules lists the key under *Needs a
+  person*: correct what the target asks for and give it a new rule key, as #737 did. *Not a rule, or the wrong
+  article* is never extracted again from that stored text. A newly stored text of the act is read afresh either way.
+  Rows rejected before this have no reason and are not extracted again. A retry that is itself withheld (nothing
+  found, or not verbatim) writes no row and is tried again by each run, as any withheld target is.
   It keeps everything v4 and v3 added. v4 (T-213) adds claim_judgement (below). v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list
@@ -607,7 +617,8 @@ Staff (`app_metadata.nutrivo_staff`) act through RPCs; each needs the caller's p
 - **Accept a candidate** with `app.accept_candidate`, choosing the key checked against the text. The version takes
   that extraction's params, article reference and excerpt unchanged; the person adds title, shape, domain and node
   (new rule keys only), applicability, the effect of the change and its dates, and the term links (D-31, `p_links`).
-  A candidate is refused until its second key has run, and a key that is not verbatim is refused. An extraction never
+  A candidate is refused until its second key has run, and a key that is not verbatim is refused, as is one that lacks
+  a param its shape requires (an empty `params`, a threshold without its unit, or no `conditions` list at all). An extraction never
   carries links; each linked key must already have an accepted register entry.
 - **Re-link** an accepted rule with `app.relink_rule`: a new editorial version with the new links. A rule accepted
   without links is withheld until then. The new version needs its own confirmed passed, failed and withheld

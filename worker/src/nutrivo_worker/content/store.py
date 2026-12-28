@@ -93,10 +93,15 @@ class PgCandidateStore:
 
     def find(self, source_id: str, rule_key: str) -> Candidate | None:
         with self.conn.cursor(row_factory=dict_row) as cur:
-            r = cur.execute("""select id, first_value, second_value, decision from ref.rule_candidates
-                                where source_id = %s and proposed_rule_key = %s order by created_at desc limit 1""",
+            r = cur.execute("""select c.id, c.first_value, c.second_value, c.decision, c.reject_reason, c.reject_note,
+                                      c.extract_again, p.reject_note as retry_note
+                                 from ref.rule_candidates c
+                                 left join ref.rule_candidates p on p.id::text = c.first_value ->> 'supersedes'
+                                where c.source_id = %s and c.proposed_rule_key = %s
+                                order by c.created_at desc limit 1""",
                             (source_id, rule_key)).fetchone()
-        return Candidate(str(r["id"]), r["first_value"], r["second_value"], r["decision"]) if r else None
+        return Candidate(str(r["id"]), r["first_value"], r["second_value"], r["decision"], r["reject_reason"],
+                         r["reject_note"], r["extract_again"], r["retry_note"]) if r else None
 
     def insert_first(self, source_id: str, rule_key: str, article: str, source_ref: str,
                      first_value: dict[str, Any]) -> str:
