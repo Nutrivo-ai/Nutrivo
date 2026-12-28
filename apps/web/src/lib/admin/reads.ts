@@ -4,7 +4,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import { AdminReadError } from "./server";
-import { checkedShape, extraction, supersededBy, type DraftMember, type Extraction, type FixtureRun } from "./model";
+import { checkedShape, everyRow, extraction, supersededBy, textKey, type DraftMember, type Extraction, type FixtureRun } from "./model";
 import { DOMAINS } from "./staff";
 
 export { releaseBlockers, type DraftMember, type Extraction, type FixtureRun } from "./model";
@@ -176,13 +176,15 @@ export type RuleCandidate = {
   /** The rule already exists: shape, domain and node are kept and not asked for. */
   existingRule: { shape: string; domain: string; nodeId: string; title: string } | null;
   /**
-   * T-221: the newest candidate of the same source and rule key that supersedes this one (its first_value.supersedes
-   * names it), or null. A superseded candidate is kept as it is and is never accepted (P0052).
+   * T-221, issue 736: the newest later candidate of the same text and rule key, whichever source row it came from, or null.
+   * A superseded candidate is kept as it is and is never accepted (P0052).
    */
   supersededBy: string | null;
   /** The rule's shape, or the one the first extraction's params belong to (model.checkedShape); null when unknown. */
   shape: string | null;
 };
+
+type TextSource = { kind: string; language: string | null; celex: string | null; url: string };
 
 export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
   const rows = must(
@@ -201,23 +203,32 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
     ? must("rules", await db.schema("ref").from("rules").select("rule_key, shape, domain, node_id, title").in("rule_key", keys))
     : [];
   const byKey = new Map(rules.map((r) => [r.rule_key, r]));
-  // T-221: every row of the queued keys, open or decided, whose first value supersedes another; supersededBy keeps
-  // those naming a queued row of their own source and key.
-  const newer = keys.length
-    ? must(
-        "superseding candidates",
-        await db
-          .schema("ref")
-          .from("rule_candidates")
-          .select("id, source_id, proposed_rule_key, created_at, supersedes:first_value->>supersedes")
-          .in("proposed_rule_key", keys)
-          .not("first_value->>supersedes", "is", null),
+  // T-221, issue 736: every row of the queued keys, open or decided, newest first; supersededBy keeps those of a queued row's
+  // own text and key. Read to the end: the oldest rows are the queued ones a newer row supersedes.
+  const all = keys.length
+    ? await everyRow(async (from, to) =>
+        must(
+          "superseding candidates",
+          await db
+            .schema("ref")
+            .from("rule_candidates")
+            .select("id, source_id, proposed_rule_key, created_at, supersedes:first_value->>supersedes, source:sources(kind, language, celex, url)")
+            .in("proposed_rule_key", keys)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
       )
     : [];
-  const superseded = supersededBy([
-    ...rows.map((r) => ({ id: r.id, sourceId: r.source_id, ruleKey: r.proposed_rule_key, supersedes: null, createdAt: r.created_at })),
-    ...newer.map((n) => ({ id: n.id, sourceId: n.source_id, ruleKey: n.proposed_rule_key, supersedes: n.supersedes as string | null, createdAt: n.created_at })),
-  ]);
+  const superseded = supersededBy(
+    all.map((n) => {
+      const text = n.source as TextSource | TextSource[] | null;
+      return {
+        id: n.id, sourceId: n.source_id, text: textKey(Array.isArray(text) ? (text[0] ?? null) : text),
+        ruleKey: n.proposed_rule_key, supersedes: n.supersedes as string | null, createdAt: n.created_at,
+      };
+    }),
+  );
   return rows.map((r) => {
     const rule = r.proposed_rule_key ? byKey.get(r.proposed_rule_key) : undefined;
     const first = extraction(r.first_value);
