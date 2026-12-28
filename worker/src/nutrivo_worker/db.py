@@ -289,9 +289,7 @@ class PgStore:
 
     def document_for_notice(self, document_id: str) -> dict[str, Any] | None:
         return self.conn.execute(
-            # display_name: app.supplier_documents.doc_type is a key and nothing stores a document's human name yet
-            # (a founder item on the T-602 pull request), so Template 04 fails visibly rather than print the key.
-            """select d.id::text, d.workspace_id::text, d.doc_type, null::text as display_name, d.valid_to,
+            """select d.id::text, d.workspace_id::text, d.doc_type, d.valid_to,
                       s.name as supplier_name,
                       (select count(distinct pr.family_id) from app.products pr
                         where pr.id = d.product_id

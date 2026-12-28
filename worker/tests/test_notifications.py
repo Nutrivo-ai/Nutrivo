@@ -202,8 +202,7 @@ def doc_world(valid_to=TODAY + timedelta(days=30)):
     store.members |= {ANNA, BORIS}
     store.people = [{"person_id": ANNA, "email": "anna@halden.test", "role": "editor"},
                     {"person_id": BORIS, "email": "boris@halden.test", "role": "admin"}]
-    store.documents[DOC] = {"id": DOC, "workspace_id": WS, "doc_type": "certificate_of_analysis",
-                            "display_name": "PMX-118 premix specification", "valid_to": valid_to, "supplier_name": "Nordwild Feeds", "recipes": 3, "registrations": 1}
+    store.documents[DOC] = {"id": DOC, "workspace_id": WS, "doc_type": "certificate_of_analysis", "valid_to": valid_to, "supplier_name": "Nordwild Feeds", "recipes": 3, "registrations": 1}
     return store
 
 
@@ -213,9 +212,9 @@ def test_a_document_notice_goes_to_its_owners_and_to_admins_only_at_seven_days(m
     assert [n["person_id"] for n in store.notifications] == [ANNA] and [e.to for e in mailer.sent] == ["anna@halden.test"]
     assert store.notifications[0]["object_ref"] == {"document_id": DOC, "notice_days": 30}
     [e] = mailer.sent
-    assert e.subject == "The PMX-118 premix specification expires in 30 days"
+    assert e.subject == "The Certificate of analysis expires in 30 days"
     assert "It is evidence for three recipes and one registration." in e.html
-    for part in ("PMX-118 premix specification · Nordwild Feeds", "- Recipes citing it: 3",
+    for part in ("Certificate of analysis · Nordwild Feeds", "- Recipes citing it: 3",
                  "- Registrations at risk: 1", "- Supplier: NORDWILD FEEDS",
                  "You can request a current version from Nordwild Feeds", f"Request the current version: http://localhost:3000/w/{WS}/documents"):
         assert part in e.text
@@ -230,12 +229,18 @@ def test_a_document_notice_goes_to_its_owners_and_to_admins_only_at_seven_days(m
     assert "you own the document pack" in owner.text and "you own the document pack" not in admin.text
 
 
-def test_a_document_with_no_display_name_fails_visibly_instead_of_printing_its_key(mailer):
+def test_a_document_with_no_type_to_name_fails_visibly(mailer):
     store = doc_world()
-    store.documents[DOC]["display_name"] = None
+    store.documents[DOC]["doc_type"] = " "
     assert run(store, {"template": "document_expiring", "document_id": DOC, "notice_days": 30,
                        "person_ids": [ANNA]}) == "failed"
     assert store.jobs["job-1"].last_error.endswith("has no display name") and mailer.sent == []
+
+
+@pytest.mark.parametrize(("doc_type", "label"), [("certificate_of_analysis", "Certificate of analysis"),
+                                                 ("feed-label_approval", "Feed label approval"), ("", "")])
+def test_a_document_is_named_as_the_document_library_names_it(doc_type, label):
+    assert notify.document_label(doc_type) == label         # typeLabel, apps/web/src/lib/documents/library.ts
 
 
 def test_a_document_job_without_a_workspace_is_refused_up_front(mailer):

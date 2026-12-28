@@ -20,15 +20,6 @@ S = Settings(max_attempts=5, app_base_url="https://app.nutrivo.test")
 TODAY = datetime.now(UTC).date()
 
 
-class NamedDocuments(PgStore):
-    """Until a document's display name is stored, Template 04 fails visibly (docs/04-contracts.md, #70 Q3); the
-    test names the documents so the notices can be followed to the email and the in-app row."""
-
-    def document_for_notice(self, document_id):
-        doc = super().document_for_notice(document_id)
-        return doc and {**doc, "display_name": "Certificate of analysis"}
-
-
 class World:
     """Halden: Anna (admin), Eve (editor, requested one document), Rolf (editor, recorded a registration citing it),
     Dora (editor, membership ended, recorded a registration citing it too). A closed workspace with an expiring
@@ -88,10 +79,10 @@ class World:
                           "evidence_doc_id, recorded_by) values (%s, %s, 'EU-FR', 'FR-1', %s, %s, %s)",
                           (self.ws, self.product, TODAY - timedelta(days=300), doc, person))
 
-    def run(self, kind, job_id, store=PgStore):
+    def run(self, kind, job_id):
         msg = self.conn.execute(f"select msg_id from pgmq.q_{kind} where message->>'job_id' = %s order by msg_id desc",
                                 (str(job_id),)).fetchone()
-        outcome = process_message(store(self.conn), self.reg, Message(msg["msg_id"], kind, {"job_id": str(job_id)}), S)
+        outcome = process_message(PgStore(self.conn), self.reg, Message(msg["msg_id"], kind, {"job_id": str(job_id)}), S)
         return outcome, self.conn.execute("select status, progress, last_error from app.jobs where id = %s",
                                           (job_id,)).fetchone()
 
@@ -145,9 +136,9 @@ def test_H04_main_expiring_documents_get_one_notice_per_threshold_by_email_and_i
                               and kind = 'document.expiry_notice_queued'""", (w.ws,)).fetchone()["n"] == 2
 
     for n in notices.values():
-        assert w.run("notify", n["id"], store=NamedDocuments)[0] == "succeeded"
+        assert w.run("notify", n["id"])[0] == "succeeded"
     sent = sorted((e.to.split(".")[0], e.subject) for e in w.mailer.sent)
-    assert sent == [("anna", "The Certificate of analysis expires in 5 days"),
+    assert sent == [("anna", "The Gmp certificate expires in 5 days"),
                     ("eve", "The Certificate of analysis expires in 25 days"),
                     ("rolf", "The Certificate of analysis expires in 25 days")]
     rows = w.conn.execute("""select person_id::text, kind, object_ref from app.notifications where workspace_id = %s
@@ -171,15 +162,17 @@ def test_H04_only_the_nearest_threshold_is_queued_so_a_missed_notice_is_never_se
     assert store.queue_expiry_reminders("r2") == {"queued": 0, "requeued": 0, "already": 2}
 
 
-def test_H04_a_failed_notice_never_uses_up_its_key_and_is_sent_once_the_document_has_a_name(world):
-    """The production lookup first: no display name is stored, so the notice fails visibly (docs/04). The next run
-    re-queues that same job; once the document has a name it is sent, once, and later runs leave it alone."""
+def test_H04_a_failed_notice_never_uses_up_its_key_and_is_sent_once_the_document_has_a_name(world, monkeypatch):
+    """A document whose type gives no name fails visibly (docs/04). The next run re-queues that same job; once the
+    document has a name it is sent, once, and later runs leave it alone."""
     w = world
     doc = w.document(25, requested_by=w.eve)
     store = PgStore(w.conn)
     assert store.queue_expiry_reminders("day-1") == {"queued": 1, "requeued": 0, "already": 0}
     job = w.notices()[f"doc:{doc}:30"]["id"]
-    outcome, row = w.run("notify", job)                                     # the real PgStore.document_for_notice
+    with monkeypatch.context() as m:
+        m.setattr(notify, "document_label", lambda doc_type: "")
+        outcome, row = w.run("notify", job)
     assert outcome == "failed" and row["last_error"].endswith("has no display name"), row
     assert w.mailer.sent == []
 
@@ -188,7 +181,7 @@ def test_H04_a_failed_notice_never_uses_up_its_key_and_is_sent_once_the_document
         "status": "queued", "attempts": 0, "last_error": None}
     assert w.conn.execute("""select count(*) as n from app.audit_events where workspace_id = %s
                               and kind = 'document.expiry_notice_requeued'""", (w.ws,)).fetchone()["n"] == 1
-    outcome, row = w.run("notify", job, store=NamedDocuments)               # a name is stored by now
+    outcome, row = w.run("notify", job)               # it has a name by now
     assert outcome == "succeeded", row
     assert [e.to.split(".")[0] for e in w.mailer.sent] == ["eve"]
 
