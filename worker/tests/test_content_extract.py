@@ -537,3 +537,19 @@ def test_K02_main_a_retry_whose_second_key_failed_resumes_with_the_same_note(tmp
     (res,) = extract.run([BATCH], Reader(), store, m)
     assert (res.status, res.decision) == ("updated", "needs_review")
     assert [(c["model_id"], NOTE in c["user"]) for c in provider.calls] == [("eu.judge", True)]
+
+
+def test_K02_main_a_stale_row_made_again_never_gives_an_old_note_to_the_second_key_alone(tmp_path):
+    m, provider = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer()})
+    store = Store()
+    extract.run([BATCH], Reader(), store, m)
+    _rejected(store, "wrong_extraction", False, NOTE)
+    del store.rows[("src-en", BATCH.key)]["first_value"]["extraction"]["params"]["conditions"]     # stale
+    m.providers[0].models = {"extraction": "eu.extract"}
+    provider.calls.clear()
+    assert extract.run([BATCH], Reader(), store, m)[0].reason == "model_unavailable"
+    m.providers[0].models = {"extraction": "eu.extract", "judgement": "eu.judge"}
+    (res,) = extract.run([BATCH], Reader(), store, m)
+    # Both keys read the same inputs: neither is told the note, so their agreement counts as on a first extraction.
+    assert (res.status, res.decision) == ("updated", "pending")
+    assert [(c["model_id"], NOTE in c["user"]) for c in provider.calls] == [("eu.extract", False), ("eu.judge", False)]

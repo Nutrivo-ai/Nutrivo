@@ -228,7 +228,8 @@ target × source. It never writes a rule.
   the rejected row, because an accepted version carries its extractions and customers can read those. After two
   retries in a row the run reports `retries_spent`, calls no model, and /admin/rules lists the key under *Needs a
   person*: correct what the target asks for and give it a new rule key, as #737 did. *Not a rule, or the wrong
-  article* is never extracted again from that stored text. A newly stored text of the act is read afresh either way.
+  article* is never extracted again from that stored text. A newly stored text of the act is read afresh either way,
+  and so is a stale candidate rejected as a wrong extraction: its retries start again and its old note is not used.
   Rows rejected before this have no reason and are not extracted again. A retry that is itself withheld (nothing
   found, or not verbatim) writes no row and is tried again by each run, as any withheld target is.
   It keeps everything v4 and v3 added. v4 (T-213) adds claim_judgement (below). v3 (incident #326) tells the

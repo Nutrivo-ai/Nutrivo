@@ -561,7 +561,10 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
             if existing:
                 first_value = existing.first_value or {}
                 first = first_value.get("extraction") or {}
-                retry, note = retries(existing), existing.retry_note
+                # Only a retry has a note: a row that replaced a stale one also names an older row, whose note the first
+                # key never read.
+                retry = retries(existing)
+                note = existing.retry_note if retry else None
                 if target.shape in REGISTER:
                     # Both keys read one register pull: a resumed second key reads the strings the first key
                     # read, pinned in its value, whatever has been imported since.
