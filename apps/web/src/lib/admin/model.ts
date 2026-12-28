@@ -48,6 +48,19 @@ export function extraction(value: Json | null): Extraction | null {
   };
 }
 
+/**
+ * Every row of a read, a page at a time: PostgREST returns at most max_rows (1,000, supabase/config.toml) and says
+ * nothing when it stops there. The read must have a stable order.
+ */
+export async function everyRow<T>(read: (from: number, to: number) => Promise<T[]>, page = 1000): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += page) {
+    const rows = await read(from, from + page - 1);
+    out.push(...rows);
+    if (rows.length < page) return out;
+  }
+}
+
 /** T-221, issue 736: a rule candidate as supersession reads it: its source and that source's text, its key, and the row its first value supersedes. */
 export type CandidateLink = { id: string; sourceId: string; text: string | null; ruleKey: string | null; supersedes: string | null; createdAt: string };
 

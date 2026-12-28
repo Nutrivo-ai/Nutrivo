@@ -4,7 +4,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import { AdminReadError } from "./server";
-import { checkedShape, extraction, supersededBy, textKey, type DraftMember, type Extraction, type FixtureRun } from "./model";
+import { checkedShape, everyRow, extraction, supersededBy, textKey, type DraftMember, type Extraction, type FixtureRun } from "./model";
 import { DOMAINS } from "./staff";
 
 export { releaseBlockers, type DraftMember, type Extraction, type FixtureRun } from "./model";
@@ -204,17 +204,20 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
     : [];
   const byKey = new Map(rules.map((r) => [r.rule_key, r]));
   // T-221, issue 736: every row of the queued keys, open or decided, newest first; supersededBy keeps those of a queued row's
-  // own text and key. A read cut short would lose the oldest rows, which supersede nothing.
+  // own text and key. Read to the end: the oldest rows are the queued ones a newer row supersedes.
   const all = keys.length
-    ? must(
-        "superseding candidates",
-        await db
-          .schema("ref")
-          .from("rule_candidates")
-          .select("id, source_id, proposed_rule_key, created_at, supersedes:first_value->>supersedes, source:sources(kind, language, celex, url)")
-          .in("proposed_rule_key", keys)
-          .order("created_at", { ascending: false })
-          .order("id"),
+    ? await everyRow(async (from, to) =>
+        must(
+          "superseding candidates",
+          await db
+            .schema("ref")
+            .from("rule_candidates")
+            .select("id, source_id, proposed_rule_key, created_at, supersedes:first_value->>supersedes, source:sources(kind, language, celex, url)")
+            .in("proposed_rule_key", keys)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
       )
     : [];
   const superseded = supersededBy(

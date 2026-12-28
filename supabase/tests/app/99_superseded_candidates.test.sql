@@ -105,8 +105,10 @@ create temp table before_rows on commit drop as
 
 -- ─── Grants ─────────────────────────────────────────────────────────────────────────────────────
 select ok(not has_function_privilege('authenticated', 'private.candidate_superseded_by(uuid)', 'execute')
-          and not has_function_privilege('anon', 'private.candidate_superseded_by(uuid)', 'execute'),
-          '[T-221] the supersession helper is never granted to clients');
+          and not has_function_privilege('anon', 'private.candidate_superseded_by(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'private.same_text_sources(uuid)', 'execute')
+          and not has_function_privilege('anon', 'private.same_text_sources(uuid)', 'execute'),
+          '[T-221] the supersession helpers are never granted to clients');
 select ok(has_function_privilege('authenticated',
             'app.accept_candidate(uuid,text,text,text,text,text,jsonb,text,date,date,jsonb,jsonb)', 'execute')
           and not has_function_privilege('anon',
