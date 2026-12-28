@@ -144,8 +144,8 @@ export type CoverageRead = { ok: true; coverage: Coverage } | { ok: false };
 export async function readCoverage(requestId?: string): Promise<CoverageRead> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return { ok: false };
   try {
+    if (!url || !key) throw Object.assign(new Error("Supabase URL or anon key missing"), { code: "not_configured" });
     const db = createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await db.rpc("coverage_snapshot");
     if (error || !data) throw error ?? new Error("coverage_snapshot returned nothing");
