@@ -4,6 +4,7 @@
 // service role; the app writes only through app.create_product, app.create_product_from_artwork,
 // app.add_product_markets, app.set_product_stage and app.register_artwork.
 import { execFileSync } from "node:child_process";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -36,6 +37,20 @@ function fixture(name: string) {
     });
   }
   return file;
+}
+
+/**
+ * A label stored and registered as the app does it, with its own bytes (a trailing PDF comment) so each is a new file.
+ * Registering a path nothing was uploaded to leaves the worker an extraction that can only fail, a false alarm in Sentry
+ * after every run against staging.
+ */
+async function registerLabel(owner: Person, ws: string, productId: string) {
+  const buffer = Buffer.concat([fs.readFileSync(fixture("clean_3lang")), Buffer.from(`\n%products ${randomBytes(8).toString("hex")}\n`)]);
+  const sha = createHash("sha256").update(buffer).digest("hex");
+  const storagePath = `${ws}/${productId}/${sha}.pdf`;
+  const up = await admin().storage.from("artwork").upload(storagePath, buffer, { contentType: "application/pdf" });
+  if (up.error) throw up.error;
+  return owner.db.schema("app").rpc("register_artwork", { p_product: productId, p_storage_path: storagePath, p_sha256: sha, p_mime: "application/pdf" });
 }
 
 function watch(page: Page) {
@@ -297,7 +312,7 @@ test.describe("products, families, stages and the free allowance", () => {
     expect(notify).toEqual([
       { idempotency_key: `allowance:${free}`, payload: { template: "allowance_used", request_id: expect.stringMatching(/^[A-Za-z0-9-]{8,64}$/) } },
     ]);
-    const revised = await owner.db.schema("app").rpc("register_artwork", { p_product: first, p_storage_path: `${free}/${first}/${"b".repeat(64)}.pdf`, p_sha256: "b".repeat(64), p_mime: "application/pdf" });
+    const revised = await registerLabel(owner, free, first);
     expect(revised.error).toBeNull();
     await page.reload();
     await expect(page.locator("[data-allowance-counter]")).toHaveText("1 of 1 free recipe used");
@@ -308,7 +323,7 @@ test.describe("products, families, stages and the free allowance", () => {
     await page.goto(`/w/${free}/products/${variant}/check`);
     await expect(page.locator("[data-artwork-upload]")).toBeVisible();
     await expect(page.locator("[data-next-recipe]")).toHaveCount(0);
-    const own = await owner.db.schema("app").rpc("register_artwork", { p_product: variant, p_storage_path: `${free}/${variant}/${"e".repeat(64)}.pdf`, p_sha256: "e".repeat(64), p_mime: "application/pdf" });
+    const own = await registerLabel(owner, free, variant);
     expect(own.error).toBeNull();
     expect(await recipesUsed(free)).toBe(1);
     expect(await labelsUsed(free)).toBe(2);
@@ -339,7 +354,7 @@ test.describe("products, families, stages and the free allowance", () => {
     const owner = await person("t401-spent");
     const spent = await workspace(owner, "Spent Allowance");
     const checked = await createAs(owner, spent, "Checked label");
-    const reg = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"c".repeat(64)}.pdf`, p_sha256: "c".repeat(64), p_mime: "application/pdf" });
+    const reg = await registerLabel(owner, spent, checked);
     expect(reg.error).toBeNull();
     const fresh = await createAs(owner, spent, "A second recipe");
     await signIn(context, owner, baseURL!);
@@ -356,7 +371,7 @@ test.describe("products, families, stages and the free allowance", () => {
     await page.goto(`/w/${spent}/products/${checked}/check`);
     await expect(page.locator("[data-artwork-upload]")).toBeVisible();
     await expect(page.getByRole("heading", { name: "You are using your free recipe" })).toHaveCount(0);
-    const again = await owner.db.schema("app").rpc("register_artwork", { p_product: checked, p_storage_path: `${spent}/${checked}/${"d".repeat(64)}.pdf`, p_sha256: "d".repeat(64), p_mime: "application/pdf" });
+    const again = await registerLabel(owner, spent, checked);
     expect(again.error).toBeNull();
 
     // A label file for a new recipe is refused with P0032, naming Starter, before any product exists.

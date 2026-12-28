@@ -226,7 +226,9 @@ def _fail(store: Store, msg: Message, job: Job, exc: BaseException, *, report: b
     store.archive(msg.kind, msg.msg_id)
     if report:
         sentry_sdk.capture_exception(exc)
-    log.error("job failed permanently", extra=kv(attempt=job.attempts, error=error))
+    # exc_info: Sentry has this exception already (above, or before the last retry), so its dedupe drops the event an
+    # ERROR log would otherwise add: a second copy, grouped with every other job kind's failures under this one message.
+    log.error("job failed permanently", exc_info=exc, extra=kv(attempt=job.attempts, error=error))
     return "failed"
 
 
