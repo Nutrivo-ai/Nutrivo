@@ -48,24 +48,50 @@ export function extraction(value: Json | null): Extraction | null {
   };
 }
 
-/** T-221: a rule candidate as supersession reads it: its source and key, and the row its first value supersedes. */
-export type CandidateLink = { id: string; sourceId: string; ruleKey: string | null; supersedes: string | null; createdAt: string };
+/**
+ * Every row of a read, a page at a time: PostgREST returns at most max_rows (1,000, supabase/config.toml) and says
+ * nothing when it stops there. The read must have a stable order.
+ */
+export async function everyRow<T>(read: (from: number, to: number) => Promise<T[]>, page = 1000): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += page) {
+    const rows = await read(from, from + page - 1);
+    out.push(...rows);
+    if (rows.length < page) return out;
+  }
+}
+
+/** T-221, issue 736: a rule candidate as supersession reads it: its source and that source's text, its key, and the row its first value supersedes. */
+export type CandidateLink = { id: string; sourceId: string; text: string | null; ruleKey: string | null; supersedes: string | null; createdAt: string };
 
 /**
- * T-221 (issue 419): the newest row of the same source and rule key whose first_value.supersedes names each candidate, as
- * private.candidate_superseded_by decides it. app.accept_candidate refuses a superseded row (P0052); the screen marks
- * it and offers no Accept. A row named by another key's or another source's row is not superseded.
+ * Issue 736: what makes two stored sources the same text, as private.same_text_sources decides it: kind, language and the
+ * celex (a consolidated version's own id), or the url where the kind has no celex. Null: only its own row is its text.
+ */
+export function textKey(s: { kind: string; language: string | null; celex: string | null; url: string } | null): string | null {
+  return s && s.language ? JSON.stringify([s.kind, s.language, s.celex === null ? "url" : "celex", s.celex ?? s.url]) : null;
+}
+
+/**
+ * T-221 (issue 419), issue 736: the newest row of the same text and rule key that was written later than each candidate, or
+ * names it in first_value.supersedes, as private.candidate_superseded_by decides it. app.accept_candidate refuses a
+ * superseded row (P0052); the screen marks it and offers no Accept. Another key's or another text's row never supersedes.
  */
 export function supersededBy(rows: CandidateLink[]): Map<string, string> {
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  const newest = new Map<string, CandidateLink>();
-  for (const n of rows) {
-    const old = n.supersedes ? byId.get(n.supersedes) : undefined;
-    if (!old || old.id === n.id || old.sourceId !== n.sourceId || !old.ruleKey || old.ruleKey !== n.ruleKey) continue;
-    const seen = newest.get(old.id);
-    if (!seen || n.createdAt > seen.createdAt || (n.createdAt === seen.createdAt && n.id < seen.id)) newest.set(old.id, n);
+  const byKey = new Map<string, CandidateLink[]>();
+  for (const r of rows) if (r.ruleKey) byKey.set(r.ruleKey, [...(byKey.get(r.ruleKey) ?? []), r]);
+  const out = new Map<string, string>();
+  for (const same of byKey.values()) {
+    // Newest first, as the database orders them, so the first row that supersedes is the one to name.
+    const newest = [...same].sort((a, b) => (a.createdAt === b.createdAt ? (a.id < b.id ? -1 : 1) : a.createdAt > b.createdAt ? -1 : 1));
+    for (const old of same) {
+      const by = newest.find((n) => n.id !== old.id
+        && (n.sourceId === old.sourceId || (n.text !== null && n.text === old.text))
+        && (n.createdAt > old.createdAt || n.supersedes === old.id));
+      if (by) out.set(old.id, by.id);
+    }
   }
-  return new Map([...newest].map(([id, n]) => [id, n.id]));
+  return out;
 }
 
 export type DraftMember = {
