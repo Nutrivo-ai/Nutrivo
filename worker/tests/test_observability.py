@@ -93,6 +93,26 @@ def test_a_failing_job_reaches_sentry_tagged_and_scrubbed(sentry):
     assert "process.command_args" not in root["attributes"]
 
 
+@pytest.mark.parametrize(("exc", "max_attempts"), [(PermanentJobError("the file is missing from storage"), 5),
+                                                   (RuntimeError("Ingredients: chicken"), 1)])
+def test_a_job_that_fails_for_good_is_one_sentry_event_and_one_error_log(sentry, caplog, exc, max_attempts):
+    """The failure used to reach Sentry twice: as its exception, and as the ERROR log line, which grouped every kind's
+    failures into one issue named after whichever job came first."""
+    store, reg = FakeStore(), Registry()
+    msg = store.add("j1", kind="extract")
+
+    @reg.register("extract")
+    def boom(job, ctx):
+        raise exc
+
+    assert process_message(store, reg, msg, Settings(max_attempts=max_attempts)) == "failed"
+    sentry_sdk.flush()
+    [event] = sentry.items("event")
+    assert event["exception"]["values"][-1]["type"] == type(exc).__name__ and event["tags"]["job_kind"] == "extract"
+    [line] = [r for r in caplog.records if r.getMessage() == "job failed permanently"]
+    assert line.levelname == "ERROR"                       # still an error in the worker's own logs
+
+
 def test_spans_are_scrubbed_before_they_leave(sentry):
     with obs.transaction("content", "sources:watch"), obs.span("model.call", "claim for anna@example.com") as span:
         span.set_attribute("note", "Bearer " + fake_jwt())
