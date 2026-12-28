@@ -71,7 +71,7 @@ function ExtractionColumn({ name, x, lang }: { name: string; x: Extraction | nul
 function blockedReason(c: RuleCandidate): string | null {
   if (!c.ruleKey) return "It names no rule key.";
   // T-221: app.accept_candidate refuses it (P0052); it is kept as it is, so nobody needs to reject it.
-  if (c.supersededBy) return "A newer extraction of the same source and rule key supersedes it. Review the newer candidate; this one is kept as it is and is never accepted.";
+  if (c.supersededBy) return "A newer extraction of the same text and rule key supersedes it. Review the newer candidate; this one is kept as it is and is never accepted.";
   if (c.agree === null || !c.first || !c.second) return "The second extraction has not run for it yet.";
   if (!c.first.acceptable && !c.second.acceptable) return "Neither extraction is a verified finding with params, article and excerpt.";
   if (!c.source?.storedOfficial) return "Its source is not a stored official text.";

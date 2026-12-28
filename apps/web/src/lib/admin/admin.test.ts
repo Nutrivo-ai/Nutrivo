@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extraction, fixtureRunLine, fixtureSummary, releaseBlockers, supersededBy, type CandidateLink, type DraftMember } from "./model";
+import { extraction, fixtureRunLine, fixtureSummary, releaseBlockers, supersededBy, textKey, type CandidateLink, type DraftMember } from "./model";
 import { DEFAULT_MIN_CONFIDENCE, currentLinks, detectorBlocked, hasLinks, isStaff, judgementFromForm, linkKind, linksFromForm, refusal, staffMfa } from "./staff";
 
 describe("/admin staff check (T-205)", () => {
@@ -183,28 +183,54 @@ describe("a proposed fixture, as the accepting person reads it (incident 360)", 
 // T-221 (#419): a candidate a newer row of the same source and rule key supersedes is marked and offered no Accept.
 describe("[T-221] superseded rule candidates", () => {
   const row = (id: string, supersedes: string | null, createdAt: string, over: Partial<CandidateLink> = {}): CandidateLink => ({
-    id, sourceId: "s1", ruleKey: "TEST.T221.TIER", supersedes, createdAt, ...over,
+    id, sourceId: "s1", text: "t1", ruleKey: "TEST.T221.TIER", supersedes, createdAt, ...over,
   });
 
-  it("[K02.must.1] marks every row a newer row of its source and key names, along a chain, and never the newest", () => {
+  it("[K02.must.1] marks every older row of a text and key with the newest one, along a chain, and never the newest", () => {
     const map = supersededBy([
       row("a1", null, "2026-12-01T00:00:00Z"),
       row("a2", "a1", "2026-12-02T00:00:00Z"),
       row("a3", "a2", "2026-12-03T00:00:00Z"),
     ]);
-    expect(Object.fromEntries(map)).toEqual({ a1: "a2", a2: "a3" });
+    expect(Object.fromEntries(map)).toEqual({ a1: "a3", a2: "a3" });
     expect(map.has("a3")).toBe(false);
   });
 
-  it("[K02.main] a row named only by another key's or another source's row is not superseded", () => {
+  it("[K02.main] a row named only by another key's or another text's row is not superseded", () => {
     const map = supersededBy([
       row("b1", null, "2026-12-01T00:00:00Z"),
       row("b2", "b1", "2026-12-02T00:00:00Z", { ruleKey: "TEST.T221.ELSE" }),
-      row("c2", "b1", "2026-12-02T00:00:00Z", { sourceId: "s2" }),
+      row("c2", "b1", "2026-12-02T00:00:00Z", { sourceId: "s2", text: "t2" }),
       row("d1", null, "2026-12-01T00:00:00Z", { ruleKey: null }),
       row("d2", "d1", "2026-12-02T00:00:00Z", { ruleKey: null }),
     ]);
     expect(map.size).toBe(0);
+  });
+
+  it("[K02.must.1] #736: a later row from another stored copy of the same text supersedes, without naming it", () => {
+    const map = supersededBy([
+      row("e2", null, "2026-12-26T00:00:00Z", { sourceId: "s9" }),
+      row("e1", null, "2026-11-16T00:00:00Z"),
+      row("f2", null, "2026-12-26T00:00:00Z", { sourceId: "s3", text: null, ruleKey: "TEST.T736.NULL" }),
+      row("f1", null, "2026-11-16T00:00:00Z", { sourceId: "s4", text: null, ruleKey: "TEST.T736.NULL" }),
+    ]);
+    expect(Object.fromEntries(map)).toEqual({ e1: "e2" });
+  });
+
+  it("[K02.main] #736: two rows written at the same moment do not supersede each other", () => {
+    expect(supersededBy([row("a1", null, "2026-12-01T00:00:00Z"), row("a2", null, "2026-12-01T00:00:00Z")]).size).toBe(0);
+  });
+
+  it("[K02.main] #736: a text is its kind, language and celex, or its url where there is no celex", () => {
+    const eu = { kind: "eurlex", language: "sv", celex: "TEST-20200101", url: "https://example.test/a" };
+    expect(textKey({ ...eu, url: "https://example.test/b" })).toBe(textKey(eu));
+    expect(textKey({ ...eu, celex: "TEST-20210101" })).not.toBe(textKey(eu));
+    expect(textKey({ ...eu, language: "fi" })).not.toBe(textKey(eu));
+    const national = { kind: "national_gazette", language: "en", celex: null, url: "https://example.test/uk" };
+    expect(textKey({ ...national })).toBe(textKey(national));
+    expect(textKey({ ...national, url: "https://example.test/uk2" })).not.toBe(textKey(national));
+    expect(textKey({ ...eu, language: null })).toBeNull();
+    expect(textKey(null)).toBeNull();
   });
 
   it("names the newest of several superseding rows, as the database does", () => {
