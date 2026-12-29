@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from "react";
 import { Blueprint, Button, EmptyState, cx } from "@/components/kit";
-import type { AcceptedRule, Extraction, FixtureReview, Jurisdiction, LinkableDetector, LinkableTerm, RuleCandidate, SpentExtraction } from "@/lib/admin/reads";
+import type { AcceptedRule, Extraction, FixtureReview, Jurisdiction, LinkableDetector, LinkableTerm, RuleCandidate, WrongExtraction } from "@/lib/admin/reads";
 import { languageName } from "@/lib/admin/language";
 import { NO_FILTER, contradictionText, pageOfCandidate, queuePage, staleUnsuperseded, type QueueAgreement, type QueueFilter, type QueueStatus } from "@/lib/admin/model";
 import { DOMAINS, EFFECT_TYPES, SHAPES, label, type RejectReason } from "@/lib/admin/staff";
@@ -13,7 +13,7 @@ import type { TargetHints } from "@/lib/admin/hints";
 import { ProposedFixtures } from "./ProposedFixtures";
 import { RejectForm } from "./RejectForm";
 import { ReviewerHints } from "./ReviewerHints";
-import { SpentExtractions } from "./SpentExtractions";
+import { WrongExtractions } from "./WrongExtractions";
 import { AcceptedRules, LinkFields } from "./TermLinks";
 import { WithCodes } from "@/components/admin/CodeTip";
 
@@ -116,7 +116,7 @@ function Candidate({ c, nodes, terms, detectors, queued, outcome, setOutcome, hi
         const again = (result.value as { extract_again?: boolean } | null)?.extract_again === true;
         const next =
           reason === "not_a_rule" ? "It is not extracted again from this text."
-          : again ? "The next extraction run reads the text again with your note."
+          : again ? "The next extraction run reads the text again with your note. Until then it is listed below."
           : c.supersededBy ? "Its newer extraction is already in the queue or decided."
           : "Its retries are used up, so it is not extracted again and is listed below for a person.";
         setOutcome({ tone: "done", candidate: c.id, text: `Rejected ${c.ruleKey ?? "the candidate"}. ${next}` });
@@ -262,7 +262,7 @@ function Candidate({ c, nodes, terms, detectors, queued, outcome, setOutcome, hi
   );
 }
 
-export function RuleQueue({ candidates, nodes, terms, detectors, rules, fixtures, spent = [], hints = {} }: { candidates: RuleCandidate[]; nodes: Jurisdiction[]; terms: LinkableTerm[]; detectors: LinkableDetector[]; rules: AcceptedRule[]; fixtures: FixtureReview[]; spent?: SpentExtraction[]; hints?: Record<string, TargetHints> }) {
+export function RuleQueue({ candidates, nodes, terms, detectors, rules, fixtures, rejected = [], hints = {} }: { candidates: RuleCandidate[]; nodes: Jurisdiction[]; terms: LinkableTerm[]; detectors: LinkableDetector[]; rules: AcceptedRule[]; fixtures: FixtureReview[]; rejected?: WrongExtraction[]; hints?: Record<string, TargetHints> }) {
   // Page-level, so the outcome stays on screen after a decided candidate leaves the queue.
   const [outcome, setOutcome] = useState<Outcome>(null);
   const queued = new Set(candidates.map((c) => c.id));
@@ -366,7 +366,7 @@ export function RuleQueue({ candidates, nodes, terms, detectors, rules, fixtures
               ) : null}
             </>
           )}
-          <SpentExtractions spent={spent} />
+          <WrongExtractions rejected={rejected} />
           <AcceptedRules rules={rules} terms={terms} detectors={detectors} />
           <ProposedFixtures reviews={fixtures} />
         </div>

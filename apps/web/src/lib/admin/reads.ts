@@ -254,30 +254,29 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
   });
 }
 
-/** A rule key whose extraction people rejected as wrong until its retries were spent: no run extracts it again. */
-export type SpentExtraction = { id: string; ruleKey: string | null; article: string; source: SourceFacts | null; note: string | null; decidedAt: string | null };
+/** A rule key whose newest extraction a person rejected as wrong. `again`: the next run extracts it again; else its retries are spent. */
+export type WrongExtraction = { id: string; again: boolean; ruleKey: string | null; article: string; source: SourceFacts | null; note: string | null; decidedAt: string | null };
 
-export async function readSpentExtractions(db: Db): Promise<SpentExtraction[]> {
+export async function readWrongExtractions(db: Db): Promise<WrongExtraction[]> {
   const rows = await everyRow(async (from, to) =>
     must(
-      "spent extractions",
+      "wrong extractions",
       await db
         .schema("ref")
         .from("rule_candidates")
-        .select(`id, article, proposed_rule_key, reject_note, decided_at, source:sources(${SOURCE})`)
+        .select(`id, article, proposed_rule_key, reject_note, extract_again, decided_at, source:sources(${SOURCE})`)
         .eq("reject_reason", "wrong_extraction")
-        .eq("extract_again", false)
         .order("decided_at", { ascending: false })
         .order("id")
         .range(from, to),
     ),
   );
-  // A superseded candidate is not extracted again either, but its newer one is what counts.
+  // Once a newer candidate of the same text exists, that one is what counts.
   const superseded = await supersessions(db, [...new Set(rows.map((r) => r.proposed_rule_key).filter((k): k is string => Boolean(k)))]);
   return rows
     .filter((r) => !superseded.has(r.id))
     .map((r) => ({
-      id: r.id, ruleKey: r.proposed_rule_key, article: r.article, note: r.reject_note, decidedAt: r.decided_at,
+      id: r.id, again: r.extract_again, ruleKey: r.proposed_rule_key, article: r.article, note: r.reject_note, decidedAt: r.decided_at,
       source: source(r.source as SourceRow | SourceRow[] | null),
     }));
 }

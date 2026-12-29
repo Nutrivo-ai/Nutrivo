@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
-const { readRuleQueue, readSpentExtractions } = await import("./reads");
+const { readRuleQueue, readWrongExtractions } = await import("./reads");
 
 type Row = { id: string; proposed_rule_key: string; source_id: string; decision: string; created_at: string; source: object; reject_reason?: string; reject_note?: string; extract_again?: boolean };
 
@@ -42,7 +42,7 @@ describe("[K02.must.1] issue 736: the rule queue marks superseded candidates how
     expect(queue.map((c) => [c.id, c.supersededBy])).toEqual([["old", "new"], ["new", null]]);
   });
 
-  it("[K02.main] lists a key whose retries are spent, until a later candidate of the same text exists", async () => {
+  it("[K02.main] lists a key rejected as wrong, spent or waiting to be extracted again, until a later candidate of the same text exists", async () => {
     const rejected = (id: string, minute: number, source: string, extract_again: boolean, key: string): Row => ({
       ...row(id, minute, "rejected", source), proposed_rule_key: key, reject_reason: "wrong_extraction", reject_note: `TEST note ${id}`, extract_again,
     });
@@ -51,7 +51,13 @@ describe("[K02.must.1] issue 736: the rule queue marks superseded candidates how
       rejected("again", 1, "s1", true, "TEST.AGAIN"),
       rejected("moved", 1, "s1", false, "TEST.MOVED"),
       { ...row("newer", 2, "pending", "s2"), proposed_rule_key: "TEST.MOVED" },
+      rejected("redone", 1, "s1", true, "TEST.REDONE"),
+      { ...row("retry", 2, "needs_review", "s1"), proposed_rule_key: "TEST.REDONE" },
+      { ...row("notrule", 1, "rejected", "s1"), proposed_rule_key: "TEST.NOT", reject_reason: "not_a_rule", extract_again: false },
     ], 1000);
-    expect((await readSpentExtractions(db)).map((x) => [x.id, x.ruleKey, x.note])).toEqual([["spent", "TEST.SPENT", "TEST note spent"]]);
+    expect((await readWrongExtractions(db)).map((x) => [x.id, x.again, x.ruleKey, x.note])).toEqual([
+      ["spent", false, "TEST.SPENT", "TEST note spent"],
+      ["again", true, "TEST.AGAIN", "TEST note again"],
+    ]);
   });
 });

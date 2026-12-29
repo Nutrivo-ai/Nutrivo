@@ -231,7 +231,8 @@ target × source. It never writes a rule.
   article* is never extracted again from that stored text. A newly stored text of the act is read afresh either way,
   and so is a stale candidate rejected as a wrong extraction: its retries start again and its old note is not used.
   Rows rejected before this have no reason and are not extracted again. A retry that is itself withheld (nothing
-  found, or not verbatim) writes no row and is tried again by each run, as any withheld target is.
+  found, or not verbatim) writes no row and is tried again by each run, as any withheld target is; /admin/rules
+  lists the key under *Waiting to be extracted again* until a newer candidate of the same text exists.
   It keeps everything v4 and v3 added. v4 (T-213) adds claim_judgement (below). v3 (incident #326) tells the
   model that printed quotation marks are characters of the value, never a straight `"` (under structured output
   that ends the string and cuts the answer short); and that each value is one unbroken run of the excerpt, list

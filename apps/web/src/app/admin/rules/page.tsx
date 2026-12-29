@@ -1,5 +1,5 @@
 import { ScreenHeader } from "@/components/shell";
-import { readAcceptedRules, readDetectors, readJurisdictions, readLinkableTerms, readProposedFixtures, readRuleQueue, readSpentExtractions } from "@/lib/admin/reads";
+import { readAcceptedRules, readDetectors, readJurisdictions, readLinkableTerms, readProposedFixtures, readRuleQueue, readWrongExtractions } from "@/lib/admin/reads";
 import { hintsByCandidate, type HintSheet } from "@/lib/admin/hints";
 import { staffReader } from "@/lib/admin/server";
 // T-224 (D-45): the Nutrion reviewer hint sheet, bundled into the build and read here only.
@@ -20,19 +20,19 @@ export const metadata: Metadata = { title: "Rule review queue · Nutrivo" };
 // reviewer hints for its target, collapsed; the others get none, and the sheet never leaves this file.
 export default async function RulesPage() {
   const db = await staffReader();
-  const [candidates, nodes, terms, { accepted: detectors }, rules, fixtures, spent] = await Promise.all([
+  const [candidates, nodes, terms, { accepted: detectors }, rules, fixtures, rejected] = await Promise.all([
     readRuleQueue(db),
     readJurisdictions(db),
     readLinkableTerms(db),
     readDetectors(db),
     readAcceptedRules(db),
     readProposedFixtures(db),
-    readSpentExtractions(db),
+    readWrongExtractions(db),
   ]);
   return (
     <>
       <ScreenHeader crumb={<WithCodes text="Content operations · K01–K02" />} title="Rule review queue" />
-      <RuleQueue candidates={candidates} hints={hintsByCandidate(candidates, sheet as HintSheet)} nodes={nodes} terms={terms} detectors={detectors} rules={rules} fixtures={fixtures} spent={spent} />
+      <RuleQueue candidates={candidates} hints={hintsByCandidate(candidates, sheet as HintSheet)} nodes={nodes} terms={terms} detectors={detectors} rules={rules} fixtures={fixtures} rejected={rejected} />
     </>
   );
 }

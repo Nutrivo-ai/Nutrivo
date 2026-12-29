@@ -941,14 +941,22 @@ test.describe("@local-only /admin content console", () => {
     await expect(card).toHaveCount(0);
     const row = await admin().schema("ref").from("rule_candidates").select("decision, reject_reason, reject_note, extract_again").eq("id", first).single();
     expect(row.data).toEqual({ decision: "rejected", reject_reason: "wrong_extraction", reject_note: `TEST wrong point ${run}`, extract_again: true });
+    // It stays in sight until a run writes its newer candidate.
+    await expect(page.locator(`[data-waiting="${first}"]`)).toContainText(`Last note: TEST wrong point ${run}`);
 
     // The third wrong extraction in a row stays with a person, and the page keeps saying so.
     const spent = await reject(last, `TEST still wrong ${run}`);
     await spent.getByRole("button", { name: "Reject this candidate" }).click();
     await expect(said).toContainText("Its retries are used up");
     await expect(page.locator(`[data-spent="${last}"]`)).toContainText(`Last note: TEST still wrong ${run}`);
-    await expect(page.locator(`[data-spent="${first}"]`)).toHaveCount(0);
+    await expect(page.locator(`[data-spent="${first}"], [data-waiting="${last}"]`)).toHaveCount(0);
     await axe(page);
+
+    // The run writes the newer candidate: the key leaves the list and is back in the queue.
+    const redone = await add("FIRST", value(whole, { retries: 1, supersedes: first }));
+    await openRules(page, KEY);
+    await expect(page.locator(`[data-candidate="${redone}"]`)).toBeVisible();
+    await expect(page.locator(`[data-waiting="${first}"]`)).toHaveCount(0);
 
     const refused = await staff.db.schema("app").rpc("accept_candidate", {
       p_candidate: partial, p_use: "first", p_title: "TEST", p_shape: "mandatory_particular", p_domain: "mandatory_particulars",
