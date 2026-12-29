@@ -13,10 +13,19 @@ targets:
     shape: mandatory_particular
     domain: mandatory_particulars
     candidate_source: Reg. 767/2009, Art. 15(b) (name or business name and address of the operator responsible for labelling)
-  - key: EU.767.ESTABLISHMENT_NUMBER
+  # #737 (founder decision, 28 Dec 2026): EU.767.ESTABLISHMENT_NUMBER named two obligations, Art. 15(c) and Art. 17(1)(c),
+  # so each language's extraction picked one. It is retired and split into the two keys below; both are new, so every
+  # language is extracted again and no candidate of the old key is read as one of them.
+  - key: EU.767.ESTABLISHMENT_APPROVAL_NUMBER
     shape: mandatory_particular
     domain: mandatory_particulars
-    candidate_source: Reg. 767/2009, Art. 15(c) (establishment approval number, if available, with Reg. 183/2005 Art. 10) and Art. 17(1)(c) (the producer's name or number where the producer is not the person responsible for labelling)
+    candidate_source: Reg. 767/2009, Art. 15(c) (establishment approval number, if available, with Reg. 183/2005 Art. 10)
+    extract: The approval number of the person responsible for the labelling that Art. 15(c) asks for, with the condition it prints; no other particular
+  - key: EU.767.PRODUCER_IDENTIFICATION
+    shape: mandatory_particular
+    domain: mandatory_particulars
+    candidate_source: Reg. 767/2009, Art. 17(1)(c) (the producer's name or number where the producer is not the person responsible for labelling)
+    extract: The particulars of the producer that Art. 17(1)(c) asks for, with the case it applies to; no other particular
   - key: EU.767.BATCH
     shape: mandatory_particular
     domain: mandatory_particulars

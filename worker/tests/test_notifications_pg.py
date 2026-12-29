@@ -238,7 +238,7 @@ def test_a_report_shared_by_email_reaches_its_addressee_with_the_counts_and_a_li
     assert world.notifications() == []                     # an addressee with no account gets no row
 
 
-def test_a_document_notice_fails_visibly_while_no_display_name_is_stored(world):
+def test_a_document_notice_names_the_document_from_its_stored_type(world):
     sup, doc = world.id(), world.id()
     world.conn.execute("insert into app.suppliers (id, workspace_id, name) values (%s, %s, 'Nordwild Feeds')",
                        (sup, world.ws))
@@ -249,8 +249,11 @@ def test_a_document_notice_fails_visibly_while_no_display_name_is_stored(world):
     assert PgStore(world.conn).document_for_notice(doc)["recipes"] == 1
     outcome, row = world.run(world.enqueue(f"doc:{doc}:30", {"template": "document_expiring", "document_id": doc,
                                                              "notice_days": 30, "person_ids": [world.carl["pid"]]}))
-    assert outcome == "failed" and row["last_error"].endswith("has no display name"), row
-    assert world.notifications() == [] and world.emails_to(world.carl) == []
+    assert outcome == "succeeded", row
+    [e] = world.emails_to(world.carl)
+    assert e["Subject"] == "The Certificate of analysis expires in 30 days"
+    assert "certificate_of_analysis" not in e["Subject"] + e["Text"]                # never the doc_type key
+    assert [r["kind"] for r in world.notifications()] == ["document_expiring"]
 
 
 def test_the_allowance_email_reads_the_real_schema(world):
