@@ -40,17 +40,16 @@ SERVED = {
 
 
 def channel(**kw):
-    """The sources file's Lovdata channel, as shipped: open since Lovdata's written yes of 29 Dec 2026 (#533)."""
+    """The sources file's Lovdata channel, open whether or not the shipped file pauses it."""
     (c,) = lovdata.load_channels(SOURCES)
-    assert c.paused is None
-    return dataclasses.replace(c, **kw)
+    return dataclasses.replace(c, paused=None, **kw)
 
 
-def paused_sources(tmp_path):
-    """The sources file with every national channel paused."""
+def sources(tmp_path, paused):
+    """The sources file with every national channel paused for that reason, or open (None)."""
     data = yaml.safe_load(SOURCES.read_text())
     for e in data["national"]:
-        e["paused"] = "TEST pause"
+        e["paused"] = paused
     path = tmp_path / "sources.yaml"
     path.write_text(yaml.safe_dump(data, allow_unicode=True))
     return path
@@ -206,7 +205,7 @@ def test_sources_file_lists_the_five_docs14_forskrifter_in_nb_from_the_public_da
 
 def test_a_paused_channel_requests_nothing_and_each_text_reads_paused(tmp_path):
     t = Scripted()
-    (c,) = lovdata.load_channels(paused_sources(tmp_path))
+    (c,) = lovdata.load_channels(sources(tmp_path, "TEST pause"))
     assert c.paused == "TEST pause"
     results = lovdata.run([c], client(t), FakeStore(), now=lambda: NOW)
     assert t.calls == [] and {(r.status, r.reason) for r in results} == {("paused", "paused")}
@@ -303,7 +302,7 @@ def test_requests_name_only_the_public_data_api():
     assert t.requests == [lovdata.LIST_URL, ARCHIVE_URL]
 
 
-def test_cli_every_request_to_lovdata_names_us_and_gives_a_contact_address(monkeypatch):
+def test_cli_every_request_to_lovdata_names_us_and_gives_a_contact_address(tmp_path, monkeypatch):
     """What Lovdata was told when it was asked (docs/14, #533)."""
     sent = []
     send = ReplayTransport.send
@@ -313,12 +312,14 @@ def test_cli_every_request_to_lovdata_names_us_and_gives_a_contact_address(monke
         return send(self, method, url, headers, **kw)
 
     monkeypatch.setattr(ReplayTransport, "send", spy)
-    assert cli.main(["sources", "fetch", "--dry-run", "--national", "FOR-2010-01-14-39", "--replay", str(REC)]) == 0
+    assert cli.main(["sources", "fetch", "--sources", str(sources(tmp_path, None)), "--dry-run",
+                     "--national", "FOR-2010-01-14-39", "--replay", str(REC)]) == 0
     agent = "Nutrivo-source-fetcher/1 (+https://nutrivo.ai; mailto:sources@nutrivo.ai)"
     assert sent == [(lovdata.LIST_URL, agent), (ARCHIVE_URL, agent)]
 
 
 def test_cli_national_dry_run_from_recordings_with_the_shipped_sources_file(capsys):
+    """The only test that needs the shipped channel open (Lovdata's written yes of 29 Dec 2026, #533)."""
     code = cli.main(["sources", "fetch", "--dry-run", "--national", "FOR-2010-01-14-39", "--replay", str(REC)])
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
     assert code == 0
@@ -328,7 +329,7 @@ def test_cli_national_dry_run_from_recordings_with_the_shipped_sources_file(caps
 
 
 def test_cli_a_paused_channel_exits_zero_and_requests_nothing(tmp_path, capsys):
-    code = cli.main(["sources", "fetch", "--sources", str(paused_sources(tmp_path)), "--dry-run",
+    code = cli.main(["sources", "fetch", "--sources", str(sources(tmp_path, "TEST pause")), "--dry-run",
                      "--national", "FOR-2010-01-14-39", "--replay", str(REC)])
     lines = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line.startswith("{")]
     assert code == 0 and {"summary": {"paused": 1}, "requests": 0} in lines
