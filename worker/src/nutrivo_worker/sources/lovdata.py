@@ -28,7 +28,8 @@ import yaml
 
 from ..logs import get_logger, kv
 from .fetch import Result, _failed
-from .http import PoliteClient, SourceError
+from .http import PoliteClient, SourceError, Transport
+from .legislation import USER_AGENT
 from .store import Meta, Stored
 
 log = get_logger(__name__)
@@ -130,6 +131,11 @@ def load_channels(path: Path) -> list[Channel]:
         out.append(Channel(publisher, dataset, licence, notice, tuple(texts),
                            str(paused).strip() if paused else None))
     return out
+
+
+def client_for(transport: Transport, min_interval_s: float) -> PoliteClient:
+    """A client whose User-Agent names Nutrivo and gives a contact address, as Lovdata was told (docs/14, #533)."""
+    return PoliteClient(transport, min_interval_s=min_interval_s, user_agent=USER_AGENT)
 
 
 def _listing(client: PoliteClient, dataset: str) -> str | None:

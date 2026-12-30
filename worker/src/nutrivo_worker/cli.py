@@ -143,6 +143,7 @@ def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
     client = PoliteClient(transport, min_interval_s=0.0 if args.replay else args.min_interval)
     # legislation.gov.uk keeps its own rules (D-48 User-Agent, robots.txt Crawl-delay, 1,500 requests per 5 minutes).
     uk_client = legislation.client_for(transport, 0.0 if args.replay else args.min_interval)
+    no_client = lovdata.client_for(transport, 0.0 if args.replay else args.min_interval)
 
     store = None
     if not args.dry_run:
@@ -155,13 +156,14 @@ def cmd_sources_fetch(settings: Settings, args: argparse.Namespace) -> int:
             observability.transaction("content", "sources:fetch"):
         results = fetch.run(acts, languages, client, store, licence=licence)
         results += legislation.run(uk, uk_client, store, only=only)
-        results += lovdata.run(no, client, store, only=only, languages=set(args.lang) if args.lang else None)
+        results += lovdata.run(no, no_client, store, only=only, languages=set(args.lang) if args.lang else None)
     for r in results:
         print(json.dumps(r.as_dict(), ensure_ascii=False))
     counts: dict[str, int] = {}
     for r in results:
         counts[r.status] = counts.get(r.status, 0) + 1
-    print(json.dumps({"summary": counts, "requests": client.requests_sent + uk_client.requests_sent}))
+    requests = client.requests_sent + uk_client.requests_sent + no_client.requests_sent
+    print(json.dumps({"summary": counts, "requests": requests}))
     observability.flush()
     return 1 if counts.get("failed") else 0
 
