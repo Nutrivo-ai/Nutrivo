@@ -186,6 +186,36 @@ export type RuleCandidate = {
 
 type TextSource = { kind: string; language: string | null; celex: string | null; url: string };
 
+/**
+ * T-221, issue 736: each candidate of these rule keys that a later one of its own text supersedes, and which. Every row
+ * of the keys is read, open or decided, newest first and to the end: the oldest rows are the ones a newer row supersedes.
+ */
+async function supersessions(db: Db, keys: string[]): Promise<Map<string, string>> {
+  if (!keys.length) return new Map();
+  const all = await everyRow(async (from, to) =>
+    must(
+      "superseding candidates",
+      await db
+        .schema("ref")
+        .from("rule_candidates")
+        .select("id, source_id, proposed_rule_key, created_at, supersedes:first_value->>supersedes, source:sources(kind, language, celex, url)")
+        .in("proposed_rule_key", keys)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+  );
+  return supersededBy(
+    all.map((n) => {
+      const text = n.source as TextSource | TextSource[] | null;
+      return {
+        id: n.id, sourceId: n.source_id, text: textKey(Array.isArray(text) ? (text[0] ?? null) : text),
+        ruleKey: n.proposed_rule_key, supersedes: n.supersedes as string | null, createdAt: n.created_at,
+      };
+    }),
+  );
+}
+
 export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
   const rows = must(
     "rule candidates",
@@ -203,32 +233,7 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
     ? must("rules", await db.schema("ref").from("rules").select("rule_key, shape, domain, node_id, title").in("rule_key", keys))
     : [];
   const byKey = new Map(rules.map((r) => [r.rule_key, r]));
-  // T-221, issue 736: every row of the queued keys, open or decided, newest first; supersededBy keeps those of a queued row's
-  // own text and key. Read to the end: the oldest rows are the queued ones a newer row supersedes.
-  const all = keys.length
-    ? await everyRow(async (from, to) =>
-        must(
-          "superseding candidates",
-          await db
-            .schema("ref")
-            .from("rule_candidates")
-            .select("id, source_id, proposed_rule_key, created_at, supersedes:first_value->>supersedes, source:sources(kind, language, celex, url)")
-            .in("proposed_rule_key", keys)
-            .order("created_at", { ascending: false })
-            .order("id")
-            .range(from, to),
-        ),
-      )
-    : [];
-  const superseded = supersededBy(
-    all.map((n) => {
-      const text = n.source as TextSource | TextSource[] | null;
-      return {
-        id: n.id, sourceId: n.source_id, text: textKey(Array.isArray(text) ? (text[0] ?? null) : text),
-        ruleKey: n.proposed_rule_key, supersedes: n.supersedes as string | null, createdAt: n.created_at,
-      };
-    }),
-  );
+  const superseded = await supersessions(db, keys);
   return rows.map((r) => {
     const rule = r.proposed_rule_key ? byKey.get(r.proposed_rule_key) : undefined;
     const first = extraction(r.first_value);
@@ -247,6 +252,33 @@ export async function readRuleQueue(db: Db): Promise<RuleCandidate[]> {
       shape: checkedShape(rule?.shape ?? null, first?.params ?? null),
     };
   });
+}
+
+/** A rule key whose newest extraction a person rejected as wrong. `again`: the next run extracts it again; else its retries are spent. */
+export type WrongExtraction = { id: string; again: boolean; ruleKey: string | null; article: string; source: SourceFacts | null; note: string | null; decidedAt: string | null };
+
+export async function readWrongExtractions(db: Db): Promise<WrongExtraction[]> {
+  const rows = await everyRow(async (from, to) =>
+    must(
+      "wrong extractions",
+      await db
+        .schema("ref")
+        .from("rule_candidates")
+        .select(`id, article, proposed_rule_key, reject_note, extract_again, decided_at, source:sources(${SOURCE})`)
+        .eq("reject_reason", "wrong_extraction")
+        .order("decided_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
+  );
+  // Once a newer candidate of the same text exists, that one is what counts.
+  const superseded = await supersessions(db, [...new Set(rows.map((r) => r.proposed_rule_key).filter((k): k is string => Boolean(k)))]);
+  return rows
+    .filter((r) => !superseded.has(r.id))
+    .map((r) => ({
+      id: r.id, again: r.extract_again, ruleKey: r.proposed_rule_key, article: r.article, note: r.reject_note, decidedAt: r.decided_at,
+      source: source(r.source as SourceRow | SourceRow[] | null),
+    }));
 }
 
 // ─── D-31 · term links (T-211) ────────────────────────────────────────────────────────────────────

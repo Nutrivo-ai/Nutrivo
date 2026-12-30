@@ -93,7 +93,11 @@ class Store:
 
     def find(self, source_id, rule_key):
         r = self.rows.get((source_id, rule_key))
-        return Candidate(r["id"], r["first_value"], r["second_value"], r["decision"]) if r else None
+        if r is None:
+            return None
+        old = next((p for p in self.all_rows if p["id"] == r["first_value"].get("supersedes")), {})
+        return Candidate(r["id"], r["first_value"], r["second_value"], r["decision"], r.get("reject_reason"),
+                         r.get("reject_note"), r.get("extract_again", False), old.get("reject_note"))
 
     def insert_first(self, source_id, rule_key, article, source_ref, first_value):
         rid = f"cand-{len(self.all_rows) + 1}"
@@ -470,3 +474,82 @@ def test_T213_an_extracted_claim_rule_without_a_persons_min_confidence_is_never_
     ans, _, _ = claims_answer(EN_767)
     with pytest.raises(RuleSpecInvalid, match="min_confidence"):
         RuleSpec.from_params(CLAIMS.key, 1, "accepted", ans["params"])
+
+
+# ─── A rejected candidate (founder decision of 28 Dec 2026) ─────────────────────────────────────────────────────────
+
+NOTE = "It quotes point (e); the target is point (d)."
+
+
+def _rejected(store, reason, again, note=None):
+    """What app.reject_candidate writes on the newest row."""
+    store.rows[("src-en", BATCH.key)].update(decision="rejected", reject_reason=reason, reject_note=note,
+                                             extract_again=again)
+
+
+def test_K02_main_a_wrong_extraction_is_extracted_again_with_the_reviewers_note_until_the_retries_are_spent(tmp_path):
+    m, provider = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer()})
+    store = Store()
+    extract.run([BATCH], Reader(), store, m)
+    first = store.rows[("src-en", BATCH.key)]
+    assert "retries" not in first["first_value"] and NOTE not in provider.calls[-1]["user"]
+    for n in (1, 2):
+        _rejected(store, "wrong_extraction", True, NOTE)
+        provider.calls.clear()
+        (res,) = extract.run([BATCH], Reader(), store, m)
+        new = store.rows[("src-en", BATCH.key)]
+        # A new row, both keys told what the person wrote, and always to a person though the keys agree.
+        assert (res.status, res.agree, res.decision) == ("stored", True, "needs_review")
+        assert [NOTE in c["user"] and extract.REVIEWER_NOTE in c["user"] for c in provider.calls] == [True, True]
+        assert new["first_value"]["retries"] == n
+        # The note is never on the new row: an accepted version carries its extractions, which customers can read.
+        assert NOTE not in json.dumps([new["first_value"], new["second_value"]])
+        assert new["first_value"]["supersedes"] == store.all_rows[-2]["id"] and res.candidate_id == new["id"]
+    assert first["decision"] == "rejected" and len(store.all_rows) == 3
+    # The database answers false to the third rejection: no model is called, and the run says so every time.
+    _rejected(store, "wrong_extraction", False, NOTE)
+    provider.calls.clear()
+    (res,) = extract.run([BATCH], Reader(), store, m)
+    assert (res.status, res.reason, res.decision) == ("withheld", "retries_spent", "rejected")
+    assert provider.calls == [] and len(store.all_rows) == 3
+
+
+def test_K02_main_what_is_not_a_rule_is_never_extracted_again_not_even_as_stale(tmp_path):
+    m, provider = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer()})
+    store = Store()
+    extract.run([BATCH], Reader(), store, m)
+    _rejected(store, "not_a_rule", False)
+    del store.rows[("src-en", BATCH.key)]["first_value"]["extraction"]["params"]["conditions"]     # stale
+    provider.calls.clear()
+    (res,) = extract.run([BATCH], Reader(), store, m)
+    assert (res.status, res.reason) == ("unchanged", "not_a_rule") and provider.calls == []
+
+
+def test_K02_main_a_retry_whose_second_key_failed_resumes_with_the_same_note(tmp_path):
+    m, provider = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer()}, fail=0)
+    store = Store()
+    extract.run([BATCH], Reader(), store, m)
+    _rejected(store, "wrong_extraction", True, NOTE)
+    m.providers[0].models = {"extraction": "eu.extract"}
+    assert extract.run([BATCH], Reader(), store, m)[0].reason == "model_unavailable"
+    m.providers[0].models = {"extraction": "eu.extract", "judgement": "eu.judge"}
+    provider.calls.clear()
+    (res,) = extract.run([BATCH], Reader(), store, m)
+    assert (res.status, res.decision) == ("updated", "needs_review")
+    assert [(c["model_id"], NOTE in c["user"]) for c in provider.calls] == [("eu.judge", True)]
+
+
+def test_K02_main_a_stale_row_made_again_never_gives_an_old_note_to_the_second_key_alone(tmp_path):
+    m, provider = models(tmp_path, {("eu.extract", BATCH.key): answer(), ("eu.judge", BATCH.key): answer()})
+    store = Store()
+    extract.run([BATCH], Reader(), store, m)
+    _rejected(store, "wrong_extraction", False, NOTE)
+    del store.rows[("src-en", BATCH.key)]["first_value"]["extraction"]["params"]["conditions"]     # stale
+    m.providers[0].models = {"extraction": "eu.extract"}
+    provider.calls.clear()
+    assert extract.run([BATCH], Reader(), store, m)[0].reason == "model_unavailable"
+    m.providers[0].models = {"extraction": "eu.extract", "judgement": "eu.judge"}
+    (res,) = extract.run([BATCH], Reader(), store, m)
+    # Both keys read the same inputs: neither is told the note, so their agreement counts as on a first extraction.
+    assert (res.status, res.decision) == ("updated", "pending")
+    assert [(c["model_id"], NOTE in c["user"]) for c in provider.calls] == [("eu.extract", False), ("eu.judge", False)]

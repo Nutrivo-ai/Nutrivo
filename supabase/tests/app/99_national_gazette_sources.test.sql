@@ -94,7 +94,7 @@ create function pg_temp.val(p_params jsonb, p_supersedes text default null) retu
                             'verified', true, 'prompt_version', 'test.v1')
          || case when p_supersedes is null then '{}'::jsonb else jsonb_build_object('supersedes', p_supersedes) end
 $$;
-create function pg_temp.cand(p_id text, p_source text, p_key text, p_params jsonb default '{"particular":"synthetic"}',
+create function pg_temp.cand(p_id text, p_source text, p_key text, p_params jsonb default '{"particular":"synthetic","conditions":[]}',
                              p_supersedes text default null, p_at timestamptz default now()) returns void
 language sql as $$
   insert into ref.rule_candidates (id, source_id, article, proposed_rule_key, first_value, second_value, agree,
@@ -114,7 +114,7 @@ select pg_temp.cand('0000000000c3', '0000000000c3', 'TEST.T1128.REGISTER');
 select pg_temp.cand('0000000000c4', '0000000000c4', 'TEST.T1128.OTHER');
 select pg_temp.cand('0000000000d1', '0000000000b1', 'TEST.T1128.EU_HELD');         -- would inherit the EU rule
 select pg_temp.cand('0000000000d2', '0000000000b1', 'TEST.T1128.NEW_ON_EU');
-select pg_temp.cand('0000000000e1', '0000000000b1', 'TEST.T1128.SUPER', '{"particular":"synthetic"}', null,
+select pg_temp.cand('0000000000e1', '0000000000b1', 'TEST.T1128.SUPER', '{"particular":"synthetic","conditions":[]}', null,
                     now() - interval '1 day');
 select pg_temp.cand('0000000000e2', '0000000000b1', 'TEST.T1128.SUPER', '{"particular":"synthetic","conditions":[]}',
                     '70000000-0000-4000-8128-0000000000e1');

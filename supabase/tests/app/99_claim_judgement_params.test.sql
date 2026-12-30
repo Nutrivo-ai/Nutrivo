@@ -35,7 +35,7 @@ values
    pg_temp.val('{"question":"Q?","criteria":["c"],"examples":[{"lang":"sv","text":"x","label":"permitted"}]}'), true,
    'needs_review'),
   ('70000000-0000-4000-8217-0000000000b1','60000000-0000-4000-8217-0000000000a1','Art. 7','TEST.T217.PARTICULAR',
-   pg_temp.val('{"particular":"synthetic"}'), pg_temp.val('{"particular":"synthetic"}'), true, 'pending');
+   pg_temp.val('{"particular":"synthetic","conditions":[]}'), pg_temp.val('{"particular":"synthetic","conditions":[]}'), true, 'pending');
 
 create function pg_temp.accept(p_candidate text, p_shape text, p_judgement jsonb) returns jsonb language sql as $$
   select app.accept_candidate(p_candidate::uuid, 'first', 'Synthetic', p_shape,

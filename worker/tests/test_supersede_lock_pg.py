@@ -32,7 +32,7 @@ def test_K02_must_1_issue_736_no_accept_while_any_stored_copy_of_the_text_is_bei
     user = one(conn, "insert into auth.users (id, email) values (gen_random_uuid(), 't736@staff.test') returning id")["id"]
     conn.execute("insert into app.people (user_id, display_name, email) values (%s, 'sam', 't736@staff.test')", (user,))
     mine, again, later = (_source(conn, *a) for a in (("TEST-T736", "aa"), ("TEST-T736", "bb"), ("TEST-T736-LATER", "cc")))
-    value = json.dumps({"extraction": {"found": True, "params": {"particular": "synthetic"},
+    value = json.dumps({"extraction": {"found": True, "params": {"particular": "synthetic", "conditions": []},
                                        "article_ref": "Synthetic Act Art. 1", "excerpt": "Synthetic excerpt."},
                         "verified": True, "prompt_version": "test.v1"})
     cand = one(conn, "insert into ref.rule_candidates (source_id, article, proposed_rule_key, first_value, second_value,"

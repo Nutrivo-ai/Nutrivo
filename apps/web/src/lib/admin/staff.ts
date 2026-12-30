@@ -69,6 +69,8 @@ export const SHAPES = [
   "additive_condition",
   "claim_judgement",
 ] as const;
+/** Why a rule candidate is rejected (ref.rule_candidates.reject_reason): it decides whether a run extracts it again. */
+export type RejectReason = "wrong_extraction" | "not_a_rule";
 export const EFFECT_TYPES = [
   "new_obligation",
   "tightened_threshold",

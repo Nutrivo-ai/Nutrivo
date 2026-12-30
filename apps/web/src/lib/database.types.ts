@@ -1674,7 +1674,7 @@ isOneToOne: false
 { Args: { "p_artwork_version": string,"p_file_name"?: string,"p_mime"?: string,"p_sha256": string,"p_storage_path": string }; Returns: string
                            },
 "reject_candidate":
-{ Args: { "p_candidate": string,"p_note"?: string }; Returns: undefined
+{ Args: { "p_candidate": string,"p_note"?: string,"p_reason"?: string }; Returns: Json
                            },
 "release_ruleset":
 { Args: { "p_draft": string,"p_notes"?: string }; Returns: Json
@@ -2055,14 +2055,14 @@ isOneToOne: false
                   ]
                 },"rule_candidates": {
                   Row: {
-                    "agree": boolean | null,"article": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision": string,"first_value": Json | null,"id": string,"proposed_rule_key": string | null,"second_value": Json | null,"source_id": string,"source_ref": string | null
+                    "agree": boolean | null,"article": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"decision": string,"extract_again": boolean,"first_value": Json | null,"id": string,"proposed_rule_key": string | null,"reject_note": string | null,"reject_reason": string | null,"second_value": Json | null,"source_id": string,"source_ref": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agree"?: boolean | null,"article": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision"?: string,"first_value"?: Json | null,"id"?: string,"proposed_rule_key"?: string | null,"second_value"?: Json | null,"source_id": string,"source_ref"?: string | null
+                    "agree"?: boolean | null,"article": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision"?: string,"extract_again"?: boolean,"first_value"?: Json | null,"id"?: string,"proposed_rule_key"?: string | null,"reject_note"?: string | null,"reject_reason"?: string | null,"second_value"?: Json | null,"source_id": string,"source_ref"?: string | null
                   }
                   Update: {
-                    "agree"?: boolean | null,"article"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision"?: string,"first_value"?: Json | null,"id"?: string,"proposed_rule_key"?: string | null,"second_value"?: Json | null,"source_id"?: string,"source_ref"?: string | null
+                    "agree"?: boolean | null,"article"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"decision"?: string,"extract_again"?: boolean,"first_value"?: Json | null,"id"?: string,"proposed_rule_key"?: string | null,"reject_note"?: string | null,"reject_reason"?: string | null,"second_value"?: Json | null,"source_id"?: string,"source_ref"?: string | null
                   }
                   Relationships: [
                     {

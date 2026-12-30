@@ -23,7 +23,11 @@ language versions only (EU.1831.ADDITIVE_AUTHORISED: `en`, #426 Q3); when the ru
 skipped `language_not_in_run`.
 
 Idempotent per (source_id, rule key): a candidate with both values is `unchanged`, one with the first value only
-resumes at the second, and a decided one is never touched. Every pair ends in a visible state with a reason code."""
+resumes at the second, and a decided one is never touched. A candidate a person rejected as a wrong extraction gets a
+new row from the next run (`extract_again`, set by app.reject_candidate): both keys read the person's note as a pointer
+beside the target's `extract`, never as a value, and the new row always goes to a person. After two such retries in a
+row the pair is withheld (`retries_spent`); one rejected as not a rule is never extracted again from that text.
+Every pair ends in a visible state with a reason code."""
 from __future__ import annotations
 
 import contextlib
@@ -61,6 +65,8 @@ ADDITIVE_PRIMARY, ADDITIVE_SECONDARY, ADDITIVE_PROMPT_VERSION = (
 SINGLE_QUOTE_SINCE = {PRIMARY: 7, SECONDARY: 7, ADDITIVE_PRIMARY: 3, ADDITIVE_SECONDARY: 3}
 # The unverified field naming an excerpt cut before a printed closing quotation mark (incident #691).
 CUT_AT_QUOTE = "excerpt.cut_at_quote"
+# What introduces a reviewer's note in the target's `extract` when a wrong extraction is made again.
+REVIEWER_NOTE = "A reviewer rejected an earlier extraction of this target as wrong and noted:"
 OPEN_DECISIONS = ("pending", "needs_review")          # the only decisions extraction ever writes
 # Extracted twice and always reviewed: thresholds and prescribed wordings (D-10); additive_condition, whose species
 # strings are a reading of the register a person must confirm (T-212); and the printed criteria a claim is judged
@@ -104,6 +110,10 @@ class Candidate:
     first_value: dict[str, Any] | None
     second_value: dict[str, Any] | None
     decision: str
+    reject_reason: str | None = None     # with decision rejected: wrong_extraction or not_a_rule
+    reject_note: str | None = None       # what the person wrote about it
+    extract_again: bool = False          # app.reject_candidate's answer: the next run extracts the target again
+    retry_note: str | None = None        # the note on the rejected row this one is a retry of
 
 
 class SourceReader(Protocol):
@@ -312,6 +322,12 @@ def _cut_by_quote(value: dict[str, Any] | None, text: str | None) -> bool:
             and int(version) < SINGLE_QUOTE_SINCE[purpose])
 
 
+def retries(candidate: Candidate) -> int:
+    """How many rejections in a row led to this extraction (0 for a first one); app.reject_candidate limits it."""
+    value = (candidate.first_value or {}).get("retries")
+    return value if isinstance(value, int) else 0
+
+
 def may_be_cut(candidate: Candidate) -> bool:
     """Whether a stored key's excerpt holds a quotation mark, so `stale` needs the unit text to tell (#691)."""
     return any(any(ch in articles.QUOTES for ch in ((v or {}).get("extraction") or {}).get("excerpt") or "")
@@ -423,10 +439,15 @@ class Extracted:
 
 
 def _inputs(target: Target, row: SourceRow, units: dict[str, articles.Unit],
-            register: RegisterSnapshot | None) -> dict[str, Any]:
+            register: RegisterSnapshot | None, note: str | None = None) -> dict[str, Any]:
+    # The prompts read `extract` as an unverified pointer and never take a value from it, so a reviewer's note joins it
+    # there; without a note the inputs, and so their hash, are what they were.
+    extract = target.extract or ""
+    if note:
+        extract = f"{extract}\n{REVIEWER_NOTE} {note}".strip()
     inputs: dict[str, Any] = {
         "target": {"key": target.key, "shape": target.shape, "domain": target.domain,
-                   "named_in": target.candidate_source, "extract": target.extract or ""},
+                   "named_in": target.candidate_source, "extract": extract},
         "language": row.language or "",
         "units": "\n\n".join(f"[{u.label}]\n{u.text}" for u in units.values())}
     if target.shape in REGISTER and register is not None:
@@ -444,9 +465,9 @@ def prompts_for(shape: str, key: Literal["primary", "secondary"]) -> tuple[str, 
 
 def _extract(models: Models, key: Literal["primary", "secondary"], target: Target, row: SourceRow,
              units: dict[str, articles.Unit], store: CandidateStore | None,
-             register: RegisterSnapshot | None = None) -> Extracted:
+             register: RegisterSnapshot | None = None, note: str | None = None) -> Extracted:
     purpose, version = prompts_for(target.shape, key)
-    res: ModelResult = models.call_full(purpose, version, _inputs(target, row, units, register),
+    res: ModelResult = models.call_full(purpose, version, _inputs(target, row, units, register, note),
                                         OUTPUT_SCHEMAS[target.shape], store=store)
     text = "\n".join(u.text for u in units.values())
     output, recovered = as_printed(target.shape, without_markup(res.raw_output), text)
@@ -500,6 +521,15 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
     with lock:
         existing = store.find(row.id, target.key) if store else None
         supersedes = None
+        # The note stays on the rejected row and never joins first_value: accepting copies that into ref.rule_versions,
+        # which every signed-in person reads.
+        retry, note = 0, None
+        if existing and existing.extract_again:
+            retry, note = retries(existing) + 1, existing.reject_note
+            supersedes, existing = existing.id, None    # a new row; the rejected one stays, never edited
+        elif existing and existing.reject_reason == "not_a_rule":
+            return Result(**base, status="unchanged", candidate_id=existing.id,  # type: ignore[arg-type]
+                          decision=existing.decision, reason="not_a_rule")
         body: bytes | None = None
         all_units: dict[str, articles.Unit] = {}
         if existing and may_be_cut(existing):
@@ -511,6 +541,9 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
         if existing and stale(target.shape, existing,
                               "\n".join(all_units[u].text for u in target.units if u in all_units) or None):
             supersedes, existing = existing.id, None    # a new row; the old one stays, never edited
+        if existing and existing.reject_reason == "wrong_extraction":
+            return Result(**base, status="withheld", reason="retries_spent",  # type: ignore[arg-type]
+                          candidate_id=existing.id, decision=existing.decision)
         if existing and (existing.decision not in OPEN_DECISIONS or existing.second_value is not None):
             return Result(**base, status="unchanged", candidate_id=existing.id,  # type: ignore[arg-type]
                           decision=existing.decision)
@@ -528,6 +561,10 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
             if existing:
                 first_value = existing.first_value or {}
                 first = first_value.get("extraction") or {}
+                # Only a retry has a note: a row that replaced a stale one also names an older row, whose note the first
+                # key never read.
+                retry = retries(existing)
+                note = existing.retry_note if retry else None
                 if target.shape in REGISTER:
                     # Both keys read one register pull: a resumed second key reads the strings the first key
                     # read, pinned in its value, whatever has been imported since.
@@ -537,7 +574,7 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                                       reason="register_not_pinned", candidate_id=existing.id)
                 status: Status = "updated"
             else:
-                one = _extract(models, "primary", target, row, units, store, register)
+                one = _extract(models, "primary", target, row, units, store, register, note)
                 if not one.output.get("found"):
                     return Result(**base, status="withheld", reason="not_found")  # type: ignore[arg-type]
                 if not one.verified and not one.contradicted:
@@ -557,15 +594,16 @@ def extract_pair(target: Target, row: SourceRow, reader: SourceReader, store: Ca
                         reasons=",".join(sorted({c["reason"] for c in one.value["contradictions"]}))))
                 first, first_value, status = one.output, one.value, "stored"
                 if supersedes:      # stored on the new row, so the review queue can show which row is stale
-                    first_value = {**first_value, "supersedes": supersedes}
+                    first_value = {**first_value, "supersedes": supersedes, **({"retries": retry} if retry else {})}
                 if store is not None:   # stored before the second key, so a failed second call resumes there
                     candidate_id = store.insert_first(
                         row.id, target.key, unit_of(first, units),
                         f"{row.celex} {row.language} {first.get('article_ref', '')}".strip(), first_value)
-            two = _extract(models, "secondary", target, row, units, store, register)
+            two = _extract(models, "secondary", target, row, units, store, register, note)
         fields = compare(first, two.output)
         agree = bool(first_value.get("verified")) and two.verified and all(fields.values())
-        decision = "needs_review" if (not agree or target.shape in REVIEW_SHAPES) else "pending"
+        # Both keys of a retry read the same note, so their agreement is worth less: always to a person's review.
+        decision = "needs_review" if (not agree or retry or target.shape in REVIEW_SHAPES) else "pending"
         second_value = {**two.value, "fields": fields}
         disagreements = [k for k, ok in fields.items() if not ok] + (["second.unverified"] if not two.verified else [])
         found = [f"{name}:{c['reason']}:{c['field']}" for name, v in (("first", first_value), ("second", two.value))

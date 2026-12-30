@@ -11,7 +11,7 @@ import type { Database, Json } from "@/lib/database.types";
 import { REQUEST_ID_HEADER, resolveRequestId } from "@/lib/observability/request-id";
 import { createClient } from "@/lib/supabase/server";
 import { staffGate } from "@/lib/admin/server";
-import { judgementFromForm, linksFromForm, refusal, type ActionResult, type RpcFailure } from "@/lib/admin/staff";
+import { judgementFromForm, linksFromForm, refusal, type ActionResult, type RejectReason, type RpcFailure } from "@/lib/admin/staff";
 
 type Call = (db: Awaited<ReturnType<typeof createClient>>) => PromiseLike<{ data: unknown; error: RpcFailure | null }>;
 
@@ -130,10 +130,11 @@ export async function decideFixture(fixtureId: string, decision: "confirm" | "re
   );
 }
 
-export async function rejectCandidate(candidateId: string, note: string | null) {
-  return run<null>(
+// `extract_again` is the database's answer: whether the next run extracts the target again, told what the note says.
+export async function rejectCandidate(candidateId: string, reason: RejectReason, note: string | null) {
+  return run<Json>(
     "reject_candidate",
-    (db) => db.schema("app").rpc("reject_candidate", { p_candidate: candidateId, p_note: note ?? undefined }),
+    (db) => db.schema("app").rpc("reject_candidate", { p_candidate: candidateId, p_note: note ?? undefined, p_reason: reason }),
     ["/admin/rules"],
   );
 }
