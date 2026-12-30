@@ -139,11 +139,9 @@ national:
       Lovdata's current consolidations (not official; Norsk Lovtidend is), nightly, with no past versions: each stored
       body is a dated snapshot. Norsk Lovtidend avd. I, the official text, is stored by its own fetcher (T-1153;
       founders on #533, 21 Dec 2026). The notice below was accepted there.
-    # A paused channel is listed as `paused` and nothing is requested. Founders on #533 (21 Dec 2026): it stays paused
-    # until Lovdata confirms in writing that low-volume automated download of the publicData files is acceptable,
-    # although https://api.lovdata.no/robots.txt disallows / for every agent (read 21 Dec 2026). The written yes is
-    # recorded on #533 and in docs/14 before this line is removed.
-    paused: "#533: api.lovdata.no/robots.txt disallows every agent; paused until Lovdata confirms in writing"
+    # Lovdata confirmed in writing on 29 Dec 2026 (case 00032029, docs/14, #533) that automated download once a day is
+    # acceptable, although https://api.lovdata.no/robots.txt disallows / for every agent (read 21 Dec 2026). Never fetch
+    # it more often. A `paused: "<reason>"` line here stops the channel again: nothing is requested.
     texts:
       - id: FOR-2011-04-02-360
         title: Forskrift om merking og omsetning av fôrvarer

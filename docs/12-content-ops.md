@@ -557,11 +557,12 @@ retries as EUR-Lex.
   unpacked to disk: at most 32 MB a member and 1 GB scanned (`too_large`); a truncated or corrupt set fails as
   `unreadable_archive`. The header checks cut each member at `</header>` in bytes before decoding it. Any failure of the list or
   the set fails every text of the channel, stores nothing, goes to Sentry and exits 1 (K06.fail.3).
-- **Paused.** A channel with `paused` in the sources file requests nothing; each text reports `paused`, exit 0. The
-  Lovdata channel stays paused until Lovdata confirms in writing that low-volume automated download of the publicData
-  files is acceptable, although `api.lovdata.no/robots.txt` disallows every agent (founders on #533, 21 Dec 2026; a
-  founder asks marked@lovdata.no). The written yes is recorded on #533 and in docs/14 before the line is removed;
-  removing it starts the fetch in the next content-staging run.
+- **At most once a day.** Lovdata confirmed in writing on 29 Dec 2026 that automated download of the files once a day is
+  acceptable, although `api.lovdata.no/robots.txt` disallows every agent (docs/14 question 5, #533). Nothing in the code
+  enforces the limit: run the `fetch` step (or `all`) of content-staging at most once a day. Each request names Nutrivo
+  and gives a contact address, as Lovdata was told.
+- **Pausing.** A channel with `paused: "<reason>"` in the sources file requests nothing; each text reports `paused`,
+  exit 0. The Lovdata channel was paused until that confirmation.
 - `--national FOR-2011-04-02-360` narrows the run to national texts (`--celex` to EUR-Lex acts; with neither, all run). Tests replay
   `worker/tests/recordings/lovdata` (its README says how the set was cut down). Norsk Lovtidend avd. I (the official
   text, docs/14 question 5) is stored by a separate fetcher, T-1153 (founders on #533, 21 Dec 2026). The NLOD 2.0 §5
