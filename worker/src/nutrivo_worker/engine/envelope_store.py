@@ -75,22 +75,24 @@ class PgEnvelopeStore:
         """As PgCheckStore._additives, with each line's ingredient as entered: None when no formula was entered,
         when a line is matched to neither register (#76), or when the formula is no longer the pinned one."""
         rows = self.conn.execute(
-            """select f.ingredient, f.feed_material_ref, f.additive_ref, f.amount, f.unit, r.registers,
+            """select f.ingredient, f.feed_material_ref, f.additive_ref, f.amount, f.unit, r.registers, c.catalogues,
                       private.formula_digest(f.product_id) as digest
                  from app.formula_lines f
                  left join lateral (
                    select jsonb_object_agg(a.jurisdiction, jsonb_build_object(
                             'species', a.species, 'max_content', a.max_content, 'expiry', a.expiry)) as registers
                      from ref.feed_additives a where a.id = f.additive_ref) r on true
+                 left join lateral (
+                   select array_agg(m.jurisdiction) as catalogues
+                     from ref.feed_materials m where m.number = f.feed_material_ref) c on true
                 where f.product_id = %s order by f.position, f.id""", (product_id,)).fetchall()
         if pinned is not None and (rows[0]["digest"] if rows else "-") != pinned:
             return None
         if not rows or any(r["feed_material_ref"] is None and r["additive_ref"] is None for r in rows):
             return None
         return [{"additive_ref": r["additive_ref"], "ingredient": r["ingredient"], "amount": _num(r["amount"]),
-                 "unit": r["unit"],
-                 "registers": r["registers"] or {}}
-                for r in rows if r["additive_ref"] is not None]
+                 "unit": r["unit"], "registers": r["registers"] or {}} if r["additive_ref"] is not None
+                else {"feed_material_ref": r["feed_material_ref"], "catalogues": r["catalogues"] or []} for r in rows]
 
     def write(self, job_id: str, inputs: EnvelopeInputs, nodes: list[NodeEnvelope]) -> str:
         """`computed` when written; `already_computed` when it already was (by this job, or for the same inputs);

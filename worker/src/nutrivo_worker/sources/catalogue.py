@@ -36,6 +36,7 @@ from .store import Meta, SourceStore
 log = get_logger(__name__)
 
 ACT = "32013R0068"
+JURISDICTION = "EU"                                # this act's catalogue; Great Britain keeps its own (T-1148)
 REGISTER = "feed-materials"
 BASE_LANGUAGE = "en"
 _NUMBER = re.compile(r"^(\d+\.\d+\.\d+)\.?$")
@@ -193,27 +194,31 @@ class MaterialTable(Protocol):
 
 
 class PgMaterialTable:
-    def __init__(self, conn):  # type: ignore[no-untyped-def]
-        self.conn = conn
+    """One jurisdiction's rows of ref.feed_materials (T-1148): an import neither changes nor reports as stale a row of
+    another catalogue."""
+
+    def __init__(self, conn, jurisdiction: str):  # type: ignore[no-untyped-def]
+        self.conn, self.jurisdiction = conn, jurisdiction
 
     def upsert(self, row: MaterialRow, source_id: str | None) -> bool:
         with self.conn.cursor(row_factory=dict_row) as cur:
             got = cur.execute(
-                """insert into ref.feed_materials as t (number, names, description, compulsory_declarations,
-                                                        source_id)
-                   values (%s, %s, %s, %s, %s)
-                   on conflict (number) do update set names = excluded.names, description = excluded.description,
+                """insert into ref.feed_materials as t (jurisdiction, number, names, description,
+                                                        compulsory_declarations, source_id)
+                   values (%s, %s, %s, %s, %s, %s)
+                   on conflict (jurisdiction, number) do update set names = excluded.names, description = excluded.description,
                        compulsory_declarations = excluded.compulsory_declarations, source_id = excluded.source_id
                    where (t.names, t.description, t.compulsory_declarations, t.source_id)
                          is distinct from (excluded.names, excluded.description, excluded.compulsory_declarations,
                                            excluded.source_id)
                    returning number""",
-                (row.number, Jsonb(row.names), row.description, row.compulsory_declarations, source_id),
+                (self.jurisdiction, row.number, Jsonb(row.names), row.description, row.compulsory_declarations, source_id),
             ).fetchone()
         return got is not None
 
     def numbers(self) -> set[str]:
-        return {r["number"] for r in self.conn.execute("select number from ref.feed_materials").fetchall()}
+        return {r["number"] for r in self.conn.execute(
+            "select number from ref.feed_materials where jurisdiction = %s", (self.jurisdiction,)).fetchall()}
 
 
 def run(client: PoliteClient, store: SourceStore | None, table: MaterialTable | None, languages: list[str], *,

@@ -839,14 +839,14 @@ isOneToOne: false
                   ]
                 },"formula_lines": {
                   Row: {
-                    "additive_jurisdiction": string | null,"additive_ref": string | null,"amount": number | null,"applied_by": string | null,"created_at": string,"feed_material_ref": string | null,"id": string,"ingredient": string,"percent": number | null,"position": number,"product_id": string,"unit": string | null,"workspace_id": string
+                    "additive_jurisdiction": string | null,"additive_ref": string | null,"amount": number | null,"applied_by": string | null,"created_at": string,"feed_material_jurisdiction": string | null,"feed_material_ref": string | null,"id": string,"ingredient": string,"percent": number | null,"position": number,"product_id": string,"unit": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "additive_jurisdiction"?: string | null,"additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient": string,"percent"?: number | null,"position": number,"product_id": string,"unit"?: string | null,"workspace_id": string
+                    "additive_jurisdiction"?: string | null,"additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_jurisdiction"?: string | null,"feed_material_ref"?: string | null,"id"?: string,"ingredient": string,"percent"?: number | null,"position": number,"product_id": string,"unit"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "additive_jurisdiction"?: string | null,"additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient"?: string,"percent"?: number | null,"position"?: number,"product_id"?: string,"unit"?: string | null,"workspace_id"?: string
+                    "additive_jurisdiction"?: string | null,"additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_jurisdiction"?: string | null,"feed_material_ref"?: string | null,"id"?: string,"ingredient"?: string,"percent"?: number | null,"position"?: number,"product_id"?: string,"unit"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -1889,17 +1889,23 @@ isOneToOne: false
                   ]
                 },"feed_materials": {
                   Row: {
-                    "compulsory_declarations": (string)[] | null,"description": string | null,"names": NonNullable<Json>,"number": string,"source_id": string | null
+                    "compulsory_declarations": (string)[] | null,"description": string | null,"jurisdiction": string,"names": NonNullable<Json>,"number": string,"source_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "compulsory_declarations"?: (string)[] | null,"description"?: string | null,"names": NonNullable<Json>,"number": string,"source_id"?: string | null
+                    "compulsory_declarations"?: (string)[] | null,"description"?: string | null,"jurisdiction"?: string,"names": NonNullable<Json>,"number": string,"source_id"?: string | null
                   }
                   Update: {
-                    "compulsory_declarations"?: (string)[] | null,"description"?: string | null,"names"?: NonNullable<Json>,"number"?: string,"source_id"?: string | null
+                    "compulsory_declarations"?: (string)[] | null,"description"?: string | null,"jurisdiction"?: string,"names"?: NonNullable<Json>,"number"?: string,"source_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "feed_materials_jurisdiction_fkey"
+      columns: ["jurisdiction"]
+isOneToOne: false
+      referencedRelation: "jurisdictions"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "feed_materials_source_id_fkey"
       columns: ["source_id"]
 isOneToOne: false

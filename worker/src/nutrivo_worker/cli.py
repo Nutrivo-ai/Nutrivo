@@ -208,7 +208,7 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
             if act is None:
                 print(f"nutrivo: {catalogue.ACT} is not in the sources file", file=sys.stderr)
                 return 2
-            mtable = catalogue.PgMaterialTable(conn) if conn is not None else None
+            mtable = catalogue.PgMaterialTable(conn, catalogue.JURISDICTION) if conn is not None else None
             outcomes = catalogue.run(client, store, mtable, languages, title=act.title, licence=licence,
                                      transaction=transaction)
     for o in outcomes:

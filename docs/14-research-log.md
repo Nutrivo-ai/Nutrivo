@@ -282,6 +282,10 @@ Urgent authorisation (4). 502 entries carry no identification number. No entry h
 (`feedadd-1645`) links a "Feed Additive Terms of Authorisation" file, which was not read: a possible source of maximum
 contents to check.
 
+Read on 2 Jan 2027 for the GB Catalogue of feed materials (T-1148): `https://www.legislation.gov.uk/eur/2013/68/data.xml`
+answered HTTP 503, "We have temporarily taken the site down", with an update promised for Monday at 3pm. The text was not
+read, so how its Annex Part C is laid out in CLML is still unknown, and no GB catalogue importer was written.
+
 ## Checked on 21 Dec 2026: legislation.gov.uk access for the fetcher (T-1135)
 Read with the D-48 User-Agent before the first fetch. `robots.txt`: `User-agent: *`, `Crawl-delay: 5`, and
 `Disallow: */data.pdf`, `*/data.docx` and `/defralex` only, so `data.xml` and `data.feed` are allowed. The fair use

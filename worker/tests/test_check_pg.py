@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 
 from nutrivo_worker.config import Settings
 from nutrivo_worker.db import PgStore
-from nutrivo_worker.engine.core import CheckResult
+from nutrivo_worker.engine.core import CheckResult, Node, additives_at
 from nutrivo_worker.engine.store import NoReleasedRuleset, PgCheckStore
 from nutrivo_worker.handlers import check as check_handler
 from nutrivo_worker.jobs import Job, JobContext, Registry, process_message
@@ -304,7 +304,9 @@ def test_a_product_with_no_formula_has_no_additives_fact_so_additive_rules_are_w
                  " on conflict do nothing")
     conn.execute("insert into app.formula_lines (workspace_id, product_id, position, ingredient, percent,"
                  " feed_material_ref) values (%s, %s, 1, 'Test chicken', 40, 'TEST.9.9.9')", (s["ws"], s["product"]))
-    assert load().facts["additives"] == []
+    facts = load().facts["additives"]
+    assert facts == [{"feed_material_ref": "TEST.9.9.9", "catalogues": ["EU"]}]
+    assert additives_at(facts, Node("EU-SE", ("sv",), "EU")) == []       # a feed material: no additive lines
     # #76 Q1: a line matched to neither register row may be an additive, so the formula is not additive-free.
     conn.execute("insert into app.formula_lines (workspace_id, product_id, position, ingredient, percent)"
                  " values (%s, %s, 2, 'Botanical blend 4B', 0.6)", (s["ws"], s["product"]))

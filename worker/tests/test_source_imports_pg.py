@@ -90,7 +90,7 @@ def test_additive_upsert_never_touches_max_content_conditions_or_category(conn):
 
 
 def test_material_upsert_writes_names_per_language_and_declarations(conn):
-    table, sid = PgMaterialTable(conn), source_id(conn)
+    table, sid = PgMaterialTable(conn, "EU"), source_id(conn)
     row = MaterialRow(NUMBER, {"en": "Name", "sv": "Namn"}, "Desc", ["A", "B"])
     assert table.upsert(row, sid) is True
     assert table.upsert(row, sid) is False
@@ -126,5 +126,5 @@ def test_register_import_that_fails_part_way_writes_nothing(conn):
 
 
 def test_material_numbers_are_read_back(conn):
-    PgMaterialTable(conn).upsert(MaterialRow(NUMBER, {"en": "Name"}, None, []), source_id(conn))
-    assert NUMBER in PgMaterialTable(conn).numbers()
+    PgMaterialTable(conn, "EU").upsert(MaterialRow(NUMBER, {"en": "Name"}, None, []), source_id(conn))
+    assert NUMBER in PgMaterialTable(conn, "EU").numbers()
