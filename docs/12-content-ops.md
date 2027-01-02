@@ -159,7 +159,7 @@ imported. Tests replay `worker/tests/recordings/register` and `worker/tests/reco
   be cut short). The register gives no expiry date, so a row the newest pull no longer supports is reported `stale`
   **and loses its species**: a revoked additive is withheld, never left authorised. On 2 Jan 2027: 1,633 entries, 775
   importable. A person runs it, and re-runs it to see a revocation; content-staging does not yet. **First import:** only
-  after the contract migration of T-1136, which ships in a later release than the code. Until then the database holds
+  after the contract migration (T-1155), which ships in a later release than the code. Until then the database holds
   the EU register only and the command fails before any request, because the previous worker looks a number up in every
   register (docs/18). The contract step makes (jurisdiction, id) the key.
 - **Accepted additive rules whose register rows changed (T-216, #426 Q4).** After every additive import that writes

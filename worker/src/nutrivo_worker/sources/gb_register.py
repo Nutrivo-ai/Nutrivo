@@ -203,7 +203,7 @@ def run(client: PoliteClient, store: PullStore | None, table: AdditiveTable | No
         transaction: Callable[[], AbstractContextManager[Any]] = nullcontext,
         now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> list[Outcome]:
     """Pull, store and import, as register.run: a pull or shape failure writes no rows at all. Refused, before any request, until the
-    contract step of T-1136 has run."""
+    contract step (T-1155) has run."""
     if table is not None and (why := table.closed()):
         return [failed("pull", NAME, SourceError(why, "contract_step_pending"), register=REGISTER, url=URL)]
     try:

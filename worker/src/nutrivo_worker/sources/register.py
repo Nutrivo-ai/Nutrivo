@@ -340,12 +340,12 @@ class PgAdditiveTable:
                                                    (self.jurisdiction,)).fetchall()}
 
     def closed(self) -> str | None:
-        """Why this register may not be written yet, or None: until T-1136's contract step the table is EU only."""
+        """Why this register may not be written yet, or None: until the contract step (T-1155) the table is EU only."""
         if self.jurisdiction == JURISDICTION or self.conn.execute(
                 """select 1 from pg_constraint where conrelid = 'ref.feed_additives'::regclass
                      and conname = 'feed_additives_eu_until_contract'""").fetchone() is None:
             return None
-        return "the contract migration of T-1136 has not run: the database holds the EU register only (docs/12)"
+        return "the contract migration (T-1155) has not run: the database holds the EU register only (docs/12)"
 
     def withhold(self, ids: list[str]) -> None:
         """The rows stay, without species: nothing is then shown to be authorised, so their rules are withheld."""

@@ -68,7 +68,7 @@ def test_the_gb_import_writes_nothing_until_the_contract_step(conn):
     """The previous worker looks a number up in every register, so no GB row may exist while it can still run."""
     assert PgAdditiveTable(conn, "EU").closed() is None
     (outcome,) = gb_import(conn)
-    assert (outcome.status, outcome.reason) == ("failed", "contract_step_pending") and "T-1136" in outcome.note
+    assert (outcome.status, outcome.reason) == ("failed", "contract_step_pending") and "T-1155" in outcome.note
     assert rows_of(conn, "UK-GB") == []
     assert one(conn, "select count(*) as n from ref.sources where licence = 'ogl' and kind = 'register'")["n"] == 0
     with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
