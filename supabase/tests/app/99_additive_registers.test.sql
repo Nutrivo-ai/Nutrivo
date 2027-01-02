@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
-select plan(20);
+select plan(19);
 set local client_min_messages = warning;
 
 insert into auth.users (id, email) values ('00000000-0000-4000-8136-0000000000a1', 'alice@t1136.test');
@@ -25,6 +25,23 @@ insert into app.product_nodes (product_id, node_id, workspace_id) values
   ('40000000-0000-4000-8136-000000000003', 'UK-GB', '20000000-0000-4000-8136-00000000000a'),
   ('40000000-0000-4000-8136-000000000004', 'UK-NI', '20000000-0000-4000-8136-00000000000a');   -- 5 has no market
 
+-- ─── Until the contract step ──────────────────────────────────────────────────────────────────────
+-- It ships in a later release. Until then a row is EU, whoever writes it, so the previous worker reads what it always did.
+select is((select pg_get_constraintdef(oid) from pg_constraint
+           where conrelid = 'ref.feed_additives'::regclass and contype = 'p'), 'PRIMARY KEY (id)',
+          '[T-1136] the previous release keeps the key its importer writes by');
+select throws_ok($$insert into ref.feed_additives (jurisdiction, id, name) values ('UK-GB', 'TEST-1136-X', 'x')$$, '23514',
+                 null, '[T-1136] no GB row stands before the contract step');
+select lives_ok($$insert into ref.feed_additives (id, name) values ('TEST-1136-OLD', 'x')
+                  on conflict (id) do update set name = excluded.name$$,
+                '[T-1136] the previous importer still writes');
+select is((select jurisdiction from ref.feed_additives where id = 'TEST-1136-OLD'), 'EU',
+          '[T-1136] and what it writes is EU');
+
+-- The rest is proved with two registers side by side, as the contract step allows them (rolled back with the test).
+alter table app.formula_lines drop constraint formula_lines_additive_ref_fkey;
+alter table ref.feed_additives drop constraint feed_additives_eu_until_contract, drop constraint feed_additives_pkey;
+
 -- Synthetic rows for this test only (rolled back): never regulatory content.
 insert into ref.feed_additives (jurisdiction, id, name) values
   ('EU', 'TEST-1136-EU', 'EU only'), ('UK-GB', 'TEST-1136-GB', 'GB only'),
@@ -40,16 +57,8 @@ create function pg_temp.picked(p_product text) returns text language sql as $$
 $$;
 
 -- ─── The table ───────────────────────────────────────────────────────────────────────────────────
-select is((select pg_get_constraintdef(oid) from pg_constraint
-           where conrelid = 'ref.feed_additives'::regclass and contype = 'p'), 'PRIMARY KEY (jurisdiction, id)',
-          '[T-1136] the key is the register and the number');
 select is((select count(*)::int from ref.feed_additives where id = 'TEST-1136-BOTH'), 2,
           '[T-1136] one number stands in the EU and the GB register as two rows');
-select ok((select not atthasdef and attnotnull from pg_attribute
-           where attrelid = 'ref.feed_additives'::regclass and attname = 'jurisdiction'),
-          '[T-1136] no row becomes EU by default');
-select throws_ok($$insert into ref.feed_additives (id, name) values ('TEST-1136-X', 'x')$$, '23502', null,
-                 '[T-1136] a row names its register');
 select throws_ok($$insert into ref.feed_additives (jurisdiction, id, name) values ('UK', 'TEST-1136-X', 'x')$$, '23514',
                  null, '[T-1136] no register is held on the umbrella UK (D-48)');
 select throws_ok($$insert into ref.feed_additives (jurisdiction, id, name) values ('GB', 'TEST-1136-X', 'x')$$, '23503',
@@ -83,13 +92,7 @@ select results_eq($$select pg_temp.picked(n) from unnest(array['1','2','3','5'])
                   $$values ('EU:TEST-1136-EU'), ('UK-GB:TEST-1136-BOTH'), ('EU:TEST-1136-BOTH'), ('EU:TEST-1136-EU')$$,
                   '[T-1136] each line records the register its number was picked from');
 
--- ─── The line's reference ─────────────────────────────────────────────────────────────────────────
-select throws_ok($$update app.formula_lines set additive_jurisdiction = null
-                   where product_id = '40000000-0000-4000-8136-000000000001'$$, '23514', null,
-                 '[T-1136] a line names a whole register row or none');
-select throws_ok($$update app.formula_lines set additive_jurisdiction = 'UK-GB'
-                   where product_id = '40000000-0000-4000-8136-000000000001'$$, '23503', null,
-                 '[T-1136] a line never names a row the register does not hold');
+-- ─── The formula digest ───────────────────────────────────────────────────────────────────────────
 select is((select private.formula_digest('40000000-0000-4000-8136-000000000001')),
           (select md5(jsonb_build_array(position, ingredient, percent, feed_material_ref, additive_ref, amount, unit)::text)
            from app.formula_lines where product_id = '40000000-0000-4000-8136-000000000001'),

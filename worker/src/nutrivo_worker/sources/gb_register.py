@@ -28,7 +28,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from ..additive_numbers import number_key
-from .http import PoliteClient
+from .http import PoliteClient, SourceError
 from .imports import Outcome, failed
 from .register import AdditiveRow, AdditiveTable, Pull, _date, _load, _shape, _text, fetch_json, write
 from .store import Meta, PullStore
@@ -202,7 +202,10 @@ def plan(entries: list[GbEntry], today: date) -> tuple[list[tuple[tuple[str, ...
 def run(client: PoliteClient, store: PullStore | None, table: AdditiveTable | None, *,
         transaction: Callable[[], AbstractContextManager[Any]] = nullcontext,
         now: Callable[[], datetime] = lambda: datetime.now(UTC)) -> list[Outcome]:
-    """Pull, store and import, as register.run: a pull or shape failure writes no rows at all."""
+    """Pull, store and import, as register.run: a pull or shape failure writes no rows at all. Refused, before any request, until the
+    contract step of T-1136 has run."""
+    if table is not None and (why := table.closed()):
+        return [failed("pull", NAME, SourceError(why, "contract_step_pending"), register=REGISTER, url=URL)]
     try:
         pull = fetch_json(client, REGISTER, NAME, URL, "en")
     except Exception as exc:  # noqa: BLE001  visible, and the import stops before writing anything

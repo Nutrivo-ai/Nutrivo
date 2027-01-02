@@ -37,6 +37,15 @@ def conn():
         c.close()
 
 
+@pytest.fixture
+def two(conn):
+    """The same connection once the contract step has run: two registers may stand side by side. Rolled back."""
+    conn.execute("alter table app.formula_lines drop constraint formula_lines_additive_ref_fkey")
+    conn.execute("alter table ref.feed_additives drop constraint feed_additives_eu_until_contract,"
+                 " drop constraint feed_additives_pkey")
+    return conn
+
+
 def one(conn, sql, *args):
     return conn.execute(sql, args).fetchone()
 
@@ -55,42 +64,53 @@ def gb_import(conn):
                            transaction=conn.transaction, now=lambda: NOW)
 
 
-def test_the_two_registers_are_imported_side_by_side_and_neither_touches_the_other(conn):
-    eu_import(conn)
-    eu, eu_snapshot = rows_of(conn, "EU"), PgRegisterReader(conn, "EU").snapshot()
-    eu_review = register_review.read_rows(conn, "EU")
+def test_the_gb_import_writes_nothing_until_the_contract_step(conn):
+    """The previous worker looks a number up in every register, so no GB row may exist while it can still run."""
+    assert PgAdditiveTable(conn, "EU").closed() is None
+    (outcome,) = gb_import(conn)
+    assert (outcome.status, outcome.reason) == ("failed", "contract_step_pending") and "T-1136" in outcome.note
+    assert rows_of(conn, "UK-GB") == []
+    assert one(conn, "select count(*) as n from ref.sources where licence = 'ogl' and kind = 'register'")["n"] == 0
+    with pytest.raises(psycopg.errors.CheckViolation), conn.transaction():
+        conn.execute("insert into ref.feed_additives (jurisdiction, id, name) values ('UK-GB', 'TEST-T1136', 'Test')")
+
+
+def test_the_two_registers_are_imported_side_by_side_and_neither_touches_the_other(two):
+    eu_import(two)
+    eu, eu_snapshot = rows_of(two, "EU"), PgRegisterReader(two, "EU").snapshot()
+    eu_review = register_review.read_rows(two, "EU")
     assert len(eu) >= 1028
 
-    outcomes = gb_import(conn)
-    gb = rows_of(conn, "UK-GB")
+    outcomes = gb_import(two)
+    gb = rows_of(two, "UK-GB")
     assert {r["id"] for r in gb} == {o.id for o in outcomes if o.status == "imported"}
     assert not any(o.status == "stale" for o in outcomes)                # no EU row is stale to the GB import
     assert len({r["id"] for r in gb} & {r["id"] for r in eu}) > 500      # the same number, two rows
-    src = one(conn, "select kind, licence, publisher, notice from ref.sources where id = %s", gb[0]["source_id"])
+    src = one(two, "select kind, licence, publisher, notice from ref.sources where id = %s", gb[0]["source_id"])
     assert (src["kind"], src["licence"], src["publisher"]) == ("register", "ogl", "Food Standards Agency")
     assert "Open Government Licence v3.0" in src["notice"]
 
-    assert rows_of(conn, "EU") == eu
-    assert PgRegisterReader(conn, "EU").snapshot() == eu_snapshot
-    assert register_review.read_rows(conn, "EU") == eu_review
-    again = eu_import(conn)
+    assert rows_of(two, "EU") == eu
+    assert PgRegisterReader(two, "EU").snapshot() == eu_snapshot
+    assert register_review.read_rows(two, "EU") == eu_review
+    again = eu_import(two)
     assert {o.status for o in again if o.kind == "additive" and o.status != "skipped"} <= {"unchanged", "stale"}
     assert not {o.id for o in again if o.status == "stale"} & ({r["id"] for r in gb} - {r["id"] for r in eu})
-    assert rows_of(conn, "UK-GB") == gb
+    assert rows_of(two, "UK-GB") == gb
 
-    snapshot = PgRegisterReader(conn, "UK-GB").snapshot()
+    snapshot = PgRegisterReader(two, "UK-GB").snapshot()
     assert snapshot.name == "GB Register of Feed Additives" and snapshot.source_id == str(gb[0]["source_id"])
     assert snapshot.source_id != eu_snapshot.source_id
 
 
-def test_a_gb_additive_the_register_no_longer_supports_is_withheld_not_left_authorised(conn):
+def test_a_gb_additive_the_register_no_longer_supports_is_withheld_not_left_authorised(two):
     for j in ("EU", "UK-GB"):
-        conn.execute("insert into ref.feed_additives (jurisdiction, id, name, species)"
+        two.execute("insert into ref.feed_additives (jurisdiction, id, name, species)"
                      " values (%s, 'TEST-T1136', 'Test', '{\"Test dogs\"}')", (j,))
-    lines = PgCheckStore(conn)._additives(pid := product(conn))
+    lines = PgCheckStore(two)._additives(pid := product(two))
     assert _additive_outcome(PARAMS["check"], additives_at(lines, GB)[0], PARAMS, {"species": "dog"}, NOW.date()) == "passed"
-    assert "TEST-T1136" in {o.id for o in gb_import(conn) if o.status == "stale"}
-    lines = PgCheckStore(conn)._additives(pid)
+    assert "TEST-T1136" in {o.id for o in gb_import(two) if o.status == "stale"}
+    lines = PgCheckStore(two)._additives(pid)
     assert [_additive_outcome(PARAMS["check"], additives_at(lines, n)[0], PARAMS, {"species": "dog"}, NOW.date())
             for n in (DE, GB)] == ["passed", "unknown"]                   # the GB row is withheld, the EU row untouched
 
@@ -125,13 +145,13 @@ def product(conn, additive_jurisdiction="EU"):
 
 @pytest.mark.parametrize(("eu_species", "gb_species"), [("Test dogs", "Test cats"), ("Test cats", "Test dogs")])
 @pytest.mark.parametrize("picked_from", ["EU", "UK-GB"])
-def test_each_market_judges_the_same_formula_on_its_own_register(conn, eu_species, gb_species, picked_from):
+def test_each_market_judges_the_same_formula_on_its_own_register(two, eu_species, gb_species, picked_from):
     for j, species in (("EU", eu_species), ("UK-GB", gb_species)):
-        conn.execute("insert into ref.feed_additives (jurisdiction, id, name, species, expiry)"
+        two.execute("insert into ref.feed_additives (jurisdiction, id, name, species, expiry)"
                      " values (%s, 'TEST-T1136', 'Test', %s, '2099-01-01')", (j, [species]))
-    pid = product(conn, picked_from)
+    pid = product(two, picked_from)
     rule = Rule("TEST.T1136", 1, "additive_condition", "composition", "EU", "Synthetic", PARAMS, {"all": []}, "TEST")
-    for lines in (PgCheckStore(conn)._additives(pid), PgEnvelopeStore(conn)._additives(pid, None)):
+    for lines in (PgCheckStore(two)._additives(pid), PgEnvelopeStore(two)._additives(pid, None)):
         outcome = {n.id: _additive_outcome(PARAMS["check"], additives_at(lines, n)[0], PARAMS, {"species": "dog"},
                                            NOW.date()) for n in (DE, GB, NI)}
         assert outcome == {"EU-DE": "passed" if eu_species == "Test dogs" else "unknown",
@@ -142,11 +162,11 @@ def test_each_market_judges_the_same_formula_on_its_own_register(conn, eu_specie
     assert kinds == {k: ["permitted" if v == "passed" else "not_assessed"] for k, v in outcome.items()}
 
 
-def test_an_expired_eu_row_fails_the_eu_market_only(conn):
+def test_an_expired_eu_row_fails_the_eu_market_only(two):
     for j, expiry in (("EU", "2020-01-01"), ("UK-GB", None)):
-        conn.execute("insert into ref.feed_additives (jurisdiction, id, name, species, expiry)"
+        two.execute("insert into ref.feed_additives (jurisdiction, id, name, species, expiry)"
                      " values (%s, 'TEST-T1136', 'Test', '{\"Test dogs\"}', %s)", (j, expiry))
-    lines = PgCheckStore(conn)._additives(product(conn))
+    lines = PgCheckStore(two)._additives(product(two))
     outcome = [_additive_outcome(PARAMS["check"], additives_at(lines, n)[0], PARAMS, {"species": "dog"}, NOW.date())
                for n in (DE, GB, NI)]
     assert outcome == ["failed", "passed", "unknown"]

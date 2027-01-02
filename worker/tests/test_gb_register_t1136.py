@@ -35,6 +35,9 @@ class Table:
     def ids(self):
         return set(self.rows)
 
+    def closed(self):
+        return None
+
     def withhold(self, ids):
         self.withheld = ids
 

@@ -308,6 +308,7 @@ class AdditiveTable(Protocol):
     def upsert(self, row: AdditiveRow, source_id: str) -> bool: ...    # True when inserted or changed
     def ids(self) -> set[str]: ...
     def withhold(self, ids: list[str]) -> None: ...
+    def closed(self) -> str | None: ...
 
 
 class PgAdditiveTable:
@@ -337,6 +338,14 @@ class PgAdditiveTable:
     def ids(self) -> set[str]:
         return {r["id"] for r in self.conn.execute("select id from ref.feed_additives where jurisdiction = %s",
                                                    (self.jurisdiction,)).fetchall()}
+
+    def closed(self) -> str | None:
+        """Why this register may not be written yet, or None: until T-1136's contract step the table is EU only."""
+        if self.jurisdiction == JURISDICTION or self.conn.execute(
+                """select 1 from pg_constraint where conrelid = 'ref.feed_additives'::regclass
+                     and conname = 'feed_additives_eu_until_contract'""").fetchone() is None:
+            return None
+        return "the contract migration of T-1136 has not run: the database holds the EU register only (docs/12)"
 
     def withhold(self, ids: list[str]) -> None:
         """The rows stay, without species: nothing is then shown to be authorised, so their rules are withheld."""

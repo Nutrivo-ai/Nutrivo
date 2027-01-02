@@ -1867,7 +1867,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "authorising_act"?: string | null,"category"?: string | null,"conditions"?: Json | null,"expiry"?: string | null,"functional_group"?: string | null,"id": string,"jurisdiction": string,"max_content"?: Json | null,"name": string,"source_id"?: string | null,"species"?: (string)[] | null
+                    "authorising_act"?: string | null,"category"?: string | null,"conditions"?: Json | null,"expiry"?: string | null,"functional_group"?: string | null,"id": string,"jurisdiction"?: string,"max_content"?: Json | null,"name": string,"source_id"?: string | null,"species"?: (string)[] | null
                   }
                   Update: {
                     "authorising_act"?: string | null,"category"?: string | null,"conditions"?: Json | null,"expiry"?: string | null,"functional_group"?: string | null,"id"?: string,"jurisdiction"?: string,"max_content"?: Json | null,"name"?: string,"source_id"?: string | null,"species"?: (string)[] | null

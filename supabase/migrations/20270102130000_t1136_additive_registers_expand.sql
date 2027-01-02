@@ -11,15 +11,18 @@
 -- each market it judges, so one formula serves a product sold in the EU and in Great Britain. The formula digest is
 -- unchanged, so no pending check is invalidated.
 --
--- This step is additive: existing rows are EU, and the old key stays until 20270102130100 (contract). RLS, policies and
--- grants on both tables are unchanged.
+-- This step is additive and works with the previous worker and web release: existing rows are EU, the old key and its
+-- foreign key stay, and a row that names no register is EU. Until the contract step, which ships in a later release, the
+-- database holds the EU register only (feed_additives_eu_until_contract): the previous worker looks a number up in every
+-- register, so a GB row must not exist while a deploy or a rollback can still run it. RLS, policies and grants on both
+-- tables are unchanged.
 
 -- ─── 1. Columns ─────────────────────────────────────────────────────────────────────────────────
 -- Every row so far came from the EU register (T-202). Stop rather than label a row that did not.
 do $$
 begin
-  if exists (select 1 from ref.feed_additives a join ref.sources s on s.id = a.source_id
-             where s.kind <> 'register' or s.licence <> 'eu_reuse') then
+  if exists (select 1 from ref.feed_additives a left join ref.sources s on s.id = a.source_id
+             where s.id is null or s.kind <> 'register' or s.licence <> 'eu_reuse') then
     raise exception 'T-1136: a feed additive was not imported from the EU register; a person must say which '
       'jurisdiction it belongs to before this migration runs' using errcode = '22023';
   end if;
@@ -29,6 +32,7 @@ alter table ref.feed_additives
 -- D-48: nothing is held on the umbrella UK; its two markets have different registers.
 alter table ref.feed_additives add constraint feed_additives_never_on_uk check (jurisdiction <> 'UK');
 alter table ref.feed_additives add constraint feed_additives_jurisdiction_id_key unique (jurisdiction, id);
+alter table ref.feed_additives add constraint feed_additives_eu_until_contract check (jurisdiction = 'EU');
 comment on column ref.feed_additives.jurisdiction is
   'T-1136: the node whose register this row was imported from (EU, UK-GB). A panel reads its node or its region only.';
 
