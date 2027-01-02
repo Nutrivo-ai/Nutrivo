@@ -45,7 +45,7 @@ class StorageNotFound(StorageError):
 class Meta:
     title: str
     licence: str = "eu_reuse"
-    publisher: str | None = None    # national_gazette only (K06.must.4)
+    publisher: str | None = None    # national_gazette (K06.must.4) and the GB additive register (T-1136, OGL v3)
     notice: str | None = None
 
 
@@ -205,9 +205,11 @@ class PgSourceStore:
                 return "unchanged", str(row["id"])
             self.storage.put(BUCKET, path, pull.body, pull.content_type)
             row = cur.execute(
-                """insert into ref.sources (kind, title, url, language, licence, retrieved_at, sha256, storage_path)
-                   values ('register', %s, %s, %s, %s, %s, %s, %s) returning id""",
-                (meta.title, pull.url, pull.language, meta.licence, retrieved_at, pull.sha256, path)
+                """insert into ref.sources (kind, title, url, language, licence, retrieved_at, sha256, storage_path,
+                                            publisher, notice)
+                   values ('register', %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+                (meta.title, pull.url, pull.language, meta.licence, retrieved_at, pull.sha256, path, meta.publisher,
+                 meta.notice)
             ).fetchone()
             return "stored", str(row["id"])
 

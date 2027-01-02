@@ -102,6 +102,7 @@ class RegisterSnapshot:
     source_id: str
     sha256: str | None
     species: tuple[str, ...]
+    name: str = "EU Register of Feed Additives"
 
 
 @dataclass(frozen=True)
@@ -451,7 +452,7 @@ def _inputs(target: Target, row: SourceRow, units: dict[str, articles.Unit],
         "language": row.language or "",
         "units": "\n\n".join(f"[{u.label}]\n{u.text}" for u in units.values())}
     if target.shape in REGISTER and register is not None:
-        inputs["register"] = {"name": "EU Register of Feed Additives", "source_id": register.source_id,
+        inputs["register"] = {"name": register.name, "source_id": register.source_id,
                               "species": list(register.species)}
     return inputs
 

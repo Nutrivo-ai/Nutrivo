@@ -50,30 +50,36 @@ class PgSourceReader:
                          r["storage_path"]) if r else None
 
 
+# The name a prompt reads for each register. A jurisdiction without one has no register to extract against.
+REGISTER_NAMES = {"EU": "EU Register of Feed Additives", "UK-GB": "GB Register of Feed Additives"}
+
+
 class PgRegisterReader:
-    """The EU Register of Feed Additives as imported (T-202): the newest stored entries pull that ref.feed_additives
+    """One jurisdiction's register of feed additives as imported (the EU one: T-202; UK-GB: T-1136): the newest stored entries pull that ref.feed_additives
     rows were written from, and the distinct species strings of those rows, unsplit and as served but for raw HTML,
     which is stripped (T-231: `markup.strip_markup`; the engine and the register review compare the same way). Rows an
     earlier pull wrote and the newest does not support (`stale`, docs/12) are left out. None when nothing was
     imported."""
 
-    def __init__(self, conn):  # type: ignore[no-untyped-def]
-        self.conn = conn
+    def __init__(self, conn, jurisdiction: str):  # type: ignore[no-untyped-def]
+        self.conn, self.jurisdiction = conn, jurisdiction
 
     def snapshot(self) -> RegisterSnapshot | None:
         with self.conn.cursor(row_factory=dict_row) as cur:
             src = cur.execute(
                 """select s.id, s.sha256 from ref.sources s
-                    where s.kind = 'register' and exists (select 1 from ref.feed_additives a where a.source_id = s.id)
-                    order by s.created_at desc, s.id desc limit 1""").fetchone()
+                    where s.kind = 'register' and exists (select 1 from ref.feed_additives a
+                                                          where a.source_id = s.id and a.jurisdiction = %s)
+                    order by s.created_at desc, s.id desc limit 1""", (self.jurisdiction,)).fetchone()
             if src is None:
                 return None
             species = cur.execute(
                 """select distinct sp from ref.feed_additives a, unnest(a.species) as sp
-                    where a.source_id = %s and sp is not null and btrim(sp) <> '' order by sp""",
-                (src["id"],)).fetchall()
+                    where a.source_id = %s and a.jurisdiction = %s and sp is not null and btrim(sp) <> '' order by sp""",
+                (src["id"], self.jurisdiction)).fetchall()
         strings = dict.fromkeys(strip_markup(r["sp"]) for r in species)
-        return RegisterSnapshot(str(src["id"]), src["sha256"], tuple(sorted(s for s in strings if s.strip())))
+        return RegisterSnapshot(str(src["id"]), src["sha256"], tuple(sorted(s for s in strings if s.strip())),
+                                REGISTER_NAMES[self.jurisdiction])
 
 
 class PgCandidateStore:

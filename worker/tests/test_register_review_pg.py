@@ -45,17 +45,17 @@ def test_T216_the_report_reads_the_latest_accepted_additive_version_and_the_rows
     _rule(conn, "TEST.T216.NEVER", [(1, "candidate", _auth("Test dogs"))], person)
     _rule(conn, "TEST.T216.BATCH", [(1, "accepted", {"particular": "Test dogs"})], person,
           shape="mandatory_particular")
-    rules = {r.rule_key: r for r in read_accepted_rules(conn) if r.rule_key.startswith("TEST.T216.")}
+    rules = {r.rule_key: r for r in read_accepted_rules(conn, "EU") if r.rule_key.startswith("TEST.T216.")}
     assert set(rules) == {"TEST.T216.AUTH"}
     assert (rules["TEST.T216.AUTH"].version, rules["TEST.T216.AUTH"].species) == (2, frozenset({"Test dogs"}))
 
-    conn.execute("insert into ref.feed_additives (id, name, species, expiry) values"
-                 " ('TEST-T216-1', 'Test a', '{\"Test dogs\"}', '2030-01-01'),"
-                 " ('TEST-T216-2', 'Test b', '{\"Test dogs\"}', '2030-01-01')")
-    before = read_rows(conn)
+    conn.execute("insert into ref.feed_additives (jurisdiction, id, name, species, expiry) values"
+                 " ('EU', 'TEST-T216-1', 'Test a', '{\"Test dogs\"}', '2030-01-01'),"
+                 " ('EU', 'TEST-T216-2', 'Test b', '{\"Test dogs\"}', '2030-01-01')")
+    before = read_rows(conn, "EU")
     assert before["TEST-T216-1"].species == ("Test dogs",) and before["TEST-T216-1"].expiry == "2030-01-01"
     conn.execute("update ref.feed_additives set expiry = '2031-01-01' where id = 'TEST-T216-1'")   # what a pull does
-    lines = cli._register_review(conn, before, [Outcome("additive", "p", "imported", id="TEST-T216-1")])
+    lines = cli._register_review(conn, "EU", before, [Outcome("additive", "p", "imported", id="TEST-T216-1")])
     mine = [x for x in lines if x.get("rule_key", "").startswith("TEST.T216.")]
     assert mine == [{"report": REPORT, "rule_key": "TEST.T216.AUTH", "version": 2,
                      "rows": [{"id": "TEST-T216-1", "change": "changed"}]}]

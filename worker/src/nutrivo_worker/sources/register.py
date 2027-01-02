@@ -33,6 +33,7 @@ from .store import Meta, PullStore
 
 log = get_logger(__name__)
 
+JURISDICTION = "EU"
 REGISTER = "feed-additives"
 PORTAL_API = "https://ec.europa.eu/food/food-feed-portal/backend/api"
 PORTAL_PAGE = "https://ec.europa.eu/food/food-feed-portal/screen/feed-additives/search"
@@ -130,6 +131,10 @@ def json_problem(body: bytes) -> str | None:
 
 def fetch(client: PoliteClient, name: str) -> Pull:
     url, language, _ = ENDPOINTS[name]
+    return fetch_json(client, REGISTER, name, url, language)
+
+
+def fetch_json(client: PoliteClient, register: str, name: str, url: str, language: str | None) -> Pull:
     problem = None
     for attempt in range(1, JSON_ATTEMPTS + 1):
         resp = client.get(url, {"Accept": JSON})
@@ -143,8 +148,8 @@ def fetch(client: PoliteClient, name: str) -> Pull:
         sha256 = hashlib.sha256(resp.body).hexdigest()
         problem = json_problem(resp.body)
         if problem is None:
-            return Pull(REGISTER, name, url, language, content_type, resp.body, sha256)
-        log.warning("register answer is not JSON", extra=kv(register=REGISTER, item=name, attempt=attempt,
+            return Pull(register, name, url, language, content_type, resp.body, sha256)
+        log.warning("register answer is not JSON", extra=kv(register=register, item=name, attempt=attempt,
                                                              sha256=sha256, problem=problem))
         if attempt < JSON_ATTEMPTS:
             client.sleep(min(client.backoff_cap_s, client.backoff_base_s * 2 ** (attempt - 1)))
@@ -307,33 +312,42 @@ def _row(e: Entry, titles: dict[str, str], groups: dict[str, str], link_types: d
 class AdditiveTable(Protocol):
     def upsert(self, row: AdditiveRow, source_id: str) -> bool: ...    # True when inserted or changed
     def ids(self) -> set[str]: ...
+    def withhold(self, ids: list[str]) -> None: ...
 
 
 class PgAdditiveTable:
-    """ref.feed_additives with the service role. `max_content`, `conditions` and `category` are never touched."""
+    """One jurisdiction's rows of ref.feed_additives, with the service role (T-1136): an import neither changes nor
+    reports as stale a row of another register. `max_content`, `conditions` and `category` are never touched."""
 
-    def __init__(self, conn):  # type: ignore[no-untyped-def]
-        self.conn = conn
+    def __init__(self, conn, jurisdiction: str):  # type: ignore[no-untyped-def]
+        self.conn, self.jurisdiction = conn, jurisdiction
 
     def upsert(self, row: AdditiveRow, source_id: str) -> bool:
         with self.conn.cursor(row_factory=dict_row) as cur:
             got = cur.execute(
-                """insert into ref.feed_additives as t (id, name, functional_group, species, authorising_act, expiry,
+                """insert into ref.feed_additives as t (jurisdiction, id, name, functional_group, species, authorising_act, expiry,
                                                         source_id)
-                   values (%s, %s, %s, %s, %s, %s, %s)
-                   on conflict (id) do update set name = excluded.name, functional_group = excluded.functional_group,
+                   values (%s, %s, %s, %s, %s, %s, %s, %s)
+                   on conflict (jurisdiction, id) do update set name = excluded.name, functional_group = excluded.functional_group,
                        species = excluded.species, authorising_act = excluded.authorising_act,
                        expiry = excluded.expiry, source_id = excluded.source_id
                    where (t.name, t.functional_group, t.species, t.authorising_act, t.expiry, t.source_id)
                          is distinct from (excluded.name, excluded.functional_group, excluded.species,
                                            excluded.authorising_act, excluded.expiry, excluded.source_id)
                    returning id""",
-                (row.id, row.name, row.functional_group, row.species, row.authorising_act, row.expiry, source_id),
+                (self.jurisdiction, row.id, row.name, row.functional_group, row.species, row.authorising_act, row.expiry, source_id),
             ).fetchone()
         return got is not None
 
     def ids(self) -> set[str]:
-        return {r["id"] for r in self.conn.execute("select id from ref.feed_additives").fetchall()}
+        return {r["id"] for r in self.conn.execute("select id from ref.feed_additives where jurisdiction = %s",
+                                                   (self.jurisdiction,)).fetchall()}
+
+    def withhold(self, ids: list[str]) -> None:
+        """The rows stay, without species: nothing is then shown to be authorised, so their rules are withheld."""
+        self.conn.execute("""update ref.feed_additives set species = null
+                              where jurisdiction = %s and id = any(%s) and species is not null""",
+                          (self.jurisdiction, ids))
 
 
 def run(client: PoliteClient, store: PullStore | None, table: AdditiveTable | None, *, licence: str = "eu_reuse",
@@ -359,33 +373,46 @@ def run(client: PoliteClient, store: PullStore | None, table: AdditiveTable | No
         outcomes.append(failed("pull", "policy-items", exc, register=REGISTER, sha256=pulls["policy-items"].sha256))
         return outcomes
 
+    metas = {n: Meta(ENDPOINTS[n][2], licence) for n in pulls}
+    return write(pulls, "policy-items", [((e.policy_item,), r) for e, r in rows], skipped, store, table, metas,
+                 register=REGISTER, transaction=transaction, now=now)
+
+
+def write(pulls: dict[str, Pull], entries: str, rows: list[tuple[tuple[str, ...], AdditiveRow]],
+          skipped: list[Outcome], store: PullStore | None, table: AdditiveTable | None, metas: dict[str, Meta], *,
+          register: str, transaction: Callable[[], AbstractContextManager[Any]],
+          now: Callable[[], datetime], withhold_stale: bool = False) -> list[Outcome]:
+    """Stores the pulls and writes the rows in one transaction; a dry run without a store. `entries` names the pull
+    the rows were read from. Each row comes with the register entries it was read from, and each of those ends in an
+    outcome. A row this pull does not support is left as it is and reported; with `withhold_stale` it also loses its
+    species (the GB register gives no expiry date, so a revoked additive would otherwise stay authorised)."""
     if store is None or table is None:
-        outcomes += [Outcome("pull", p.name, "fetched", sha256=p.sha256, url=p.url) for p in pulls.values()]
-        outcomes += [Outcome("additive", e.policy_item, "importable", id=r.id) for e, r in rows]
-        return outcomes + skipped
+        return ([Outcome("pull", p.name, "fetched", sha256=p.sha256, url=p.url) for p in pulls.values()]
+                + [Outcome("additive", item, "importable", id=r.id) for items, r in rows for item in items] + skipped)
 
     pull_outcomes, written = [], []
     try:
         with transaction():
             source_ids = {}
             for p in pulls.values():
-                status, source_ids[p.name] = store.save_pull(p, Meta(ENDPOINTS[p.name][2], licence), now())
+                status, source_ids[p.name] = store.save_pull(p, metas[p.name], now())
                 pull_outcomes.append(Outcome("pull", p.name, status, sha256=p.sha256, url=p.url,
                                              source_id=source_ids[p.name]))
-            source_id = source_ids["policy-items"]
-            for e, r in rows:
+            source_id = source_ids[entries]
+            for items, r in rows:
                 changed = table.upsert(r, source_id)
-                written.append(Outcome("additive", e.policy_item, "imported" if changed else "unchanged", id=r.id,
-                                       source_id=source_id))
+                written += [Outcome("additive", item, "imported" if changed else "unchanged", id=r.id,
+                                    source_id=source_id) for item in items]
             supported = {r.id for _, r in rows}
             reasons = {o.id: o.reason for o in skipped if o.id}
             stale = [Outcome("additive", i, "stale", id=i, reason=reasons.get(i, "not_in_register"),
                              note="left in place: removing a row is a founder decision (issue #32)")
                      for i in sorted(table.ids() - supported)]
+            if withhold_stale and stale:
+                table.withhold([o.id for o in stale if o.id])
     except Exception as exc:  # noqa: BLE001  the transaction rolled back: nothing of this import is written
-        return outcomes + [failed("pull", "policy-items", exc, register=REGISTER,
-                                  sha256=pulls["policy-items"].sha256)]
+        return [failed("pull", entries, exc, register=register, sha256=pulls[entries].sha256)]
     if stale:
-        log.warning("register rows not supported by this pull", extra=kv(register=REGISTER, stale=len(stale)))
-    return outcomes + pull_outcomes + written + skipped + stale
+        log.warning("register rows not supported by this pull", extra=kv(register=register, stale=len(stale)))
+    return pull_outcomes + written + skipped + stale
 

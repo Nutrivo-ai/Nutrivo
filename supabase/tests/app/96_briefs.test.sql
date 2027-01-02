@@ -31,7 +31,7 @@ insert into app.artwork_versions (workspace_id, product_id, version, file_sha256
   ('20000000-0000-4000-8101-00000000000a','40000000-0000-4000-8101-00000000000a', 1, repeat('c', 64), 'x.pdf', false);
 -- Synthetic register rows for this test only (rolled back): never regulatory content.
 insert into ref.feed_materials (number, names) values ('TEST.1.1.1', '{"en": "Test chicken"}');
-insert into ref.feed_additives (id, name) values ('TEST-3b001', 'Test additive');
+insert into ref.feed_additives (jurisdiction, id, name) values ('EU', 'TEST-3b001', 'Test additive');
 
 create temp table t_ids (name text primary key, id uuid);
 grant all on t_ids to authenticated;

@@ -3,7 +3,7 @@
   nutrivo work     the job loop: every registered handler, the Sentry heartbeat, the reaper every 5 minutes
   nutrivo reap     one reaper pass: stale running jobs requeued, lost queued jobs re-sent (#667)
   nutrivo sources fetch   official texts (EUR-Lex, legislation.gov.uk, Lovdata) from content/sources.yaml into the 'sources' bucket and ref.sources
-  nutrivo sources import  the Feed Additives Register → ref.feed_additives; the Catalogue → ref.feed_materials
+  nutrivo sources import  the EU and GB Feed Additives Registers → ref.feed_additives; the Catalogue → ref.feed_materials
   nutrivo sources watch   new documents linked to those acts, triaged by the model into a report for a person (J01)
   nutrivo horizon record  a person records a horizon item from a watch report, with the stage and dates they give
   nutrivo content extract  K01/K02: candidates from content/candidates/eu-core.yaml over the stored sources
@@ -172,7 +172,7 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
     from contextlib import nullcontext
 
     from .logs import log_context
-    from .sources import catalogue, fetch, register, register_review
+    from .sources import catalogue, fetch, gb_register, register, register_review
     from .sources.http import PoliteClient, RecordingTransport, ReplayTransport, Transport, UrllibTransport
     from .sources.imports import summary
 
@@ -181,7 +181,7 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
     if args.record:
         transport = RecordingTransport(transport, Path(args.record))
     client = PoliteClient(transport, min_interval_s=0.0 if args.replay else args.min_interval,
-                          https_hosts=("publications.europa.eu", "eur-lex.europa.eu", "ec.europa.eu"))
+                          https_hosts=("publications.europa.eu", "eur-lex.europa.eu", "ec.europa.eu", gb_register.HOST))
 
     conn = store = None
     if not args.dry_run:
@@ -195,12 +195,14 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
     review: list[dict] | None = None
     with log_context(request_id=str(uuid.uuid4())), \
             observability.transaction("content", f"sources:import:{args.what}"):
-        if args.what == "additives":
-            table = register.PgAdditiveTable(conn) if conn is not None else None
-            before = register_review.read_rows(conn) if conn is not None else None
-            outcomes = register.run(client, store, table, licence=licence, transaction=transaction)
+        if args.what in ("additives", "gb-additives"):
+            node = gb_register.JURISDICTION if args.what == "gb-additives" else register.JURISDICTION
+            table = register.PgAdditiveTable(conn, node) if conn is not None else None
+            before = register_review.read_rows(conn, node) if conn is not None else None
+            outcomes = (gb_register.run(client, store, table, transaction=transaction) if args.what == "gb-additives"
+                        else register.run(client, store, table, licence=licence, transaction=transaction))
             if before is not None and not any(o.status == "failed" for o in outcomes):
-                review = _register_review(conn, before, outcomes)
+                review = _register_review(conn, node, before, outcomes)
         else:
             act = next((a for a in acts if a.celex == catalogue.ACT), None)
             if act is None:
@@ -219,7 +221,7 @@ def cmd_sources_import(settings: Settings, args: argparse.Namespace) -> int:
     return 1 if failed_review or any(o.status == "failed" for o in outcomes) else 0
 
 
-def _register_review(conn, before, outcomes) -> list[dict]:  # type: ignore[no-untyped-def]
+def _register_review(conn, node, before, outcomes) -> list[dict]:  # type: ignore[no-untyped-def]
     """T-216 (#426 Q4): after a register pull that wrote, the accepted additive rules whose register rows changed,
     one line per rule and a closing line with the count. Read only. A failure is a visible line and exit 1, never a
     silent drop: the import itself has committed."""
@@ -229,8 +231,8 @@ def _register_review(conn, before, outcomes) -> list[dict]:  # type: ignore[no-u
 
     try:
         stale = [o.id for o in outcomes if o.status == "stale" and o.id]
-        rules = register_review.read_accepted_rules(conn)
-        found = register_review.report(rules, before, register_review.read_rows(conn), stale)
+        rules = register_review.read_accepted_rules(conn, node)
+        found = register_review.report(rules, before, register_review.read_rows(conn, node), stale)
     except Exception as exc:  # noqa: BLE001  visible, reported
         sentry_sdk.capture_exception(exc)
         log.error("register review report failed", extra=kv(reason=type(exc).__name__))
@@ -361,7 +363,7 @@ def cmd_content_extract(settings: Settings, args: argparse.Namespace) -> int:
         with log_context(request_id=str(uuid.uuid4())), \
                 observability.transaction("content", "content:extract"):
             results = extract.run(chosen, reader, store, models.configure(settings), languages=languages,
-                                  register=PgRegisterReader(conn))
+                                  register=PgRegisterReader(conn, "EU"))   # the targets are EU acts
     finally:
         conn.close()
     for r in results:
@@ -713,7 +715,8 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--record", metavar="DIR", help="also write every exchange to DIR (test recordings)")
     f.add_argument("--replay", metavar="DIR", help="serve recorded exchanges from DIR instead of the network")
     imp = sources_sub.add_parser("import", help="import the Feed Additives Register or the Catalogue of feed materials")
-    imp.add_argument("what", choices=("additives", "materials"))
+    imp.add_argument("what", choices=("additives", "gb-additives", "materials"),
+                     help="additives: the EU register; gb-additives: the GB one; materials: the Catalogue")
     imp.add_argument("--sources", default=str(WORKER_ROOT.parent / "content" / "sources.yaml"))
     imp.add_argument("--dry-run", action="store_true", help="fetch, hash and plan only; write nothing")
     imp.add_argument("--min-interval", type=float, default=2.0, help="seconds between requests (default 2)")

@@ -51,7 +51,7 @@ export async function readBrief(db: Db, workspaceId: string, productId: string):
   const [lines, claims, classification, jurisdictions] = await Promise.all([
     app
       .from("formula_lines")
-      .select("id, position, ingredient, percent, feed_material_ref, additive_ref, amount, unit")
+      .select("id, position, ingredient, percent, feed_material_ref, additive_jurisdiction, additive_ref, amount, unit")
       .eq("product_id", productId)
       .order("position"),
     app.from("intended_claims").select("language, claim_text, created_at").eq("product_id", productId).order("created_at"),
@@ -74,13 +74,13 @@ export async function readBrief(db: Db, workspaceId: string, productId: string):
       ? db.schema("ref").from("feed_materials").select("number, names").in("number", materials)
       : Promise.resolve({ data: [], error: null }),
     additives.length
-      ? db.schema("ref").from("feed_additives").select("id, name").in("id", additives)
+      ? db.schema("ref").from("feed_additives").select("jurisdiction, id, name").in("id", additives)
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (fm.error) throw new ShellReadError("brief", fm.error);
   if (fa.error) throw new ShellReadError("brief", fa.error);
   const fmName = new Map((fm.data ?? []).map((m) => [m.number, materialName(m.names)]));
-  const faName = new Map((fa.data ?? []).map((a) => [a.id, a.name]));
+  const faName = new Map((fa.data ?? []).map((a) => [`${a.jurisdiction}:${a.id}`, a.name]));
 
   const byLanguage: Record<string, string[]> = {};
   for (const c of claims.data ?? []) (byLanguage[c.language] ??= []).push(c.claim_text);
@@ -104,7 +104,7 @@ export async function readBrief(db: Db, workspaceId: string, productId: string):
       registerName: r.feed_material_ref
         ? (fmName.get(r.feed_material_ref) ?? null)
         : r.additive_ref
-          ? (faName.get(r.additive_ref) ?? null)
+          ? (faName.get(`${r.additive_jurisdiction}:${r.additive_ref}`) ?? null)
           : null,
     })),
     claims: byLanguage,
@@ -112,25 +112,50 @@ export async function readBrief(db: Db, workspaceId: string, productId: string):
   };
 }
 
+/** One row per identification number, the first register in order: EU before UK-GB. */
+export function onePerNumber<T extends { id: string }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((r) => !seen.has(r.id) && Boolean(seen.add(r.id)));
+}
+
 /** PostgREST filter text is built from the person's query: keep letters, digits, spaces, dots and hyphens only. */
 export function registerQuery(q: string) {
   return q.replace(/[^\p{L}\p{N} .\-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
-/** Register rows matching a typed name or number, for the person to pick from (#76 Q3); never a match by itself. */
-export async function searchRegister(db: Db, q: string): Promise<RegisterRow[]> {
+/**
+ * T-1136: the registers of feed additives a product's formula may name, as app.set_formula_lines decides them
+ * (private.product_additive_registers): each market and its region, or the EU register while it has no market.
+ */
+async function additiveRegisters(db: Db, productId: string): Promise<string[]> {
+  const nodes = await db.schema("app").from("product_nodes").select("node_id").eq("product_id", productId);
+  if (nodes.error) throw new ShellReadError("register", nodes.error);
+  const ids = (nodes.data ?? []).map((n) => n.node_id);
+  if (!ids.length) return ["EU"];
+  const markets = await db.schema("ref").from("jurisdictions").select("id, parent_id").in("id", ids);
+  if (markets.error) throw new ShellReadError("register", markets.error);
+  return [...new Set((markets.data ?? []).flatMap((j) => (j.parent_id ? [j.id, j.parent_id] : [j.id])))].sort();
+}
+
+/**
+ * Register rows matching a typed name or number, for the person to pick from (#76 Q3); never a match by itself.
+ * Additives come only from the registers of the product's markets (T-1136), and a number two of them hold is offered
+ * once: the line keeps the number, and each market reads its own register's row.
+ */
+export async function searchRegister(db: Db, productId: string, q: string): Promise<RegisterRow[]> {
   const term = registerQuery(q);
-  if (term.length < 2) return [];
+  if (term.length < 2 || !isUuid(productId)) return [];
+  const registers = await additiveRegisters(db, productId);
   const ref = db.schema("ref");
   const [fm, fa] = await Promise.all([
     ref.from("feed_materials").select("number, names").or(`number.ilike.${term}%,names->>en.ilike.%${term}%`).limit(10),
-    ref.from("feed_additives").select("id, name").or(`id.ilike.${term}%,name.ilike.%${term}%`).limit(10),
+    ref.from("feed_additives").select("jurisdiction, id, name").in("jurisdiction", registers).or(`id.ilike.${term}%,name.ilike.%${term}%`).order("id").order("jurisdiction").limit(20),
   ]);
   if (fm.error) throw new ShellReadError("register", fm.error);
   if (fa.error) throw new ShellReadError("register", fa.error);
   return [
     ...(fm.data ?? []).map((m) => ({ kind: "feed_material" as const, ref: m.number, name: materialName(m.names) ?? m.number })),
-    ...(fa.data ?? []).map((a) => ({ kind: "additive" as const, ref: a.id, name: a.name })),
+    ...onePerNumber(fa.data ?? []).slice(0, 10).map((a) => ({ kind: "additive" as const, ref: a.id, name: a.name })),
   ];
 }
 

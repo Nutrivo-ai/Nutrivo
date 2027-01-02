@@ -75,9 +75,13 @@ class PgEnvelopeStore:
         """As PgCheckStore._additives, with each line's ingredient as entered: None when no formula was entered,
         when a line is matched to neither register (#76), or when the formula is no longer the pinned one."""
         rows = self.conn.execute(
-            """select f.ingredient, f.feed_material_ref, f.additive_ref, f.amount, f.unit, a.id, a.species,
-                      a.max_content, a.expiry, private.formula_digest(f.product_id) as digest
-                 from app.formula_lines f left join ref.feed_additives a on a.id = f.additive_ref
+            """select f.ingredient, f.feed_material_ref, f.additive_ref, f.amount, f.unit, r.registers,
+                      private.formula_digest(f.product_id) as digest
+                 from app.formula_lines f
+                 left join lateral (
+                   select jsonb_object_agg(a.jurisdiction, jsonb_build_object(
+                            'species', a.species, 'max_content', a.max_content, 'expiry', a.expiry)) as registers
+                     from ref.feed_additives a where a.id = f.additive_ref) r on true
                 where f.product_id = %s order by f.position, f.id""", (product_id,)).fetchall()
         if pinned is not None and (rows[0]["digest"] if rows else "-") != pinned:
             return None
@@ -85,8 +89,7 @@ class PgEnvelopeStore:
             return None
         return [{"additive_ref": r["additive_ref"], "ingredient": r["ingredient"], "amount": _num(r["amount"]),
                  "unit": r["unit"],
-                 "register": {"species": list(r["species"]) if r["species"] is not None else None,
-                              "max_content": r["max_content"], "expiry": r["expiry"]} if r["id"] else None}
+                 "registers": r["registers"] or {}}
                 for r in rows if r["additive_ref"] is not None]
 
     def write(self, job_id: str, inputs: EnvelopeInputs, nodes: list[NodeEnvelope]) -> str:

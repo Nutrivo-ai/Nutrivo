@@ -1,0 +1,12 @@
+{
+  "method": "GET",
+  "url": "https://data.food.gov.uk/regulated-products/id/feed-additives/authorisation?_limit=5000",
+  "request_headers": {
+    "accept": "application/json"
+  },
+  "status": 200,
+  "headers": {
+    "content-type": "application/json"
+  },
+  "body_sha256": "0cec7ae232c00bfc11a0319c47a1232dba2053a350e98fda34a501a686d477ce"
+}

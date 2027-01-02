@@ -197,8 +197,26 @@ def find_printed(panel: Panel, wordings: list[str], *, fold: bool = True) -> tup
     return any(contains_term(joined, w) for w in wanted), None
 
 
+def additives_at(additives: Any, node: Node) -> Any:
+    """The formula's additive lines with the register row of this market (T-1136). A line read from the database holds
+    the rows its identification number has in every register, by jurisdiction (`registers`); a market reads its own
+    node's or its region's, never another tree's (an EU row never serves UK-GB, nor the reverse). None held: `register`
+    is None and the additive is unknown, so its rule is withheld. A line without `registers` (a fixture) is unchanged."""
+    if not isinstance(additives, list):
+        return additives
+    out = []
+    for line in additives:
+        if isinstance(line, dict) and "registers" in line:
+            held = line["registers"] or {}
+            row = held.get(node.id) or (held.get(node.region) if node.region else None)
+            line = {**{k: v for k, v in line.items() if k != "registers"}, "register": row}
+        out.append(line)
+    return out
+
+
 def facts_for(base: dict[str, Any], node: Node, panel: Panel) -> dict[str, Any]:
-    return {**base, "node_id": node.id, "region": node.region, "panel_language": panel.language}
+    return {**base, "node_id": node.id, "region": node.region, "panel_language": panel.language,
+            "additives": additives_at(base.get("additives"), node)}
 
 
 def evaluate_rule(ctx: RuleContext) -> RuleResult:

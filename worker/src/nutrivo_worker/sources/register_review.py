@@ -9,6 +9,7 @@ prints this report after every pull that writes (never on a dry run).
 - **Rules.** The latest accepted version of each `additive_condition` rule (ref.rules, ref.rule_versions). A rule's
   register rows are the rows whose species strings, before or after the pull, include one of the strings its accepted
   `species_wordings` lists for dog or cat: those are the rows the rule judges as authorised.
+- **One register.** Rows and rules are those of the register pulled (T-1136): a GB pull never reports an EU rule.
 - **Read only.** The report changes nothing: no rule version, candidate or decision is written. Automatic marking for
   review comes later. Ids and register strings only; no customer data.
 """
@@ -95,20 +96,23 @@ def report(rules: Iterable[AcceptedRule], before: Mapping[str, RegisterRow], aft
 
 
 # ── Postgres (service role; staff tooling only) ───────────────────────────────────────────────────────────
-def read_rows(conn) -> dict[str, RegisterRow]:  # type: ignore[no-untyped-def]
+def read_rows(conn, jurisdiction: str) -> dict[str, RegisterRow]:  # type: ignore[no-untyped-def]
     with conn.cursor(row_factory=dict_row) as cur:
         rows = cur.execute("""select id, name, functional_group, species, authorising_act, expiry::text as expiry,
                                      source_id::text as source_id
-                                from ref.feed_additives""").fetchall()
+                                from ref.feed_additives where jurisdiction = %s""", (jurisdiction,)).fetchall()
     return {r["id"]: RegisterRow(r["name"], r["functional_group"], tuple(x for x in (r["species"] or []) if x),
                                  r["authorising_act"], r["expiry"], r["source_id"]) for r in rows}
 
 
-def read_accepted_rules(conn) -> list[AcceptedRule]:  # type: ignore[no-untyped-def]
-    """The latest accepted version of each additive_condition rule."""
+def read_accepted_rules(conn, jurisdiction: str) -> list[AcceptedRule]:  # type: ignore[no-untyped-def]
+    """The latest accepted version of each additive_condition rule that reads this jurisdiction's register: a rule held
+    on the jurisdiction or on a node under it (T-1136)."""
     with conn.cursor(row_factory=dict_row) as cur:
         rows = cur.execute("""select distinct on (v.rule_key) v.rule_key, v.version, v.params
                                 from ref.rule_versions v join ref.rules r using (rule_key)
+                                join ref.jurisdictions j on j.id = r.node_id
                                where r.shape = 'additive_condition' and v.status = 'accepted'
-                               order by v.rule_key, v.version desc""").fetchall()
+                                 and %s in (j.id, j.parent_id)
+                               order by v.rule_key, v.version desc""", (jurisdiction,)).fetchall()
     return [AcceptedRule(r["rule_key"], r["version"], species_of(r["params"])) for r in rows]

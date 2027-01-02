@@ -69,7 +69,7 @@ def test_same_register_pull_again_adds_no_row_and_uploads_nothing(conn):
 
 
 def test_additive_upsert_inserts_then_is_unchanged_then_updates(conn):
-    table, sid = PgAdditiveTable(conn), source_id(conn)
+    table, sid = PgAdditiveTable(conn, "EU"), source_id(conn)
     row = AdditiveRow(ID, "Test additive", "Group one", ["Cats; Dogs"], "Act one", date(2030, 1, 1))
     assert table.upsert(row, sid) is True
     assert table.upsert(row, sid) is False
@@ -80,9 +80,9 @@ def test_additive_upsert_inserts_then_is_unchanged_then_updates(conn):
 
 
 def test_additive_upsert_never_touches_max_content_conditions_or_category(conn):
-    table, sid = PgAdditiveTable(conn), source_id(conn)
-    conn.execute("""insert into ref.feed_additives (id, name, category, max_content, conditions)
-                    values (%s, 'Earlier', 'kept', '{"kept": 1}', '{"kept": 2}')""", (ID,))
+    table, sid = PgAdditiveTable(conn, "EU"), source_id(conn)
+    conn.execute("""insert into ref.feed_additives (jurisdiction, id, name, category, max_content, conditions)
+                    values ('EU', %s, 'Earlier', 'kept', '{"kept": 1}', '{"kept": 2}')""", (ID,))
     table.upsert(AdditiveRow(ID, "Test additive", None, [], None, None), sid)
     got = conn.execute("select * from ref.feed_additives where id = %s", (ID,)).fetchone()
     assert (got["name"], got["category"], got["max_content"], got["conditions"]) == (
@@ -101,7 +101,7 @@ def test_material_upsert_writes_names_per_language_and_declarations(conn):
 
 class FailingTable(PgAdditiveTable):
     def __init__(self, conn, after):
-        super().__init__(conn)
+        super().__init__(conn, "EU")
         self.after = after
 
     def upsert(self, row, source_id):

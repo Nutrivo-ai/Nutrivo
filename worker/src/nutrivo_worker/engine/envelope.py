@@ -38,7 +38,7 @@ from ..jurisdiction import terms_for
 from ..logs import get_logger, kv
 from . import applicability
 from .claims import CLAIM_NOT_EVALUATED
-from .core import COVERAGE_DOMAINS, DATA_MISSING, EVALUATOR_ERROR, EVALUATOR_MISSING, Coverage, Node, Rule
+from .core import COVERAGE_DOMAINS, DATA_MISSING, EVALUATOR_ERROR, EVALUATOR_MISSING, Coverage, Node, Rule, additives_at
 from .quantitative import ADDITIVE_CHECKS, OPERATORS, _additive_outcome, _measure, _number
 
 log = get_logger(__name__)
@@ -184,7 +184,8 @@ def _item(node: Node, rule: Rule | None, language: str | None, kind: str, payloa
 
 def _rule_items(node: Node, rule: Rule, language: str | None, terms: dict[tuple[str, str], tuple[str, ...]],
                 facts: dict[str, Any]) -> list[dict[str, Any]]:
-    f = {**facts, "node_id": node.id, "region": node.region, "panel_language": language}
+    f = {**facts, "node_id": node.id, "region": node.region, "panel_language": language,
+         "additives": additives_at(facts.get("additives"), node)}
     try:
         applies = applicability.evaluate(rule.applicability, f)
     except applicability.InvalidPredicate as exc:
