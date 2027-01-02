@@ -35,7 +35,7 @@ def conn():
             ("TEST-T212-2", ["Test cats and dogs", None, "  "], newer),
             ("TEST-T212-3", ["Test stale species"], older)]
     for rid, species, src in rows:
-        c.execute("insert into ref.feed_additives (id, name, species, source_id) values (%s, 'test', %s, %s)",
+        c.execute("insert into ref.feed_additives (jurisdiction, id, name, species, source_id) values ('EU', %s, 'test', %s, %s)",
                   (rid, species, src))
     yield c, str(newer)
     c.execute("delete from ref.feed_additives where id like 'TEST-T212-%%'")
@@ -45,15 +45,15 @@ def conn():
 
 def test_T212_the_register_snapshot_is_the_newest_pull_that_wrote_rows_with_its_distinct_species(conn):
     c, newer = conn
-    snap = PgRegisterReader(c).snapshot()
+    snap = PgRegisterReader(c, "EU").snapshot()
     assert snap is not None and snap.source_id == newer and snap.sha256 == "b" * 64
     assert snap.species == ("Test cats and dogs", "Test dogs")
 
 
 def test_T231_K02_main_the_snapshot_serves_register_strings_without_raw_html_once_each(conn):
     c, newer = conn
-    c.execute("insert into ref.feed_additives (id, name, species, source_id) values (%s, 'test', %s, %s)",
+    c.execute("insert into ref.feed_additives (jurisdiction, id, name, species, source_id) values ('EU', %s, 'test', %s, %s)",
               ("TEST-T212-4", ["Test <b>dogs</b>", "Test cats and dogs<br>&nbsp;"], newer))
-    snap = PgRegisterReader(c).snapshot()
+    snap = PgRegisterReader(c, "EU").snapshot()
     # the strings as served but for their markup, each once: what the keys read and the candidate pins
     assert snap is not None and snap.species == ("Test cats and dogs", "Test dogs")

@@ -335,7 +335,7 @@ def seed_additive_rule(conn, s, rv):
                  (key, Jsonb({"check": "authorised_for_species", "species_wordings": {"cat": ["test cats"]}}),
                   s["person"]))
     conn.execute("insert into ref.ruleset_members (ruleset_version, rule_key, version) values (%s, %s, 1)", (rv, key))
-    conn.execute("insert into ref.feed_additives (id, name, species) values ('TEST-3b999', 'Synthetic additive',"
+    conn.execute("insert into ref.feed_additives (jurisdiction, id, name, species) values ('EU', 'TEST-3b999', 'Synthetic additive',"
                  " '{\"test cats\"}') on conflict do nothing")
     conn.execute("insert into ref.feed_materials (number, names) values ('TEST.9.9.9', '{\"en\": \"Test chicken\"}')"
                  " on conflict do nothing")

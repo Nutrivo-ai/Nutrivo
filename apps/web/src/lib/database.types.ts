@@ -839,14 +839,14 @@ isOneToOne: false
                   ]
                 },"formula_lines": {
                   Row: {
-                    "additive_ref": string | null,"amount": number | null,"applied_by": string | null,"created_at": string,"feed_material_ref": string | null,"id": string,"ingredient": string,"percent": number | null,"position": number,"product_id": string,"unit": string | null,"workspace_id": string
+                    "additive_jurisdiction": string | null,"additive_ref": string | null,"amount": number | null,"applied_by": string | null,"created_at": string,"feed_material_ref": string | null,"id": string,"ingredient": string,"percent": number | null,"position": number,"product_id": string,"unit": string | null,"workspace_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient": string,"percent"?: number | null,"position": number,"product_id": string,"unit"?: string | null,"workspace_id": string
+                    "additive_jurisdiction"?: string | null,"additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient": string,"percent"?: number | null,"position": number,"product_id": string,"unit"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient"?: string,"percent"?: number | null,"position"?: number,"product_id"?: string,"unit"?: string | null,"workspace_id"?: string
+                    "additive_jurisdiction"?: string | null,"additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient"?: string,"percent"?: number | null,"position"?: number,"product_id"?: string,"unit"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
@@ -1863,17 +1863,23 @@ isOneToOne: false
                   ]
                 },"feed_additives": {
                   Row: {
-                    "authorising_act": string | null,"category": string | null,"conditions": Json | null,"expiry": string | null,"functional_group": string | null,"id": string,"max_content": Json | null,"name": string,"source_id": string | null,"species": (string)[] | null
+                    "authorising_act": string | null,"category": string | null,"conditions": Json | null,"expiry": string | null,"functional_group": string | null,"id": string,"jurisdiction": string,"max_content": Json | null,"name": string,"source_id": string | null,"species": (string)[] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "authorising_act"?: string | null,"category"?: string | null,"conditions"?: Json | null,"expiry"?: string | null,"functional_group"?: string | null,"id": string,"max_content"?: Json | null,"name": string,"source_id"?: string | null,"species"?: (string)[] | null
+                    "authorising_act"?: string | null,"category"?: string | null,"conditions"?: Json | null,"expiry"?: string | null,"functional_group"?: string | null,"id": string,"jurisdiction"?: string,"max_content"?: Json | null,"name": string,"source_id"?: string | null,"species"?: (string)[] | null
                   }
                   Update: {
-                    "authorising_act"?: string | null,"category"?: string | null,"conditions"?: Json | null,"expiry"?: string | null,"functional_group"?: string | null,"id"?: string,"max_content"?: Json | null,"name"?: string,"source_id"?: string | null,"species"?: (string)[] | null
+                    "authorising_act"?: string | null,"category"?: string | null,"conditions"?: Json | null,"expiry"?: string | null,"functional_group"?: string | null,"id"?: string,"jurisdiction"?: string,"max_content"?: Json | null,"name"?: string,"source_id"?: string | null,"species"?: (string)[] | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "feed_additives_jurisdiction_fkey"
+      columns: ["jurisdiction"]
+isOneToOne: false
+      referencedRelation: "jurisdictions"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "feed_additives_source_id_fkey"
       columns: ["source_id"]
 isOneToOne: false

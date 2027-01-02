@@ -51,13 +51,13 @@ def seed(conn, rv="T1002-MAIN", *, extra_rules=(), amount=10):
                      (product, node, ws))
     conn.execute("insert into ref.feed_materials (number, names) values ('TEST.T1002.1', '{\"en\": \"Test chicken\"}')"
                  " on conflict do nothing")
-    conn.execute("insert into ref.feed_additives (id, name, species, max_content, expiry) values ('TEST-T1002-A',"
+    conn.execute("insert into ref.feed_additives (jurisdiction, id, name, species, max_content, expiry) values ('EU', 'TEST-T1002-A',"
                  " 'Test zinc', '{\"Test dogs\"}', '{\"value\": 25, \"unit\": \"mg/kg\"}', '2099-01-01')"
                  " on conflict do nothing")
     conn.execute("insert into app.formula_lines (workspace_id, product_id, position, ingredient, percent,"
-                 " feed_material_ref, additive_ref, amount, unit) values"
-                 " (%s, %s, 1, 'Test chicken', 60, 'TEST.T1002.1', null, null, null),"
-                 " (%s, %s, 2, 'Test zinc', null, null, 'TEST-T1002-A', %s, 'mg/kg')",
+                 " feed_material_ref, additive_jurisdiction, additive_ref, amount, unit) values"
+                 " (%s, %s, 1, 'Test chicken', 60, 'TEST.T1002.1', null, null, null, null),"
+                 " (%s, %s, 2, 'Test zinc', null, null, 'EU', 'TEST-T1002-A', %s, 'mg/kg')",
                  (ws, product, ws, product, amount))
 
     conn.execute("insert into ref.ruleset_versions (id, released_at) values (%s, now() + interval '1 minute')", (rv,))

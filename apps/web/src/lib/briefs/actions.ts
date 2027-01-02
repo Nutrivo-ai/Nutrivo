@@ -81,10 +81,10 @@ export async function promoteBrief(workspaceId: string, productId: string): Prom
 
 export type RegisterSearch = { ok: true; rows: RegisterRow[] } | { ok: false };
 
-/** Register rows for the person to pick from; the pick is theirs, never automatic (#76 Q3). */
-export async function findInRegister(q: string): Promise<RegisterSearch> {
+/** Register rows for the person to pick from; the pick is theirs, never automatic (#76 Q3). Additives are of the product's markets (T-1136). */
+export async function findInRegister(productId: string, q: string): Promise<RegisterSearch> {
   try {
-    return { ok: true, rows: await search(await createClient(), String(q ?? "")) };
+    return { ok: true, rows: await search(await createClient(), String(productId ?? ""), String(q ?? "")) };
   } catch (error) {
     Sentry.captureException(error, { tags: { area: "briefs", briefs_step: "register_search" } });
     return { ok: false };

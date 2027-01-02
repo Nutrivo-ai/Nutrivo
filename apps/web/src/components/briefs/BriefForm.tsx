@@ -290,6 +290,7 @@ export function BriefForm({ workspaceId, brief }: { workspaceId: string; brief: 
       </Dialog>
 
       <RegisterPicker
+        productId={brief.id}
         row={pickingRow}
         onClose={() => setPicking(null)}
         onPick={(pick) => {
@@ -329,14 +330,14 @@ function PasteBody({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
-function RegisterPicker({ row, onClose, onPick }: { row: Row | null; onClose: () => void; onPick: (pick: RegisterRow | null) => void }) {
+function RegisterPicker({ productId, row, onClose, onPick }: { productId: string; row: Row | null; onClose: () => void; onPick: (pick: RegisterRow | null) => void }) {
   const id = useId();
   const [q, setQ] = useState("");
   const [state, setState] = useState<{ kind: "idle" } | { kind: "rows"; rows: RegisterRow[] } | { kind: "error" }>({ kind: "idle" });
   const [searching, startSearch] = useTransition();
   const search = () =>
     startSearch(async () => {
-      const r = await findInRegister(q);
+      const r = await findInRegister(productId, q);
       setState(r.ok ? { kind: "rows", rows: r.rows } : { kind: "error" });
     });
   return (

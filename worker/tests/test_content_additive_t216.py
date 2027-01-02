@@ -173,5 +173,5 @@ def test_T216_a_failed_register_review_is_a_visible_failed_line_never_a_silent_d
         def cursor(self, **kw):
             raise RuntimeError("database went away")
 
-    (line,) = cli._register_review(Broken(), {}, [])
+    (line,) = cli._register_review(Broken(), "EU", {}, [])
     assert line == {"report": REPORT, "status": "failed", "reason": "error:RuntimeError"}

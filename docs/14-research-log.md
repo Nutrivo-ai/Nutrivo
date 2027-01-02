@@ -276,6 +276,12 @@ The pet-food category lists sit in each nation's instrument (England SI 2015/255
 Scotland SSI 2010/373 Sch 3); the first six names match and some definitions are worded differently (K02 compares the
 full texts). Question 10 above (the User-Agent) is answered by D-48.
 
+Read again on 2 Jan 2027 for the importer (T-1136): `?_limit=5000` returns all 1,633 entries in one answer, and two calls
+gave the same bytes. Statuses: Authorised (869), Authorised - Article 10 (480), Revoked (168), Subject to review (112),
+Urgent authorisation (4). 502 entries carry no identification number. No entry has an expiry date. One entry
+(`feedadd-1645`) links a "Feed Additive Terms of Authorisation" file, which was not read: a possible source of maximum
+contents to check.
+
 ## Checked on 21 Dec 2026: legislation.gov.uk access for the fetcher (T-1135)
 Read with the D-48 User-Agent before the first fetch. `robots.txt`: `User-agent: *`, `Crawl-delay: 5`, and
 `Disallow: */data.pdf`, `*/data.docx` and `/defralex` only, so `data.xml` and `data.feed` are allowed. The fair use

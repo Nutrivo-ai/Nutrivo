@@ -19,7 +19,7 @@ async function seedRegister() {
   const ref = admin().schema("ref");
   const fm = await ref.from("feed_materials").upsert({ number: MATERIAL.number, names: { en: MATERIAL.name } });
   if (fm.error) throw fm.error;
-  const fa = await ref.from("feed_additives").upsert({ id: ADDITIVE.id, name: ADDITIVE.name });
+  const fa = await ref.from("feed_additives").upsert({ jurisdiction: "EU", id: ADDITIVE.id, name: ADDITIVE.name });
   if (fa.error) throw fa.error;
 }
 
