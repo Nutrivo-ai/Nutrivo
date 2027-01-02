@@ -149,7 +149,7 @@ deterministic_rule or model_judgement needs a rule_key (23514); a clear check ta
 | P0057 | T-308: `app.confirm_copy_deck` refuses a copy deck already confirmed: a confirmed deck is read-only; upload it again to change it |
 | P0058 | T-317: `app.decide_term` refuses to accept a term entry without located evidence: no `ref.term_evidence` row from the entry's own source. Evidence is *located*, not an exact match: the row exists only when the term is printed (up to whitespace) in a passage of that source (`private.term_evidence_guard`); "Exact match in excerpt" on the card is a review aid, not this check. Rejecting needs no evidence, so such an entry can only be rejected, and is extracted again |
 | P0059 | D-49 (T-1130): while a node's own additive and feed-material registers are not accepted (`private.node_register_scoped` false: NO, NO-NO, CH, CH-CH until T-1149 and T-1150), its `composition` coverage is only `not_encoded` (draft or release) and no `additive_condition` rule held on it joins a draft or a release, since it would read the EU register |
-| P0060 | D-49 (T-1130): a rule is never held on the region `NO` or `CH`; their rules are held on the market node (`NO-NO`, `CH-CH`) |
+| P0060 | D-49 (T-1130), D-48: a rule is never held on the region `NO`, `CH` or `UK`; their rules are held on the market node (`NO-NO`, `CH-CH`, `UK-GB`, `UK-NI`) |
 
 ## Naming reconciliation
 | Handoff and BE register (5 Sep) | Workflow Register (25 Sep) | This repository |
