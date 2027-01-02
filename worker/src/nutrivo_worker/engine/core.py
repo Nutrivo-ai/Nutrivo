@@ -201,11 +201,20 @@ def additives_at(additives: Any, node: Node) -> Any:
     """The formula's additive lines with the register row of this market (T-1136). A line read from the database holds
     the rows its identification number has in every register, by jurisdiction (`registers`); a market reads its own
     node's or its region's, never another tree's (an EU row never serves UK-GB, nor the reverse). None held: `register`
-    is None and the additive is unknown, so its rule is withheld. A line without `registers` (a fixture) is unchanged."""
+    is None and the additive is unknown, so its rule is withheld. A line without `registers` (a fixture) is unchanged.
+
+    A feed-material line (`catalogues`: the jurisdictions whose catalogue holds its number) is never an additive line,
+    so it is dropped. When this market's catalogue does not hold it, the line is matched to nothing here and may be an
+    additive: the whole formula is then unknown (None) for this market, and its additive rules are withheld (T-1148, as
+    #76 for an unmatched line)."""
     if not isinstance(additives, list):
         return additives
     out = []
     for line in additives:
+        if isinstance(line, dict) and "catalogues" in line:
+            if not {node.id, node.region} & set(line["catalogues"]):
+                return None
+            continue
         if isinstance(line, dict) and "registers" in line:
             held = line["registers"] or {}
             row = held.get(node.id) or (held.get(node.region) if node.region else None)

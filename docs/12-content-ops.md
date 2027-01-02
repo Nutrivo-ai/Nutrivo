@@ -183,6 +183,10 @@ imported. Tests replay `worker/tests/recordings/register` and `worker/tests/reco
   `(` in its number cell, so its Danish name is withheld. Footnote references and the consolidation markers (`►M1`,
   `◄`) are dropped by their markup; `description` and `compulsory_declarations` (one item per printed line) come from
   the English text, null where the English text has no such entry, and `source_id` is the English text's row.
+- **The catalogue is the EU's (T-1148, D-48).** `materials` writes, and reports as stale, rows under `EU` only. Great
+  Britain keeps its own version of 68/2013 under the same numbers (`eur/2013/68`, docs/14), which nothing imports yet:
+  until the contract step, in a later release than the code, the database holds the EU catalogue only. Until a
+  market's own catalogue is imported, no feed material is known there, so its additive rules are withheld.
 - **Open (issue #32, needs-human).** Holding the register per authorisation with a status, removing stale rows,
   per-language provenance for `ref.feed_materials`, and where maximum contents and conditions come from.
 

@@ -151,7 +151,8 @@ class PgCheckStore:
 
     def _additives(self, product_id: str, pinned: str | None = None) -> list[dict[str, Any]] | None:
         """The formula's additive lines (additive_condition), each with the rows its number has by jurisdiction; the
-        market's own is chosen per node (core.additives_at, T-1136). None when the product has no
+        market's own is chosen per node (core.additives_at, T-1136), and its feed-material lines, each with the
+        jurisdictions whose catalogue holds it (T-1148). None when the product has no
         formula lines at all: a formula never entered is missing data (withheld data_missing), not a formula without
         additives, which is the only case an additive rule is not_applicable (#172). None too when any line is not
         matched to the register (neither a feed material nor an additive): that line may be an additive, so the
@@ -162,13 +163,16 @@ class PgCheckStore:
         job is not judged on a formula other than its own, and the facts are missing (withheld) instead (#76 review).
         A payload without a digest (requested before T-1001) reads the formula as it is."""
         rows = self.conn.execute(
-            """select f.feed_material_ref, f.additive_ref, f.amount, f.unit, r.registers,
+            """select f.feed_material_ref, f.additive_ref, f.amount, f.unit, r.registers, c.catalogues,
                       private.formula_digest(f.product_id) as digest
                  from app.formula_lines f
                  left join lateral (
                    select jsonb_object_agg(a.jurisdiction, jsonb_build_object(
                             'species', a.species, 'max_content', a.max_content, 'expiry', a.expiry)) as registers
                      from ref.feed_additives a where a.id = f.additive_ref) r on true
+                 left join lateral (
+                   select array_agg(m.jurisdiction) as catalogues
+                     from ref.feed_materials m where m.number = f.feed_material_ref) c on true
                 where f.product_id = %s
                 order by f.position, f.id""", (product_id,)).fetchall()
         if pinned is not None and (rows[0]["digest"] if rows else "-") != pinned:
@@ -176,8 +180,8 @@ class PgCheckStore:
         if not rows or any(r["feed_material_ref"] is None and r["additive_ref"] is None for r in rows):
             return None
         return [{"additive_ref": r["additive_ref"], "amount": _num(r["amount"]), "unit": r["unit"],
-                 "registers": r["registers"] or {}}
-                for r in rows if r["additive_ref"] is not None]
+                 "registers": r["registers"] or {}} if r["additive_ref"] is not None
+                else {"feed_material_ref": r["feed_material_ref"], "catalogues": r["catalogues"] or []} for r in rows]
 
     def _node(self, product_id: str, ruleset_version: str, node_id: str) -> NodeInputs:
         j = self._one("""select j.id, j.node_type, j.parent_id, j.languages from ref.jurisdictions j
