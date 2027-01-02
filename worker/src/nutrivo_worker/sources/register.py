@@ -26,6 +26,7 @@ from typing import Any, Protocol
 
 from psycopg.rows import dict_row
 
+from ..additive_numbers import number_key
 from ..logs import get_logger, kv
 from .http import PoliteClient, SourceError
 from .imports import Outcome, failed
@@ -254,12 +255,6 @@ def parse_refdata(pull: Pull) -> tuple[dict[str, str], dict[str, str]]:
             {str(k): " ".join(str(v).split()) for k, v in types.items()})
 
 
-def number_key(code: str) -> str:
-    """An identification number as compared for ambiguity: the register prints one number several ways
-    (`4d3` and `4d 3`, `E 160a` and `E 160 a`, `51763` and `5 1 763`)."""
-    return "".join(ch for ch in code if not ch.isspace() and ch != ".").casefold()
-
-
 # ── deciding what may be written ───────────────────────────────────────────────────────────────────
 def plan(entries: list[Entry], titles: dict[str, str], groups: dict[str, str],
          link_types: dict[str, str]) -> tuple[list[tuple[Entry, AdditiveRow]], list[Outcome]]:
@@ -406,7 +401,8 @@ def write(pulls: dict[str, Pull], entries: str, rows: list[tuple[tuple[str, ...]
             supported = {r.id for _, r in rows}
             reasons = {o.id: o.reason for o in skipped if o.id}
             stale = [Outcome("additive", i, "stale", id=i, reason=reasons.get(i, "not_in_register"),
-                             note="left in place: removing a row is a founder decision (issue #32)")
+                             note=("species removed, so it is withheld" if withhold_stale else
+                                   "left in place: removing a row is a founder decision (issue #32)"))
                      for i in sorted(table.ids() - supported)]
             if withhold_stale and stale:
                 table.withhold([o.id for o in stale if o.id])

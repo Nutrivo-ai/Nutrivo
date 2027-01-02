@@ -28,6 +28,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
+from ..additive_numbers import names
 from ..errors import SafeError
 from ..markup import strip_markup
 from .core import DATA_MISSING, RuleContext, RuleResult, TextLine, contains_term, evaluator, find_printed, normalise
@@ -258,7 +259,7 @@ def additive_condition(ctx: RuleContext) -> RuleResult:
     formula = ctx.facts.get("additives")
     if not isinstance(formula, list):
         return _withheld()                  # no formula entered: missing data, never "no additives" (#172)
-    lines = [x for x in formula if isinstance(x, dict) and (named is None or x.get("additive_ref") in named)]
+    lines = [x for x in formula if isinstance(x, dict) and names(named, x.get("additive_ref"))]
     if not lines:
         return RuleResult("not_applicable")
     today = ctx.facts.get("today") or dt.date.today()

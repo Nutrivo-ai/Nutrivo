@@ -8,7 +8,8 @@ cut short, so it is refused.
 The EU register has one entry per additive holding its authorisations. This one has one entry per authorisation, so one
 identification number can be on several entries. They become one row only where nothing has to be guessed: the same
 substance (the register's own id for it) in the same functional group, printed the same way. Its species are then those
-of every such entry. A number on entries of different substances or groups is skipped, as the EU importer does.
+of every such entry. A number that any entry, whatever its status, gives to another substance or group is skipped, as
+the EU importer does: a formula line holds only the number, so it may mean the revoked one.
 
 An entry counts only while the register says it is authorised in England, Scotland and Wales alike ("Authorised", or
 "Authorised - Article 10" for an existing product whose re-evaluation is pending). Revoked, under review, urgent,
@@ -26,9 +27,10 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
 
+from ..additive_numbers import number_key
 from .http import PoliteClient
 from .imports import Outcome, failed
-from .register import AdditiveRow, AdditiveTable, Pull, _date, _load, _shape, _text, fetch_json, number_key, write
+from .register import AdditiveRow, AdditiveTable, Pull, _date, _load, _shape, _text, fetch_json, write
 from .store import Meta, PullStore
 
 JURISDICTION = "UK-GB"
@@ -56,6 +58,7 @@ class GbEntry:
     gb_id: str                                  # feedadd-1351
     status: str
     notes: tuple[str, ...]
+    transitional: bool                          # it carries a transitional provision, in force or ended
     numbers: tuple[str, ...]                    # the EU identification numbers it carries: none or one
     substance: str                              # the register's own id for the additive
     name: str | None
@@ -128,7 +131,7 @@ def _entry(item: dict[str, Any]) -> GbEntry:
     return GbEntry(
         gb_id, _text(_single(phase.get("prefLabel"), f"{gb_id} status")) or "",
         tuple(filter(None, (_text(n) for n in _list(phase.get("phaseNotes", []), f"{gb_id} notes")))),
-        tuple(n for n in numbers if n), _tail(substance, f"{gb_id} substance"),
+        bool(item.get("transitionalProvision")), tuple(n for n in numbers if n), _tail(substance, f"{gb_id} substance"),
         _name(_text(_single(item.get("description"), f"{gb_id} description")), species),
         str(category.get("notation") or _tail(category, f"{gb_id} category")),
         _text(_single(category.get("prefLabel"), f"{gb_id} category label")), species, frozenset(nations),
@@ -148,7 +151,7 @@ def _refusal(e: GbEntry, today: date) -> str | None:
         return NOT_AUTHORISED.get(e.status, "unknown_status")
     if e.nations != NATIONS:
         return "nations_differ"
-    if any("transitional" in n.casefold() for n in e.notes):
+    if e.transitional or any("transitional" in n.casefold() for n in e.notes):
         return "transitional_measures"
     if e.in_force_from and e.in_force_from > today:
         return "not_yet_in_force"
@@ -166,6 +169,10 @@ def plan(entries: list[GbEntry], today: date) -> tuple[list[tuple[tuple[str, ...
     """Rows to write, each with the entries it was read from, and a skipped outcome for every other entry."""
     skipped: list[Outcome] = []
     by_number: dict[str, list[GbEntry]] = defaultdict(list)
+    meanings: dict[str, set[tuple[str, str, str]]] = defaultdict(set)      # over every entry, whatever its status
+    for e in entries:
+        for n in e.numbers:
+            meanings[number_key(n)].add((n, e.substance, e.group))
     for e in entries:
         reason = _refusal(e, today)
         if reason is None and len(e.numbers) > 1:
@@ -176,13 +183,13 @@ def plan(entries: list[GbEntry], today: date) -> tuple[list[tuple[tuple[str, ...
         else:
             by_number[number_key(e.numbers[0])].append(e)
     rows = []
-    for group in by_number.values():
+    for key, group in by_number.items():
         group.sort(key=lambda e: _order(e.gb_id))
-        if len({(e.numbers[0], e.substance, e.group) for e in group}) > 1:
+        if len(meanings[key]) > 1:
             skipped += [Outcome("additive", e.gb_id, "skipped", id=e.numbers[0],
                                 reason="ambiguous_identification_number",
-                                note=f"{len(group)} authorised entries carry this number for different substances, "
-                                     "groups or spellings") for e in group]
+                                note="the register gives this number to different substances or groups, or spells it "
+                                     "in different ways") for e in group]
             continue
         first = group[0]
         rows.append((tuple(e.gb_id for e in group), AdditiveRow(

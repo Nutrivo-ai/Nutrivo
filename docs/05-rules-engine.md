@@ -207,7 +207,8 @@ while the questions on #45 are open; each is the conservative option.
     requested for, and when the formula has changed since, its additive rules are withheld `data_missing`. Each market
     reads the register of its own node or region (`engine.core.additives_at`, T-1136): EU-DE the EU register, UK-GB the
     GB one. A line's number that register does not hold, or a market with no register yet (UK-NI, NO-NO, CH-CH), is
-    withheld `data_missing`, never read from another register. Each check:
+    withheld `data_missing`, never read from another register. `additives` names a line however each register prints
+    the number (`5 1 772`, `51772`), so such a rule is withheld, never not applicable. Each check:
     - `authorised_for_species` fails on an expired register row. It passes only when a register species string equals
       one of `species_wordings[species]`; the register's strings are unsplit, so a miss proves nothing.
       `species_wordings` is extracted from the stored register's own strings and accepted by a person (T-212,

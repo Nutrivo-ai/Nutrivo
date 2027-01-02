@@ -10,10 +10,10 @@ from test_sources_pg import FakeStorage
 
 from nutrivo_worker.content.store import PgRegisterReader
 from nutrivo_worker.db import connect
-from nutrivo_worker.engine.core import Node, Rule, additives_at
+from nutrivo_worker.engine.core import Node, Panel, Rule, RuleContext, additives_at, facts_for
 from nutrivo_worker.engine.envelope import build_node
 from nutrivo_worker.engine.envelope_store import PgEnvelopeStore
-from nutrivo_worker.engine.quantitative import _additive_outcome
+from nutrivo_worker.engine.quantitative import _additive_outcome, additive_condition
 from nutrivo_worker.engine.store import PgCheckStore
 from nutrivo_worker.sources import gb_register, register, register_review
 from nutrivo_worker.sources.register import PgAdditiveTable
@@ -150,6 +150,18 @@ def test_an_expired_eu_row_fails_the_eu_market_only(conn):
     outcome = [_additive_outcome(PARAMS["check"], additives_at(lines, n)[0], PARAMS, {"species": "dog"}, NOW.date())
                for n in (DE, GB, NI)]
     assert outcome == ["failed", "passed", "unknown"]
+
+
+@pytest.mark.parametrize(("named", "kind"), [("51772", "not_assessed"), ("5 1 772", "not_assessed"), ("51774", None)])
+def test_a_gb_rule_naming_an_additive_the_line_spells_the_eu_way_is_withheld_never_skipped(named, kind):
+    lines = [{"additive_ref": "5 1 772", "registers": {"EU": {"species": ["Test dogs"]}}}]
+    params = {**PARAMS, "additives": [named]}
+    rule = Rule("TEST.T1136", 1, "additive_condition", "composition", "UK-GB", "Synthetic", params, {"all": []}, "TEST")
+    facts = {"species": "dog", "additives": lines}
+    assert [i["kind"] for i in build_node(GB, [rule], [], {}, facts).items] == ([kind] if kind else [])
+    panel = Panel(0, "en", "ready", None, (), "p")
+    ctx = RuleContext(rule, panel, (panel,), GB, {}, facts_for(facts, GB, panel))
+    assert additive_condition(ctx).outcome == ("withheld" if kind else "not_applicable")
 
 
 def test_additives_at_leaves_missing_formulas_and_fixture_lines_as_they_are():

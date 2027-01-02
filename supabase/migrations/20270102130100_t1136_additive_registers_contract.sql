@@ -2,6 +2,8 @@
 -- the GB register can hold a number the EU register holds too. Every reader and writer moved in 20270102130000 (expand).
 -- No row is written here. Until someone imports the GB register every row is EU, so a worker still on the previous
 -- release reads the same rows; its importer would fail on the missing single-column key and write nothing.
+-- That release must no longer be a rollback target when the GB register is first imported (docs/12): it looks a number up
+-- in every register.
 
 alter table app.formula_lines drop constraint formula_lines_additive_ref_fkey;
 alter table ref.feed_additives drop constraint feed_additives_pkey;

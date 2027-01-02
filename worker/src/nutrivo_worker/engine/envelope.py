@@ -34,6 +34,7 @@ from typing import Any, Literal
 
 import sentry_sdk
 
+from ..additive_numbers import names
 from ..jurisdiction import terms_for
 from ..logs import get_logger, kv
 from . import applicability
@@ -154,7 +155,7 @@ def _additive_items(rule: Rule, facts: dict[str, Any]) -> list[tuple[str, dict[s
     today = facts.get("today") or dt.date.today()
     out: list[tuple[str, dict[str, Any]]] = []
     for line in formula:
-        if not isinstance(line, dict) or (named is not None and line.get("additive_ref") not in named):
+        if not isinstance(line, dict) or not names(named, line.get("additive_ref")):
             continue
         base = {"title": rule.title, "check": check, "additive_ref": line.get("additive_ref"),
                 "ingredient": line.get("ingredient")}

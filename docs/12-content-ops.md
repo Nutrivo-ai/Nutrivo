@@ -150,14 +150,17 @@ imported. Tests replay `worker/tests/recordings/register` and `worker/tests/reco
 - **The GB register (T-1136, D-48).** `nutrivo sources import gb-additives` pulls the FSA and FSS register in one answer
   (docs/14), stores it at `register/gb-feed-additives/authorisations/{sha256}.json` (licence `ogl`, with publisher and
   notice) and writes `ref.feed_additives` rows under `UK-GB`. The two imports never touch, or report as stale, each
-  other's rows. It has one entry per authorisation, so entries sharing a number become one row only when they name the
-  same substance, functional group and spelling; otherwise all are `ambiguous_identification_number`. An entry counts
+  other's rows. It has one entry per authorisation, so entries sharing a number become one row only when every entry with
+  it, whatever its status, names the same substance, functional group and spelling; otherwise all are
+  `ambiguous_identification_number` (a formula line holds only the number, so it may mean a revoked product). An entry counts
   only with status "Authorised" or "Authorised - Article 10" in England, Scotland and Wales alike. Others are skipped:
   `revoked`, `subject_to_review`, `urgent_authorisation`, `unknown_status`, `nations_differ`, `transitional_measures`,
   `not_yet_in_force`, `no_identification_number`, `no_name`. An answer as long as the limit asked for is refused (it may
   be cut short). The register gives no expiry date, so a row the newest pull no longer supports is reported `stale`
-  **and loses its species**: a revoked additive is withheld, never left authorised. On 2 Jan 2027: 1,633 entries, 790
-  importable. A person runs it; content-staging does not yet.
+  **and loses its species**: a revoked additive is withheld, never left authorised. On 2 Jan 2027: 1,633 entries, 775
+  importable. A person runs it, and re-runs it to see a revocation; content-staging does not yet. **First import:** only
+  once the release before T-1136 can no longer be a rollback target, as its worker looks a number up in every register
+  (docs/18).
 - **Accepted additive rules whose register rows changed (T-216, #426 Q4).** After every additive import that writes
   (never on a dry run or a failed pull), the command prints one line per accepted additive rule whose register rows
   this pull changed (`"report": "accepted_additive_rules_register_changed"`: rule key, version, and each row's id

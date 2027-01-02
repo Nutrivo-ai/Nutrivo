@@ -44,14 +44,15 @@ def run(store=None, table=None, rec=REC):
 
 
 def item(n=1, *, number="9z1", status="Authorised", species="Test dogs", substance="s1", group="9z", notes=None,
-         nations=("GB-ENG", "GB-SCT", "GB-WLS"), start="2020-01-01", name="Test additive"):
+         nations=("GB-ENG", "GB-SCT", "GB-WLS"), start="2020-01-01", name="Test additive", provision=False):
     phase = {"prefLabel": [status]}
     if notes:
         phase["phaseNotes"] = notes
     sub = {"@id": f"{BASE}additive/hash/{substance}"}
     if number:
         sub["idCode"] = [{"@id": f"{BASE}codespace/{number}", "code": number}]
-    return {"@id": f"{BASE}authorisation/feedadd-{n}", "phase": phase, "description": [f"{name} [{species}]"],
+    extra = {"transitionalProvision": [{"transitionNotes": "Test"}]} if provision else {}
+    return {**extra, "@id": f"{BASE}authorisation/feedadd-{n}", "phase": phase, "description": [f"{name} [{species}]"],
             "regulatedSubstance": [sub], "speciesDescription": species,
             "regulatedUseCategory": [{"@id": f"{BASE}category/{group}", "notation": group, "prefLabel": ["Test group"]}],
             "jurisdictionDetail": [{"jurisdiction": [{"@id": f"{BASE}countries/{x}", "label": [x]}],
@@ -74,10 +75,10 @@ def test_every_recorded_entry_ends_visibly_and_only_authorised_ones_are_importab
     outcomes = run()
     assert summary(outcomes) == {
         "pull": {"fetched": 1},
-        "additive": {"importable": 790, "skipped:revoked": 168, "skipped:subject_to_review": 112,
+        "additive": {"importable": 775, "skipped:revoked": 168, "skipped:subject_to_review": 112,
                      "skipped:urgent_authorisation": 4, "skipped:no_identification_number": 393,
-                     "skipped:transitional_measures": 3, "skipped:nations_differ": 2,
-                     "skipped:ambiguous_identification_number": 161}}
+                     "skipped:transitional_measures": 10, "skipped:nations_differ": 2,
+                     "skipped:ambiguous_identification_number": 169}}
     assert sum(1 for o in outcomes if o.kind == "additive") == 1633
     body = json.loads(run_body())
     status = {i["@id"].rsplit("/", 1)[-1]: i["phase"]["prefLabel"][0] for i in body["items"]}
@@ -135,11 +136,26 @@ def test_one_number_for_different_substances_groups_or_spellings_is_not_guessed(
     assert rows == [] and set(skipped.values()) == {"ambiguous_identification_number"} and len(skipped) == 2
 
 
+@pytest.mark.parametrize("status", ["Revoked", "Subject to review", "Urgent authorisation"])
+def test_a_number_a_refused_entry_gives_to_another_substance_is_not_imported(status):
+    """A formula line holds only the number: it may mean the revoked product."""
+    rows, skipped = plan(item(1), item(2, status=status, substance="s2"))
+    assert rows == [] and skipped["feedadd-1"] == "ambiguous_identification_number"
+
+
+def test_recorded_numbers_shared_with_a_revoked_or_reviewed_substance_are_not_imported():
+    """3c305: one L-methionine strain is authorised and another revoked. E 141: one complex is under review."""
+    table = Table()
+    run(FakePullStore(), table)
+    assert not {"3c305", "E 141", "E141"} & set(table.rows) and "3b606" in table.rows
+
+
 @pytest.mark.parametrize(("change", "reason"), [
     ({"status": "Revoked"}, "revoked"), ({"status": "Subject to review"}, "subject_to_review"),
     ({"status": "Urgent authorisation"}, "urgent_authorisation"), ({"status": "Something new"}, "unknown_status"),
     ({"nations": ("GB-SCT",)}, "nations_differ"), ({"nations": ("GB-ENG", "GB-WLS")}, "nations_differ"),
     ({"notes": ["Transitional measures applied until 2099"]}, "transitional_measures"),
+    ({"provision": True}, "transitional_measures"),
     ({"start": "2027-01-03"}, "not_yet_in_force"), ({"number": None}, "no_identification_number"),
 ])
 def test_an_entry_not_plainly_authorised_across_great_britain_lends_nothing(change, reason):

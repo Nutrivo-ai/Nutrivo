@@ -843,10 +843,10 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient": string,"percent"?: number | null,"position": number,"product_id": string,"unit"?: string | null,"workspace_id": string
+                    "additive_jurisdiction"?: string | null,"additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient": string,"percent"?: number | null,"position": number,"product_id": string,"unit"?: string | null,"workspace_id": string
                   }
                   Update: {
-                    "additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient"?: string,"percent"?: number | null,"position"?: number,"product_id"?: string,"unit"?: string | null,"workspace_id"?: string
+                    "additive_jurisdiction"?: string | null,"additive_ref"?: string | null,"amount"?: number | null,"applied_by"?: string | null,"created_at"?: string,"feed_material_ref"?: string | null,"id"?: string,"ingredient"?: string,"percent"?: number | null,"position"?: number,"product_id"?: string,"unit"?: string | null,"workspace_id"?: string
                   }
                   Relationships: [
                     {
